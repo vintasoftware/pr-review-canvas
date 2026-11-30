@@ -2032,6 +2032,8 @@ describe('the question queue', () => {
     expect(sent.map(q => q.message)).toEqual(['overall?', 'first?'])
     const field = editField(root)
     expect([field.getAttribute('data-queue-id'), document.activeElement === field]).toEqual([secondId, true])
+    // Row 2's box holds its own text, not the text typed in row 1.
+    expect(field.value).toBe('second?')
     expect(el(root, '#chat-queue-status').textContent).toBe('')
     expect(el(root, '#chat-queue .chat-queue-when').textContent).toBe(NEXT)
     streams[1]?.end()
