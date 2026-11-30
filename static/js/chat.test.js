@@ -2011,6 +2011,33 @@ describe('the question queue', () => {
     await flush()
   })
 
+  it('sends the held question when the reader starts to edit another row', async () => {
+    const { root, streams, sent } = mountQueue()
+    await flush()
+    await sendMessage(root, 'overall?')
+    await sendMessage(root, 'first?')
+    await sendMessage(root, 'second?')
+    queueCmd(root, 'first?', 'edit').click()
+    editField(root).value = 'first, typed?'
+    // The answer ends: nothing is answering, and the edit of row 1 holds the queue.
+    streams[0]?.end()
+    await flush()
+    expect(sent.map(q => q.message)).toEqual(['overall?'])
+    expect(el(root, '#chat-queue-status').textContent).toBe(HELD)
+    // An edit of row 2 ends the edit of row 1 without a save, so row 1 goes with its old text.
+    const editSecond = queueCmd(root, 'second?', 'edit')
+    const secondId = editSecond.getAttribute('data-queue-id')
+    editSecond.click()
+    await flush()
+    expect(sent.map(q => q.message)).toEqual(['overall?', 'first?'])
+    const field = editField(root)
+    expect([field.getAttribute('data-queue-id'), document.activeElement === field]).toEqual([secondId, true])
+    expect(el(root, '#chat-queue-status').textContent).toBe('')
+    expect(el(root, '#chat-queue .chat-queue-when').textContent).toBe(NEXT)
+    streams[1]?.end()
+    await flush()
+  })
+
   it('holds the queue while the next question is in edit, and keeps what the reader typed', async () => {
     /** @type {unknown[]} */
     const cancelled = []
