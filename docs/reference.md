@@ -1367,9 +1367,10 @@ ones that wait in other threads. Its head folds the list. Each waiting question 
 not stop them either: each question shows its own error. The waiting questions of a new thread all
 go to the thread its first question starts. If the server cannot take a question, a message says so
 wherever you are, and its thread shows the question with the reason; for a question asked from
-**new thread**, the next new thread does. Waiting questions live in the page: a reload drops them,
-and updating the review while one waits asks first, as it does for unsent text. A timeout or
-incomplete answer can be retried; increase `chatTimeoutSec` if replies need more time.
+**new thread**, the next new thread where no question waits does. Waiting questions live in the
+page: a reload drops them, and updating the review while one waits asks first, as it does for
+unsent text. A timeout or incomplete answer can be retried; increase `chatTimeoutSec` if replies
+need more time.
 
 ### Review checkouts
 

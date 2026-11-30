@@ -67,7 +67,8 @@
   The thread's waiting questions show in a **Queued** panel over the context line, each with
   **stop and send** (**send now** when no answer comes in), **edit** in place, and **remove**.
   **stop** and an answer that fails end only the answer coming in; the waiting questions still go.
-  A reload drops them.
+  A reload drops them. The quick questions wait their turn too. Before, they showed a message and
+  were not asked.
 - A symbolic link in a review checkout is written as a small file that holds the link's target, so
   reading it never opens a file outside the checkout. A checkout an earlier version made is made
   again the next time its review is chatted about or generated.
