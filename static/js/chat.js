@@ -750,6 +750,7 @@ export function wireChat(options) {
     queueBox.hidden = here.length === 0
     const field = queueBox.querySelector('textarea')
     const typed = field instanceof HTMLTextAreaElement ? field.value : null
+    const typedFor = field?.getAttribute('data-queue-id')
     const focused = field !== null && document.activeElement === field
     if (here.length === 0) {
       queueBox.innerHTML = ''
@@ -761,7 +762,11 @@ export function wireChat(options) {
       `Queued · ${here.length}${elsewhere === 0 ? '' : `<span class="muted"> · ${elsewhere} in other threads</span>`}</button>` +
       (queueOpen ? `<ol class="chat-queue-list">${here.map(queueItemHtml).join('')}</ol>` : '')
     const next = queueBox.querySelector('textarea')
-    if (next instanceof HTMLTextAreaElement && typed !== null) {
+    if (
+      next instanceof HTMLTextAreaElement &&
+      typed !== null &&
+      next.getAttribute('data-queue-id') === typedFor
+    ) {
       next.value = typed
       if (focused) next.focus()
     }
