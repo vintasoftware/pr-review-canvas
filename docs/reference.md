@@ -1355,7 +1355,9 @@ answer before it ends; it goes into the thread then. Until then it is in the **Q
 the context line, which lists the thread's waiting questions, says when each goes, and counts the
 ones that wait in other threads. Its head folds the list. Each waiting question has three commands:
 
-- **send now** puts it first and stops the answer coming in, so it goes next.
+- **stop and send** puts it first and stops the answer coming in, so it goes next. The agent
+  cannot take a question during an answer, so the answer stops. When no answer comes in, the
+  command is **send now** and sends the question at once.
 - **edit** changes it in place: `Enter` saves, `Esc` cancels. It keeps its place in the queue and its
   context. While you edit the next question to go, it waits for you, and its row says so once the
   answer before it ends. Leaving the thread, or folding the panel, cancels the edit.
