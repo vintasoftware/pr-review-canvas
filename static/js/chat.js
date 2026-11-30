@@ -1178,14 +1178,16 @@ export function wireChat(options) {
 
   /**
    * Puts back, once, the questions refused while their thread was off screen that belong to the
-   * thread on screen. A refused question from new thread has no saved thread, so the next new
-   * thread takes it back: it failed already, so nothing new mixes with it.
+   * thread on screen. A refused question from a draft matches by place, not by `isHere`. The
+   * number of its draft does not come back. Thus the next new thread at its place takes it back,
+   * but only when no question waits there.
    */
   const putBackRefused = () => {
+    const waiting = [live, ...queue].some(p => p !== null && isHere(p))
     const here = /** @param {Question} q */ q =>
       q.thread !== null
         ? q.thread === activeThread
-        : activeThread === null && sameChatContext(q.place ?? WHOLE_PR, openPlace ?? WHOLE_PR)
+        : !waiting && activeThread === null && sameChatContext(q.place ?? WHOLE_PR, openPlace ?? WHOLE_PR)
     for (const turn of refused.filter(here)) {
       emptyNote()
       log.append(turn.user, turn.answer)
