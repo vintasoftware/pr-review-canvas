@@ -724,7 +724,7 @@ export function wireChat(options) {
         `${whenHtml}<span class="chat-queue-cmds">${cmd('save', 'save')}${cmd('cancel', 'cancel')}<span class="muted small">enter to save · esc to cancel</span></span></li>`
       )
     }
-    // The label says that the answer stops: the agent cannot take a question during a turn.
+    // The label says that the answer stops, because the agent cannot take a question during a turn.
     const sendNow =
       live === null
         ? cmd('send-now', 'send now', 'Sends this question now.')
@@ -823,7 +823,6 @@ export function wireChat(options) {
     }
     // A thread's first question is in no list until the server has made the thread, which takes
     // the review checkout and the agent's session first. Until then it is listed by its place.
-    // Show one entry for each draft, also when many of its questions wait.
     /** @type {Array<{ place: ChatContext | undefined, status: string, draft: number }>} */
     const drafts = []
     for (const q of [live, ...queue]) {
@@ -1280,7 +1279,7 @@ export function wireChat(options) {
     settle()
   }
 
-  /** Runs after each change to the queue or the edit: it sends what can go, then draws. */
+  /** Call after each change to the queue or the edit. */
   const settle = () => {
     drain()
     drawQueue()
@@ -1686,7 +1685,6 @@ export function wireChat(options) {
       case 'cancel': {
         const field = queueBox.querySelector('textarea')
         const text = field instanceof HTMLTextAreaElement ? field.value.trim() : ''
-        // An empty edit keeps the question as it was.
         if (act === 'save' && text !== '') item.message = text
         editing = null
         settle()

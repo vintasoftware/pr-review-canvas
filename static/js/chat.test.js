@@ -2019,12 +2019,12 @@ describe('the question queue', () => {
     await sendMessage(root, 'second?')
     queueCmd(root, 'first?', 'edit').click()
     editField(root).value = 'first, typed?'
-    // The answer ends: nothing is answering, and the edit of row 1 holds the queue.
+    // The answer ends. The edit of row 1 holds the queue.
     streams[0]?.end()
     await flush()
     expect(sent.map(q => q.message)).toEqual(['overall?'])
     expect(el(root, '#chat-queue-status').textContent).toBe(HELD)
-    // An edit of row 2 ends the edit of row 1 without a save, so row 1 goes with its old text.
+    // An edit of row 2 ends the edit of row 1 without a save. Row 1 goes with its old text.
     const editSecond = queueCmd(root, 'second?', 'edit')
     const secondId = editSecond.getAttribute('data-queue-id')
     editSecond.click()
@@ -2069,7 +2069,7 @@ describe('the question queue', () => {
     // A question asked meanwhile waits behind it, and can be sent now without a stop.
     await sendMessage(root, 'later?')
     expect(sent.map(q => q.message)).toEqual(['overall?'])
-    // With no answer coming in, nothing stops: the command is send now.
+    // With no answer coming in, nothing stops, and the command is send now.
     const sendNow = queueCmd(root, 'later?', 'send-now')
     expect([sendNow.textContent, sendNow.title]).toEqual(['send now', 'Sends this question now.'])
     sendNow.click()
@@ -2354,14 +2354,14 @@ describe('the question queue', () => {
     const shows = () =>
       [...root.querySelectorAll('#chat-log .turn.u')].filter(t => t.textContent?.includes('q1?'))
     await sendMessage(root, 'overall?')
-    // q1 waits in one new thread; q2 waits in a second new thread at the same place.
+    // q1 waits in one new thread. q2 waits in a second new thread at the same place.
     el(root, '#chat-new-thread').click()
     await flush()
     await sendMessage(root, 'q1?')
     el(root, '#chat-new-thread').click()
     await flush()
     await sendMessage(root, 'q2?')
-    // q1 goes off screen and the server refuses it; then q2 goes.
+    // q1 goes off screen, and the server refuses it. Then q2 goes.
     streams[0]?.end()
     await flush()
     streams[1]?.fail(new Error(REASON))
