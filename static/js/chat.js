@@ -1249,7 +1249,7 @@ export function wireChat(options) {
     if (live !== null || queue.length > 0) {
       queueSeq += 1
       queue.push({ ...question, id: `q${queueSeq}` })
-      drawQueue()
+      settle()
       return
     }
     void runTurn(question)
@@ -1277,7 +1277,13 @@ export function wireChat(options) {
       return
     }
     editing = null
+    settle()
+  }
+
+  /** Runs after each change to the queue or the edit: it sends what can go, then draws. */
+  const settle = () => {
     drain()
+    drawQueue()
   }
 
   /**
@@ -1475,8 +1481,7 @@ export function wireChat(options) {
           scrollToBottom('follow')
         }
         // A failed or stopped turn does not stop the queue.
-        drain()
-        drawQueue()
+        settle()
       }
     }
   }
@@ -1646,8 +1651,8 @@ export function wireChat(options) {
   const onQueueAct = (act, id) => {
     if (act === 'toggle') {
       queueOpen = !queueOpen
-      if (!queueOpen) endEdit()
-      drawQueuePanel()
+      if (!queueOpen) editing = null
+      settle()
       return
     }
     const item = queue.find(q => q.id === id)
@@ -1659,24 +1664,21 @@ export function wireChat(options) {
         // The drain sends it when the current answer stops.
         queue.splice(queue.indexOf(item), 1)
         queue.unshift(item)
-        drawQueue()
+        settle()
         const button = queueBox.querySelector(`[data-queue-act="send-now"][data-queue-id="${cssEscape(id)}"]`)
-        if (live === null) {
-          drain()
-        } else if (button instanceof HTMLElement) {
+        if (live !== null && button instanceof HTMLElement) {
           void runCommand(button, cancelTurn, { pendingLabel: 'sending…' })
         }
         return
       }
       case 'edit': {
         editing = id
-        drawQueuePanel()
+        settle()
         const field = queueBox.querySelector('textarea')
         if (field instanceof HTMLTextAreaElement) {
           field.focus()
           field.setSelectionRange(field.value.length, field.value.length)
         }
-        drain()
         return
       }
       case 'save':
@@ -1686,15 +1688,13 @@ export function wireChat(options) {
         // An empty edit keeps the question as it was.
         if (act === 'save' && text !== '') item.message = text
         editing = null
-        drawQueuePanel()
+        settle()
         box.focus()
-        drain()
         return
       }
       case 'remove':
         queue.splice(queue.indexOf(item), 1)
-        drawQueue()
-        drain()
+        settle()
     }
   }
 
