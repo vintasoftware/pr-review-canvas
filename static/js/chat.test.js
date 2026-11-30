@@ -2309,6 +2309,44 @@ describe('the question queue', () => {
     await flush()
   })
 
+  it('brings a refused question back only in a new thread where no question waits', async () => {
+    const { root, streams } = mountQueue()
+    await flush()
+    const REASON = 'a canvas generation holds the review checkout'
+    const shows = () =>
+      [...root.querySelectorAll('#chat-log .turn.u')].filter(t => t.textContent?.includes('q1?'))
+    await sendMessage(root, 'overall?')
+    // q1 waits in one new thread; q2 waits in a second new thread at the same place.
+    el(root, '#chat-new-thread').click()
+    await flush()
+    await sendMessage(root, 'q1?')
+    el(root, '#chat-new-thread').click()
+    await flush()
+    await sendMessage(root, 'q2?')
+    // q1 goes off screen and the server refuses it; then q2 goes.
+    streams[0]?.end()
+    await flush()
+    streams[1]?.fail(new Error(REASON))
+    await flush()
+    // The second new thread, opened again from the list, does not take q1's failed turn.
+    pickThread(root, 'pr-review-a-b-42-claude-t1')
+    await flush()
+    el(root, '#thread-switch').click()
+    const entry = /** @type {HTMLElement} */ (el(root, '#thread-index [data-draft-open]'))
+    entry.click()
+    await flush()
+    expect(el(root, '#chat-log').textContent).toContain('q2?')
+    expect(shows()).toHaveLength(0)
+    expect(el(root, '#chat-log').textContent).not.toContain(REASON)
+    // A fresh new thread at that place, with nothing waiting, takes it back one time.
+    el(root, '#chat-new-thread').click()
+    await flush()
+    expect(shows()).toHaveLength(1)
+    expect(el(root, '#chat-log').textContent).toContain(REASON)
+    streams[2]?.end()
+    await flush()
+  })
+
   it('keeps the questions of a place’s draft together after a new thread opened in between', async () => {
     const T3 = 'pr-review-a-b-42-claude-t3'
     const { root, chat, streams, sent } = mountQueue()
