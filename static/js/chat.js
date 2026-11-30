@@ -1662,11 +1662,12 @@ export function wireChat(options) {
     switch (act) {
       case 'send-now': {
         // The drain sends it when the current answer stops.
+        const stopping = live !== null
         queue.splice(queue.indexOf(item), 1)
         queue.unshift(item)
         settle()
         const button = queueBox.querySelector(`[data-queue-act="send-now"][data-queue-id="${cssEscape(id)}"]`)
-        if (live !== null && button instanceof HTMLElement) {
+        if (stopping && button instanceof HTMLElement) {
           void runCommand(button, cancelTurn, { pendingLabel: 'sending…' })
         }
         return
