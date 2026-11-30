@@ -1916,7 +1916,13 @@ describe('the question queue', () => {
     await sendMessage(root, 'overall?')
     await sendMessage(root, 'first?')
     await sendMessage(root, 'second?')
-    queueCmd(root, 'second?', 'send-now').click()
+    // While an answer comes in, the command says that the answer stops.
+    const button = queueCmd(root, 'second?', 'send-now')
+    expect([button.textContent, button.title]).toEqual([
+      'stop and send',
+      'Stops the answer in “overall”, then sends this question.',
+    ])
+    button.click()
     await flush()
     expect(cancelled).toEqual([42])
     expect(queued(root)).toEqual([`second? · ${NEXT}`, 'first? · After 1 question.'])
@@ -2034,7 +2040,10 @@ describe('the question queue', () => {
     // A question asked meanwhile waits behind it, and can be sent now without a stop.
     await sendMessage(root, 'later?')
     expect(sent.map(q => q.message)).toEqual(['overall?'])
-    queueCmd(root, 'later?', 'send-now').click()
+    // With no answer coming in, nothing stops: the command is send now.
+    const sendNow = queueCmd(root, 'later?', 'send-now')
+    expect([sendNow.textContent, sendNow.title]).toEqual(['send now', 'Sends this question now.'])
+    sendNow.click()
     await flush()
     expect(cancelled).toEqual([])
     expect(sent.map(q => q.message)).toEqual(['overall?', 'later?'])
