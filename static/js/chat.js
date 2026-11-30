@@ -1671,6 +1671,7 @@ export function wireChat(options) {
           field.focus()
           field.setSelectionRange(field.value.length, field.value.length)
         }
+        drain()
         return
       }
       case 'save':
