@@ -704,8 +704,12 @@ export function wireChat(options) {
    */
   const queueItemHtml = q => {
     const position = queue.indexOf(q)
-    const cmd = /** @param {string} act @param {string} label */ (act, label) =>
-      `<button class="cmd" type="button" data-queue-act="${act}" data-queue-id="${esc(q.id)}">${label}</button>`
+    const cmd = /** @param {string} act @param {string} label @param {string} [title] */ (
+      act,
+      label,
+      title
+    ) =>
+      `<button class="cmd" type="button" data-queue-act="${act}" data-queue-id="${esc(q.id)}"${title === undefined ? '' : ` title="${esc(title)}"`}>${label}</button>`
     // When no answer comes in, only a question in edit can be first in the queue.
     const when =
       position > 0
@@ -720,10 +724,19 @@ export function wireChat(options) {
         `${whenHtml}<span class="chat-queue-cmds">${cmd('save', 'save')}${cmd('cancel', 'cancel')}<span class="muted small">enter to save · esc to cancel</span></span></li>`
       )
     }
+    // The label says that the answer stops: the agent cannot take a question during a turn.
+    const sendNow =
+      live === null
+        ? cmd('send-now', 'send now', 'Sends this question now.')
+        : cmd(
+            'send-now',
+            'stop and send',
+            `Stops the answer in “${answeringName()}”, then sends this question.`
+          )
     return (
       `<li class="chat-queue-item"><span class="chat-queue-text" title="${esc(q.message)}">${esc(q.message)}</span>` +
       whenHtml +
-      `<span class="chat-queue-cmds">${cmd('send-now', 'send now')}${cmd('edit', 'edit')}${cmd('remove', 'remove')}</span></li>`
+      `<span class="chat-queue-cmds">${sendNow}${cmd('edit', 'edit')}${cmd('remove', 'remove')}</span></li>`
     )
   }
 
