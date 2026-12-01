@@ -11,6 +11,7 @@ import type { RuntimeConfig } from '../config.js'
 import { GITHUB_HOST, type Host } from '../host/host.js'
 import type { ReviewArtifact } from '../contract/review-artifact.js'
 import { type CommitKeyedLines, execGitIn, type Git, GitError, type GitExec } from '../git/git.js'
+import { prBaseRef } from '../git/pr-refs.js'
 import { type CapabilityProbe, createCapabilityProbe } from '../host/capabilities.js'
 import { type CliResponse, HostCliError, type HostClient } from '../host/client.js'
 import { basePathOf, projectSlug, worktreeOf } from '../hub/slug.js'
@@ -202,10 +203,6 @@ export function createFakeGit(options: FakeGitOptions = {}): FakeGit {
 
 /** A push that moved a fake pull request's head, as `moveFakeHead` applies it. */
 export interface FakeHeadMove {
-  /** The ref the head is read from, e.g. `refs/pull/42/head`. */
-  headRef: string
-  /** The ref the merge base is computed against, e.g. `refs/pr/42/base`. */
-  baseRef: string
   /** The commit the head now points at. */
   headSha: string
   /** The merge base of the new head; the same one as before unless the base branch moved too. */
@@ -220,8 +217,12 @@ export interface FakeHeadMove {
  * Repoints a fake pull request's head and updates every table that has to move with it: the ref,
  * the merge base, the diff, and the ancestry and commit counts of the commits left behind. A
  * mid-test push is one call, instead of four `Object.assign`s that can disagree.
+ *
+ * The pull request is #42 on GitHub, the one every test moves. Its refs are the two `fetchPrRefs`
+ * reads, so a test cannot move a ref that nothing fetches.
  */
 export function moveFakeHead(git: FakeGit, move: FakeHeadMove): void {
+  const number = 42
   // The tables are edited in place: the fake reads the ones it was built with.
   const o = git.options
   const refs = (o.refs ??= {})
@@ -229,8 +230,8 @@ export function moveFakeHead(git: FakeGit, move: FakeHeadMove): void {
   const diffs = (o.diffs ??= {})
   const ancestors = (o.ancestors ??= {})
   const counts = (o.counts ??= {})
-  refs[move.headRef] = move.headSha
-  mergeBases[`${move.baseRef}..${move.headSha}`] = move.mergeBaseSha
+  refs[GITHUB_HOST.remoteHeadRef(number)] = move.headSha
+  mergeBases[`${prBaseRef(number)}..${move.headSha}`] = move.mergeBaseSha
   diffs[`${move.mergeBaseSha}..${move.headSha}`] = move.diff
   for (const [sha, commitsBehind] of Object.entries(move.ahead ?? {})) {
     ancestors[`${sha}..${move.headSha}`] = true

@@ -124,8 +124,6 @@ async function bundle(refresh = false): Promise<PrBundle> {
 /** The pull request moved on to `sha`, `behind` commits past OLD_SHA, again with the identical diff. */
 function headMovedTo(sha: string, behind = 5): void {
   moveFakeHead(git, {
-    headRef: 'refs/pull/42/head',
-    baseRef: 'refs/pr/42/base',
     headSha: sha,
     mergeBaseSha: BASE_SHA,
     diff: SYNTHETIC_DIFF,
@@ -140,8 +138,6 @@ function headMovedTo(sha: string, behind = 5): void {
  */
 function baseAdvancedTo(sha: string, diff: string): void {
   moveFakeHead(git, {
-    headRef: 'refs/pull/42/head',
-    baseRef: 'refs/pr/42/base',
     headSha: HEAD_SHA,
     mergeBaseSha: sha,
     diff,
@@ -273,8 +269,6 @@ describe('a canvas whose head moved on with the identical diff', () => {
     expect((await load()).status).toBe('ready')
     const pushed = 'c'.repeat(40)
     moveFakeHead(git, {
-      headRef: 'refs/pull/42/head',
-      baseRef: 'refs/pr/42/base',
       headSha: pushed,
       mergeBaseSha: BASE_SHA,
       diff: SYNTHETIC_DIFF_MOVED_BY_BASE,
@@ -405,8 +399,6 @@ describe('a pull request moved to another base under the same head', () => {
   function retargeted(): void {
     Object.assign(git.options.refs ?? {}, { 'refs/heads/release': RELEASE })
     moveFakeHead(git, {
-      headRef: 'refs/pull/42/head',
-      baseRef: 'refs/pr/42/base',
       headSha: HEAD_SHA,
       mergeBaseSha: RELEASE,
       diff: SYNTHETIC_DIFF_MOVED_BY_BASE,
