@@ -16,6 +16,11 @@
   bar at the top of the screen, with the layer right under it. A switch from a point's stop opens
   on that point.
 - Both bars show their ways back and on as buttons, or as bracketed commands in the terminal skin.
+- A Markdown file's header has a **view** command, like GitHub's rich diff: `view: rendered` shows
+  the whole file rendered, with removed blocks on red and the blocks that replaced them on green.
+  Mermaid blocks draw as diagrams. Comments and attention points stay on `view: source`, and a
+  link into the file goes back to it.
+  The server answers it from `GET /api/prs/:n/file`.
 
 ### Fixes
 

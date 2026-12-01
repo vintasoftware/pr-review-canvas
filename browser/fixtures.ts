@@ -21,6 +21,8 @@ import {
   GH_REVIEW_COMMENTS,
   ghFor42,
   gitFor42,
+  gitFor42WithMarkdown,
+  markdownArtifact,
   syntheticArtifact,
 } from '../src/testing/synthetic.js'
 
@@ -53,6 +55,8 @@ export const test = base.extend<{
   /** Personal settings the server saves before the page opens, as the settings dialog would. */
   settings: SettingsInput
   reviewUrl: string
+  /** PR #42 with a Markdown guide changed too, for its rendered view. */
+  markdownUrl: string
   reviewerUrl: string
   selfReviewUrl: string
   noChatUrl: string
@@ -105,6 +109,18 @@ export const test = base.extend<{
   },
   reviewUrl: async ({ page, settings }, use) => {
     const server = await startServer(page, {}, settings)
+    try {
+      await use(server.url)
+    } finally {
+      await server.stop()
+    }
+  },
+  markdownUrl: async ({ page, settings }, use) => {
+    const server = await startServer(
+      page,
+      { git: gitFor42WithMarkdown(), fixtureArtifact: markdownArtifact() },
+      settings
+    )
     try {
       await use(server.url)
     } finally {

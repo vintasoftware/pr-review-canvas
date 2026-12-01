@@ -372,3 +372,51 @@ tr.move-to .ln {
 .diff .hljs-strong {
   font-weight: 600;
 }
+
+/* ---- The rendered view of a Markdown file (rich-diff.js) ---- */
+.rich-hint {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--line);
+}
+.rich-diff {
+  padding: 8px 0 12px;
+}
+/* A block keeps the page's prose spacing; a changed one also carries a bar and a sign in its
+   gutter, so the change reads without its color. */
+.rich-block {
+  position: relative;
+  padding: 2px 14px 2px 28px;
+  border-left: 4px solid transparent;
+}
+.rich-block::before {
+  position: absolute;
+  left: 8px;
+  top: 2px;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.rich-block.add {
+  background: var(--add-bg);
+  border-left-color: var(--ok);
+}
+.rich-block.add::before {
+  content: '+';
+  color: var(--ok);
+}
+.rich-block.del {
+  background: var(--del-bg);
+  border-left-color: var(--bad);
+}
+.rich-block.del::before {
+  content: '\2212';
+  color: var(--bad);
+}
+.rich-block > :first-child {
+  margin-top: 0;
+}
+.rich-block > :last-child {
+  margin-bottom: 0;
+}

@@ -6,6 +6,7 @@
 import {
   ApiError,
   fetchBundle,
+  fetchFile,
   fetchPatches,
   fetchSharedCanvas,
   importCanvas,
@@ -368,6 +369,11 @@ export class PrAppElement extends HTMLElement {
         comments: bundle.comments.reviewComments,
         state: bundle.state,
         now,
+        // From the same commit as the patches, so the rendered view of a file matches its diff.
+        readFile: (path, side) =>
+          fetchFile(boot.prNumber, path, side, staleSha === undefined ? {} : { headSha: staleSha }).then(
+            r => r.text
+          ),
       })
       defineLayerElements()
       const staleBar =

@@ -794,6 +794,44 @@ describe('createApp', () => {
       })
       expect(unknown.status).toBe(404)
     })
+
+    it('serves a whole changed file from either side, and refuses what it cannot read', async () => {
+      const app = createApp(t.ctx)
+      await app.request('/api/prs/42', { headers: LOCAL })
+      const head = await json<{ path: string; side: string; headSha: string; text: string }>(
+        await app.request('/api/prs/42/file?path=src/app.ts&side=new', { headers: LOCAL })
+      )
+      expect(head).toMatchObject({ path: 'src/app.ts', side: 'new', headSha: HEAD_SHA })
+      expect(head.text.split('\n')).toContain('export function run() {')
+      const base = await json<{ text: string }>(
+        await app.request('/api/prs/42/file?path=src/app.ts&side=old', { headers: LOCAL })
+      )
+      expect(base.text.split('\n')[0]).toBe("import { a } from './a'")
+      const noSide = await app.request('/api/prs/42/file?path=src/app.ts', { headers: LOCAL })
+      expect(await json(noSide)).toEqual({
+        error: { code: 'BAD_REQUEST', message: 'file needs path and side (new|old)' },
+      })
+      const badSha = await app.request('/api/prs/42/file?path=src/app.ts&side=new&headSha=zzz', {
+        headers: LOCAL,
+      })
+      expect(badSha.status).toBe(400)
+      // A canvas this server never prepared has no diff to read from.
+      const noCanvas = await app.request(
+        `/api/prs/42/file?path=src/app.ts&side=new&headSha=${'e'.repeat(40)}`,
+        {
+          headers: LOCAL,
+        }
+      )
+      expect(noCanvas.status).toBe(404)
+      const unknown = await app.request('/api/prs/42/file?path=src/zzz.ts&side=new', { headers: LOCAL })
+      expect(await json(unknown)).toEqual({
+        error: { code: 'NOT_FOUND', message: 'src/zzz.ts is not available locally for this head' },
+      })
+      const escape = await app.request('/api/prs/42/file?path=../../../etc/passwd&side=new', {
+        headers: LOCAL,
+      })
+      expect(escape.status).toBe(404)
+    })
   })
 
   describe('static and vendor files', () => {
