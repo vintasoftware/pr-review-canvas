@@ -741,7 +741,7 @@ export function wireChat(options) {
   }
 
   /**
-   * The panel of the open thread. A redraw keeps the text and focus of an edit.
+   * The panel of the open thread. A redraw keeps the box of an edit, with its text and cursor.
    */
   const drawQueuePanel = () => {
     const status = live === null && editing !== null && queue[0]?.id === editing ? HELD : ''
@@ -749,8 +749,6 @@ export function wireChat(options) {
     const here = queue.filter(isHere)
     queueBox.hidden = here.length === 0
     const field = queueBox.querySelector('textarea')
-    const typed = field instanceof HTMLTextAreaElement ? field.value : null
-    const typedFor = field?.getAttribute('data-queue-id')
     const focused = field !== null && document.activeElement === field
     if (here.length === 0) {
       queueBox.innerHTML = ''
@@ -762,13 +760,9 @@ export function wireChat(options) {
       `Queued · ${here.length}${elsewhere === 0 ? '' : `<span class="muted"> · ${elsewhere} in other threads</span>`}</button>` +
       (queueOpen ? `<ol class="chat-queue-list">${here.map(queueItemHtml).join('')}</ol>` : '')
     const next = queueBox.querySelector('textarea')
-    if (
-      next instanceof HTMLTextAreaElement &&
-      typed !== null &&
-      next.getAttribute('data-queue-id') === typedFor
-    ) {
-      next.value = typed
-      if (focused) next.focus()
+    if (field !== null && next?.getAttribute('data-queue-id') === field.getAttribute('data-queue-id')) {
+      next.replaceWith(field)
+      if (focused) field.focus()
     }
   }
 
@@ -1264,7 +1258,8 @@ export function wireChat(options) {
     }
     const next = queue[0]
     queue.shift()
-    void runTurn(next)
+    // A thread still opening owns the log; its history puts this question back when it lands.
+    void runTurn(next, isHere(next) && !restoring)
   }
 
   /**
@@ -1289,9 +1284,9 @@ export function wireChat(options) {
    * Sends a question and draws it and its answer. If its thread is not on screen, it draws them off
    * screen. Then the next waiting question goes.
    * @param {Question} question
+   * @param {boolean} [shown] whether its turns go into the log now
    */
-  const runTurn = async question => {
-    const shown = isHere(question)
+  const runTurn = async (question, shown = isHere(question)) => {
     const html = renderMarkdown(question.message, { paths })
     const opts = turnContext(question.context, question.place)
     const { turn: user } = shown ? appendTurn('user', html, opts) : makeTurn('user', html, opts)

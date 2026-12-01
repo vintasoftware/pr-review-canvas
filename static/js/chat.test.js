@@ -2054,6 +2054,7 @@ describe('the question queue', () => {
     await sendMessage(root, 'first?')
     queueCmd(root, 'first?', 'edit').click()
     editField(root).value = 'first, edited?'
+    editField(root).setSelectionRange(3, 3)
     // During the answer, the row in edit says when it goes.
     const when = () => el(root, '#chat-queue .chat-queue-when').textContent
     const status = () => el(root, '#chat-queue-status').textContent
@@ -2063,6 +2064,7 @@ describe('the question queue', () => {
     await flush()
     expect(sent.map(q => q.message)).toEqual(['overall?'])
     expect(editField(root).value).toBe('first, edited?')
+    expect(editField(root).selectionStart).toBe(3)
     expect(document.activeElement).toBe(editField(root))
     expect(el(root, '#chat-stop').hidden).toBe(true)
     expect([when(), status()]).toEqual([HELD, HELD])
@@ -2086,6 +2088,40 @@ describe('the question queue', () => {
     expect(sent.map(q => q.message)).toEqual(['overall?', 'later?', 'first, edited?'])
     expect(status()).toBe('')
     streams[2]?.end()
+    await flush()
+  })
+
+  it('keeps the saved turns of a thread that opens as its waiting question goes', async () => {
+    /** @type {Array<() => void>} */
+    const histories = []
+    const { root, streams } = mountQueue({
+      fetchThreadHistory: (_pr, name) =>
+        new Promise(resolve => {
+          histories.push(() => resolve({ name, turns: [{ role: 'user', text: `saved in ${name}`, at: '' }] }))
+        }),
+    })
+    await flush()
+    histories.shift()?.()
+    await flush()
+    await sendMessage(root, 'overall?')
+    pickThread(root, 'pr-review-a-b-42-claude-t1')
+    await flush()
+    histories.shift()?.()
+    await flush()
+    await sendMessage(root, 'first?')
+    pickThread(root, T2)
+    await flush()
+    histories.shift()?.()
+    await flush()
+    // The answer ends while the thread of the waiting question still opens.
+    pickThread(root, 'pr-review-a-b-42-claude-t1')
+    await flush()
+    streams[0]?.end()
+    await flush()
+    histories.shift()?.()
+    await flush()
+    expect(turns(root)).toEqual(['saved in pr-review-a-b-42-claude-t1', 'first?', ''])
+    streams[1]?.end()
     await flush()
   })
 
