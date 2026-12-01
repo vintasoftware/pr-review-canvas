@@ -273,7 +273,6 @@ export function padUnderStickyBar(doc, bar) {
  *   openAtTop?: (el: Element | null) => boolean,
  *   openReview?: () => void,
  *   uncover?: () => void,
- *   viewer?: boolean,
  * }} [opts]
  */
 export function wireReview(root, session, opts = {}) {
@@ -399,11 +398,7 @@ export function wireReview(root, session, opts = {}) {
       }
     }
     refreshPendingBar(root, state, session)
-    refreshReviewPanel(root, state, {
-      on: session,
-      points: session.artifact.points,
-      viewer: opts.viewer === true,
-    })
+    refreshReviewPanel(root, state, { on: session, points: session.artifact.points })
     // A draft about a point the author resolved since says so, wherever it is drawn.
     refreshResolvedDrafts(root, state)
     refreshComposerCommands(root, state.pending.length > 0)
@@ -412,11 +407,7 @@ export function wireReview(root, session, opts = {}) {
   }
   const unsubscribe = session.subscribe(onState)
   // The review tab is drawn from the state too; the rest of the page came drawn with it.
-  refreshReviewPanel(root, session.state, {
-    on: session,
-    points: session.artifact.points,
-    viewer: opts.viewer === true,
-  })
+  refreshReviewPanel(root, session.state, { on: session, points: session.artifact.points })
 
   /** @param {import('./contract-types.js').PostCommentInput} input */
   const postComment = async input => {

@@ -52,8 +52,6 @@ limit has room; the page says when it runs out.
    time, and reload. The page refreshes the token through the Worker and stays signed in.
 6. Revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and reload. The strip
    says GitHub no longer accepts the sign-in, and the page carries on anonymously.
-7. With `VITE_GITHUB_CLIENT_ID` set to the numeric App ID, the strip says it looks like the App
-   ID.
 
 ## Reading a private repository
 
@@ -79,7 +77,8 @@ Check each one on GitHub after posting.
 
 ## Pending review and sign-off
 
-1. Add two drafts, edit one, delete the other, and reload. The edited draft is still there.
+1. Add two drafts, edit one, delete the other, and reload. The edited draft is still there. Open
+   the pull request in a new tab: the marks are there, and the draft is not.
 2. Submit a comment-only review. The draft arrives on GitHub inside that one review, and the
    pending list empties.
 3. Write new drafts and discard them. Nothing reaches GitHub.
@@ -87,7 +86,7 @@ Check each one on GitHub after posting.
    opened this pull request…"; a comment-only review still goes through.
 5. As the second account, approve before marking every layer reviewed. It is refused and names
    the layers left. Mark them, approve again, and it goes through.
-6. Write a draft as one account, sign out, and sign in as the other in the same browser. The
+6. Write a draft as one account, sign out, and sign in as the other in the same tab. The
    draft and the marks are not there, and a review submitted now carries no comments. Sign back
    in as the first account: the draft is back.
 
@@ -99,10 +98,14 @@ Check each one on GitHub after posting.
 3. With the canvas current, leave a tab open and push a commit that leaves the diff the same, such
    as an empty one. From the open tab, post an attention point. It is refused: the pull request has
    a new head. (A comment on the whole pull request names no lines, so it still goes through.)
-4. With a draft written before that push, submit a review. It is refused, and the refusal says to
-   copy or delete the draft; the review tab says the viewer cannot submit it. Delete it, and the
-   review goes through. This needs a current canvas: one carried over from step 1 or 3 is enough.
-   While the canvas is outdated, posting is off altogether and "finish your review" says so.
+4. With a draft written before a push that leaves the diff the same (step 1 or 3), reload and
+   submit a review. The draft goes out with it, on the new head.
+5. With a draft written before a push that changes code, and a canvas published for the new head,
+   submit a review. It is refused, and the refusal says to copy or delete the draft. Delete it, and
+   the review goes through. While the canvas is outdated, posting is off altogether and "finish
+   your review" says so.
+6. Push an empty commit whose message carries a `Settled-decision` line. The canvas shows as
+   outdated, as in the local app: the decision is not in it.
 
 ## Forks and long threads
 
@@ -115,10 +118,8 @@ Check each one on GitHub after posting.
 
 1. Open a pull request with several hundred files, such as `?pr=microsoft/TypeScript/65291` (964
    files). The whole diff loads and no banner shows.
-2. The rebuild from GitHub's file list only runs when GitHub refuses the diff with 422, which needs
-   a change set far larger than most pull requests. When one turns up, open it and check: the
-   banner names the files GitHub sent no changes for, each of those files says GitHub sent no diff
-   for it because it is too large, and over 3000 files the banner says how many are not shown.
+2. GitHub refuses a diff with 422 only for a change set far larger than most pull requests. When
+   one turns up, open it and check: the page shows GitHub's error and nothing else.
 
 ## A canvas comment from a stranger
 
@@ -153,8 +154,8 @@ no-referrer`, and the other headers in `viewer/headers.ts`.
 
 ## Not covered yet
 
-- A pull request large enough for GitHub to refuse its diff (see "Large pull requests"); the
-  rebuild is covered by unit tests and was checked against TypeScript#65291's real file list.
+- A pull request large enough for GitHub to refuse its diff (see "Large pull requests"); a unit
+  test covers the error the page shows.
 - A canvas comment past a pull request's first 100 comments.
 - The hosted site on Cloudflare: nothing is deployed yet.
 

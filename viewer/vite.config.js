@@ -66,37 +66,35 @@ function buildCommit() {
 function devAuthWorker(env) {
   const mount = (server, listen) => {
     if (!env.GITHUB_CLIENT_SECRET || !env.VITE_GITHUB_CLIENT_ID) return
-    {
-      const origin = `http://${listen.host}:${listen.port}`
-      const workerEnv = {
-        GITHUB_CLIENT_ID: env.VITE_GITHUB_CLIENT_ID,
-        GITHUB_CLIENT_SECRET: env.GITHUB_CLIENT_SECRET,
-        ALLOWED_ORIGINS: origin,
-      }
-      const answerAuth = async (req, res) => {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        const headers = new Headers()
-        for (const [name, value] of Object.entries(req.headers)) {
-          if (typeof value === 'string') headers.set(name, value)
-        }
-        const request = new Request(`${origin}/__auth${req.url}`, {
-          method: req.method,
-          headers,
-          ...(req.method === 'GET' || req.method === 'HEAD' ? {} : { body: Buffer.concat(chunks) }),
-        })
-        const answer = await handleAuth(request, workerEnv)
-        res.statusCode = answer.status
-        answer.headers.forEach((value, name) => res.setHeader(name, value))
-        res.end(Buffer.from(await answer.arrayBuffer()))
-      }
-      server.middlewares.use('/__auth', (req, res) => {
-        answerAuth(req, res).catch(() => {
-          res.statusCode = 500
-          res.end()
-        })
-      })
+    const origin = `http://${listen.host}:${listen.port}`
+    const workerEnv = {
+      GITHUB_CLIENT_ID: env.VITE_GITHUB_CLIENT_ID,
+      GITHUB_CLIENT_SECRET: env.GITHUB_CLIENT_SECRET,
+      ALLOWED_ORIGINS: origin,
     }
+    const answerAuth = async (req, res) => {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const headers = new Headers()
+      for (const [name, value] of Object.entries(req.headers)) {
+        if (typeof value === 'string') headers.set(name, value)
+      }
+      const request = new Request(`${origin}/__auth${req.url}`, {
+        method: req.method,
+        headers,
+        ...(req.method === 'GET' || req.method === 'HEAD' ? {} : { body: Buffer.concat(chunks) }),
+      })
+      const answer = await handleAuth(request, workerEnv)
+      res.statusCode = answer.status
+      answer.headers.forEach((value, name) => res.setHeader(name, value))
+      res.end(Buffer.from(await answer.arrayBuffer()))
+    }
+    server.middlewares.use('/__auth', (req, res) => {
+      answerAuth(req, res).catch(() => {
+        res.statusCode = 500
+        res.end()
+      })
+    })
   }
   return {
     name: 'viewer-dev-auth-worker',

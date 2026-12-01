@@ -4,6 +4,7 @@
 // that, so a new code cannot ship without its card.
 /** @typedef {import('./contract-types.js').ErrorEnvelope} ErrorEnvelope */
 import { esc } from './dom.js'
+import { isViewer } from './host.js'
 
 /** @typedef {{ title: string, action: string }} ErrorCard */
 
@@ -175,12 +176,12 @@ export const VIEWER_ERROR_CARDS = {
 }
 
 /**
+ * The card for an error, worded for the hosted viewer when the page is one: no local app is behind it.
  * @param {ErrorEnvelope['error']} error
- * @param {{ viewer?: boolean }} [opts] `viewer`: the hosted viewer, which has no local app behind it
  * @returns {ErrorCard}
  */
-export function errorCardFor(error, opts = {}) {
-  if (opts.viewer !== true) return ERROR_CARDS[error.code] ?? FALLBACK
+export function errorCardFor(error) {
+  if (!isViewer()) return ERROR_CARDS[error.code] ?? FALLBACK
   return (
     VIEWER_ERROR_CARDS[error.code] ?? ERROR_CARDS[error.code] ?? VIEWER_ERROR_CARDS['INTERNAL'] ?? FALLBACK
   )
@@ -204,11 +205,10 @@ function hintHtml(hint) {
 
 /**
  * @param {ErrorEnvelope['error']} error
- * @param {{ viewer?: boolean }} [opts] `viewer`: the hosted viewer, which has no local app behind it
  * @returns {string}
  */
-export function errorCardHtml(error, opts = {}) {
-  const card = errorCardFor(error, opts)
+export function errorCardHtml(error) {
+  const card = errorCardFor(error)
   return (
     '<main id="main" class="home">' +
     `<section class="panel error-card" data-code="${esc(error.code)}" aria-labelledby="err-h">` +

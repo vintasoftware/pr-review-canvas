@@ -2,6 +2,7 @@
 /** @typedef {import('./contract-types.js').PrBundle} PrBundle */
 import { DISMISS_BAR_HTML } from './bar-dismissal.js'
 import { esc } from './dom.js'
+import { isViewer } from './host.js'
 
 export const DROP_ZONE_ID = 'zip'
 
@@ -122,10 +123,9 @@ export function sharedCanvasCalloutHtml(bundle) {
 function skillCommandHtml(bundle) {
   const run = bundle.chat.enabled ? 'Or run this' : 'Run this'
   // The hosted viewer is read by reviewers, who generate nothing: the command is the author's.
-  const where =
-    bundle.viewer === true
-      ? 'The author generates one by running this in Claude Code or Codex in their clone of the repository. Refresh once it is published.'
-      : `${run} in Claude Code or Codex from this repo. The page updates when the canvas is published.`
+  const where = isViewer()
+    ? 'The author generates one by running this in Claude Code or Codex in their clone of the repository. Refresh once it is published.'
+    : `${run} in Claude Code or Codex from this repo. The page updates when the canvas is published.`
   return (
     `<p class="hint">${where}</p>` +
     `<div class="cmdbox"><code>${esc(bundle.skillCommand)}</code><button class="cmd${bundle.chat.enabled ? '' : ' fill'}" type="button" data-copy="${esc(bundle.skillCommand)}" title="Copy">copy</button></div>`
@@ -160,7 +160,7 @@ function dropZoneHtml() {
  */
 export function renderEmptyState(bundle) {
   const heading = LOCAL_HEADINGS[bundle.local ?? ''] ?? 'No review canvas for this PR yet'
-  const transfer = bundle.local || bundle.viewer ? '' : dropZoneHtml() + sharedCanvasCalloutHtml(bundle)
+  const transfer = bundle.local || isViewer() ? '' : dropZoneHtml() + sharedCanvasCalloutHtml(bundle)
   return (
     '<section class="panel empty" id="empty-state" aria-labelledby="es-h">' +
     `<div class="panel-h"><h2 id="es-h">${heading}</h2></div>` +
@@ -218,15 +218,14 @@ const STALE_GENERATE_HTML =
  * which commit the diffs come from, until they dismiss it for this pair of commits.
  * @param {NonNullable<PrBundle['stale']>} stale
  * @param {PrBundle['local']} [local]
- * @param {{ viewer?: boolean | undefined }} [opts] `viewer`: the hosted viewer, which generates nothing
  * @returns {string}
  */
-export function staleBarHtml(stale, local, opts = {}) {
+export function staleBarHtml(stale, local) {
   return barHtml(
     'outdated-bar',
     `outdated:${stale.canvasHeadSha}:${stale.currentHeadSha}${stale.relation === 'other-base' ? `:${stale.currentMergeBaseSha}` : ''}`,
     `<strong>Canvas is outdated.</strong> You are reading ${stale.relation === 'other-base' ? 'an older diff' : 'an older commit'}. ${esc(staleSummary(stale, local))}` +
-      (opts.viewer ? '' : ` ${STALE_GENERATE_HTML}`)
+      (isViewer() ? '' : ` ${STALE_GENERATE_HTML}`)
   )
 }
 
@@ -234,10 +233,9 @@ export function staleBarHtml(stale, local, opts = {}) {
  * The note above a canvas that was generated for another commit of the pull request whose diff is
  * identical to the head's, so the canvas still applies.
  * @param {NonNullable<PrBundle['carriedOver']>} carried
- * @param {{ viewer?: boolean | undefined }} [opts] `viewer`: the hosted viewer, which generates nothing
  * @returns {string}
  */
-export function carriedOverBarHtml(carried, opts = {}) {
+export function carriedOverBarHtml(carried) {
   const canvas = carried.canvasHeadSha.slice(0, 7)
   const head = carried.currentHeadSha.slice(0, 7)
   // How far the head moved, when the bundle knows: a head that reached the same diff by a rebase
@@ -249,7 +247,7 @@ export function carriedOverBarHtml(carried, opts = {}) {
     `carried-over:${carried.canvasHeadSha}:${carried.currentHeadSha}`,
     '<strong>Canvas still applies.</strong> ' +
       esc(`It was generated for ${canvas}; the head ${head}${distance} has the identical diff.`) +
-      (opts.viewer
+      (isViewer()
         ? ''
         : ' <button class="cmd" type="button" id="stale-generate" aria-haspopup="dialog">regenerate anyway</button>')
   )
@@ -281,14 +279,14 @@ export function marksCarriedBarHtml(markedCanvasSha, canvasSha) {
  */
 export function renderStaleState(bundle) {
   const stale = bundle.stale
-  const transfer = bundle.local || bundle.viewer ? '' : dropZoneHtml() + sharedCanvasCalloutHtml(bundle)
+  const transfer = bundle.local || isViewer() ? '' : dropZoneHtml() + sharedCanvasCalloutHtml(bundle)
   return (
     '<section class="panel empty" id="empty-state" aria-labelledby="es-h">' +
     '<div class="panel-h"><h2 id="es-h">Canvas is outdated</h2></div>' +
     '<div class="body center">' +
     `<p class="hint">${stale ? esc(staleSummary(stale, bundle.local)) : ''}</p>` +
     '<div class="cmdbox"><button class="cmd fill" type="button" id="view-stale">view stale canvas</button>' +
-    (bundle.viewer ? '' : STALE_GENERATE_HTML) +
+    (isViewer() ? '' : STALE_GENERATE_HTML) +
     '</div>' +
     skillCommandHtml(bundle) +
     transfer +

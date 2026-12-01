@@ -8,7 +8,7 @@ import { GH_ISSUE_COMMENTS, GH_REVIEW_COMMENTS, syntheticArtifact } from '../../
 import { opensBackground } from './background-mode.js'
 import { renderChatShell } from './chat.js'
 import { fullDate } from './dom.js'
-import { setHost } from './host.js'
+import { setHost, setViewer } from './host.js'
 import { drawnCanvas } from './layers.js'
 import {
   carriedOverBarHtml,
@@ -866,9 +866,11 @@ describe('the hosted viewer', () => {
     relation: 'ancestor',
     commitsBehind: 3,
   })
+  beforeEach(() => setViewer(true))
+  afterEach(() => setViewer(false))
 
   it('keeps refresh and help in the header, and drops generate, export, and settings', () => {
-    document.body.innerHTML = renderHeader(bundle({ viewer: true, chat: { enabled: false, acpx: false } }), {
+    document.body.innerHTML = renderHeader(bundle({ chat: { enabled: false, acpx: false } }), {
       host: 'viewer',
       theme: 'auto',
       skin: 'terminal',
@@ -884,7 +886,6 @@ describe('the hosted viewer', () => {
   it('tells a reader with no canvas that the author generates it, and offers no drop zone', () => {
     document.body.innerHTML = renderEmptyState(
       bundle({
-        viewer: true,
         status: 'missing',
         artifact: undefined,
         skillCommand: 'pr-review open 42',
@@ -898,16 +899,15 @@ describe('the hosted viewer', () => {
   })
 
   it('shows an outdated canvas without a command to generate one', () => {
-    const screen = renderStaleState(
-      bundle({ viewer: true, status: 'stale', stale, chat: { enabled: false, acpx: false } })
-    )
+    const screen = renderStaleState(bundle({ status: 'stale', stale, chat: { enabled: false, acpx: false } }))
     expect(screen).toContain('id="view-stale"')
     expect(screen).not.toContain('id="stale-generate"')
     expect(screen).not.toContain('Drop a canvas zip here')
-    expect(staleBarHtml(stale, undefined, { viewer: true })).not.toContain('stale-generate')
-    expect(staleBarHtml(stale, undefined)).toContain('stale-generate')
     const carried = { canvasHeadSha: 'a'.repeat(40), currentHeadSha: 'b'.repeat(40) }
-    expect(carriedOverBarHtml(carried, { viewer: true })).not.toContain('regenerate anyway')
+    expect(staleBarHtml(stale, undefined)).not.toContain('stale-generate')
+    expect(carriedOverBarHtml(carried)).not.toContain('regenerate anyway')
+    setViewer(false)
+    expect(staleBarHtml(stale, undefined)).toContain('stale-generate')
     expect(carriedOverBarHtml(carried)).toContain('regenerate anyway')
   })
 })

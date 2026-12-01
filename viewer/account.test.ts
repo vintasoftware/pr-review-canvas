@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Auth } from './auth.js'
-import { authConfigFrom, configProblem, renderAccount, safeReturnTo } from './account.js'
+import { authConfigFrom, renderAccount, safeReturnTo } from './account.js'
 
 it('turns sign-in on only when the build names both the app and the Worker', () => {
   expect(authConfigFrom({})).toBeNull()
@@ -28,12 +28,6 @@ it.each([
   ['', '/'],
 ])('returns to %s as %s after sign-in', (raw, expected) => {
   expect(safeReturnTo(raw)).toBe(expected)
-})
-
-it("catches the app's numeric App ID given as its Client ID", () => {
-  const config = { clientId: '5887572', workerUrl: 'https://auth.test' }
-  expect(configProblem(config)).toMatch(/looks like the app's App ID; set it to the Client ID/)
-  expect(configProblem({ ...config, clientId: 'Iv23liExample' })).toBeNull()
 })
 
 /** An Auth whose session the test sets, and that tells its listeners when it changes. */

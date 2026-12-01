@@ -2,6 +2,7 @@
 // @vitest-environment happy-dom
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact, withMarkdownTitles } from '../../src/testing/synthetic.js'
+import { setViewer } from './host.js'
 import { refreshReviewPanel, reviewPanelHtml } from './review-panel.js'
 
 const artifact = syntheticArtifact()
@@ -90,6 +91,23 @@ describe('the review tab', () => {
     ])
   })
 
+  it('says on the hosted viewer that the drafts end with the tab', () => {
+    const state = { ...BASE, pending: [draft({ id: 'd1' })] }
+    const head = () => {
+      document.body.innerHTML = reviewPanelHtml(state, { on: ON, points: artifact.points, now: NOW })
+      return document.querySelector('.review-head p')?.textContent
+    }
+    expect(head()).toBe('1 pending comment. Nothing is on GitHub until you submit.')
+    setViewer(true)
+    try {
+      expect(head()).toBe(
+        '1 pending comment. Nothing is on GitHub until you submit. The drafts last until you close this tab.'
+      )
+    } finally {
+      setViewer(false)
+    }
+  })
+
   it('keeps drafts of earlier commits apart, to copy or delete', () => {
     const state = { ...BASE, pending: [draft({ id: 'old', headSha: 'b'.repeat(40) })] }
     document.body.innerHTML = reviewPanelHtml(state, { on: ON, points: artifact.points, now: NOW })
@@ -99,16 +117,6 @@ describe('the review tab', () => {
     expect(old?.querySelector('[data-copy]')?.getAttribute('data-copy')).toBe('Mind the guard.')
     expect(old?.querySelector('[data-act="pending-delete"]')).not.toBeNull()
     expect(old?.querySelector('[data-act="pending-edit"]')).toBeNull()
-    expect(document.body.textContent).toContain('These can be submitted only if the diff is unchanged.')
-    // The hosted viewer keeps no earlier diff to compare with, so it never submits them.
-    document.body.innerHTML = reviewPanelHtml(state, {
-      on: ON,
-      points: artifact.points,
-      now: NOW,
-      viewer: true,
-    })
-    expect(document.body.textContent).toContain('The hosted viewer cannot submit these.')
-    expect(document.body.textContent).not.toContain('only if the diff is unchanged')
     // A draft of the same commit written from another merge base is an earlier diff too, and says so.
     const rebased = { ...BASE, pending: [draft({ id: 'rebased', mergeBaseSha: 'c'.repeat(40) })] }
     document.body.innerHTML = reviewPanelHtml(rebased, { on: ON, points: artifact.points, now: NOW })

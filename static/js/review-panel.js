@@ -6,7 +6,7 @@
 /** @typedef {import('./contract-types.js').Point} Point */
 /** @typedef {import('./contract-types.js').PrState} PrState */
 import { esc } from './dom.js'
-import { hostLabel } from './host.js'
+import { hostLabel, isViewer } from './host.js'
 import { draftsByCommit, pendingCommentHtml, pendingComments, pendingLabel, pendingRange } from './pending.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
 
@@ -47,8 +47,7 @@ function draftOrigin(p, points) {
 /**
  * Everything the review tab holds, drawn from the state.
  * @param {PrState | null | undefined} state
- * @param {{ on?: import('./pending.js').DiffOnScreen | undefined, points: ReadonlyArray<Point>, now: Date, viewer?: boolean }} ctx
- *   `viewer` on the hosted viewer, which keeps no earlier diff to compare a draft's with
+ * @param {{ on?: import('./pending.js').DiffOnScreen | undefined, points: ReadonlyArray<Point>, now: Date }} ctx
  */
 export function reviewPanelHtml(state, ctx) {
   const all = pendingComments(state)
@@ -85,9 +84,7 @@ export function reviewPanelHtml(state, ctx) {
     earlier.length === 0
       ? ''
       : '<h3 class="lbl review-path">Written on an earlier diff</h3>' +
-        (ctx.viewer === true
-          ? '<p class="muted small">The hosted viewer cannot submit these. Copy the text, delete the draft, and comment on the current code.</p>'
-          : '<p class="muted small">These can be submitted only if the diff is unchanged. Otherwise copy the text, delete the draft, and comment on the current code.</p>') +
+        '<p class="muted small">These can be submitted only if the diff is unchanged. Otherwise copy the text, delete the draft, and comment on the current code.</p>' +
         '<ol class="review-drafts">' +
         earlier
           .map(
@@ -101,8 +98,10 @@ export function reviewPanelHtml(state, ctx) {
           )
           .join('') +
         '</ol>'
+  // The hosted viewer keeps the drafts in the tab's own storage, so they end with the tab.
+  const kept = isViewer() ? ' The drafts last until you close this tab.' : ''
   return (
-    `<div class="review-head"><p><b>${esc(pendingLabel(all.length))}</b>. Nothing is on ${host} until you submit.</p>` +
+    `<div class="review-head"><p><b>${esc(pendingLabel(all.length))}</b>. Nothing is on ${host} until you submit.${kept}</p>` +
     '<span class="tbtns">' +
     '<button class="cmd fill" type="button" data-act="pending-finish" data-needs-post>finish your review</button>' +
     '<button class="cmd" type="button" data-act="pending-discard">discard</button></span></div>' +
@@ -117,7 +116,7 @@ export function reviewPanelHtml(state, ctx) {
  * survives a change to any other draft.
  * @param {ParentNode} root
  * @param {PrState} state
- * @param {{ on: import('./pending.js').DiffOnScreen, points: ReadonlyArray<Point>, viewer?: boolean }} ctx
+ * @param {{ on: import('./pending.js').DiffOnScreen, points: ReadonlyArray<Point> }} ctx
  */
 export function refreshReviewPanel(root, state, ctx) {
   const drafts = pendingComments(state)

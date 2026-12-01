@@ -22,12 +22,13 @@ import { buildReviewBody, reviewedDiff, stateForCanvas, unreviewedLayers } from 
 import { isLocalKey, keyLabel, type ReviewKey } from '../../contract/review-key.js'
 import {
   refuseAuthorSignOff,
+  requireDraftsOnDiff,
   requireLayersReviewed,
   requireSameDiff,
   signOffOnStaleCanvas,
 } from '../../review/sign-off-guards.js'
 import { isReviewedId } from '../../store/state-store.js'
-import { draftDiff, marksOn, sameDiff, samePatches } from '../../../static/js/diff-identity.js'
+import { marksOn, sameDiff } from '../../../static/js/diff-identity.js'
 import type { Derived, DiffedCommit } from '../../store/derived-store.js'
 import { LOCAL_CAPABILITIES, type PrLoader } from '../bundle.js'
 import type { AppContext } from '../context.js'
@@ -386,27 +387,15 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     const pending = input.includePending ? (await ctx.state.read(number)).pending : []
     // GitLab needs the diff to position its draft notes.
     const diff = pending.length === 0 ? { files: [], patches: {} } : await requireDerived(ctx, pr)
-    // A draft written on another diff, of an earlier commit or of another base, goes out only when
-    // that diff is identical to the one the review lands on.
-    const written = new Map(
-      pending.map(p => draftDiff(p, pr)).map(d => [`${d.headSha}..${d.mergeBaseSha}`, d])
+    // A project that marks the canvas outdated on any commit takes no draft from an earlier diff.
+    const keep = ctx.projectConfig.config.canvas.keepForIdenticalDiff
+    await requireDraftsOnDiff(pending, pr, async other =>
+      sameDiff(other, pr)
+        ? diff.patches
+        : keep
+          ? ((await ctx.derived.readOrBuild(other))?.patches ?? null)
+          : null
     )
-    for (const other of written.values()) {
-      if (sameDiff(other, pr)) continue
-      const original = await ctx.derived.readOrBuild(other)
-      if (
-        !ctx.projectConfig.config.canvas.keepForIdenticalDiff ||
-        original === null ||
-        !samePatches(original.patches, diff.patches)
-      ) {
-        throw new AppError(
-          'CANVAS_STALE',
-          'pending comments were written on a different diff',
-          409,
-          'copy or delete the drafts written on an earlier diff in the pending review, then comment on the current code'
-        )
-      }
-    }
     const posted = await ctx.prs.postComments(number, async () => {
       const {
         comments: submittedComments,

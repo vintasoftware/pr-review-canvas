@@ -1,5 +1,6 @@
 // The refusals a write and a review go through, in the local app's routes and in the static
 // viewer alike, so the two never disagree on what they refuse or how they word it.
+import type { PendingComment } from '../contract/pending.js'
 import type { ReviewEvent } from '../contract/reviews.js'
 import type { Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import type { PrState } from '../contract/state.js'
@@ -7,6 +8,7 @@ import { AppError } from '../server/app-error.js'
 import type { DiffedCommit } from '../store/derived-store.js'
 import { unreviewedLayers } from './review-body.js'
 import { authorSignOffReason } from './self-review.js'
+import { draftDiff, sameDiff, samePatches } from '../../static/js/diff-identity.js'
 
 /** Refuses a write from a page drawn on another head or base than the pull request has now. */
 export function requireSameDiff(
@@ -21,6 +23,31 @@ export function requireSameDiff(
       409,
       'reload the page and try again'
     )
+  }
+}
+
+/**
+ * Refuses a review that carries a draft written on another diff, of an earlier commit or of
+ * another base, unless that diff is identical to the one the review lands on: only then do the
+ * draft's lines name the same code. `patchesOf` reads a diff's patches, or null when it cannot.
+ */
+export async function requireDraftsOnDiff(
+  pending: readonly PendingComment[],
+  pr: DiffedCommit,
+  patchesOf: (diff: DiffedCommit) => Promise<Readonly<Record<string, string>> | null>
+): Promise<void> {
+  const written = new Map(pending.map(p => draftDiff(p, pr)).map(d => [`${d.headSha}..${d.mergeBaseSha}`, d]))
+  for (const other of written.values()) {
+    if (sameDiff(other, pr)) continue
+    const [original, current] = await Promise.all([patchesOf(other), patchesOf(pr)])
+    if (original === null || current === null || !samePatches(original, current)) {
+      throw new AppError(
+        'CANVAS_STALE',
+        'pending comments were written on a different diff',
+        409,
+        'copy or delete the drafts written on an earlier diff in the pending review, then comment on the current code'
+      )
+    }
   }
 }
 

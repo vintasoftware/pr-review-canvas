@@ -68,6 +68,8 @@ function fakeGithub(opts: {
   comments?: unknown[]
   /** The raw diff of each `base...head`; an Error is GitHub refusing to send it. */
   diffs?: Record<string, string | Error>
+  /** The commit messages of each `base...head`, oldest first; one plain commit when not given. */
+  messages?: Record<string, string[]>
   routes?: Record<string, unknown>
   signedIn?: boolean
   /** What GitHub answers to each write, by path; an Error is thrown as GitHub's refusal. */
@@ -86,6 +88,12 @@ function fakeGithub(opts: {
   const diffs: Record<string, string | Error> = {
     [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF,
     ...opts.diffs,
+  }
+  // A range GitHub can diff is one it can compare: it lists the range's commits with their messages.
+  for (const range of Object.keys(diffs)) {
+    routes[`repos/acme/widgets/compare/${range}`] ??= {
+      commits: (opts.messages?.[range] ?? ['feat: change']).map(message => ({ commit: { message } })),
+    }
   }
   const gh: BrowserGithub = {
     api(path, params) {
@@ -126,7 +134,7 @@ function fakeGithub(opts: {
 }
 
 /** The review state as the viewer keeps it when the browser refuses storage: in memory. */
-const memoryState = () => createStateStore(browserState(null), now)
+const memoryState = () => createStateStore(browserState(null, null), now)
 
 function viewer(opts: Parameters<typeof fakeGithub>[0] = {}) {
   const github = fakeGithub(opts)
@@ -151,7 +159,6 @@ it('shows the canvas comment of the head as a ready canvas over the diff GitHub 
   expect(bundle.files.map(f => f.path)).toContain('src/app.ts')
   expect(bundle.capabilities.canComment).toBe(false)
   expect(bundle.chat.enabled).toBe(false)
-  expect(bundle.viewer).toBe(true)
   expect(bundle.skillCommand).toBe('/pr-review-canvas 42 --force')
   expect(bundle.warnings).toEqual([])
 
@@ -225,6 +232,33 @@ it('carries an older canvas over when its diff is identical to the head', async 
   expect(bundle.carriedOver).toEqual({ canvasHeadSha: OLD_HEAD, currentHeadSha: HEAD_SHA, commitsBehind: 2 })
 })
 
+it('marks a canvas outdated when a commit only settles a decision, as the local app does', async () => {
+  const settled = 'Settled-decision: src/app.ts:2 Why b? The spec says so.'
+  const moved = {
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  }
+  // The head added a commit that changes no code and carries a decision the canvas never saw.
+  const { call } = viewer({
+    ...moved,
+    messages: { [`${BASE_SHA}...${HEAD_SHA}`]: ['feat: change', `chore: keep b\n\n${settled}`] },
+  })
+  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.status).toBe('stale')
+  expect(bundle.carriedOver).toBeUndefined()
+
+  // A rebase that keeps the messages keeps the decisions, so the canvas still stands.
+  const rebased = viewer({
+    ...moved,
+    messages: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: [`feat: change\n\n${settled}`],
+      [`${BASE_SHA}...${HEAD_SHA}`]: [`feat: change\n\n${settled}`],
+    },
+  })
+  expect(((await rebased.call('GET', '/api/prs/42')).body as PrBundle).status).toBe('ready')
+})
+
 it('does not carry an older canvas over when both diffs are empty, as the local app does not', async () => {
   const { call } = viewer({
     comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
@@ -281,9 +315,12 @@ it('diffs a merged pull request from the base as it was at merge time', async ()
 
 it('says so when the pull request has no canvas comment, and skips one for another repository', async () => {
   const elsewhere = canvasComment(manifest({ repo: { owner: 'acme', name: 'other' } }))
-  const { call } = viewer({ comments: [elsewhere] })
+  const { call, calls } = viewer({ comments: [elsewhere] })
   const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
   expect(bundle.status).toBe('missing')
+  // The page draws no diff without a canvas, so the viewer asks GitHub for none.
+  expect((await call('GET', '/api/prs/42/patches')).body).toEqual({ headSha: HEAD_SHA, patches: {} })
+  expect(calls.filter(c => c.startsWith('diff '))).toEqual([])
   expect(bundle.skillCommand).toBe('/pr-review-canvas 42')
   expect(bundle.artifact).toBeUndefined()
   expect(bundle.warnings).toEqual([
@@ -293,15 +330,21 @@ it('says so when the pull request has no canvas comment, and skips one for anoth
 
 it('keeps review marks per canvas, and dismissals and hidden threads, in the browser', async () => {
   const { call } = viewer({ comments: [canvasComment(manifest())] })
-  await call('GET', '/api/prs/42')
-  const marked = (await call('PUT', '/api/prs/42/reviewed/layer:run-path', { reviewed: true }))
-    .body as StateResponse
+  // Each mark names the canvas on the page, as the page sends it.
+  const marked = (
+    await call('PUT', '/api/prs/42/reviewed/layer:run-path', {
+      reviewed: true,
+      canvasSha: HEAD_SHA,
+      canvasMergeBaseSha: BASE_SHA,
+    })
+  ).body as StateResponse
   expect(marked.state.reviewed).toEqual({ 'layer:run-path': true })
   expect(marked.state.reviewedCanvasSha).toBe(HEAD_SHA)
 
   await call('PUT', '/api/prs/42/points/fp-1/dismissed', { dismissed: true, reason: 'known' })
   await call('PUT', '/api/prs/42/threads/1001/hidden', { hidden: true })
-  const { state } = (await call('GET', '/api/prs/42/state')).body as StateResponse
+  const { state } = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(state.reviewed).toEqual({ 'layer:run-path': true })
   expect(state.dismissed).toEqual({ 'fp-1': { at: now().toISOString(), reason: 'known' } })
   expect(state.hiddenThreads).toEqual({ '1001': { at: now().toISOString() } })
 
@@ -328,6 +371,10 @@ it('refuses what needs the local app with the error envelope the page reads', as
     expect(answer.body).toMatchObject({ error: { code: 'NOT_IMPLEMENTED' } })
   }
   expect((await call('GET', '/api/prs/7')).status).toBe(404)
+  expect(await call('GET', '/elsewhere')).toMatchObject({
+    status: 404,
+    body: { error: { code: 'NOT_FOUND' } },
+  })
 })
 
 it('reports a pull request GitHub does not serve as not found', async () => {
@@ -566,7 +613,9 @@ it('keeps the pending review in the browser and submits it with the review', asy
   expect(state.posted).toMatchObject([{ commentId: 5001 }])
 })
 
-it('refuses a review carrying a draft of an earlier diff until the draft is deleted', async () => {
+it('submits a draft of an earlier diff when the new diff is identical, and refuses it otherwise', async () => {
+  const pushed = 'f'.repeat(40)
+  const changed = '1'.repeat(40)
   const { call, posts, routes } = signedInViewer(
     {
       'repos/acme/widgets/pulls/42/reviews': {
@@ -575,7 +624,13 @@ it('refuses a review carrying a draft of an earlier diff until the draft is dele
         html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7003',
       },
     },
-    { diffs: { [`${BASE_SHA}...${'f'.repeat(40)}`]: SYNTHETIC_DIFF } }
+    {
+      diffs: {
+        [`${BASE_SHA}...${pushed}`]: SYNTHETIC_DIFF,
+        [`${BASE_SHA}...${changed}`]: SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3'),
+      },
+      routes: { 'repos/acme/widgets/pulls/42/reviews/7003/comments': [GH_POSTED_INLINE] },
+    }
   )
   await call('GET', '/api/prs/42')
   const draft = {
@@ -586,31 +641,41 @@ it('refuses a review carrying a draft of an earlier diff until the draft is dele
     headSha: HEAD_SHA,
     mergeBaseSha: BASE_SHA,
   }
-  const { state } = (await call('POST', '/api/prs/42/pending', draft)).body as StateResponse
-  // A commit lands, its canvas is published, and the reader reloads the page.
-  const pushed = 'f'.repeat(40)
-  routes['repos/acme/widgets/pulls/42'] = { ...GH_PULL, head: { ...GH_PULL.head, sha: pushed } }
-  routes[`repos/acme/widgets/compare/main...${pushed}`] = { merge_base_commit: { sha: BASE_SHA } }
-  routes['repos/acme/widgets/issues/42/comments'] = [canvasComment(manifest({ headSha: pushed }), 3005)]
-  expect(((await call('GET', '/api/prs/42?refresh=1')).body as PrBundle).status).toBe('ready')
-
-  const review = {
-    event: 'COMMENT',
-    body: 'looks fine',
-    includePending: true,
-    headSha: pushed,
-    mergeBaseSha: BASE_SHA,
+  await call('POST', '/api/prs/42/pending', draft)
+  /** A commit lands, its canvas is published, and the reader reloads the page and finishes the review. */
+  const push = async (sha: string) => {
+    routes['repos/acme/widgets/pulls/42'] = { ...GH_PULL, head: { ...GH_PULL.head, sha } }
+    routes[`repos/acme/widgets/compare/main...${sha}`] = { merge_base_commit: { sha: BASE_SHA } }
+    routes['repos/acme/widgets/issues/42/comments'] = [canvasComment(manifest({ headSha: sha }), 3005)]
+    expect(((await call('GET', '/api/prs/42?refresh=1')).body as PrBundle).status).toBe('ready')
+    return {
+      event: 'COMMENT',
+      body: 'looks fine',
+      includePending: true,
+      headSha: sha,
+      mergeBaseSha: BASE_SHA,
+    }
   }
-  const refused = await call('POST', '/api/prs/42/review', review)
-  expect(refused).toMatchObject({
+
+  // The same diff under a new head, as after the base is merged in: the draft's lines name the same code.
+  expect((await call('POST', '/api/prs/42/review', await push(pushed))).status).toBe(201)
+  expect(posts.at(-1)?.body).toMatchObject({
+    commit_id: pushed,
+    comments: [{ path: 'src/app.ts', body: 'Why b?', line: 2 }],
+  })
+
+  // A draft written on that head does not go out on a head that changed the code.
+  const { state } = (await call('POST', '/api/prs/42/pending', { ...draft, headSha: pushed }))
+    .body as StateResponse
+  const review = await push(changed)
+  expect(await call('POST', '/api/prs/42/review', review)).toMatchObject({
     status: 409,
     body: { error: { code: 'CANVAS_STALE', message: 'pending comments were written on a different diff' } },
   })
-  expect(posts).toEqual([])
-
+  expect(posts).toHaveLength(1)
   await call('DELETE', `/api/prs/42/pending/${state.pending[0]!.id}`)
   expect((await call('POST', '/api/prs/42/review', review)).status).toBe(201)
-  expect(posts).toHaveLength(1)
+  expect(posts).toHaveLength(2)
 })
 
 it("refuses the author's own approval, and clears the pending review on request", async () => {
@@ -656,71 +721,14 @@ it("keeps each reader's drafts and marks apart, so one never submits another's",
   await call('PUT', '/api/prs/42/reviewed/layer:run-path', { reviewed: true })
 
   reader = 'bob'
-  const { state } = (await call('GET', '/api/prs/42/state')).body as StateResponse
+  const { state } = (await call('GET', '/api/prs/42')).body as PrBundle
   expect(state.pending).toEqual([])
   expect(state.reviewed).toEqual({})
   await call('POST', '/api/prs/42/review', { event: 'COMMENT', body: 'from bob' })
   expect(github.posts.at(-1)?.body).not.toHaveProperty('comments')
 
   reader = 'alice'
-  expect(((await call('GET', '/api/prs/42/state')).body as StateResponse).state.pending).toHaveLength(1)
-})
-
-it('rebuilds a diff GitHub is too slow to send from the file list, and names the files it left out', async () => {
-  const tooSlow = new Error('HTTP 422: The diff is taking too long to generate.')
-  const listed = [
-    {
-      filename: 'src/app.ts',
-      status: 'modified',
-      additions: 1,
-      deletions: 0,
-      patch: "@@ -1,1 +1,2 @@\n import { a } from './a'\n+import { b } from './b'",
-    },
-    { filename: 'data/huge.json', status: 'modified', additions: 90000, deletions: 3 },
-  ]
-  const { call, calls } = viewer({
-    comments: [canvasComment(manifest())],
-    diffs: { [`${BASE_SHA}...${HEAD_SHA}`]: tooSlow },
-    routes: { 'repos/acme/widgets/pulls/42/files': listed },
-  })
-  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
-  expect(bundle.status).toBe('ready')
-  expect(calls).toContain('repos/acme/widgets/pulls/42/files')
-  expect(bundle.files.find(f => f.path === 'data/huge.json')).toMatchObject({
-    additions: 90000,
-    deletions: 3,
-  })
-  // The pull request changes 7 files, and the list GitHub sent holds 2: both gaps are said once.
-  expect(bundle.warnings).toHaveLength(1)
-  expect(bundle.warnings[0]).toMatch(/too large to diff \(data\/huge\.json\).*so 5 files are not shown/)
-
-  const { patches } = (await call('GET', '/api/prs/42/patches')).body as { patches: Record<string, string> }
-  const huge = bundle.files.find(f => f.path === 'data/huge.json')!
-  expect(patches[huge.key]).toBeUndefined()
-  expect(Object.keys(patches)).toHaveLength(1)
-})
-
-it('rebuilds the diff of an older canvas from the comparison, which lists at most 300 files', async () => {
-  const listed = Array.from({ length: 300 }, (_, i) => ({
-    filename: `gen/file-${i}.ts`,
-    status: 'added',
-    additions: 1,
-    deletions: 0,
-    patch: `@@ -0,0 +1,1 @@\n+export const n = ${i}`,
-  }))
-  const { call } = viewer({
-    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
-    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: new Error('HTTP 422: The diff is taking too long to generate.') },
-    routes: {
-      [`repos/acme/widgets/compare/${BASE_SHA}...${OLD_HEAD}`]: { files: listed },
-      [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 },
-    },
-  })
-  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
-  // A diff with files left out never proves the head's identical, so the canvas reads as outdated.
-  expect(bundle.status).toBe('stale')
-  expect(bundle.files).toHaveLength(300)
-  expect(bundle.warnings).toEqual([expect.stringContaining('GitHub lists at most 300 files of a comparison')])
+  expect(((await call('GET', '/api/prs/42')).body as PrBundle).state.pending).toHaveLength(1)
 })
 
 it('skips a canvas comment it cannot read, and says why', async () => {
@@ -735,7 +743,7 @@ it('skips a canvas comment it cannot read, and says why', async () => {
 })
 
 it('answers a body of the wrong shape with 400, and GitHub failures with their message', async () => {
-  const { call, routes } = signedInViewer({
+  const { call } = signedInViewer({
     'repos/acme/widgets/issues/42/comments': new Error('HTTP 500: Server Error'),
     'repos/acme/widgets/pulls/42/comments': new Error('HTTP 401: Bad credentials'),
   })
@@ -752,18 +760,17 @@ it('answers a body of the wrong shape with 400, and GitHub failures with their m
     status: 401,
     body: { error: { code: 'GH_UNAUTHENTICATED' } },
   })
-  routes[`repos/acme/widgets/compare/main...${HEAD_SHA}`] = {}
-  expect(await call('GET', '/api/prs/42?refresh=1')).toMatchObject({
-    status: 502,
-    body: { error: { message: 'GitHub did not report the merge base of this pull request' } },
-  })
 })
 
-it('reports a diff GitHub refuses for another reason than size as its error', async () => {
-  const { call } = viewer({ diffs: { [`${BASE_SHA}...${HEAD_SHA}`]: new Error('HTTP 500: boom') } })
+it("reports a diff GitHub refuses to send, as one too large to generate, with GitHub's message", async () => {
+  const tooSlow = 'HTTP 422: Sorry, this diff is taking too long to generate.'
+  const { call } = viewer({
+    comments: [canvasComment(manifest())],
+    diffs: { [`${BASE_SHA}...${HEAD_SHA}`]: new Error(tooSlow) },
+  })
   expect(await call('GET', '/api/prs/42')).toMatchObject({
     status: 502,
-    body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 500: boom' } },
+    body: { error: { code: 'GITHUB_API_ERROR', message: tooSlow } },
   })
 })
 
@@ -820,22 +827,6 @@ it('names the app permission when GitHub refuses the review', async () => {
   })
 })
 
-it('answers the read routes the page polls on demand, and refuses a path outside the API', async () => {
-  const { call, calls } = signedInViewer()
-  expect((await call('GET', '/api/prs/42/capabilities')).body).toMatchObject({ login: 'reviewer' })
-  expect((await call('GET', '/api/prs/42/chat/threads')).body).toEqual({ threads: [] })
-  const comments = (await call('GET', '/api/prs/42/comments')).body as { issueComments: unknown[] }
-  expect(comments.issueComments.length).toBeGreaterThan(0)
-  expect(calls).toContain('refresh')
-  expect(await call('GET', '/elsewhere')).toMatchObject({
-    status: 404,
-    body: { error: { code: 'NOT_FOUND' } },
-  })
-  await call('PUT', '/api/prs/42/points/fp-2/dismissed', { dismissed: true })
-  const { state } = (await call('GET', '/api/prs/42/state')).body as StateResponse
-  expect(state.dismissed['fp-2']).toEqual({ at: now().toISOString() })
-})
-
 it('records the chat proposal an inline comment came from, and signs a review with no body of its own', async () => {
   const { call, posts } = signedInViewer({
     'repos/acme/widgets/pulls/42/comments': GH_POSTED_INLINE,
@@ -860,18 +851,6 @@ it('records the chat proposal an inline comment came from, and signs a review wi
   expect(String((posts.at(-1)!.body as { body: string }).body)).toContain(VIEWER_REVIEW_BODY_FOOTER)
 })
 
-it('diffs a merged pull request from its base branch when GitHub names no parent of the merge', async () => {
-  const merge = 'd'.repeat(40)
-  const { call, calls } = viewer({
-    routes: {
-      'repos/acme/widgets/pulls/42': { ...GH_PULL, state: 'closed', merged: true, merge_commit_sha: merge },
-      [`repos/acme/widgets/commits/${merge}`]: { parents: [] },
-    },
-  })
-  expect(((await call('GET', '/api/prs/42')).body as PrBundle).pr.state).toBe('merged')
-  expect(calls).toContain(`repos/acme/widgets/compare/main...${HEAD_SHA}`)
-})
-
 it("marks the head's own canvas from another base outdated when the diff differs, naming both bases", async () => {
   const otherBase = '9'.repeat(40)
   const { call } = viewer({
@@ -888,34 +867,6 @@ it("marks the head's own canvas from another base outdated when the diff differs
     currentMergeBaseSha: BASE_SHA,
   })
   expect(bundle.skillCommand).toContain('--force')
-})
-
-it('reads as anonymous when GitHub names no login for the token', async () => {
-  const { call } = viewer({ signedIn: true, routes: { user: {} } })
-  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
-  expect(bundle.capabilities).toMatchObject({ login: null, canComment: false })
-})
-
-it('rebuilds an older canvas from a full comparison list, saying files past it may be missing', async () => {
-  const tooSlow = new Error('HTTP 422: The diff is taking too long to generate.')
-  const files = Array.from({ length: 300 }, (_v, i) => ({
-    filename: `src/f${i}.ts`,
-    status: 'added',
-    additions: 1,
-    deletions: 0,
-    patch: '@@ -0,0 +1,1 @@\n+x',
-  }))
-  const { call } = viewer({
-    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
-    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: tooSlow },
-    routes: {
-      [`repos/acme/widgets/compare/${BASE_SHA}...${OLD_HEAD}`]: { files },
-      [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 },
-    },
-  })
-  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
-  expect(bundle.files).toHaveLength(300)
-  expect(bundle.warnings.join('\n')).toContain('GitHub lists at most 300 files of a comparison this large')
 })
 
 it("serves the head's patches beside an outdated canvas's own", async () => {

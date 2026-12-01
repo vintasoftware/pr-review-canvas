@@ -63,8 +63,8 @@ The viewer lists the pull request's comments and picks a canvas comment the way 
 among canvases it finds (`rankCandidates`): a canvas of the pull request's head first, then one
 exported for this pull request, then any other, and a canvas named for another pull request last;
 the newer comment wins a tie. It decodes the chosen comment with the existing envelope
-(`<!-- pr-review-canvas:v1`) and `readCanvasZip`, and moves on to the next one if that fails. The
-checks are the same ones the local import runs, so a canvas the CLI rejects is rejected here too.
+(`<!-- pr-review-canvas:v1`) and `readCanvasZip`, the check the local import runs on a zip, and
+moves on to the next one if that fails, or if the canvas is for another repository or pull request.
 With no canvas comment, the page says so and links to the setup docs.
 
 Anyone can comment on a public pull request, and between two canvases of the same head the viewer
@@ -78,32 +78,32 @@ It skips any other canvas comment and names its author in a warning on the page.
 The canvas stores hunk headers, not diff text. The viewer fetches the diff between the manifest's
 `mergeBaseSha` and the canvas's head from the host API (`compare` on GitHub, the repository compare
 endpoint on GitLab) and checks every file and hunk against the canvas before rendering. If the head
-moved, the carried-over and outdated rules apply as they do locally: an identical diff shows the
-canvas as current, and any other diff shows the outdated bar.
+moved, the carried-over and outdated rules apply as they do locally: an identical diff whose commits
+carry the same `Settled-decision` lines shows the canvas as current, and anything else shows the
+outdated bar. The viewer reads those lines from the commit messages the host's compare lists.
 
 The viewer uses the compare diff because the pull request diff refuses more than 300 files. The
-compare diff has its own limit: it answers 422 when a range takes too long to generate. On a 422
-the viewer rebuilds the diff from the pull
-request's file list (up to 3000 files) or the compare file list. That list leaves out the patch of
-any file that is too large, and the viewer drops any file whose name or patch could be read as
-other diff text. The canvas then renders with a warning naming each file it could not load, and
-those files show as unavailable, with a pointer to the local app. A rebuilt diff can group nearby
-hunks differently from `git diff`, so a canvas note on the second of two merged hunks loses its
-place.
+compare diff has its own limit: it answers 422 when a range takes too long to generate. The viewer
+then shows the host's error, and that pull request needs the local app.
 
 ### Review state
 
-Progress, dismissals, hidden threads, and the pending review live in `localStorage`, keyed by
-repository, pull request, and the signed-in GitHub login, so two accounts in one browser keep
-separate reviews. The viewer applies the local app's own state rules (`src/store/state-store.ts`)
+Progress, dismissals, and hidden threads live in `localStorage`, keyed by repository, pull request,
+and the signed-in GitHub login, so two accounts in one browser keep separate reviews. The pending
+review lives in `sessionStorage` under the same key: its comments can quote private code, so they
+end with the tab, as the token does, and a reader who closes the tab before submitting loses them.
+The viewer applies the local app's own state rules (`src/store/state-store.ts`)
 over that storage. One difference: when a new canvas replaces the one the marks were made on, the
 viewer starts the marks over, while the local app carries them along an incremental canvas's line
 of descent, which the viewer has no history to trace. The state stays in that browser: moving
 between machines, or between the viewer and the local app, does not carry it.
 
 Answers from the GitHub API are cached by ETag. Anonymous answers, which are public data, go in
-`sessionStorage`; answers fetched with a token stay in memory, so private code is never written to
-browser storage and is gone when the tab closes.
+`sessionStorage`; answers fetched with a token stay in memory. So nothing the host sends of a
+private repository is written to browser storage, and what the reader writes about it, the pending
+review, is gone when the tab closes. `localStorage` holds the marks only: layer and file ids, point
+fingerprints, comment ids, and a dismissal's reason, a note of at most 500 characters the reader
+types.
 
 ### API seam
 
@@ -112,9 +112,10 @@ viewer leaves that file as it is: before the app loads, it replaces `window.fetc
 that answers the app's API paths in the browser, against the host API and browser storage, and
 passes every other request through. It reuses the server's own code for mapping pull requests,
 reading the canvas zip, checking inline comment targets, and building review bodies, and it answers
-generation, chat, and import as not available. The bundle it returns carries `viewer: true`, which
-hides the local app's commands (regenerate, export, settings, the drop zone). No other rendering
-code changes.
+generation, chat, and import as not available. The page's bootstrap carries `viewer: true`. The
+shared page code reads it in one place (`isViewer` in `static/js/host.js`) to hide the local app's
+commands (regenerate, export, settings, the drop zone), to word errors and the footer without a
+clone or a CLI, and to ask the API on the reader's refresh only, never on a timer.
 
 ## Sign-in
 
@@ -185,6 +186,9 @@ viewer has it on every load. Deploy access is therefore the main control:
   would run a service that sees every reviewed pull request's code and comments.
 - An OAuth App instead of a GitHub App. Organizations would not have to install anything, but the
   `repo` scope is far wider than a read-mostly viewer needs.
+- Rebuilding a diff the host refuses (422) from its file lists. No pull request tried needed it, one
+  of 964 files and 4 MB loaded whole, and the rebuild has to refuse file names and patches that
+  could read as other diff text. Such a pull request needs the local app.
 - Keeping the CLI as the only way in. There is no new surface to secure, but every reviewer has to
   install Node, the CLI, and `gh` to read something the author already published.
 
@@ -200,8 +204,7 @@ viewer has it on every load. Deploy access is therefore the main control:
   the GitHub App, since control of either reaches reviewers' repositories.
 - The viewer and the local app keep separate review state, so a reviewer who switches between them
   starts with no marks on the other side.
-- Pull requests whose diff GitHub refuses open in the viewer with a warning, but files GitHub sends
-  no patch for still need the local app.
+- A pull request whose diff GitHub refuses to generate needs the local app.
 - `pnpm verify` gains a viewer build and browser tests that run the app with the browser adapter and
   a mocked host API.
 

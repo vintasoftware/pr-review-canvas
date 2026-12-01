@@ -24,12 +24,9 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
 - The pull request, its comments, and the diff come from GitHub's REST API (`github-client.ts`),
   read with the server's own mappers (`src/github/pr.ts`, `src/github/comments.ts`) and diff parser
   (`src/git/diff-collector.ts`).
-- The diff is GitHub's compare diff, which held 964 files and 4 MB when tried. For a larger range
-  GitHub answers 422, "The diff is taking too long to generate", and `diff-fallback.ts` rebuilds
-  the diff from a file list instead: the pull request's, up to 3000 files, or a comparison's, up to
-  300 for an older canvas. GitHub sends no patch for a file too large to diff, so the page lists
-  that file with its line counts and says its diff was not sent, and a banner names the files left
-  out and the ones past the list's limit.
+- The diff is GitHub's compare diff, which held 964 files and 4 MB when tried. For a range it
+  refuses, GitHub answers 422, "The diff is taking too long to generate", and the page shows that
+  error: such a pull request needs the local app, which diffs a clone.
 - The canvas comes from a canvas comment on the pull request written by its author or by an owner,
   member, or collaborator of the repository (the local app's rule, from `src/host/canvas-author.ts`),
   read with `readCanvasComment` and `readCanvasZip` like an import. A canvas comment from anyone
@@ -37,19 +34,20 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   local app does (`rankCandidates`): a canvas of the head first, then one exported for this pull
   request, then the newest. It shows as ready, carried over, or outdated by the same rules as the
   local app.
-- Review marks, dismissals, hidden threads, the pending review, and the skin and theme stay in
-  `localStorage`. The state follows the local app's own rules (`src/store/state-store.ts`); only
-  the storage differs.
+- Review marks, dismissals, hidden threads, and the skin and theme stay in `localStorage`. The
+  pending review stays in `sessionStorage`: its comments can quote private code, so they end with
+  the tab, as the sign-in does, and the review tab says so. The state follows the local app's own
+  rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
 - A signed-in reader posts comments (on a line, as a reply, or on the pull request) and submits
   reviews with the server's own GitHub code (`src/github/post-comment.ts`,
   `src/github/post-review.ts`). The same checks run first: the line must be in the diff, the page
   must show the current head, an approval needs every layer reviewed, and the author cannot
   approve their own pull request. The head check reads the pull request again before the write, so
   a page left open across a push is refused instead of posting on the old head's lines. A pending
-  comment goes out only with a review on the diff it was written on, even when a newer diff is
-  identical, which the local app allows: the viewer keeps no older diff to compare. The review tab
-  says so, and a refused write shows the hint that says what to do. The review body the page
-  offers ends "Reviewed with the pr-review canvas viewer."
+  comment written on an earlier diff goes out only when that diff is identical to the current
+  one, by the local app's rule (`requireDraftsOnDiff`); the viewer reads the earlier diff from
+  GitHub to compare. A refused write shows the hint that says what to do. The review body the
+  page offers ends "Reviewed with the pr-review canvas viewer."
 - Errors show GitHub's status and message, such as `HTTP 403: …`, without the local app's CLI
   wording.
 - AI chat, generation, and import answer `NOT_IMPLEMENTED`.
@@ -164,24 +162,26 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
 
 ## Limits
 
-- A diff rebuilt from a file list can group hunks differently from `git diff`: GitHub's list joined
-  two nearby hunks of one file into one, in one file of 964 tried. A note the canvas pins to the
-  second of those hunks then has no hunk of its own. Only very large pull requests use the rebuild.
-
+- A canvas whose diff GitHub refuses to generate (422) does not open: the page shows GitHub's
+  error. Read that pull request in the local app.
 - Anonymous reads are limited to 60 requests an hour per address, and GitHub counts a 304 against
   that too. A cold load of a pull request costs about six requests. Answers are reused for five
   minutes, and the page's refresh command asks again. Signed in, the limit is the reader's own.
   The page never asks on a timer: a canvas published after the page loaded shows on refresh, and
   so do the author's resolutions.
-- A canvas whose diff is identical to the head's always stands for the head. The viewer cannot
-  read `pr-review.config.yml`, so it does not honour `canvas.keepForIdenticalDiff: false`; in such
-  a project the local app marks that canvas outdated and the viewer does not.
+- The viewer does not read `pr-review.config.yml`, so two project settings do not reach it:
+  - `canvas.keepForIdenticalDiff: false`. A canvas whose diff is identical to the head's, with
+    the same `Settled-decision` lines in its commits, always stands for the head. In such a
+    project the local app marks that canvas outdated and the viewer does not.
+  - `sharing.mentionCanvas: false`. What a reader posts from the viewer still names the canvas:
+    the review body's "Reviewed with the pr-review canvas viewer.", and "from the pr-review
+    canvas" on a posted attention point.
 - Anonymous readers see resolved review threads as open: GitHub's GraphQL API, which reports
   them, needs a token.
 - On an outdated canvas, posting is off until the author publishes a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.
 - The page leaves out the local app's commands: regenerate, export zip, settings, generating a
-  canvas for the head, and dropping a canvas zip. The bundle's `viewer: true` tells the shared page
-  code to draw none of them. With no canvas, the page shows the author the `/pr-review-canvas`
+  canvas for the head, and dropping a canvas zip. The bootstrap's `viewer: true` tells the shared
+  page code to draw none of them (`isViewer` in `static/js/host.js`). With no canvas, the page shows the author the `/pr-review-canvas`
   command to run in their clone.

@@ -11,7 +11,7 @@ import type { Pr, Repo } from '../contract/review-artifact.js'
 import { BodyTooLargeError, readCappedBody } from '../server/capped-body.js'
 import type { AppContext } from '../server/context.js'
 import { AppError } from '../server/errors.js'
-import { type CanvasAuthor, isReviewAuthor } from './canvas-author.js'
+import { type CanvasAuthor, commentAuthor, isReviewAuthor } from './canvas-author.js'
 import type { HostAttachments } from './host.js'
 
 export const MAX_REDIRECTS = 3
@@ -87,12 +87,6 @@ export function collectCandidates(
     }
   }
   return candidates
-}
-
-function commentAuthor(c: { author: string; authorAssociation?: string | undefined }): CanvasAuthor {
-  return c.authorAssociation === undefined
-    ? { login: c.author }
-    : { login: c.author, association: c.authorAssociation }
 }
 
 /**

@@ -64,7 +64,7 @@ import { openSettingsDialog } from './settings.js'
 import { wireAppearanceCommands } from './appearance-commands.js'
 import { readSkin } from './skin.js'
 import { readTheme } from './theme.js'
-import { hostLabel, setHost } from './host.js'
+import { hostLabel, isViewer, setHost, setViewer } from './host.js'
 
 /** @typedef {import('./contract-types.js').ReviewKey} ReviewKey */
 /** @typedef {import('./contract-types.js').ReviewBootstrap} Bootstrap */
@@ -94,14 +94,13 @@ function projectLinkOf(bootstrap) {
 /**
  * @param {string} version
  * @param {PrBundle} [bundle]
- * @param {boolean} [viewer] the hosted viewer; read from the bundle when there is one
  */
-function footerHtml(version, bundle, viewer = bundle?.viewer === true) {
+function footerHtml(version, bundle) {
   const canvas = bundle?.canvas
     ? `<span>canvas <span class="mono">${esc(bundle.canvas.headSha.slice(0, 7))}</span> · ${esc(bundle.canvas.source)}</span>`
     : ''
   // The hosted viewer runs no AI and has no local app behind it: the browser talks to the forge.
-  const where = viewer
+  const where = isViewer()
     ? `hosted viewer · your browser talks to ${esc(hostLabel())} directly`
     : `local review app · ${esc(hostLabel())} operations and AI requests contact their services`
   return `<footer><span>pr-review ${esc(version)}</span>${canvas}<span>${where}</span></footer>`
@@ -240,6 +239,7 @@ export class PrAppElement extends HTMLElement {
       return
     }
     setHost(this.bootstrap.host)
+    setViewer(this.bootstrap.viewer)
     setApiBase(this.bootstrap.base)
     // The reading level the canvas opens at comes from the settings file with the page, so the
     // first draw hides what the reader asked for.
@@ -277,8 +277,8 @@ export class PrAppElement extends HTMLElement {
           theme: readTheme(document.documentElement),
           skin: readSkin(document.documentElement),
         }) +
-        errorCardHtml(toEnvelopeError(err), { viewer: this.bootstrap.viewer === true }) +
-        footerHtml(this.bootstrap.version, undefined, this.bootstrap.viewer === true)
+        errorCardHtml(toEnvelopeError(err)) +
+        footerHtml(this.bootstrap.version)
       qs('#retry', this)?.addEventListener('click', () => void this.boot())
       this.wireAppearance()
       return
@@ -373,19 +373,13 @@ export class PrAppElement extends HTMLElement {
         comments: bundle.comments.reviewComments,
         state: bundle.state,
         now,
-        // The viewer has no clone to fetch into: a missing patch is one GitHub would not send.
-        ...(bundle.viewer
-          ? {
-              unavailable: `${hostLabel()} sent no diff for this file because it is too large. Read it on ${hostLabel()}, or in the local app.`,
-            }
-          : {}),
       })
       defineLayerElements()
       const staleBar =
         bundle.status === 'stale' && bundle.stale
-          ? staleBarHtml(bundle.stale, bundle.local, { viewer: bundle.viewer })
+          ? staleBarHtml(bundle.stale, bundle.local)
           : bundle.carriedOver
-            ? carriedOverBarHtml(bundle.carriedOver, { viewer: bundle.viewer })
+            ? carriedOverBarHtml(bundle.carriedOver)
             : ''
       const marksBar =
         bundle.marksCarriedFrom === undefined
@@ -408,7 +402,7 @@ export class PrAppElement extends HTMLElement {
               tokenKind: bundle.capabilities.tokenKind,
               login: bundle.capabilities.login,
               // The viewer generates nothing: there, the author publishes the next canvas.
-              reason: `this canvas is for ${bundle.stale?.relation === 'other-base' ? 'an older diff of this commit' : 'an older commit'}; ${bundle.viewer ? 'posting waits for a canvas of the current head' : 'generate one for the current head to post'}`,
+              reason: `this canvas is for ${bundle.stale?.relation === 'other-base' ? 'an older diff of this commit' : 'an older commit'}; ${isViewer() ? 'posting waits for a canvas of the current head' : 'generate one for the current head to post'}`,
             }
           : bundle.capabilities
       const canvasManifest = bundle.canvas?.manifest ?? null
@@ -435,7 +429,6 @@ export class PrAppElement extends HTMLElement {
         setLayerView: (view, place) => this.switchLayerView(view, place),
         stepStop: (direction, fits, here) => this.layerView?.step(direction, fits, here),
         openAtTop: el => this.layerView?.openAtTop(el) ?? false,
-        viewer: bundle.viewer === true,
       })
       this.interactions = interactions
       if (chatEnabled) {
@@ -468,7 +461,7 @@ export class PrAppElement extends HTMLElement {
       // The hosted viewer has no settle route to ask.
       if (
         typeof boot.prNumber === 'number' &&
-        boot.viewer !== true &&
+        !isViewer() &&
         bundle.status === 'ready' &&
         !bundle.selfReview &&
         bundle.canvas
@@ -739,7 +732,7 @@ export class PrAppElement extends HTMLElement {
     const boot = this.bootstrap
     // The hosted viewer reads GitHub again only when the reader refreshes, so asking it on a timer
     // would only spend the reader's rate limit on the same answer.
-    if (!boot || boot.viewer === true) {
+    if (!boot || isViewer()) {
       return
     }
     this.stopPolling()

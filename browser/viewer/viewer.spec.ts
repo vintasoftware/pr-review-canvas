@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { BASE_SHA, GH_PULL, HEAD_SHA } from '../../src/testing/synthetic.js'
 import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIR } from './fixtures.js'
 
 const reviewed = (text: string) => `${text} layers reviewed`
@@ -78,37 +77,6 @@ test('takes the canvas from a collaborator who did not open the pull request', a
   await open('acme/widgets/42')
   await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
   await expect(page.locator('.banner')).toHaveCount(0)
-})
-
-test('rebuilds a diff GitHub refuses to send from the file list, and says what is missing', async ({
-  page,
-  open,
-  github,
-}) => {
-  github.routes[`diff:${BASE_SHA}...${HEAD_SHA}`] = ghStatus(
-    422,
-    'Sorry, this diff is taking too long to generate.'
-  )
-  github.routes['repos/acme/widgets/pulls/42/files'] = [
-    {
-      filename: 'src/app.ts',
-      status: 'modified',
-      additions: 2,
-      deletions: 1,
-      patch:
-        "@@ -1,4 +1,5 @@\n import { a } from './a'\n+import { b } from './b'\n export function run() {\n-  return a()\n+  return a() + b()\n }",
-    },
-    // Too large for GitHub to send a patch.
-    { filename: 'data/huge.json', status: 'modified', additions: 90_000, deletions: 80_000 },
-  ]
-  github.routes['repos/acme/widgets/pulls/42'] = { ...GH_PULL, changed_files: 2 }
-  await open('acme/widgets/42')
-
-  await expect(page.getByText('No review canvas for this PR yet')).toBeVisible()
-  await expect(page.locator('.banner')).toHaveText(
-    'GitHub sent no changes for 1 file too large to diff (data/huge.json), so the page lists it without its lines. Read them on GitHub, or in the local app (pr-review serve), which diffs a clone.'
-  )
-  expect(github.requests.map(r => r.path)).toContain('repos/acme/widgets/pulls/42/files')
 })
 
 test("says when GitHub's anonymous rate limit is used up", async ({ page, open, github }) => {

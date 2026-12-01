@@ -4,12 +4,12 @@ import type { CanvasZip } from './export.js'
 
 export const CANVAS_COMMENT_MARKER = '<!-- pr-review-canvas:v1\n'
 
-/** The static viewer's page for one pull request: the project's viewer address, `?pr=` added. */
+/**
+ * The static viewer's page for one pull request: the project's viewer address, `?pr=` added. The
+ * address has no query of its own (`isViewerAddress`), and the names need no escaping.
+ */
 export function viewerPrUrl(viewer: string, repo: Repo, number: number): string {
-  const url = new URL(viewer)
-  url.searchParams.set('pr', `${repo.owner}/${repo.name}/${number}`)
-  // The parameter reads as the path it names; URLSearchParams would escape its slashes.
-  return url.href.replace(/([?&]pr=)[^&#]*/, `$1${repo.owner}/${repo.name}/${number}`)
+  return `${new URL(viewer).href}?pr=${repo.owner}/${repo.name}/${number}`
 }
 
 /** How the comment says to open the canvas: the viewer first when the project has one. */

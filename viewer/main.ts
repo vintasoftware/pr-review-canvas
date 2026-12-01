@@ -9,7 +9,7 @@ import type { ReviewBootstrap } from '../src/contract/api.js'
 import { type Appearance, DEFAULT_SETTINGS } from '../src/contract/settings.js'
 import { isSkin } from '../static/js/skin.js'
 import { isTheme } from '../static/js/theme.js'
-import { authConfigFrom, configProblem, renderAccount, safeReturnTo } from './account.js'
+import { authConfigFrom, renderAccount, safeReturnTo } from './account.js'
 import { type Auth, createAuth } from './auth.js'
 import { type BrowserGithub, createBrowserGithub } from './github-client.js'
 import { createStateStore } from '../src/store/state-store.js'
@@ -172,7 +172,7 @@ async function main(): Promise<void> {
   const auth = config === null ? null : createAuth(config)
   // GitHub sends the code back to the viewer's own page, without its query.
   const redirectUri = `${location.origin}${location.pathname}`
-  const notice = auth === null ? null : (configProblem(config!) ?? (await finishSignIn(auth, redirectUri)))
+  const notice = auth === null ? null : await finishSignIn(auth, redirectUri)
   /** Says a line in the account bar, once it is drawn. */
   let say: (message: string) => void = () => {}
   auth?.onLost(() => say(SIGN_IN_LOST))

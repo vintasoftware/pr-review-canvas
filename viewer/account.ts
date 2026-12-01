@@ -22,17 +22,6 @@ export function authConfigFrom(env: Record<string, string | undefined>): ViewerA
   }
 }
 
-/**
- * What is wrong with the sign-in settings, or null. A GitHub App's settings page shows its App ID,
- * a number, above its Client ID, and GitHub answers 404 to an authorize URL that names the number.
- */
-export function configProblem(config: ViewerAuthConfig): string | null {
-  if (/^\d+$/.test(config.clientId)) {
-    return `VITE_GITHUB_CLIENT_ID is ${config.clientId}, which looks like the app's App ID; set it to the Client ID from the same settings page and restart the dev server`
-  }
-  return null
-}
-
 /** Where to go back to after sign-in: a path on this site, never another origin. */
 export function safeReturnTo(raw: string): string {
   return raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : '/'

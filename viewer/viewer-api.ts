@@ -16,6 +16,8 @@ import type {
 import { PostCommentInputSchema } from '../src/contract/comments.js'
 import { AddPendingInputSchema, EditPendingInputSchema } from '../src/contract/pending.js'
 import { PostReviewInputSchema } from '../src/contract/reviews.js'
+import { keyedValues, SETTLED_DECISION_KEY } from '../src/git/commit-lines.js'
+import { parseUnifiedDiff, toFileEntry, toPatchMap } from '../src/git/diff-collector.js'
 import { checkInlineTarget } from '../src/git/patch-lines.js'
 import { postComment } from '../src/github/post-comment.js'
 import { postReview } from '../src/github/post-review.js'
@@ -30,18 +32,19 @@ import {
 import { authorSignOffReason } from '../src/review/self-review.js'
 import {
   refuseAuthorSignOff,
+  requireDraftsOnDiff,
   requireLayersReviewed,
   requireSameDiff,
   signOffOnStaleCanvas,
 } from '../src/review/sign-off-guards.js'
 import { AppError } from '../src/server/app-error.js'
 import type { StateStore } from '../src/store/state-store.js'
-import type { DiffedCommit } from '../src/store/derived-store.js'
+import type { Derived, DiffedCommit } from '../src/store/derived-store.js'
 import { readCanvasComment } from '../src/canvas/comment.js'
 import { parseCanvasZipName, rankCandidates, sameRepo } from '../src/canvas/name.js'
 import { isLargePr } from '../src/contract/generation-context.js'
 import { buildSkillCommand } from '../src/review/skill-command.js'
-import { draftDiff, sameDiff } from '../static/js/diff-identity.js'
+import { explainsHead, sameDiff } from '../static/js/diff-identity.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
 import type { CommentsPayload, IssueComment } from '../src/contract/comments.js'
 import type { Pr, ReviewArtifact } from '../src/contract/review-artifact.js'
@@ -49,19 +52,9 @@ import type { PrState } from '../src/contract/state.js'
 import { readCanvasZip } from '../src/canvas/zip.js'
 import { fetchComments } from '../src/github/comments.js'
 import { mapPull } from '../src/github/pr.js'
-import { type CanvasAuthor, hasGithubRole, isReviewAuthor } from '../src/host/canvas-author.js'
+import { commentAuthor, hasGithubRole, isReviewAuthor } from '../src/host/canvas-author.js'
 import { HostCliError } from '../src/host/client.js'
 import { toPr } from '../src/host/pr.js'
-import {
-  COMPARE_FILES_MAX,
-  diffFromFiles,
-  diffFromText,
-  explainsLoadedHead,
-  ghFiles,
-  incompleteWarning,
-  type LoadedDiff,
-  PULL_FILES_MAX,
-} from './diff-fallback.js'
 import type { BrowserGithub } from './github-client.js'
 
 export interface ViewerTarget {
@@ -88,15 +81,17 @@ function trustedAuthor(
   comment: Pick<IssueComment, 'author' | 'authorAssociation'>,
   prAuthor: string
 ): boolean {
-  const author: CanvasAuthor = {
-    login: comment.author,
-    ...(comment.authorAssociation === undefined ? {} : { association: comment.authorAssociation }),
-  }
-  return isReviewAuthor(author.login, prAuthor) || hasGithubRole(author)
+  return isReviewAuthor(comment.author, prAuthor) || hasGithubRole(commentAuthor(comment))
+}
+
+/** A diff as GitHub sends it: `git diff` text, read with the server's parser. */
+function diffFromText(text: string): Derived {
+  const collected = parseUnifiedDiff(text)
+  return { files: collected.map(toFileEntry), patches: toPatchMap(collected) }
 }
 
 /** Over 400 files or 50 000 changed lines, as the local app counts it. */
-function largePr(diff: LoadedDiff): boolean {
+function largePr(diff: Derived): boolean {
   const counts = diff.files.reduce(
     (n, f) => ({ ...n, additions: n.additions + f.additions, deletions: n.deletions + f.deletions }),
     { files: diff.files.length, additions: 0, deletions: 0 }
@@ -177,8 +172,6 @@ function writeError(err: unknown): AppError {
   return new AppError('GITHUB_API_ERROR', githubMessage(err), 502)
 }
 
-type Diff = LoadedDiff
-
 /** The review body the local app writes, signed as the viewer's: no local app wrote it. */
 function viewerReviewBody(input: Omit<ReviewBodyInput, 'mentionCanvas' | 'footer'>): string {
   return buildReviewBody({ ...input, mentionCanvas: true, footer: VIEWER_REVIEW_BODY_FOOTER })
@@ -218,47 +211,14 @@ export function createViewerApi(
   const prKey = `github/${target.owner}/${target.repo}/${target.number}`.toLowerCase()
   const keyOf = (reader: string | null): string =>
     reader === null ? prKey : `${prKey}@${reader.toLowerCase()}`
-  const diffs = new Map<string, Promise<Diff>>()
+  const diffs = new Map<string, Promise<Derived>>()
   let loading: Promise<Loaded> | null = null
-  /** The canvas the bundle keyed its marks to, so a mark lands on the diff the reader saw. */
-  let markedCanvas: DiffedCommit | null = null
 
-  /**
-   * The diff GitHub could not send whole, rebuilt from a file list: the pull request's own when
-   * the diff is the pull request's, which lists up to 3000 files, otherwise the comparison's,
-   * which lists up to 300.
-   */
-  async function listedDiff(mergeBaseSha: string, headSha: string): Promise<Diff> {
-    const { pr } = await loaded(false)
-    if (headSha === pr.headSha && mergeBaseSha === pr.mergeBaseSha) {
-      const listed: unknown[] = []
-      for (let page = 1; page <= PULL_FILES_MAX / 100; page++) {
-        const batch = await gh.api(`${repoPath}/pulls/${target.number}/files`, {
-          per_page: '100',
-          page: String(page),
-        })
-        const rows = Array.isArray(batch) ? batch : []
-        listed.push(...rows)
-        if (rows.length < 100) break
-      }
-      return diffFromFiles(ghFiles(listed), pr.changedFiles)
-    }
-    const compare = (await gh.api(`${repoPath}/compare/${mergeBaseSha}...${headSha}`)) as { files?: unknown }
-    const files = ghFiles(compare.files)
-    return diffFromFiles(files, files.length >= COMPARE_FILES_MAX ? 'unknown' : files.length)
-  }
-
-  function diffOf(mergeBaseSha: string, headSha: string): Promise<Diff> {
+  function diffOf(mergeBaseSha: string, headSha: string): Promise<Derived> {
     const key = `${mergeBaseSha}...${headSha}`
     let found = diffs.get(key)
     if (found === undefined) {
-      found = gh.diff(target.owner, target.repo, mergeBaseSha, headSha).then(diffFromText, err => {
-        // 422: "The diff is taking too long to generate". 406: a diff over GitHub's own limits.
-        if (/HTTP (406|422)/.test(err instanceof Error ? err.message : String(err))) {
-          return listedDiff(mergeBaseSha, headSha)
-        }
-        throw err
-      })
+      found = gh.diff(target.owner, target.repo, mergeBaseSha, headSha).then(diffFromText)
       found.catch(() => diffs.delete(key))
       diffs.set(key, found)
     }
@@ -319,17 +279,15 @@ export function createViewerApi(
   async function diffBase(baseRef: string, mergeCommitSha: string | null): Promise<string> {
     if (mergeCommitSha === null) return encodeURIComponent(baseRef)
     const commit = (await gh.api(`${repoPath}/commits/${mergeCommitSha}`)) as {
-      parents?: Array<{ sha?: unknown }>
+      parents: Array<{ sha: string }>
     }
-    const parent = commit.parents?.[0]?.sha
-    return typeof parent === 'string' ? parent : encodeURIComponent(baseRef)
+    return commit.parents[0]!.sha
   }
 
   /** The signed-in reader's login, or null when reading anonymously. */
   async function login(): Promise<string | null> {
     if (!(await gh.authStatus()).authenticated) return null
-    const user = (await gh.api('user')) as { login?: unknown }
-    return typeof user.login === 'string' ? user.login : null
+    return ((await gh.api('user')) as { login: string }).login
   }
 
   /**
@@ -340,11 +298,8 @@ export function createViewerApi(
     const meta = mapPull(await read(`${repoPath}/pulls/${target.number}`))
     const compare = (await read(
       `${repoPath}/compare/${await diffBase(meta.baseRef, meta.mergeCommitSha)}...${meta.headSha}`
-    )) as { merge_base_commit?: { sha?: unknown } }
-    const mergeBaseSha = compare.merge_base_commit?.sha
-    if (typeof mergeBaseSha !== 'string') {
-      throw new AppError('GITHUB_API_ERROR', 'GitHub did not report the merge base of this pull request', 502)
-    }
+    )) as { merge_base_commit: { sha: string } }
+    const mergeBaseSha = compare.merge_base_commit.sha
     return toPr(meta, { owner: target.owner, name: target.repo }, { headSha: meta.headSha, mergeBaseSha })
   }
 
@@ -366,6 +321,18 @@ export function createViewerApi(
       })
     }
     return loading
+  }
+
+  /**
+   * The `Settled-decision` lines of a diff's commits, which the local app's carry-over rule
+   * compares after the patches (src/review/carry-over.ts): a commit that only settles a decision
+   * leaves the diff as it was, and the canvas without the decision.
+   */
+  async function decisionLines(diff: DiffedCommit): Promise<string> {
+    const compare = (await gh.api(`${repoPath}/compare/${diff.mergeBaseSha}...${diff.headSha}`)) as {
+      commits: Array<{ commit: { message: string } }>
+    }
+    return compare.commits.flatMap(c => keyedValues(c.commit.message, SETTLED_DECISION_KEY)).join('\n')
   }
 
   /** How a canvas of another diff relates to the head, as the local app's stale bar says it. */
@@ -394,8 +361,7 @@ export function createViewerApi(
   }
 
   async function bundle(refresh: boolean, reader: string | null): Promise<PrBundle> {
-    const { pr, comments, canvas, warnings: loadWarnings } = await loaded(refresh)
-    const warnings = [...loadWarnings]
+    const { pr, comments, canvas, warnings } = await loaded(refresh)
     const stored = await store.read(keyOf(reader))
     const common = {
       pr,
@@ -408,22 +374,18 @@ export function createViewerApi(
       mentionCanvas: true,
       // The command the local app shows: a canvas of the head itself is written again with --force.
       skillCommand: buildSkillCommand(target.number, { force: canvas?.manifest.headSha === pr.headSha }),
-      viewer: true as const,
       warnings,
     }
 
+    // With no canvas the page draws no diff, so none is asked of GitHub.
     if (canvas === null) {
-      const head = await diffOf(pr.mergeBaseSha, pr.headSha)
-      markedCanvas = pr
-      const incomplete = incompleteWarning(head)
-      if (incomplete !== null) warnings.push(incomplete)
       return {
         ...common,
         status: 'missing',
-        files: head.files,
+        files: [],
         derivable: true,
         state: stateForCanvas(stored, pr),
-        largePr: largePr(head),
+        largePr: false,
       }
     }
 
@@ -436,7 +398,10 @@ export function createViewerApi(
     let stale: StaleInfo | undefined
     if (!sameDiff(manifest, pr)) {
       const head = await diffOf(pr.mergeBaseSha, pr.headSha)
-      if (!explainsLoadedHead(own, head)) {
+      const stands =
+        explainsHead(own.patches, head.patches) &&
+        (await decisionLines(manifest)) === (await decisionLines(pr))
+      if (!stands) {
         status = 'stale'
         stale = await staleRelation(pr, manifest)
       } else if (manifest.headSha !== pr.headSha) {
@@ -449,9 +414,6 @@ export function createViewerApi(
         }
       }
     }
-    markedCanvas = { headSha: manifest.headSha, mergeBaseSha: manifest.mergeBaseSha }
-    const incomplete = incompleteWarning(own)
-    if (incomplete !== null) warnings.push(incomplete)
     return {
       ...common,
       status,
@@ -459,7 +421,7 @@ export function createViewerApi(
       derivable: true,
       artifact,
       canvas: info,
-      state: stateForCanvas(stored, markedCanvas),
+      state: stateForCanvas(stored, manifest),
       largePr: largePr(own),
       ...(carriedOver === undefined ? {} : { carriedOver }),
       ...(stale === undefined ? {} : { stale }),
@@ -471,8 +433,9 @@ export function createViewerApi(
   ): Promise<{ headSha: string; patches: Record<string, string> }> {
     const { pr, canvas } = await loaded(false)
     const named = headSha ?? pr.headSha
+    if (canvas === null) return { headSha: named, patches: {} }
     const diff =
-      canvas !== null && named === canvas.manifest.headSha
+      named === canvas.manifest.headSha
         ? await diffOf(canvas.manifest.mergeBaseSha, canvas.manifest.headSha)
         : await diffOf(pr.mergeBaseSha, pr.headSha)
     return { headSha: named, patches: diff.patches }
@@ -568,15 +531,12 @@ export function createViewerApi(
     const text = input.body ?? viewerReviewBody({ artifact, state: marks, comments, headSha: pr.headSha })
     const key = keyOf(reader)
     const pending = input.includePending ? (await store.read(key)).pending : []
-    // The viewer keeps no older diffs to compare, so a draft goes out only on the diff it was written on.
-    if (pending.some(p => !sameDiff(draftDiff(p, pr), pr))) {
-      throw new AppError(
-        'CANVAS_STALE',
-        'pending comments were written on a different diff',
-        409,
-        'copy or delete the drafts written on an earlier diff in the pending review, then comment on the current code'
+    await requireDraftsOnDiff(pending, pr, diff =>
+      diffOf(diff.mergeBaseSha, diff.headSha).then(
+        d => d.patches,
+        () => null
       )
-    }
+    )
     let posted: Awaited<ReturnType<typeof postReview>>
     try {
       posted = await postReview(gh, pr.repo, target.number, pr.headSha, {
@@ -634,20 +594,15 @@ export function createViewerApi(
     const sub = rest.join('/')
     if (method === 'GET' && sub === '') return bundle(url.searchParams.get('refresh') === '1', reader)
     if (method === 'GET' && sub === 'patches') return patches(url.searchParams.get('headSha'))
-    if (method === 'GET' && sub === 'state') return stateBody(await store.read(key))
-    if (method === 'GET' && sub === 'capabilities') return capabilitiesFor(reader)
-    if (method === 'GET' && sub === 'comments') return (await loaded(true)).comments
-    if (method === 'GET' && sub === 'chat/threads') return { threads: [] }
     const input = (body ?? {}) as Record<string, unknown>
     if (method === 'PUT' && rest[0] === 'reviewed' && rest.length > 1) {
       const id = decodeURIComponent(rest.slice(1).join('/'))
-      const fallback = markedCanvas ?? (await loaded(false)).pr
+      // The page names the canvas it shows with every mark; with none, the marks are the head's.
+      const { pr } = await loaded(false)
       const canvas: DiffedCommit = {
-        headSha: typeof input['canvasSha'] === 'string' ? input['canvasSha'] : fallback.headSha,
+        headSha: typeof input['canvasSha'] === 'string' ? input['canvasSha'] : pr.headSha,
         mergeBaseSha:
-          typeof input['canvasMergeBaseSha'] === 'string'
-            ? input['canvasMergeBaseSha']
-            : fallback.mergeBaseSha,
+          typeof input['canvasMergeBaseSha'] === 'string' ? input['canvasMergeBaseSha'] : pr.mergeBaseSha,
       }
       return stateBody(await store.setReviewed(key, id, input['reviewed'] === true, { canvas }))
     }
