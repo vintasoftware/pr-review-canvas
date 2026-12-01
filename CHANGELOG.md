@@ -1,8 +1,6 @@
 # Changelog
 
-## 0.10.0
-
-Changes since 0.9.0.
+## Unreleased
 
 ### Reading
 
@@ -12,8 +10,276 @@ Changes since 0.9.0.
   counts the ones you dismissed or acted on, and once you act on one the board opens the next. An opened point shows the code it is about, and a link
   to a file opens it in a side panel. The board has no rail, and AI Chat floats over it. See
   [On a board](docs/reference.md#on-a-board).
-- A layer's **Tests** table starts closed, in every view. Its title counts the tests: how many are
-  covered, missing, or not needed. Click it to open the table.
+- **Background** in the overview lists the topics a change builds on, for a reader new to the
+  project or its stack: project concepts, languages, frameworks, libraries, and tools, each with a
+  short explanation, a link to the code, and optional links to official documentation. It starts closed.
+  **Settings → Reading → Background** can open it on other authors’ PRs or on every review. The
+  generator writes it for every new canvas; `generation.caps` takes `backgroundTopic` and
+  `backgroundExplanation`.
+- **One layer at a time** has the bar of **One point at a time** over and under the layer: back and
+  on, by title. The last layer leads to the first other layer you have not marked reviewed. The
+  rail, the bar, `j`, `k`, `g o`, back and forward, and every switch to one layer at a time put the
+  bar at the top of the screen, with the layer right under it. A switch from a point's stop opens
+  on that point.
+- Both bars show their ways back and on as buttons, or as bracketed commands in the terminal skin.
+
+### Fixes
+
+- After `Enter` on a bar link of **One point at a time**, the focus stays on the bar, so `Enter`
+  again moves on. Before, it went to the top of the page.
+
+### Sign-off
+
+- The canvas tells the author of a pull request or merge request that they cannot approve it or
+  request changes on it. Both commands are disabled with the reason, and the server refuses them
+  with `SIGNOFF_BY_AUTHOR` before it calls the forge. A comment-only review still works. This is
+  intentional and has no setting. When the server cannot read the signed-in login, it sends the
+  review and the forge decides.
+  - On GitHub, the forge already refused both from the author with a 422. The dialog showed only
+    "Unprocessable Entity (HTTP 422)", after the review was written.
+  - On GitLab, the rule is new. It also applies on a project that lets authors approve their own
+    merge requests.
+
+### Shared canvases
+
+- Discovery takes a canvas only from the PR's author or from someone with a role on the
+  repository: an owner, member, or collaborator on GitHub, a project member on GitLab. A canvas
+  comment or ZIP link from anyone else is skipped, with a warning naming the commenter, so a
+  stranger's comment on a public PR can no longer stand in for the author's canvas.
+- A canvas imported for one pull request is shown on that pull request only. Before, a pull
+  request opened with another one's head commit could carry a canvas for that commit, and both
+  pages showed it. A canvas found on a pull request now fills an empty place or replaces that pull
+  request's own, and leaves any other stored canvas as it is. When the commit's canvas was imported
+  for another pull request, the page says so, and generating a canvas or dropping the ZIP in
+  replaces it.
+- Canvases an earlier version imported stay stored, whoever shared them. Where a stranger may have
+  posted one on a pull request, generate that canvas again with `--force`.
+
+### Comments and descriptions
+
+- A PR description or comment can no longer carry the attributes the page's own commands and
+  labels use (`data-*`, `aria-*`), so a click inside someone's comment cannot run a command.
+
+### Fixes
+
+- When you mark a file reviewed, the focus moves to the next file that is not reviewed. That file
+  now stays closed when the **Hide code** level hides it whole.
+
+### AI Chat
+
+- A symbolic link in a review checkout is written as a small file that holds the link's target, so
+  reading it never opens a file outside the checkout. A checkout an earlier version made is made
+  again the next time its review is chatted about or generated.
+
+### Server and CLI
+
+- The server refuses reads of its API from other sites, as it already refused writes. Loading a
+  pull request fetches its commits and imports the canvas shared on it, and a page on another site
+  could ask for that without you seeing it. A link from another site still opens a review page,
+  which loads its pull request as it does when you open it yourself.
+- Import refuses a canvas dated more than a day in the future, and one whose dates are not ISO
+  times to the millisecond, as pr-review writes them. The newest copy of a commit's canvas wins by
+  the dates the canvas states, so a canvas dated ahead was never replaced. One stored that way by
+  an earlier version is replaced by the next canvas imported for the pull request it belongs to,
+  and one whose dates are not such times no longer loads: generate it again.
+- A token kept in the origin remote's URL is no longer printed by `pr-review doctor`, by the
+  "origin is not a GitHub or GitLab URL" error, or with a logged git error.
+- Values in forge API queries are sent as plain text. A value that starts with `@`, as a branch
+  name may, was read as a file to send.
+
+## 0.11.1
+
+Changes since 0.11.0.
+
+### Canvas generation
+
+- A project whose `pr-review.config.yml` sets no `rulebook`, or that has no config, uses the first
+  of `REVIEW.md`, `code_review.md`, and `code-review.md` at the repository root as its rulebook, in
+  any letter case. The settings dialog names the file it found.
+
+### Prompt templates
+
+- `pr-review upgrade` and `pr-review doctor` now catch any change to a bundled prompt template a
+  project has its own copy of, not only a new token. A copy's first line names the bundled template
+  it was copied from, as `<!-- pr-review-canvas 0.11.1 generation-format.md 8da76a1e136d -->`.
+  When the installed template differs, they link the changes on GitHub and give the new line to
+  paste once you merge them. The line never reaches a prompt. A copy without one counts as copied
+  from 0.10.0, the last release before these lines. `pr-review serve` prints the same check on
+  start, beside the skill check.
+- The Writing rules moved to their own template, `writing.md`, which `generation-format.md` takes
+  as `{{WRITING}}`. A project can override it under `prompts`. Generated prompts are unchanged.
+
+### Upgrade from 0.10.0
+
+This replaces step 3 of 0.11.0's notes. `pr-review upgrade` starts in 0.10.0, which names only the
+missing `{{WRITING}}`. The restarted `pr-review serve`, like `pr-review doctor`, names each of a
+project's own prompt templates whose bundled template changed since 0.10.0, with the link to the
+changes and the line to paste. A project with its own prompt templates:
+
+- Has its own `generation-format.md` replace the old "One or two short sentences…" paragraph with
+  a `## Writing` section holding `{{WRITING}}`, and merge the other changes from the link.
+- Has its own `chat-seed.md` take the sentence about `startLine` and the chunk ranges.
+- Gives each copy it merged the first line `doctor` prints. Copies of templates that did not change
+  since 0.10.0 need nothing.
+
+Teammates on 0.11.0 or older cannot generate from a template that holds `{{WRITING}}`, and fall
+back to the default settings when `pr-review.config.yml` names `writing.md`. Commit either once
+the whole team runs 0.11.1.
+
+## 0.11.0
+
+Changes since 0.10.0.
+
+### Reading
+
+- **Split diffs** draw every diff with the old code on the left and the new on the right, as
+  GitHub's split view does. The layout button beside skin and theme, the `s` key, or **Diff layout**
+  in the settings dialog switches it, saved as `diffLayout` in `settings.yml`. A diff column under
+  900px wide draws unified until it widens. Unified stays the default.
+- A **Hide comments** switch beside **Hide code**, or the `i` key, hides the diff's inline attention
+  points, review comments, pending drafts, and annotations, so you can read the code first. It
+  changes only the view: nothing is dismissed or deleted, and the code under your eyes stays in
+  place. It is saved as `hideInline` in `settings.yml`. In the settings dialog, **what it hides**
+  picks the kinds (`hideInlineKinds`), and **Going to a hidden item** (`hiddenItemClick`) either
+  shows only that item or turns hiding off.
+- **Full-width text** in the settings dialog, saved as `fullWidthText` in `settings.yml`, lets the
+  overview summary, a layer's rationale and the PR description fill the width of their panel,
+  diagrams included, instead of stopping at 100 characters. It is off by default.
+- The overview's Conversation starts closed, like the PR description and the review history, with
+  its comment count in the title.
+- A layer's Tests table starts closed under a label that sums up its coverage: `fully covered`,
+  `2 of 3 covered`, `not covered`, or `no tests needed`. A behavior that needs no test counts
+  toward neither side.
+- **Compact attention points** in the settings dialog, saved as `compactPoints` in `settings.yml`,
+  lists a layer's attention points as one line each, with their level, kind, audience, and
+  location, and **show** at the end of the line however far the rest wraps. Click the title,
+  **show**, or press `o` to read one. **show details** in the list's heading opens every open point,
+  and the browser remembers it. It is off by default, and saving it applies to the open page at once.
+- **Start collapsed** in the settings dialog, saved as `startCollapsed` in `settings.yml`, opens a
+  review with only the first layer open and every file closed under its name. It is off by
+  default. Raising **Hide code** then closes the files it hides whole, and lowering it opens none.
+- The rail, `j`, `k`, `n`, `p`, and links open the layer or file they land on. A click that opens a
+  file or a point keeps its title where you clicked it, also at the end of the page.
+- The Conversation count updates when you post a PR-level comment.
+- Keyboard shortcuts that focus a comment or chat field leave its text intact, without inserting
+  the shortcut character.
+
+### Notifications
+
+- A notification sits at the window's top right at every width, over the header and the side pane,
+  instead of at the bottom right beside the pane. It names its tone with an icon and a color:
+  **done** (a check), **note** (an i), or **failed** (an !). Failures that read as ordinary messages,
+  such as a busy chat refusing a question, now read as failures.
+- A notification stays up while the pointer is on it, and for five seconds after it leaves. A click
+  on it clears it, so the next click reaches what it covered; a click on its link opens the link
+  and clears it.
+- While a dialog is open, a notification shows inside it, so the phone's chat modal no longer hides
+  one. A sign-off closes its dialog and links to the review from its notification. One the forge
+  answered with a warning keeps the dialog open and names what was posted there, such as **review
+  posted with 1 comment**, instead of **Posted**, and the posted review cannot be submitted again
+  from it.
+
+### AI Chat
+
+- **Start minimized** under **AI Chat** in the settings dialog, saved as `chatStartMinimized` in
+  `settings.yml`, starts the docked chat minimized every time a review opens, so the canvas keeps
+  its full width. It is off by default: the chat opens the way you last left it.
+- A proposed comment whose range crosses two chunks says so on its card, in the words of the
+  `#line:` link check, with the chunk ranges of that side. Its **post to github** and **add to
+  review** stay disabled until you choose the part of the range inside one chunk, from a button
+  for each chunk on the card; **edit** and **copy** work. The card never moves the lines on its
+  own. Before, the card offered both commands and the server then refused the comment as spanning
+  more than one chunk.
+- AI Chat gets the line ranges of each file's chunks on each side, listed by layer in its opening
+  instructions, and is told to keep a proposed comment's `startLine` and `line` inside one of
+  them. Before, it saw only file paths and the code, where lines across two chunks look like one
+  block. A side with no lines in a chunk, such as the old side of an added file, is not listed.
+  This applies to threads started after the upgrade. A project's own `chat-seed.md` gets the ranges
+  through `{{LAYERS}}`; copy the new sentence about `startLine` from the bundled template to tell
+  AI Chat to use them.
+
+### One point at a time
+
+- **Read by attention points** in **settings** (`readByPoints`, off by default) opens a review on its
+  attention points, one at a time: each layer opens with its description and tests, then shows its
+  points from the most severe, each with only the chunk of code that holds it. The rail lists the
+  points under their layers, and a bar over and under each stop leads back and on.
+- A switch at the head of the rail moves between **Attention points** and **Layers**, keeping your
+  place, and the keyboard on the button you pressed. **Layers** shows the layer view **Show layers**
+  chooses. The switch changes the open page only; a reload opens on what the settings say.
+- A stop is its layer's own section seen through a lens, so commenting, marking and links work as
+  in the layers. A target no stop shows moves the page to the layers, with a note that says so.
+- A stop takes the place of the one before under a page at its top, from the keys as from its links.
+  Back and forward to a place you read as a stop, while **Layers** shows, go to its layer or card
+  there; other Back and forward work as before. A layer's stop opens its tests, and closes them
+  again on leaving when the layers had them closed.
+- A point the author resolved keeps its stop, folded under the author's reason, though the layers
+  hide it until **show the N resolved**.
+- The rail's **Overview** counts the **open** attention points, in either view, so the count no longer
+  reads as points the overview holds.
+- Changing reading modes in settings updates the URL to match the stop on screen, so a reload
+  returns to that stop.
+
+### Fixes
+
+- On a narrow screen, where the rail is a strip of chips, the strip scrolls to the layer or stop you
+  are on, and a long title is cut to fit its chip.
+- `]` and `[` in the layers land on the point. Before, a diff drawn above it as the page scrolled
+  could push it off the screen.
+- After `d` dismisses the point in focus, `r`, `R` and `c` still act on its file and line.
+- The chevron of a closed layer or file is named **Expand layer** or **Expand file** for screen
+  readers, instead of **Collapse**.
+- Resizing to a phone layout keeps an open settings or sign-off dialog in front of AI Chat.
+
+### Canvas writing
+
+- The generation prompt no longer asks for "one or two short sentences". A new **Writing** section
+  asks for complete sentences a reviewer understands on the first read, names as the reader sees
+  them, and no compression or padding. A rationale, file note, or annotation takes at most three
+  short sentences. When a field runs over its cap, the generator now leaves out a detail instead
+  of the words a sentence needs, and writes a file note only when it says something the diff
+  doesn't show at a glance. The caps are unchanged.
+- A project with its own copy of `generation-format.md` keeps the old wording until it takes the
+  **Writing** section from the bundled template.
+- A missing-test attention point's body is the generator's note on the gap, without the line
+  `The layer "…" lists this behavior without a test.` in front of it, and the prompt asks for the
+  note as a point body. A gap with no note reads `No test covers this behavior.` The layer's Tests
+  table no longer repeats that note: the row links to the point with **See its attention point**,
+  which opens the point's card, or its stop in the one-point view.
+- Layer and attention-point titles render their Markdown on the page, as a posted comment already
+  did on GitHub: `code`, **bold**, _italics_ and ~~strikethrough~~, with a link shown as its text.
+  Before, a title such as "`toast()` ignores **Show layers**" showed its backticks and asterisks.
+  The chat's head, chips and thread names, the approve button's reason, and the button that opens
+  a point name the title in plain words. A behavior's name in the Tests table renders the same
+  way, since it becomes the title of a missing test's point.
+- The review body that sign-off posts lists layer and dismissed-point titles with their code and
+  emphasis rendered, as the page shows them. Outside code spans it still escapes the characters
+  that would open a link, a heading, a table cell or raw HTML; a code span is copied as written.
+- Caps no longer count asterisks, as they already did not count backticks, so `**Retry**` costs 5
+  characters.
+- `validate` checks a missing test's note against the attention-point body cap, since the note is
+  that point's body. A canvas whose missing-test note runs past the cap, such as one an incremental
+  run copies from an older canvas, fails `validate` with `TEXT_TOO_LONG` until the note is
+  shortened.
+
+### Upgrade from 0.10.0
+
+1. Run `pr-review upgrade` in each project. It refreshes the project's copy of the skill, which now
+   asks for complete sentences, at most three in a rationale, file note, or annotation, and for a
+   missing test's note written as the body of its attention point.
+2. Restart the running `pr-review serve`, so the review page and `pr-review generate` run the new
+   version.
+3. A project with its own prompt templates merges in the bundled changes. This release adds no
+   token, so `pr-review upgrade` and `doctor` name none of them:
+   - Its own `generation-format.md` takes the **Writing** section. Without it the generator keeps
+     the old "one or two short sentences" wording.
+   - Its own `chat-seed.md` takes the sentence about `startLine` and the chunk ranges. Without it
+     AI Chat gets the ranges through `{{LAYERS}}` but is not told to keep a proposed comment inside
+     one.
+
+## 0.10.0
+
+Changes since 0.9.0.
 
 ### Self-review
 

@@ -20,7 +20,7 @@ export function wireChatPanel(root, pane, opts = {}) {
   const layout = root.querySelector('.layout')
   const narrow = window.matchMedia('(max-width: 1360px)')
   const mobile = window.matchMedia('(max-width: 600px)')
-  /** Floating panels start minimized; a docked one starts the way the reader last left it. */
+  /** Floating panels start minimized; a docked one starts as `opts.minimized` says. */
   let floating = false
   let docked = !opts.minimized
   /** The pane floats on a narrow screen, and over the board (board.js) at any width. */
@@ -31,6 +31,11 @@ export function wireChatPanel(root, pane, opts = {}) {
   function sync() {
     if (dialog.open) dialog.close()
     if (floats()) {
+      // Resizing must keep a settings or sign-off dialog above the chat it was opened over.
+      if (floating && root.querySelector('dialog:modal') !== null) {
+        floating = false
+        docked = false
+      }
       dialog.append(pane)
       pane.hidden = false
       if (floating) {
@@ -49,8 +54,12 @@ export function wireChatPanel(root, pane, opts = {}) {
 
   function open() {
     if (!shown()) {
-      if (floats()) floating = true
-      else {
+      // Opened or closed while floating, the chat stays so when the window widens past the
+      // breakpoint or the board goes; only a docked chat stores it.
+      if (floats()) {
+        floating = true
+        docked = true
+      } else {
         docked = true
         opts.onMinimizedChange?.(false)
       }
@@ -61,8 +70,10 @@ export function wireChatPanel(root, pane, opts = {}) {
   }
 
   function close() {
-    if (floats()) floating = false
-    else {
+    if (floats()) {
+      floating = false
+      docked = false
+    } else {
       docked = false
       opts.onMinimizedChange?.(true)
     }

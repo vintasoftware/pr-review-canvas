@@ -11,9 +11,10 @@
 // does nothing.
 import { toast } from './commands.js'
 import { followLink } from './deep-link.js'
-import { dotColor, setCardCollapsed } from './layers.js'
+import { setCardCollapsed } from './layers.js'
+import { dotColor } from './rail.js'
 
-/** @typedef {import('./layer-views.js').LayerView} LayerView */
+/** @typedef {import('./layer-views.js').PageView} PageView */
 /** @typedef {'root' | 'layer' | 'point'} NodeKind */
 /**
  * A node of the tree as the layout reads it: its size at zoom 1, and its children.
@@ -295,8 +296,8 @@ function browserStorage() {
  * views. Made once for the app element; `redraw` runs after every render, which puts the new
  * render on a new tree at the zoom and place the reader left.
  * @param {HTMLElement} root
- * @param {{ view: LayerView, win?: Window, storage?: Storage | null, smooth?: boolean, advanceMs?: number }} opts
- * @returns {{ stop: () => void, setView: (view: LayerView) => void, redraw: () => void, zoom: () => number, setZoom: (zoom: number) => void }}
+ * @param {{ view: PageView, win?: Window, storage?: Storage | null, smooth?: boolean, advanceMs?: number }} opts
+ * @returns {{ stop: () => void, setView: (view: PageView) => void, redraw: () => void, zoom: () => number, setZoom: (zoom: number) => void }}
  */
 export function initBoard(root, opts) {
   const win = opts.win ?? window

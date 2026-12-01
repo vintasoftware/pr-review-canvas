@@ -6,11 +6,21 @@
 /** @typedef {import('./contract-types.js').AgentsResponse} AgentsResponse */
 /** @typedef {import('./contract-types.js').SettingsResponse} SettingsResponse */
 import { fetchAgents, fetchCheckouts, fetchSettings, probeAgent, saveSettings } from './api.js'
+import { BACKGROUND_LABELS, BACKGROUND_MODES, isBackgroundMode } from './background-mode.js'
 import { runCommand } from './commands.js'
 import { esc, optionsHtml, qs } from './dom.js'
 import { FOLD_LEVELS, isFoldLevel } from './fold-levels.js'
 import { isLayerView, LAYER_VIEW_LABELS, LAYER_VIEWS } from './layer-views.js'
+import {
+  HIDDEN_ITEM_CLICK_LABELS,
+  HIDDEN_ITEM_CLICKS,
+  INLINE_KIND_LABELS,
+  INLINE_KINDS,
+  isHiddenItemClick,
+  isInlineKind,
+} from './inline-hide.js'
 import { isPointColors, POINT_COLORS, POINT_COLORS_LABELS } from './point-colors.js'
+import { DIFF_LAYOUT_LABELS, DIFF_LAYOUTS, isDiffLayout, SPLIT_MIN_WIDTH } from './diff-layouts.js'
 
 export const SETTINGS_DIALOG_ID = 'settings-dialog'
 /** The AI Chat fields, named once so the markup, the form reader, and the probe agree. */
@@ -63,6 +73,9 @@ function chatFieldsHtml(settings, agents) {
     '<div class="field field-check"><label for="set-thread-per-place">A thread per place</label>' +
     `<input id="set-thread-per-place" type="checkbox"${settings.chatThreadPerPlace ? ' checked' : ''}></div>` +
     '<p class="muted small">Ask opens the thread of the attention point, lines, file or layer it was asked from, and starts one the first time. Off, every ask goes to the open thread.</p>' +
+    '<div class="field field-check"><label for="set-chat-start-minimized">Start minimized</label>' +
+    `<input id="set-chat-start-minimized" type="checkbox"${settings.chatStartMinimized ? ' checked' : ''}></div>` +
+    '<p class="muted small">On a wide screen, AI Chat waits behind its launcher each time a review opens, and the canvas keeps the full width. Off, it opens the way you last left it.</p>' +
     '<p class="muted small">Changing the chat agent starts a new chat thread; the old ones stay in the list.</p>' +
     '<button class="cmd" type="button" data-act="settings-probe">test agent</button>'
   )
@@ -184,12 +197,31 @@ export function settingsDialogHtml(data, agents, tab = 'reading') {
       '<div class="field"><label for="set-fold-level">Hide code by default</label>' +
       `<select id="set-fold-level">${optionsHtml(FOLD_LEVELS, settings.foldLevel)}</select></div>` +
       '<p class="muted small">The level every review opens at. The Hide code control and the <span class="mono">f</span> key change it for one page.</p>' +
+      '<div class="field"><label for="set-background-open">Background</label>' +
+      `<select id="set-background-open">${optionsHtml(BACKGROUND_MODES, settings.backgroundOpen, BACKGROUND_LABELS)}</select></div>` +
+      '<p class="muted small">Whether the overview’s Background topics start open. Their heading still opens or closes them on any review.</p>' +
+      '<div class="field"><label for="set-diff-layout">Diff layout</label>' +
+      `<select id="set-diff-layout">${optionsHtml(DIFF_LAYOUTS, settings.diffLayout, DIFF_LAYOUT_LABELS)}</select></div>` +
+      `<p class="muted small">Split puts the old code beside the new, and draws unified while the diff column is under ${SPLIT_MIN_WIDTH}px wide. The layout button in the header and the <span class="mono">s</span> key change it here too.</p>` +
       '<div class="field"><label for="set-layer-view">Show layers</label>' +
       `<select id="set-layer-view">${optionsHtml(LAYER_VIEWS, settings.layerView, LAYER_VIEW_LABELS)}</select></div>` +
       '<p class="muted small">One at a time shows the overview or a single layer. The rail and the <span class="mono">j</span> and <span class="mono">k</span> keys move between them.</p>' +
+      '<div class="field field-check"><label for="set-read-by-points">Read by attention points</label>' +
+      `<input id="set-read-by-points" type="checkbox"${settings.readByPoints ? ' checked' : ''}></div>` +
+      '<p class="muted small">A review opens on its attention points, one at a time: each layer opens with its description and tests, then shows its points with their code. The switch at the head of the rail moves to the layers, shown as above. Off, a review shows its layers alone.</p>' +
+      '<div class="field field-check"><label for="set-start-collapsed">Start collapsed</label>' +
+      `<input id="set-start-collapsed" type="checkbox"${settings.startCollapsed ? ' checked' : ''}></div>` +
+      '<p class="muted small">A review opens with only its first layer open and every file closed under its name. The rail, the keys, and links open what they land on.</p>' +
+      '<div class="field field-check"><label for="set-compact-points">Compact attention points</label>' +
+      `<input id="set-compact-points" type="checkbox"${settings.compactPoints ? ' checked' : ''}></div>` +
+      '<p class="muted small">A layer lists each attention point as one line until you open it, and <b>show details</b> shows them all whole. A point on its line in the diff is always whole.</p>' +
+      '<div class="field field-check"><label for="set-full-width-text">Full-width text</label>' +
+      `<input id="set-full-width-text" type="checkbox"${settings.fullWidthText ? ' checked' : ''}></div>` +
+      '<p class="muted small">The overview summary, each layer\'s rationale, and the PR description fill the width of their panel, diagrams included. Off, their lines stop at 100 characters.</p>' +
       '<div class="field"><label for="set-point-colors">Point colors</label>' +
       `<select id="set-point-colors">${optionsHtml(POINT_COLORS, settings.pointColors, POINT_COLORS_LABELS)}</select></div>` +
-      '<p class="muted small">The colors of the attention point icons. The shapes say the level in both: a diamond to decide, a checked box to check, an i for context.</p>',
+      '<p class="muted small">The colors of the attention point icons. The shapes say the level in both: a diamond to decide, a checked box to check, an i for context.</p>' +
+      inlineHideFieldsHtml(settings),
     chat: agents === null ? '' : chatFieldsHtml(settings, agents),
     checkouts: agents === null ? '' : checkoutFieldsHtml(settings),
     project:
@@ -303,16 +335,57 @@ export async function openSettingsDialog(root, opener, opts = {}) {
   return dialog
 }
 
+/**
+ * On and off belong to the header switch and the `i` key; the dialog only fine-tunes.
+ * @param {SettingsResponse['settings']} settings
+ */
+export function inlineHideFieldsHtml(settings) {
+  const kinds = INLINE_KINDS.map(
+    kind =>
+      `<label class="field-check"><input type="checkbox" name="set-inline-kind" value="${kind}"` +
+      `${settings.hideInlineKinds.includes(kind) ? ' checked' : ''}> ${esc(INLINE_KIND_LABELS[kind])}</label>`
+  ).join('')
+  return (
+    `<fieldset class="inline-kinds"><legend>Hide comments: what it hides</legend>${kinds}<p class="small" role="status" data-kinds-note></p></fieldset>` +
+    '<div class="field"><label for="set-hidden-item-click">Going to a hidden item</label>' +
+    `<select id="set-hidden-item-click">${optionsHtml(HIDDEN_ITEM_CLICKS, settings.hiddenItemClick, HIDDEN_ITEM_CLICK_LABELS)}</select></div>` +
+    '<p class="muted small">The <span class="mono">i</span> key and the <strong>Hide comments</strong> switch hide these items from the diff so you can read the code first. Nothing is deleted. Points stay in the layer summary and drafts in the review panel; comments and annotations show only in the diff. A point&rsquo;s link in the summary, a draft&rsquo;s link in the panel, and the <span class="mono">]</span> key go to a hidden item.</p>'
+  )
+}
+
+export const KEEP_ONE_KIND_NOTE = 'Keep at least one kind. To hide nothing, leave the switch off.'
+
+/**
+ * The switch hides at least one kind, so unchecking the last one checks it again with a note.
+ * @param {ParentNode} dialog
+ * @param {HTMLInputElement} box the box just changed
+ */
+export function keepOneKind(dialog, box) {
+  const none = dialog.querySelector('input[name="set-inline-kind"]:checked') === null
+  if (none) box.checked = true
+  const note = dialog.querySelector('[data-kinds-note]')
+  if (note !== null) note.textContent = none ? KEEP_ONE_KIND_NOTE : ''
+}
+
 /** The values the dialog holds right now, as the PUT body. */
 export function readSettingsForm(/** @type {ParentNode} */ dialog) {
   const foldLevel = qs('#set-fold-level', dialog)
+  const diffLayout = qs('#set-diff-layout', dialog)
+  const background = qs('#set-background-open', dialog)
   const layerView = qs('#set-layer-view', dialog)
   const pointColors = qs('#set-point-colors', dialog)
+  const hiddenItemClick = qs('#set-hidden-item-click', dialog)
+  const kindBoxes = Array.from(dialog.querySelectorAll('input[name="set-inline-kind"]'))
   const agent = qs(`#${CHAT_AGENT_ID}`, dialog)
   const model = qs(`#${CHAT_MODEL_ID}`, dialog)
   const timeout = qs('#set-timeout', dialog)
   const turns = qs('#set-turns', dialog)
   const threadPerPlace = qs('#set-thread-per-place', dialog)
+  const readByPoints = qs('#set-read-by-points', dialog)
+  const chatStartMinimized = qs('#set-chat-start-minimized', dialog)
+  const startCollapsed = qs('#set-start-collapsed', dialog)
+  const compactPoints = qs('#set-compact-points', dialog)
+  const fullWidthText = qs('#set-full-width-text', dialog)
   const checkoutEnabled = qs('#set-checkout-enabled', dialog)
   const checkoutIdle = qs('#set-checkout-idle', dialog)
   const checkoutSweep = qs('#set-checkout-sweep', dialog)
@@ -321,11 +394,38 @@ export function readSettingsForm(/** @type {ParentNode} */ dialog) {
   if (foldLevel instanceof HTMLSelectElement && isFoldLevel(foldLevel.value)) {
     input.foldLevel = foldLevel.value
   }
+  if (diffLayout instanceof HTMLSelectElement && isDiffLayout(diffLayout.value)) {
+    input.diffLayout = diffLayout.value
+  }
   if (layerView instanceof HTMLSelectElement && isLayerView(layerView.value)) {
     input.layerView = layerView.value
   }
+  if (background instanceof HTMLSelectElement && isBackgroundMode(background.value)) {
+    input.backgroundOpen = background.value
+  }
+  if (readByPoints instanceof HTMLInputElement) {
+    input.readByPoints = readByPoints.checked
+  }
   if (pointColors instanceof HTMLSelectElement && isPointColors(pointColors.value)) {
     input.pointColors = pointColors.value
+  }
+  if (startCollapsed instanceof HTMLInputElement) {
+    input.startCollapsed = startCollapsed.checked
+  }
+  if (compactPoints instanceof HTMLInputElement) {
+    input.compactPoints = compactPoints.checked
+  }
+  if (fullWidthText instanceof HTMLInputElement) {
+    input.fullWidthText = fullWidthText.checked
+  }
+  if (kindBoxes.length > 0) {
+    input.hideInlineKinds = kindBoxes
+      .filter(box => box instanceof HTMLInputElement && box.checked)
+      .map(box => /** @type {HTMLInputElement} */ (box).value)
+      .filter(isInlineKind)
+  }
+  if (hiddenItemClick instanceof HTMLSelectElement && isHiddenItemClick(hiddenItemClick.value)) {
+    input.hiddenItemClick = hiddenItemClick.value
   }
   if (agent instanceof HTMLSelectElement && agent.value !== '') {
     input.chatAgent = /** @type {import('./contract-types.js').ChatAgent} */ (agent.value)
@@ -341,6 +441,9 @@ export function readSettingsForm(/** @type {ParentNode} */ dialog) {
   }
   if (threadPerPlace instanceof HTMLInputElement) {
     input.chatThreadPerPlace = threadPerPlace.checked
+  }
+  if (chatStartMinimized instanceof HTMLInputElement) {
+    input.chatStartMinimized = chatStartMinimized.checked
   }
   if (checkoutEnabled instanceof HTMLInputElement) {
     input.checkoutEnabled = checkoutEnabled.checked
@@ -409,6 +512,9 @@ export function wireSettingsDialog(dialog, api, onSaved) {
     next.focus()
   })
   dialog.addEventListener('change', event => {
+    if (event.target instanceof HTMLInputElement && event.target.name === 'set-inline-kind') {
+      keepOneKind(dialog, event.target)
+    }
     if (event.target instanceof HTMLSelectElement && event.target.id === CHAT_AGENT_ID) {
       const list = dialog.querySelector(`#${CHAT_MODEL_LIST_ID}`)
       if (list !== null) {

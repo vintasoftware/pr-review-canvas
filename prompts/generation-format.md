@@ -199,12 +199,18 @@ hides too, behind the annotation's text.
 - Generate no explanation or confidence score for a fold. The title is plain text. Use the actual test title or symbol
   name when it fits. For a longer name, use a faithful excerpt with an ellipsis within the fold-title
   cap, preserving the behavior and distinguishing condition. The full name remains in the expanded
-  code. Omit `collapsed` and `folds` where the code should start open at every level.
+  code. Omit `collapsed` where no level should hide the file whole, and `folds` where no level
+  should hide any of its code.
+
+Folds on a file with `collapsed` are allowed: they take effect when the reader opens the file.
+Folding thresholds count diff rows in assigned chunks, including context, using the longer side
+of each chunk. They are not the manifest's additions plus deletions.
 
 ## Length rules
 
-Caps, in characters of the text a reader sees: link targets, backticks, and code-fence lines do not
-count, so `[the store](#hunk:packages/x/store.ts#2)` costs 9 characters. The validator rejects
+Caps, in characters of the text a reader sees: link targets, backticks, asterisks, and code-fence
+lines do not count, so `[the store](#hunk:packages/x/store.ts#2)` costs 9 characters and
+`**Retry**` costs 5. The validator rejects
 anything longer. Each prose field's schema description states its visible-character cap;
 `maxLength` only bounds raw Markdown, including link targets. Passing JSON Schema alone does not
 check visible length. Draft below the visible caps, then run `validate --human --fix` before publish.
@@ -216,20 +222,17 @@ In the two fields that draw a diagram, the summary and a layer rationale, the li
 toward the field's own cap. A fence in any other field is an ordinary code block and counts like
 the rest of that field's text.
 
-One or two short sentences for rationales, notes, and annotations. Don't write mannered prose:
-plain words, no flourishes, no throat-clearing. Markdown is fine; headings are not. Keep the summary
-self-contained: explain the behavior change and the main relationship or decision that helps the
-reviewer understand it. Links are welcome there too.
+## Writing
 
-Folds on a file with `collapsed` are allowed: they take effect when the reader opens the file.
-Folding thresholds count diff rows in assigned chunks, including context, using the longer side
-of each chunk. They are not the manifest's additions plus deletions.
+{{WRITING}}
 
 ## What each layer carries
 
 - `rationale`: why these hunks belong together, how this layer fits into the change, and what to read first.
 - File `note` and annotations: explain a non-obvious flow or rule and link it to the implementation.
-  Short pseudocode is useful when it makes a long algorithm easier to follow.
+  Short pseudocode is useful when it makes a long algorithm easier to follow. Write a file note
+  only when it says something the diff doesn't show at a glance. An import, a fixture, a new type
+  field, or a moved export gets none.
 - Put every decision, trade-off, and manual check in `points`, using the rules below.
   The schema accepts optional `decisions` and `checkByHand` for compatibility. Omit them in new canvases; the reviewer tracks these items
   through attention points. Keep the layer rationale and file notes focused on the reading path
@@ -242,10 +245,12 @@ of each chunk. They are not the manifest's additions plus deletions.
   (`side` is `new` or `old`, inside a chunk assigned to this layer). Without an anchor, publish
   uses the first changed row of the source file matched by `testPath`, or the layer's first
   changed row when no source matches. It never defaults to context. Give `behavior` a short,
-  specific name; generated titles fit the point-title cap at a word boundary. Optional `title`
-  overrides that generated title and uses the point-title cap. Published entries retain their
-  title, audience, and anchor so incremental copies preserve point identity and resolutions. Use `not-needed` for a behavior that needs no test, with
-  the reason in `note`. Omit uninspected behaviors; an empty test map is valid. Reading a test is
+  specific name. Without a `title`, the point's title is that name, cut at a word boundary to the
+  point-title cap; set `title`, within the same cap, when the name alone would not read as a gap.
+  The entry's `note` becomes the point's body, under the point-body cap, so write it as one: what
+  no test exercises and why that matters. Without a note, the body reads "No test covers this behavior." Published entries
+  retain their title, audience, and anchor so incremental copies preserve point identity and
+  resolutions. Use `not-needed` for a behavior that needs no test, with the reason in `note`. Omit uninspected behaviors; an empty test map is valid. Reading a test is
   evidence of what it asserts, not evidence that it passed.
 
 ## Attention points
@@ -254,8 +259,9 @@ At most {{MAX_POINTS}} per canvas, counting the ones missing tests will add. Eac
 (`decision`, `risk`, `drift`, `tests`, `debt`, `question`) and a `level` (`decide`, `check`, `fyi`).
 The page shows `decision` as **design choice**: a choice the change makes, whatever its level. A
 `question` point asks the reader something, so its level is `decide` or `check`; something only to
-note is another kind. State the observation, why it matters, and any decision or check the reviewer
-should make.
+note is another kind. The title states the concern in plain words that make sense without the
+body. The body is a short paragraph: what the code does, why it matters, and what the reader
+should decide or check.
 An `fyi` point can simply explain useful context. Anchor each on `path` and `line` inside a
 hunk of the diff, on the head side unless you set `side: "old"`; any line inside the hunk works,
 changed or not. Do not nitpick.
@@ -321,6 +327,27 @@ When in doubt, choose `reviewer`: a point the author resolves leaves every revie
 
 {{SETTLED_DECISIONS}}
 
+## Background
+
+`background` lists at most {{MAX_BACKGROUND_TOPICS}} topics this change builds on that a reader
+new to the project, or new to its stack, may not know. It is a starting point for study, not a
+review finding. The page shows these topics under the summary.
+
+- Pick topics the diff assumes the reader knows: project concepts (a domain term, an internal
+  module, a convention of this codebase), and the languages, frameworks, libraries, and tools the
+  changed code relies on. Set `kind` to `project`, `language`, `framework`, `library`, `tool`, or
+  `concept` (a general idea such as optimistic locking or memoization).
+- Put the topic a newcomer needs first at the top. Skip what the summary already explains, and
+  what any working developer knows, such as a loop or an HTTP status code.
+- `topic` is the name the reader would search for, such as "Zod schemas" or "React hooks".
+- `explanation` says what the topic is in plain words, then how this change uses it, with a
+  canvas link to the code. Keep it to at most three short sentences.
+- Link external documentation only when you are sure the page exists: prefer the official home
+  or documentation root over a deep page. No link is better than a guessed one. Every external
+  link must be `https`. For a project topic, name the repository file that explains it, such as
+  `CONTEXT.md` or `docs/architecture.md`, in backticks when it is not in the diff.
+- A small change that builds on nothing unusual needs no topics: write `"background": []`.
+
 ## Risk
 
 The project marks these paths as high blast radius; the publish step tags a layer that touches
@@ -385,7 +412,8 @@ Where the node id sits, one type at a time:
 ## Links
 
 Four forms, in any markdown field. Link a layer, a file, a hunk, or lines whenever you name one.
-The validator rejects a link that does not resolve.
+The validator rejects a link that does not resolve. A background topic's explanation may also link
+official documentation, as its section says.
 
 - `#layer:<layerKey>` — `[auth](#layer:auth-session)`
 - `#file:<path>` — `[the store](#file:packages/x/store.ts)`

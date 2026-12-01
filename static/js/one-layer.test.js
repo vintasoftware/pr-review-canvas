@@ -59,11 +59,22 @@ const click = el => el?.dispatchEvent(new MouseEvent('click', { bubbles: true, c
 /** @param {Element | null} el */
 const reveal = el => el?.dispatchEvent(new Event('reveal-code', { bubbles: true }))
 
+/**
+ * Gives an element a box on screen, or one far below it: the test DOM lays nothing out.
+ * @param {HTMLElement} el
+ * @param {boolean} shown
+ */
+const onScreen = (el, shown) => {
+  const top = shown ? 10 : window.innerHeight + 5000
+  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, 100))
+}
+
 describe('the layer views', () => {
   it('names three views, all by default, each with a label', () => {
     expect(LAYER_VIEWS).toEqual(['all', 'one', 'board'])
     expect(DEFAULT_LAYER_VIEW).toBe('all')
     expect(isLayerView('one')).toBe(true)
+    expect(isLayerView('points')).toBe(false)
     expect(isLayerView('some')).toBe(false)
     expect(isLayerView(1)).toBe(false)
     expect(Object.keys(LAYER_VIEW_LABELS)).toEqual(['all', 'one', 'board'])
@@ -171,16 +182,78 @@ describe('initOneLayer', () => {
     oneLayer = initOneLayer(root, { view: 'one' })
     const scrolled = vi.fn()
     section('layer-other').scrollIntoView = scrolled
+    const pushState = vi.spyOn(window.history, 'pushState')
     window.location.hash = '#layer-other'
     window.dispatchEvent(new Event('hashchange'))
     expect(shownIds()).toEqual(['layer-other'])
+    // This page has no canvas, so no bar over the layer: the layer itself goes to the top.
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
-    // A hash change to the section already showing does nothing more.
-    window.dispatchEvent(new Event('hashchange'))
-    expect(scrolled).toHaveBeenCalledTimes(1)
+    // Back and forward move along the history; they write no entry.
+    expect(pushState).not.toHaveBeenCalled()
     window.location.hash = ''
     window.dispatchEvent(new Event('hashchange'))
     expect(shownIds()).toEqual(['overview'])
+  })
+
+  it('raises reveal-code on what a plain fragment names in the all view, at first draw, on a click, and on back or forward', () => {
+    /** @type {string[]} */
+    const revealed = []
+    root.addEventListener('reveal-code', event => {
+      if (event.target instanceof Element) revealed.push(event.target.id)
+    })
+    window.location.hash = '#layer-storage'
+    oneLayer = initOneLayer(root, { view: 'all' })
+    expect(revealed).toEqual(['layer-storage'])
+    click(root.querySelector('.more-hunks a'))
+    expect(revealed).toEqual(['layer-storage', 'layer-auth'])
+    window.location.hash = '#layer-other'
+    window.dispatchEvent(new Event('hashchange'))
+    expect(revealed).toEqual(['layer-storage', 'layer-auth', 'layer-other'])
+    // A fragment that names nothing on the page reveals nothing.
+    window.location.hash = '#nowhere'
+    window.dispatchEvent(new Event('hashchange'))
+    expect(revealed).toHaveLength(3)
+    expect(shownIds()).toHaveLength(4)
+  })
+
+  it('opens an open point a fragment names, on a click and on back or forward to a hidden layer', () => {
+    document.documentElement.dataset['points'] = 'compact'
+    section('layer-storage').insertAdjacentHTML(
+      'beforeend',
+      '<ol class="findings"><li class="finding" id="point-a" data-point="a"></li><li class="finding is-handled" id="point-b" data-point="b"></li></ol>'
+    )
+    section('overview').insertAdjacentHTML('beforeend', '<a href="#point-a">a</a><a href="#point-b">b</a>')
+    oneLayer = initOneLayer(root, { view: 'one' })
+    const [open, acted] = [section('point-a'), section('point-b')]
+    click(root.querySelector('#overview a[href="#point-a"]'))
+    click(root.querySelector('#overview a[href="#point-b"]'))
+    expect(shownIds()).toEqual(['layer-storage'])
+    expect(open.hasAttribute('data-expanded')).toBe(true)
+    expect(acted.hasAttribute('data-expanded')).toBe(false)
+    // Back to it from another layer, folded again by the reader.
+    open.removeAttribute('data-expanded')
+    showOnly(root, section('overview'))
+    open.scrollIntoView = vi.fn()
+    window.location.hash = '#point-a'
+    window.dispatchEvent(new Event('hashchange'))
+    expect(shownIds()).toEqual(['layer-storage'])
+    expect(open.hasAttribute('data-expanded')).toBe(true)
+    delete document.documentElement.dataset['points']
+  })
+
+  it('goes to what back or forward names in the all view only for an entry a stop showed, whose scroll was the stop’s', () => {
+    oneLayer = initOneLayer(root, { view: 'all' })
+    const scrolled = vi.fn()
+    section('layer-other').scrollIntoView = scrolled
+    // An entry of the layers, the section far off screen: the browser's own scroll stays.
+    onScreen(section('layer-other'), false)
+    window.history.replaceState(null, '', '#layer-other')
+    window.dispatchEvent(new Event('hashchange'))
+    expect(scrolled).not.toHaveBeenCalled()
+    // The entry of a stop brought back the top of the page, far from the layer.
+    window.history.replaceState({ stop: true }, '', '#layer-other')
+    window.dispatchEvent(new Event('hashchange'))
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
   })
 
   it('switches views on the open page, keeping the section the rail marks as being read', () => {

@@ -95,7 +95,8 @@ export function pageRoutes(ctx: AppContext, project: ProjectLink): Hono<AppEnv> 
       )
     }
     // One read serves the appearance, the reading level the canvas opens at, how it shows its
-    // layers, and the colors of its points.
+    // layers, whether they start closed, how its points are drawn, and whether its inline items
+    // show.
     const settings = await ctx.settings.read()
     return c.html(
       reviewPage(
@@ -109,8 +110,17 @@ export function pageRoutes(ctx: AppContext, project: ProjectLink): Hono<AppEnv> 
           version: ctx.version,
           host: ctx.config.host,
           foldLevel: settings.foldLevel,
+          diffLayout: settings.diffLayout,
           layerView: settings.layerView,
+          readByPoints: settings.readByPoints,
           pointColors: settings.pointColors,
+          startCollapsed: settings.startCollapsed,
+          backgroundOpen: settings.backgroundOpen,
+          compactPoints: settings.compactPoints,
+          fullWidthText: settings.fullWidthText,
+          hideInline: settings.hideInline,
+          hideInlineKinds: settings.hideInlineKinds,
+          hiddenItemClick: settings.hiddenItemClick,
         },
         c.get('cspNonce'),
         appearanceForRequest(settings, appearanceQuery(c))

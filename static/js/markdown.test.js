@@ -1,6 +1,6 @@
 // @ts-check
 // @vitest-environment happy-dom
-import { renderMarkdown } from './markdown.js'
+import { renderMarkdown, titleHtml, titleText } from './markdown.js'
 
 describe('renderMarkdown', () => {
   it('renders GFM and strips scripts, handlers, and javascript: hrefs', () => {
@@ -175,6 +175,18 @@ it('renders safe GitHub HTML and image links while removing active content', () 
   expect(document.querySelector('script, iframe, [onerror]')).toBeNull()
 })
 
+it('keeps a comment from carrying the page’s own command and label attributes', () => {
+  document.body.innerHTML = renderMarkdown(
+    [
+      '<a href="https://example.com/x" data-act="point-post" data-point="p-1" aria-label="Approve">see this</a>',
+      '<details data-act="pending-discard"><summary data-act="mark-layer">more</summary>text</details>',
+    ].join('\n\n'),
+    { github: true }
+  )
+  expect(document.querySelector('a')?.getAttribute('href')).toBe('https://example.com/x')
+  expect(document.querySelector('[data-act], [data-point], [aria-label]')).toBeNull()
+})
+
 it('allows HTTPS screenshots and bot assets with no referrer, and removes unsafe image sources', () => {
   document.body.innerHTML = renderMarkdown(
     [
@@ -244,4 +256,22 @@ it('does not treat lookalike domains as GitHub image hosts', () => {
   document.body.innerHTML = renderMarkdown(sources.map(src => `![Image](${src})`).join('\n\n'))
   expect([...document.querySelectorAll('img')].map(img => img.getAttribute('src'))).toEqual(sources)
   expect(document.querySelector('a')).toBeNull()
+})
+
+describe('titleHtml', () => {
+  it('keeps code, bold, italics and strikethrough, and shows a link as its text', () => {
+    expect(titleHtml('`toast()` ignores **Show layers** and *waits* ~~twice~~')).toBe(
+      '<code>toast()</code> ignores <strong>Show layers</strong> and <em>waits</em> <del>twice</del>'
+    )
+    expect(titleHtml('See [the store](#hunk:src/store.ts#1) and ![x](https://example.com/x.png)')).toBe(
+      'See the store and '
+    )
+    expect(titleHtml('<img src=x onerror=alert(1)> & <b>raw</b>')).toBe(
+      '&lt;img src=x onerror=alert(1)&gt; &amp; &lt;b&gt;raw&lt;/b&gt;'
+    )
+  })
+
+  it('gives the words without their Markdown', () => {
+    expect(titleText('`toast()` ignores **Show layers** & <b>')).toBe('toast() ignores Show layers & <b>')
+  })
 })

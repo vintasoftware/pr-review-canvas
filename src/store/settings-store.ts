@@ -21,13 +21,51 @@ theme: auto
 # control on the page changes it for that page only.
 foldLevel: light
 
+# How a diff reads: unified in one column, or split with the old and new code side by side. A
+# diff column too narrow for split draws unified. The layout button in the page's header and the
+# s key change it here too.
+diffLayout: ${DEFAULT_SETTINGS.diffLayout}
+
 # How a review shows its layers: all on one page, one at a time with the rail to move between
 # them, or side by side on a board you pan and zoom.
 layerView: all
 
+# Whether a review opens on its attention points, one at a time, each layer opening with its
+# description and tests, with the rail's switch to move between them and the layers. Off by
+# default: true opens a review on its points.
+readByPoints: ${DEFAULT_SETTINGS.readByPoints}
+
 # The colors of the attention point level icons: classic (red, amber, gray) or action (purple,
 # blue, gray). The shapes say the level either way.
 pointColors: ${DEFAULT_SETTINGS.pointColors}
+
+# Whether a review opens with only its first layer open and every file closed under its name.
+# false opens every layer and file, except those marked reviewed or hidden by foldLevel.
+startCollapsed: false
+
+# Open Background by default on no reviews (off), other authors’ PRs (others), or every review (all).
+backgroundOpen: ${DEFAULT_SETTINGS.backgroundOpen}
+
+# Whether a layer's list draws each attention point as one line until you open it, with a switch
+# to show every point whole. false draws every point whole.
+compactPoints: false
+
+# Whether the overview summary, a layer's rationale and the PR description fill the width of their
+# panel. false stops their lines at 100 characters, like the rest of the page's text.
+fullWidthText: false
+# Whether the diff hides its inline items, so you read the code first. The Hide comments switch
+# and the i key change it. Nothing is deleted, and switching it off brings the items back. Points
+# stay in the layer summary (except the Other layer's) and drafts in the review panel; comments and
+# annotations show only in the diff.
+hideInline: false
+
+# What the switch hides: one or more of points, comments (earlier and carried), pending (your
+# drafts), and annotations. To hide nothing, leave the switch off.
+hideInlineKinds: [${DEFAULT_SETTINGS.hideInlineKinds.join(', ')}]
+
+# What going to a hidden item does, from a point's link in the layer summary, a draft's link in the
+# review panel, or the ] key: reveal shows only that item; show-all turns the switch off.
+hiddenItemClick: ${DEFAULT_SETTINGS.hiddenItemClick}
 
 # Which agent answers in the AI Chat pane: claude or codex. Canvas generation does not read
 # this; generation.models in pr-review.config.yml sets the canvas generation models.
@@ -46,6 +84,10 @@ maxTurns: null
 # Whether ask opens the thread of the place it was asked from (an attention point, lines, a file,
 # a layer), starting one the first time. false sends every ask to the open thread.
 chatThreadPerPlace: true
+
+# Whether AI Chat starts minimized behind its launcher on a wide screen, every time a review opens.
+# false opens it the way you last left it.
+chatStartMinimized: false
 
 # Whether AI Chat reads a review checkout: a copy of the repository at the reviewed commit, kept
 # apart from your own checkout. false reads your checkout instead, whatever branch it is on.
@@ -237,11 +279,38 @@ function stripUndefined(input: SettingsInput): Partial<Settings> {
   if (input.foldLevel !== undefined) {
     out.foldLevel = input.foldLevel
   }
+  if (input.diffLayout !== undefined) {
+    out.diffLayout = input.diffLayout
+  }
   if (input.layerView !== undefined) {
     out.layerView = input.layerView
   }
+  if (input.readByPoints !== undefined) {
+    out.readByPoints = input.readByPoints
+  }
   if (input.pointColors !== undefined) {
     out.pointColors = input.pointColors
+  }
+  if (input.startCollapsed !== undefined) {
+    out.startCollapsed = input.startCollapsed
+  }
+  if (input.backgroundOpen !== undefined) {
+    out.backgroundOpen = input.backgroundOpen
+  }
+  if (input.compactPoints !== undefined) {
+    out.compactPoints = input.compactPoints
+  }
+  if (input.fullWidthText !== undefined) {
+    out.fullWidthText = input.fullWidthText
+  }
+  if (input.hideInline !== undefined) {
+    out.hideInline = input.hideInline
+  }
+  if (input.hideInlineKinds !== undefined) {
+    out.hideInlineKinds = input.hideInlineKinds
+  }
+  if (input.hiddenItemClick !== undefined) {
+    out.hiddenItemClick = input.hiddenItemClick
   }
   if (input.chatAgent !== undefined) {
     out.chatAgent = input.chatAgent
@@ -257,6 +326,9 @@ function stripUndefined(input: SettingsInput): Partial<Settings> {
   }
   if (input.chatThreadPerPlace !== undefined) {
     out.chatThreadPerPlace = input.chatThreadPerPlace
+  }
+  if (input.chatStartMinimized !== undefined) {
+    out.chatStartMinimized = input.chatStartMinimized
   }
   if (input.checkoutEnabled !== undefined) {
     out.checkoutEnabled = input.checkoutEnabled

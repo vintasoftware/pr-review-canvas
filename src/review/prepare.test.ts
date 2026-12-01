@@ -108,7 +108,7 @@ describe('prepare', () => {
       rulebook: { path: null, text: null },
       highRisk: [],
       caps: TEXT_CAPS,
-      limits: { maxPoints: 12, maxDiagramsPerLayer: 1, maxDiagramLinks: 12 },
+      limits: { maxPoints: 12, maxDiagramsPerLayer: 1, maxDiagramLinks: 12, maxBackgroundTopics: 10 },
       generation: { mode: 'strict', maxRepairRounds: 3, inlineDiffMaxLines: 1500, smallPrHunks: 10 },
       tests: { patterns: [...DEFAULT_TEST_PATTERNS] },
       smallPr: true,
@@ -125,6 +125,29 @@ describe('prepare', () => {
     // The PR is cached for the server, and derived/ is on disk for the browser.
     expect(await t.ctx.prs.readPr(42)).toEqual(syntheticArtifact().pr)
     expect(await t.ctx.derived.read({ headSha: HEAD_SHA, mergeBaseSha: BASE_SHA })).not.toBeNull()
+  })
+
+  it('prepares over a canvas imported for another pull request with the same head, without --force', async () => {
+    t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
+    const artifact = syntheticArtifact()
+    await t.ctx.canvases.write(
+      HEAD_SHA,
+      { ...artifact, source: 'import' },
+      {
+        formatVersion: 1,
+        tool: { name: 'pr-review', version: 'x' },
+        repo: artifact.pr.repo,
+        prNumber: 99,
+        headSha: HEAD_SHA,
+        mergeBaseSha: BASE_SHA,
+        baseRef: 'main',
+        headRef: 'feat/b',
+        generatedAt: artifact.generatedAt,
+        generator: artifact.generator,
+      }
+    )
+    // #42 cannot read that canvas, so its page offers to generate one, and nothing is in the way.
+    expect((await prepare(t.ctx, { kind: 'pr', number: 42 }, opts())).status).toBe('prepared')
   })
 
   it('reports exists when a canvas is already stored for the head, and rebuilds with --force', async () => {

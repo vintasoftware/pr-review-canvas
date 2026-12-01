@@ -32,7 +32,7 @@ function context(over: Partial<GenerationContext> = {}): GenerationContext {
     rulebook: { path: 'RULES.md', text: '---\nname: r\n---\n# Rules\n\n## One\n\ntext\n#### Deep\n' },
     highRisk: [{ pattern: '**/*auth*', label: 'auth' }],
     caps: TEXT_CAPS,
-    limits: { maxPoints: 12, maxDiagramsPerLayer: 1, maxDiagramLinks: 12 },
+    limits: { maxPoints: 12, maxDiagramsPerLayer: 1, maxDiagramLinks: 12, maxBackgroundTopics: 10 },
     generation: { mode: 'strict', maxRepairRounds: 3, inlineDiffMaxLines: 1500, smallPrHunks: 10 },
     tests: { patterns: [...DEFAULT_TEST_PATTERNS] },
     smallPr: true,
@@ -94,7 +94,13 @@ describe('renderPrompt', () => {
   })
 
   it('exposes effective visible caps beside raw ceilings and uses the exact fold cap', () => {
-    const caps = { ...TEXT_CAPS, pointTitle: 75, annotation: 200 }
+    const caps = {
+      ...TEXT_CAPS,
+      pointTitle: 75,
+      annotation: 200,
+      backgroundTopic: 250,
+      backgroundExplanation: 500,
+    }
     const schema = JSON.parse(schemaMarkdown(context({ caps })).slice(8, -4))
     const layer = schema.properties.layers.items.properties
     const file = layer.files.items.properties
@@ -103,6 +109,10 @@ describe('renderPrompt', () => {
     expect(file.note['x-visibleMaxLength']).toBe(caps.annotation)
     expect(file.annotations.items.properties.text['x-visibleMaxLength']).toBe(caps.annotation)
     expect(file.folds.items.properties.title.maxLength).toBe(caps.pointTitle)
+    const topic = schema.properties.background.items.properties
+    expect(topic.topic.maxLength).toBe(240)
+    expect(topic.explanation.maxLength).toBe(1600)
+    expect(topic.explanation['x-visibleMaxLength']).toBe(caps.backgroundExplanation)
     expect(schema.properties.points.items.properties.title['x-visibleMaxLength']).toBe(caps.pointTitle)
   })
 
@@ -197,7 +207,9 @@ describe('renderPrompt', () => {
     // The cap is the one the context carries, not a number written into the template.
     expect(
       renderPrompt(
-        context({ limits: { maxPoints: 12, maxDiagramsPerLayer: 1, maxDiagramLinks: 4 } }),
+        context({
+          limits: { maxPoints: 12, maxDiagramsPerLayer: 1, maxDiagramLinks: 4, maxBackgroundTopics: 10 },
+        }),
         PATCHES,
         sources
       )
@@ -213,6 +225,16 @@ describe('renderPrompt', () => {
         '```mermaid fence are not prose: they count toward the diagram cap alone, measured raw, and not\n' +
         "toward the field's own cap. A fence in any other field is an ordinary code block and counts like\n" +
         "the rest of that field's text."
+    )
+    // Over a cap, the writer cuts content rather than grammar; squeezing words out made canvases
+    // read as clipped shorthand.
+    expect(prompt).toContain(
+      "When the text doesn't fit its cap, leave out a detail, not the words a sentence needs."
+    )
+    expect(prompt).not.toContain('One or two short sentences')
+    // Without a sentence limit, complete sentences grew rationales and annotations by about 20%.
+    expect(prompt).toContain(
+      'Keep each rationale, file note, and annotation to at most three short sentences.'
     )
     expect(prompt.indexOf('## Diagrams')).toBeLessThan(prompt.indexOf('## Links'))
   })

@@ -13,6 +13,7 @@ import {
 } from '../../src/testing/synthetic.js'
 import { setChatEnabled } from './ask.js'
 import { wireFoldReveal } from './code-folds.js'
+import { chosenDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { renderHeader } from './header.js'
 import { carriedOverBarHtml } from './empty-state.js'
@@ -24,12 +25,14 @@ import {
   hydrateAll,
   getRenderContext,
   hydrateFileCard,
+  PrFileElement,
   renderLayers,
-  renderRail,
   setCardCollapsed,
   setRenderContext,
+  setStartCollapsed,
 } from './layers.js'
 import { initOneLayer } from './one-layer.js'
+import { renderRail } from './rail.js'
 import { renderOverview } from './overview.js'
 import { createReviewSession } from './review-session.js'
 import { setSelfReview } from './self-review.js'
@@ -83,6 +86,7 @@ function bundleFor(state, canvas = artifact) {
     chat: { enabled: false, acpx: true },
     largePr: false,
     selfReview: false,
+    authorSignOffReason: null,
     mentionCanvas: true,
     canvasComment: true,
     warnings: [],
@@ -91,7 +95,7 @@ function bundleFor(state, canvas = artifact) {
 
 /**
  * The whole review screen, hydrated and wired, with a fake API in place of the server.
- * @param {{ selfReview?: boolean, state?: import('./contract-types.js').PrState, api?: Partial<import('./review-session.js').SessionApi>, capabilities?: import('./contract-types.js').Capabilities, comments?: ReadonlyArray<import('./contract-types.js').ReviewComment>, fetchReviewBody?: (n: import('./contract-types.js').ReviewKey) => Promise<import('./contract-types.js').ReviewBodyResponse>, chat?: () => ReturnType<typeof import('./chat.js').wireChat>, openSettings?: (el: HTMLElement) => void, uncover?: () => void, artifact?: import('./contract-types.js').ReviewArtifact, drawn?: boolean }} [opts]
+ * @param {{ selfReview?: boolean, state?: import('./contract-types.js').PrState, api?: Partial<import('./review-session.js').SessionApi>, capabilities?: import('./contract-types.js').Capabilities, comments?: ReadonlyArray<import('./contract-types.js').ReviewComment>, fetchReviewBody?: (n: import('./contract-types.js').ReviewKey) => Promise<import('./contract-types.js').ReviewBodyResponse>, chat?: () => ReturnType<typeof import('./chat.js').wireChat>, openSettings?: (el: HTMLElement) => void, uncover?: () => void, artifact?: import('./contract-types.js').ReviewArtifact, drawn?: boolean, stepStop?: (direction: 1 | -1, fits: (stop: import('./point-steps.js').Stop) => boolean, here?: boolean) => HTMLElement | null | undefined, openAtTop?: (el: Element | null) => boolean }} [opts]
  *   `drawn: false` leaves every diff waiting to be seen, as cards below the fold do in a browser.
  */
 function setup(opts = {}) {
@@ -299,6 +303,8 @@ function setup(opts = {}) {
     ...(opts.chat ? { chat: opts.chat } : {}),
     ...(opts.openSettings ? { openSettings: opts.openSettings } : {}),
     ...(opts.uncover ? { uncover: opts.uncover } : {}),
+    ...(opts.stepStop ? { stepStop: opts.stepStop } : {}),
+    ...(opts.openAtTop ? { openAtTop: opts.openAtTop } : {}),
   })
   wirings.push(wiring)
   return { root, session, calls, wiring }
@@ -390,6 +396,9 @@ afterEach(() => {
     wiring.stop()
   }
   setRenderContext(null)
+  setStartCollapsed(false)
+  // A test that picks the points' density leaves the page without one, as compactPoints off does.
+  delete document.documentElement.dataset['points']
 })
 
 describe('card toggles', () => {
@@ -521,29 +530,35 @@ describe('reviewed state', () => {
     expect(root.querySelector('.cmd-err')?.textContent).toBe('offline')
   })
 
-  it('opens the file cards the server reopened with their layer', async () => {
-    const reviewed = {
-      ...BASE,
-      reviewedCanvasSha: artifact.pr.headSha,
-      reviewed: {
-        'layer:run-path': /** @type {const} */ (true),
-        'layer:run-path/file:src_app_ts': /** @type {const} */ (true),
-      },
+  it.each([false, true])(
+    'opens the layer the reader unmarks and, with startCollapsed %s, its files',
+    async startCollapsed => {
+      setStartCollapsed(startCollapsed)
+      const reviewed = {
+        ...BASE,
+        reviewedCanvasSha: artifact.pr.headSha,
+        reviewed: {
+          'layer:run-path': /** @type {const} */ (true),
+          'layer:run-path/file:src_app_ts': /** @type {const} */ (true),
+        },
+      }
+      const { root } = setup({
+        state: reviewed,
+        // Reopening a layer reopens its files, which is what the real store does.
+        api: {
+          putReviewed: async () => ({ prNumber: 42, state: { ...reviewed, reviewed: {} } }),
+        },
+      })
+      const card = root.querySelector('article.file#file-src_app_ts')
+      expect(card?.classList.contains('is-reviewed')).toBe(true)
+      click(root, '.layer-end [data-act="mark-layer"]')
+      await flush()
+      expect(root.querySelector('#layer-run-path > .layer-body')?.hasAttribute('hidden')).toBe(false)
+      expect(card?.classList.contains('is-reviewed')).toBe(false)
+      // The files reopen with the layer, unless the page starts its files closed.
+      expect(card?.querySelector('.file-body')?.hasAttribute('hidden')).toBe(startCollapsed)
     }
-    const { root } = setup({
-      state: reviewed,
-      // Reopening a layer reopens its files, which is what the real store does.
-      api: {
-        putReviewed: async () => ({ prNumber: 42, state: { ...reviewed, reviewed: {} } }),
-      },
-    })
-    const card = root.querySelector('article.file#file-src_app_ts')
-    expect(card?.classList.contains('is-reviewed')).toBe(true)
-    click(root, '.layer-end [data-act="mark-layer"]')
-    await flush()
-    expect(card?.classList.contains('is-reviewed')).toBe(false)
-    expect(card?.querySelector('.file-body')?.hasAttribute('hidden')).toBe(false)
-  })
+  )
 
   it('leaves a layer that is reviewed through its files alone when something else changes', async () => {
     const byFiles = {
@@ -584,6 +599,32 @@ describe('reviewed state', () => {
     expect(nextUnreviewedTarget(root, session, 'overview', 'layer')?.id).toBe('layer-run-path')
     // The Other layer is skipped, and there is nothing after the last semantic layer.
     expect(nextUnreviewedTarget(root, session, 'layer-run-path', 'layer')).toBeNull()
+  })
+
+  it('opens the next file that Start collapsed closed when a file is marked reviewed', async () => {
+    setStartCollapsed(true)
+    const { root } = setup()
+    const body = root.querySelector('#file-src_new_name_ts > .file-body')
+    expect(body?.hasAttribute('hidden')).toBe(true)
+    const box = root.querySelector('#file-src_app_ts input[data-reviewed-id]')
+    if (!(box instanceof HTMLInputElement)) {
+      throw new Error('no checkbox')
+    }
+    box.checked = true
+    box.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    expect(root.querySelector('.is-focused')?.id).toBe('file-src_new_name_ts')
+    expect(body?.hasAttribute('hidden')).toBe(false)
+  })
+
+  it('opens the next layer after a layer is marked reviewed', async () => {
+    setStartCollapsed(true)
+    const { root } = setup({ artifact: withSecondLayer() })
+    expect(root.querySelector('#layer-second > .layer-body')?.hasAttribute('hidden')).toBe(true)
+    click(root, '#layer-run-path .layer-end [data-act="mark-layer"]')
+    await flush()
+    expect(root.querySelector('.is-focused')?.id).toBe('layer-second')
+    expect(root.querySelector('#layer-second > .layer-body')?.hasAttribute('hidden')).toBe(false)
   })
 
   describe('the last open file of a layer', () => {
@@ -677,13 +718,30 @@ describe('attention points', () => {
   it('expands a collapsed point and collapses it again', async () => {
     const { root } = setup({ state: { ...BASE, dismissed: { 'fp-1': { at: NOW.toISOString() } } } })
     const card = layerCard(root, 'fp-1')
-    const toggle = click(root, 'section.layer li.finding[data-fingerprint="fp-1"] [data-act="point-expand"]')
+    const toggle = click(root, 'section.layer li.finding[data-fingerprint="fp-1"] .p-toggle')
     expect(card?.hasAttribute('data-expanded')).toBe(true)
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     // The row in the diff keeps its own view.
     expect(root.querySelector('tr.ifind[data-fingerprint="fp-1"]')?.hasAttribute('data-expanded')).toBe(false)
-    click(root, 'section.layer li.finding[data-fingerprint="fp-1"] [data-act="point-expand"]')
+    // The title opens and closes it as well.
+    click(root, 'section.layer li.finding[data-fingerprint="fp-1"] .p-title')
     expect(card?.hasAttribute('data-expanded')).toBe(false)
+  })
+
+  it('opens an open point of a compact list from its title, and closes every one with the switch', () => {
+    document.documentElement.dataset['points'] = 'compact'
+    const { root } = setup()
+    const card = layerCard(root, 'fp-1')
+    click(root, 'section.layer li.finding[data-fingerprint="fp-1"] .p-title')
+    expect(card?.hasAttribute('data-expanded')).toBe(true)
+    click(root, '[data-act="points-density"]')
+    expect(document.documentElement.dataset['points']).toBe('detailed')
+    expect(card?.hasAttribute('data-expanded')).toBe(false)
+    // A detailed list shows the point whole, so its title opens nothing.
+    click(root, 'section.layer li.finding[data-fingerprint="fp-1"] .p-title')
+    expect(card?.hasAttribute('data-expanded')).toBe(false)
+    click(root, '[data-act="points-density"]')
+    expect(document.documentElement.dataset['points']).toBe('compact')
   })
 
   it('switches the points acted on off the page and back from the overview', () => {
@@ -1267,6 +1325,7 @@ describe('comment composers', () => {
 
   it('comments on the pull request itself', async () => {
     const { root, calls } = setup()
+    expect(root.querySelector('.pr-conversation > summary')?.textContent).toBe('Conversation · 2')
     click(root, '[data-act="pr-comment"]')
     const area = root.querySelector('.pr-composer-host textarea')
     if (!(area instanceof HTMLTextAreaElement)) {
@@ -1282,6 +1341,7 @@ describe('comment composers', () => {
       'looks fine'
     )
     expect(root.querySelector('.pr-composer-host .composer-box')).toBeNull()
+    expect(root.querySelector('.pr-conversation > summary')?.textContent).toBe('Conversation · 3')
   })
 })
 
@@ -1426,6 +1486,228 @@ describe('line selection', () => {
   })
 })
 
+describe('diff layout', () => {
+  /** @param {string} name */
+  const key = name => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+
+  /** A page whose diff column is `width` pixels wide, with saves answered by `fetch`. */
+  function wide(
+    width = 1200,
+    fetch = vi.fn(async (/** @type {string} */ _url, /** @type {RequestInit} */ _init) =>
+      Response.json({ settings: {} })
+    )
+  ) {
+    vi.stubGlobal('fetch', fetch)
+    const page = setup()
+    const main = page.root.querySelector('main')
+    if (main !== null) Object.defineProperty(main, 'clientWidth', { configurable: true, value: width })
+    return { ...page, fetch }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    setChosenDiffLayout('unified')
+    setDrawnDiffLayout('unified')
+  })
+
+  it('s draws the diffs side by side and back, saving each choice, with the line on screen kept', async () => {
+    const { root, fetch } = wide()
+    click(root, '#L-src_app_ts-new-4 .plus')
+    const area = root.querySelector('tr.composer textarea')
+    if (area instanceof HTMLTextAreaElement) area.value = 'half written'
+    key('s')
+    expect(root.querySelectorAll('table.diff.split').length).toBeGreaterThan(0)
+    expect(root.querySelector('table.diff:not(.split)')).toBeNull()
+    expect(root.querySelector('#diff-layout-toggle')?.getAttribute('data-layout')).toBe('split')
+    // The open box moved to the new row of its line, text and all.
+    expect(root.querySelector('tr.composer')?.previousElementSibling?.id).toBe('L-src_app_ts-new-4')
+    expect(root.querySelector('tr.composer textarea')).toBe(area)
+    // The header's button switches back.
+    click(root, '#diff-layout-toggle')
+    await flush()
+    expect(root.querySelector('table.diff.split')).toBeNull()
+    expect(chosenDiffLayout()).toBe('unified')
+    expect(fetch.mock.calls.map(call => JSON.parse(String(call[1]?.body)))).toEqual([
+      { diffLayout: 'split' },
+      { diffLayout: 'unified' },
+    ])
+  })
+
+  it('keeps the line at the top of the screen, or else the element there, at the same height', () => {
+    const { root } = wide()
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    // A line sits lower in the unified layout, where deleted lines take rows of their own.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      /** @this {Element} */
+      function () {
+        const top = this.closest('table.diff') === null ? 0 : this.closest('table.split') === null ? 300 : 120
+        return /** @type {DOMRect} */ ({ top, left: 0, width: 800, height: 20, bottom: top + 20, right: 800 })
+      }
+    )
+    const at = vi.spyOn(document, 'elementFromPoint')
+    at.mockImplementation(() => root.querySelector('#L-src_app_ts-new-4 td.code'))
+    key('s')
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 120 - 300)
+    // On a row without a line of its own above any line, the card holds the place.
+    at.mockImplementation(() => root.querySelector('table.diff tr.hunk td'))
+    key('s')
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 0)
+    at.mockImplementation(() => null)
+    key('s')
+    expect(scrollBy).toHaveBeenCalledTimes(2)
+    expect(root.querySelector('table.diff.split')).not.toBeNull()
+    vi.restoreAllMocks()
+  })
+
+  it('leaves the page where it is when the line at the top is not drawn again', () => {
+    const { root } = wide()
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    // A row of a line the diff does not hold, as a stale row would be.
+    root
+      .querySelector('#L-src_app_ts-new-4')
+      ?.insertAdjacentHTML('afterend', '<tr id="L-src_app_ts-new-999"><td class="code">gone</td></tr>')
+    vi.spyOn(document, 'elementFromPoint').mockImplementation(() =>
+      root.querySelector('#L-src_app_ts-new-999 td')
+    )
+    key('s')
+    expect(root.querySelector('table.diff.split')).not.toBeNull()
+    expect(root.querySelector('#L-src_app_ts-new-999')).toBeNull()
+    expect(scrollBy).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('draws a card that waits to be seen in the new layout once it is seen, and none without a canvas', () => {
+    const { root } = wide()
+    // A card below the fold has no diff yet.
+    const host = root.querySelector('#file-src_new_ts .diff-host')
+    if (host !== null) host.innerHTML = '<div class="loading">Loading diff…</div>'
+    key('s')
+    expect(host?.querySelector('table.diff')).toBeNull()
+    expect(root.querySelectorAll('table.diff.split').length).toBeGreaterThan(0)
+    hydrateAll(root, /** @type {NonNullable<ReturnType<typeof getRenderContext>>} */ (getRenderContext()))
+    expect(host?.querySelector('table.diff.split')).not.toBeNull()
+    // With no canvas to draw from, a switch leaves the diffs as they are.
+    setRenderContext(null)
+    key('s')
+    expect(root.querySelector('#diff-layout-toggle')?.getAttribute('data-layout')).toBe('unified')
+    expect(root.querySelector('table.diff:not(.split)')).toBeNull()
+  })
+
+  it('switches a page whose canvas column is gone without looking for a place to hold', () => {
+    const { root } = wide()
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    root.querySelector('main')?.remove()
+    key('s')
+    expect(root.querySelector('#diff-layout-toggle')?.getAttribute('data-layout')).toBe('split')
+    expect(scrollBy).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('follows the layout the settings dialog saved', () => {
+    const { root, wiring } = wide()
+    setChosenDiffLayout('split')
+    wiring.applyDiffLayout()
+    expect(root.querySelectorAll('table.diff.split').length).toBeGreaterThan(0)
+    expect(root.querySelector('#diff-layout-toggle')?.textContent).toBe('layout: split')
+    setChosenDiffLayout('unified')
+    wiring.applyDiffLayout()
+    expect(root.querySelector('table.diff.split')).toBeNull()
+  })
+
+  it('holds the line under a file header that sticks over the top of the column', () => {
+    const { root } = wide()
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    const header = root.querySelector('article.file .file-h')
+    // The header ends 38px down and never moves; the line under it sits lower in unified.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      /** @this {Element} */
+      function () {
+        const top = this.closest('table.diff') === null ? 0 : this.closest('table.split') === null ? 300 : 120
+        const bottom = this === header ? 38 : top + 20
+        return /** @type {DOMRect} */ ({ top, left: 0, width: 800, height: 20, bottom, right: 800 })
+      }
+    )
+    const at = vi.spyOn(document, 'elementFromPoint')
+    at.mockImplementation((_x, y) =>
+      y < 38 ? (header?.querySelector('.path') ?? null) : root.querySelector('#L-src_app_ts-new-4 td.code')
+    )
+    key('s')
+    // Probed once at the top of the column, then under the header.
+    expect(at.mock.calls.map(call => call[1])).toEqual([8, 46])
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 120 - 300)
+    // Under the header of a card with no line there, the card holds the place, not the header.
+    at.mockImplementation(() => header?.querySelector('.path') ?? null)
+    key('s')
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 0)
+    vi.restoreAllMocks()
+  })
+
+  it('keeps the threads and folds the reader opened, and a reply written in one, across a switch', () => {
+    const { root } = wide()
+    click(root, 'tr.thread.resolved [data-act="thread-show"]')
+    click(root, 'tr.thread.resolved [data-act="thread-reply"]')
+    const area = root.querySelector('tr.thread.resolved textarea')
+    if (area instanceof HTMLTextAreaElement) area.value = 'still here'
+    click(root, '#file-src_app_ts tr.more.fold [data-act="show-fold"]')
+    key('s')
+    const thread = root.querySelector('tr.thread.resolved')
+    expect(root.querySelector('table.diff.split')).not.toBeNull()
+    expect(thread?.querySelector('.thread-full')?.hasAttribute('hidden')).toBe(false)
+    expect(thread?.querySelector('textarea')).toBe(area)
+    expect(
+      root
+        .querySelector('#file-src_app_ts tr.more.fold [data-act="show-fold"]')
+        ?.getAttribute('aria-expanded')
+    ).toBe('true')
+  })
+
+  it('keeps the ring on the point row it was on', () => {
+    const { root } = wide()
+    let ringed = null
+    for (let i = 0; i < 6 && ringed === null; i++) {
+      key(']')
+      ringed = root.querySelector('tr.ifind.is-focused')?.getAttribute('data-fingerprint') ?? null
+    }
+    expect(ringed).not.toBeNull()
+    key('s')
+    const now = root.querySelector('.is-focused')
+    expect(now?.closest('table.diff.split')).not.toBeNull()
+    expect(now?.getAttribute('data-fingerprint')).toBe(ringed)
+  })
+
+  it('keeps a selection on its side across a switch', () => {
+    const { root } = wide()
+    const old = root.querySelector('#L-src_app_ts-old-3 td.ln')
+    old?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+    key('s')
+    expect([...root.querySelectorAll('.is-selected')].map(c => c.getAttribute('data-side'))).toEqual([
+      'old',
+      'old',
+      'old',
+    ])
+  })
+
+  it('says why split waits in a narrow column, and says when the choice was not saved', async () => {
+    const narrow = wide(600)
+    key('s')
+    expect(narrow.root.querySelector('table.diff.split')).toBeNull()
+    expect(narrow.root.querySelector('.toast')?.textContent).toContain('split needs a diff column at least')
+    expect(narrow.fetch).not.toHaveBeenCalled()
+    wirings.splice(0).forEach(w => w.stop())
+
+    const failing = wide(
+      1200,
+      vi.fn(async () => Promise.reject(new Error('offline')))
+    )
+    key('s')
+    await flush()
+    expect(failing.root.querySelector('.toast')?.textContent).toBe(
+      'could not save the diff layout to settings.yml'
+    )
+  })
+})
+
 describe('keyboard', () => {
   /** @param {string} name */
   function key(name) {
@@ -1438,6 +1720,8 @@ describe('keyboard', () => {
     expect(root.querySelector('.is-focused')?.id).toBe('layer-run-path')
     key('n')
     expect(root.querySelector('.is-focused')?.id).toBe('file-src_app_ts')
+    // n opens the file it lands on, and o closes it again.
+    expect(root.querySelector('#file-src_app_ts .file-body')?.hasAttribute('hidden')).toBe(false)
     key('o')
     expect(root.querySelector('#file-src_app_ts .file-body')?.hasAttribute('hidden')).toBe(true)
     // There is no file before the first one, so the focus stays where it is.
@@ -1462,6 +1746,33 @@ describe('keyboard', () => {
     expect(root.querySelector('.is-focused')?.id).toBe('file-src_app_ts')
   })
 
+  it('steps with n into a layer not opened yet and opens it, but past a layer marked reviewed', () => {
+    setStartCollapsed(true)
+    const { root } = setup({ artifact: withSecondLayer() })
+    const second = root.querySelector('#layer-second > .layer-body')
+    expect(second?.hasAttribute('hidden')).toBe(true)
+    key('j')
+    for (const press of ['n', 'n', 'n', 'n']) key(press)
+    expect(root.querySelector('.is-focused')?.id).toBe('file-src_new_ts')
+    expect(second?.hasAttribute('hidden')).toBe(false)
+
+    const reviewed = { ...BASE, reviewed: { 'layer:second': /** @type {const} */ (true) } }
+    const again = setup({ artifact: withSecondLayer(), state: reviewed })
+    key('j')
+    for (const press of ['n', 'n', 'n', 'n']) key(press)
+    expect(again.root.querySelector('.is-focused')?.id).toBe('file-src_app_test_ts')
+  })
+
+  it('opens and collapses an open point of a compact list with o', () => {
+    document.documentElement.dataset['points'] = 'compact'
+    const { root } = setup()
+    key(']')
+    key('o')
+    expect(root.querySelector('#point-p-1')?.hasAttribute('data-expanded')).toBe(true)
+    key('o')
+    expect(root.querySelector('#point-p-1')?.hasAttribute('data-expanded')).toBe(false)
+  })
+
   it('dismisses the point in focus with d, then opens and collapses it with o', async () => {
     const { root, calls } = setup()
     key(']')
@@ -1476,6 +1787,65 @@ describe('keyboard', () => {
     expect(root.querySelector('#file-src_app_ts .file-body')?.hasAttribute('hidden')).toBe(false)
     key('o')
     expect(card?.hasAttribute('data-expanded')).toBe(false)
+  })
+
+  it('marks the file of a point it dismissed with r, though the point left the open ones', async () => {
+    const { root, calls } = setup()
+    key(']')
+    key('d')
+    await flush()
+    expect(root.querySelector('#point-p-1')?.classList.contains('is-focused')).toBe(true)
+    key('r')
+    await flush()
+    expect(calls.at(-1)).toEqual(['reviewed', { id: 'layer:run-path/file:src_app_ts', reviewed: true }])
+  })
+
+  it('leaves the scroll to a stop of the one-point view, which puts itself on screen', () => {
+    const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    /** @type {HTMLElement | null} */
+    let target = null
+    const { root } = setup({ stepStop: () => target })
+    const card = root.querySelector('#point-p-1')
+    if (!(card instanceof HTMLElement)) throw new Error('no point')
+    const moved = vi.fn()
+    card.scrollIntoView = moved
+    target = card
+    for (const press of ['n', ']']) {
+      key(press)
+      expect(document.activeElement).toBe(card)
+      expect(card.classList.contains('is-focused')).toBe(true)
+    }
+    expect(scrolled).not.toHaveBeenCalled()
+    expect(moved).not.toHaveBeenCalled()
+    scrolled.mockRestore()
+  })
+
+  it('leaves the scroll of a layer to one layer at a time, which opens it under its bar', () => {
+    const opened = vi.fn(() => true)
+    const { root } = setup({ openAtTop: opened })
+    const layer = root.querySelector('#layer-run-path')
+    if (!(layer instanceof HTMLElement)) throw new Error('no layer')
+    const moved = vi.fn()
+    layer.scrollIntoView = moved
+    const pushed = vi.spyOn(window.history, 'pushState')
+    key('j')
+    expect(opened).toHaveBeenCalledWith(layer)
+    expect(document.activeElement).toBe(layer)
+    expect(moved).not.toHaveBeenCalled()
+    // openAtTop writes the history entry, so the key writes none.
+    expect(pushed).not.toHaveBeenCalled()
+    // n steps to a file, not a layer, so it scrolls to the file itself.
+    key('n')
+    expect(opened).toHaveBeenCalledTimes(1)
+    const overview = root.querySelector('#overview')
+    if (!(overview instanceof HTMLElement)) throw new Error('no overview')
+    overview.scrollIntoView = moved
+    key('g')
+    key('o')
+    expect(opened).toHaveBeenLastCalledWith(overview)
+    expect(document.activeElement).toBe(overview)
+    expect(moved).not.toHaveBeenCalled()
+    pushed.mockRestore()
   })
 
   it('moves the keyboard focus with the ring', () => {
@@ -1798,6 +2168,25 @@ describe('keyboard', () => {
     }
   })
 
+  it('draws the cards a key’s scroll brings on screen, then scrolls to its target again', () => {
+    const { root } = setup({ drawn: false })
+    const cards = Array.from(root.querySelectorAll('pr-file'))
+    for (const card of cards) {
+      vi.spyOn(card, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 20, 100, 100))
+    }
+    const layer = root.querySelector('#layer-run-path')
+    if (!(layer instanceof HTMLElement)) throw new Error('no layer')
+    const moved = vi.fn()
+    layer.scrollIntoView = moved
+    try {
+      key('j')
+      expect(moved).toHaveBeenCalledTimes(2)
+      expect(cards.every(card => card instanceof PrFileElement && card.rendered)).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('stops listening once the screen is torn down', () => {
     const { root, wiring } = setup()
     wiring.stop()
@@ -1852,11 +2241,13 @@ describe('capability gating and sign-off', () => {
 
   it('announces the returned outcome when comments publish but approval fails', async () => {
     const warning = 'Comments published, but approval failed. Approve the merge request in GitLab.'
-    const { root } = setup({
+    let submissions = 0
+    const { root, session } = setup({
       state: { ...BASE, reviewed: { 'layer:run-path': true } },
       fetchReviewBody: async () => ({ headSha: HEAD, body: 'ship it', unreviewed: [], pending: 1 }),
       api: {
         postReview: async (_pr, input) => {
+          submissions++
           expect(input.event).toBe('APPROVE')
           return {
             review: {
@@ -1877,10 +2268,21 @@ describe('capability gating and sign-off', () => {
     await flush()
     click(root, '[data-act="signoff-post"]')
     await flush()
-    expect(root.querySelector('.toast')?.textContent).toBe('review posted with 1 comment · see it on GitHub')
-    // A warning is still to read, so the dialog stays open with it.
+    // A warning is still to read, so the dialog stays open with it, and its result line, a status
+    // region of its own, carries the receipt instead of a toast.
     expect(root.querySelector('#signoff-dialog')?.hasAttribute('open')).toBe(true)
-    expect(root.querySelector('.signoff-result')?.textContent).toContain(warning)
+    expect(root.querySelector('.signoff-result')?.textContent).toBe(
+      `review posted with 1 comment · see it on GitHub ${warning}`
+    )
+    expect(root.querySelector('.toast')).toBeNull()
+    const post = root.querySelector('[data-act="signoff-post"]')
+    expect(post?.hasAttribute('disabled')).toBe(true)
+    expect(post?.textContent).toBe('posted')
+    await session.setDismissed('fp-1', true)
+    expect(post?.hasAttribute('disabled')).toBe(true)
+    click(root, '[data-act="signoff-post"]')
+    await flush()
+    expect(submissions).toBe(1)
   })
 
   it('sends no body when the reader emptied the box, and says that changes were asked for', async () => {
@@ -2233,6 +2635,7 @@ describe('the AI Chat commands', () => {
       prNumber: 42,
       session: page.session,
       storage: null,
+      minimized: false,
       reducedMotion: true,
       api: {
         fetchThreads: async () => ({ threads: [], activeThread: null, agent: 'claude' }),
@@ -2995,21 +3398,25 @@ it('updates the existing Conversation card from a resolution without reloading t
       }),
     },
   })
+  const conversation = /** @type {HTMLDetailsElement} */ (root.querySelector('.pr-conversation'))
+  conversation.open = true
   click(root, '[data-act="pr-comment"]')
   const draft = /** @type {HTMLTextAreaElement} */ (root.querySelector('.pr-composer-host textarea'))
   draft.value = 'Keep this unfinished comment'
   draft.focus()
   await session.settle('fp-1', { settled: true, reason: 'verified' })
+  expect(root.querySelector('.pr-conversation')).not.toBe(conversation)
+  expect(/** @type {HTMLDetailsElement} */ (root.querySelector('.pr-conversation')).open).toBe(true)
   expect(root.querySelector('.pr-composer-host textarea')).toBe(draft)
   expect(draft.value).toBe('Keep this unfinished comment')
   expect(document.activeElement).toBe(draft)
   expect(root.querySelector('.conversation')?.textContent).toContain('Not yet resolved by the author: 2')
   expect(root.querySelectorAll('.conversation')).toHaveLength(1)
-  expect(root.querySelector('.conversation')?.previousElementSibling?.textContent).toBe('Conversation · 1')
+  expect(root.querySelector('.pr-conversation > summary')?.textContent).toBe('Conversation · 1')
   root.querySelector('.pr-composer-host')?.remove()
   await session.settle('fp-1', { settled: false })
   expect(root.querySelector('.conversation')?.textContent).toContain('Not yet resolved by the author: 2')
-  root.querySelector('.conversation')?.remove()
+  root.querySelector('.pr-conversation')?.remove()
   await session.settle('fp-1', { settled: false })
   expect(root.querySelector('.conversation')).toBeNull()
 })

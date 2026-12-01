@@ -4,7 +4,7 @@ import type { CommentsPayload, IssueComment, ReviewComment } from './comments.js
 import type { SharedCanvasInfoSchema } from './discovery.js'
 import type { FileEntry, FoldLevel, Pr, ReviewArtifact } from './review-artifact.js'
 import type { LocalKey, ReviewKey } from './review-key.js'
-import type { LayerView, PointColors } from './settings.js'
+import type { DiffLayout, HiddenItemClick, InlineKind, LayerView, PointColors, Settings } from './settings.js'
 import type { PrState } from './state.js'
 
 export const ERROR_CODES = [
@@ -35,6 +35,7 @@ export const ERROR_CODES = [
   'NOT_AUTHOR',
   'COMMENT_LINE_NOT_IN_DIFF',
   'SIGNOFF_INCOMPLETE',
+  'SIGNOFF_BY_AUTHOR',
   'CHAT_BUSY',
   'GENERATION_BUSY',
   'GENERATION_FAILED',
@@ -145,6 +146,13 @@ export interface PrBundle {
    * describes the current head. The page then offers to settle attention points.
    */
   selfReview: boolean
+  /**
+   * Why the login that runs the server cannot approve or request changes: it opened this pull
+   * request. The page disables both commands with this sentence, and the server refuses them with
+   * it. Unlike `selfReview`, it stays set on an outdated canvas. Null on local work, on a pull
+   * request someone else opened, and when the login is unknown.
+   */
+  authorSignOffReason: string | null
   /** Set on a local review: work that has no pull request, so the forge side of the page is off. */
   local?: LocalKey
   comments: CommentsPayload
@@ -251,6 +259,8 @@ export interface ChatStatus {
   model?: string | null
   /** The reader's `chatThreadPerPlace`: an ask opens its place's thread, or goes to the open one. */
   threadPerPlace?: boolean
+  /** The reader's `chatStartMinimized`: a wide screen starts the chat behind its launcher. */
+  startMinimized?: boolean
 }
 
 export interface HomeData {
@@ -272,8 +282,25 @@ export interface ReviewBootstrap {
   host: PublicHost
   /** The reading level the canvas opens at, from the settings file. */
   foldLevel: FoldLevel
+  /** Whether diffs read as one column or side by side, from the settings file. */
+  diffLayout: DiffLayout
   /** Whether the canvas shows every layer, one at a time, or on a board, from the settings file. */
   layerView: LayerView
+  /** Whether the canvas opens on its attention points, one at a time, from the settings file. */
+  readByPoints: boolean
   /** The palette of the point level icons, from the settings file. */
   pointColors: PointColors
+  /** Whether the canvas opens with only its first layer open and every file closed. */
+  startCollapsed: boolean
+  backgroundOpen: Settings['backgroundOpen']
+  /** Whether a layer's list draws each attention point as one line until the reader opens it. */
+  compactPoints: boolean
+  /** Whether the overview summary, a layer's rationale and the PR description fill their panel. */
+  fullWidthText: boolean
+  /** Whether the diff hides its inline items, from the settings file. */
+  hideInline: boolean
+  /** Which inline items the switch hides, from the settings file. */
+  hideInlineKinds: InlineKind[]
+  /** What going to a hidden item does, from the settings file. */
+  hiddenItemClick: HiddenItemClick
 }

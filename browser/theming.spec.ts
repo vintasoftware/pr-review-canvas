@@ -77,7 +77,7 @@ test('starts in the github skin, cycles through olive to terminal, and remembers
   expect(await readLook(page)).toMatchObject({
     cardRadius: '0px',
     stripeHeight: '6px',
-    commandBracket: '" ]"',
+    commandBracket: '"\u00a0]"',
   })
 
   // The choice is saved in .pr-review/settings.yml, and the server renders it onto <html>.
@@ -203,7 +203,7 @@ for (const want of COMBINATIONS) {
       addedLineBg: want.addedLineBg,
       cardRadius: want.cardRadius,
       stripeHeight: want.skin === 'terminal' ? '6px' : '1px',
-      commandBracket: want.skin === 'terminal' ? '" ]"' : 'none',
+      commandBracket: want.skin === 'terminal' ? '"\u00a0]"' : 'none',
     })
   })
 }
@@ -232,11 +232,42 @@ for (const skin of ['terminal', 'github', 'olive'] as const) {
     await expect(inline.locator('.prose')).toBeHidden()
     await expect(page.locator('.toast')).toHaveText('attention point dismissed')
 
-    await card.locator('[data-act="point-expand"]').click()
+    await card.locator('.p-toggle').click()
     await expect(card.locator('.prose')).toBeVisible()
     await card.locator('[data-act="point-restore"]').click()
     await expect(card).toHaveAttribute('data-status', 'open')
     await expect(card.locator('[data-act="point-dismiss"]')).toBeVisible()
+  })
+}
+
+for (const skin of ['terminal', 'github', 'olive'] as const) {
+  test(`in the ${skin} skin, a long layer title wraps inside its heading on a phone`, async ({
+    page,
+    reviewUrl,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`${reviewUrl}?skin=${skin}`)
+    const heading = page.locator('#layer-run-path .layer-h h2')
+    // A 60-character title, as the generator may write one: one name in code, longer than the phone.
+    await heading.evaluate(el => {
+      const code = document.createElement('code')
+      code.textContent = 'readAttentionPointsForUncommittedChangesWithResolutions'
+      el.replaceChildren(el.querySelector('.lbl') ?? '', 'Read ', code)
+    })
+    // The diff's code keeps its own spacing.
+    await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
+    await expect(page.locator('tr.add:not(.folded) > td.code').first()).toBeVisible()
+    const sizes = await heading.evaluate(el => {
+      const root = document.documentElement
+      const row = document.querySelector('tr.add:not(.folded) > td.code')
+      return {
+        page: root.scrollWidth - root.clientWidth,
+        heading: el.scrollWidth - el.clientWidth,
+        right: el.getBoundingClientRect().right <= root.clientWidth,
+        code: row === null ? null : getComputedStyle(row).whiteSpace,
+      }
+    })
+    expect(sizes).toEqual({ page: 0, heading: 0, right: true, code: 'pre' })
   })
 }
 

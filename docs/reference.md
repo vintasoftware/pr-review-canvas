@@ -279,7 +279,13 @@ pr-review import <zip> [--pr <n>] [--force]
   refusal: a canvas is stored under the pull request it names, so importing the same ZIP without
   `--pr` stores it under its own PR instead. Without `--pr`, import does not check against a live
   PR. A canvas generated before the PR existed names none and joins the pull request it is
-  imported for.
+  imported for. A stored canvas that was imported for another pull request with the same commit
+  is replaced, since this pull request's page cannot read it.
+- Import refuses, with `CANVAS_INVALID`, a canvas dated more than a day ahead of this machine's
+  clock, and one whose dates are not ISO times in UTC to the millisecond, as pr-review writes them.
+  The newest copy of a commit's canvas wins by the dates the canvas itself states, so one dated
+  ahead would never be replaced. A stored canvas dated that way, which an earlier version could
+  import, is replaced by the next canvas imported for its commit.
 - Import returns `ready`, `stale`, or `exists`, plus commit information and warnings. `exists`
   keeps a stored canvas generated at the same time or later. `derivable: false` means the canvas
   was accepted but its source diffs could not be rebuilt from Git.
@@ -316,9 +322,11 @@ other copy is current. Refresh copies with `pr-review upgrade` or `pr-review ins
 any custom directory flags used during installation). Automatic discovery checks the two default directories.
 
 `doctor`'s `prompts` check fails when one of the project's own prompt templates lacks a token any
-release up to the running one added to the bundled template, and its hint says where to add it.
+release up to the running one added to the bundled template, or its [base line](#prompt-templates)
+names another version of the bundled template. Its hint says what to add or merge.
 
-`serve` runs this skill check automatically and prints failures with a repair hint to stderr.
+`serve` runs the skill and `prompts` checks automatically and prints failures with a repair hint
+to stderr.
 Warnings do not prevent the server from starting. Use `doctor --all-checks` for full diagnostics.
 The `.gitignore` update always applies to the selected repository root, even with custom skill
 directories.
@@ -347,7 +355,9 @@ Last, `upgrade` checks the project's own [prompt templates](#prompt-templates). 
 release after the old version added to a bundled template, a custom copy that lacks it is named
 with the token and the heading the bundled template has it under, for you to add. Run at the
 latest version with nothing to upgrade, it names the tokens that version added; so does a run
-whose plan is declined or not applied. It never edits a template.
+whose plan is declined or not applied. It also names each copy whose [base line](#prompt-templates)
+names another version of the bundled template, with a link to what changed and the line to paste
+once you merge it. It never edits a template.
 
 - `--only` limits the run to the named kinds. Skipped kinds are listed in `notes`.
 - `upgrade` does not install a missing acpx or add a missing skill copy. It prints the command
@@ -408,7 +418,7 @@ within one path segment.
 | Key                             | Default                                                                     | Details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `version`                       | `1`                                                                         | The only supported configuration version                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `rulebook`                      | Unset                                                                       | Path to a Markdown file of project code standards, resolved from the repository root; these standards take precedence over bundled standards                                                                                                                                                                                                                                                                                                                                                                       |
+| `rulebook`                      | Unset                                                                       | Path to a Markdown file of project code standards, resolved from the repository root; these standards take precedence over bundled standards. Unset, the first of `REVIEW.md`, `code_review.md`, and `code-review.md` at the repository root, in any letter case, is the rulebook                                                                                                                                                                                                                                  |
 | `layers`                        | `[]`                                                                        | Optional review guidance; each entry has `id`, `title`, `description`, and optional `paths` patterns. The agent may combine, split, or reorder groups. When omitted or empty, it chooses semantic sections from the change                                                                                                                                                                                                                                                                                         |
 | `highRisk`                      | `[]`                                                                        | Entries with a `pattern` glob and `label`; matching changes receive risk labels and cannot go in the Other layer                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `generation.mode`               | `strict`                                                                    | See [generation modes](#generation-modes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -458,8 +468,9 @@ mkdir -p review-prompts
 cp "$(npm root -g)/@vintasoftware/pr-review-canvas/prompts/"*.md review-prompts/
 ```
 
-Edit the copies and configure the templates you want to replace. Commit the config and
-referenced files together.
+Edit the copies and configure the templates you want to replace. Then run `pr-review doctor` and
+give each copy it names the first line it prints for that copy. Commit the config and referenced
+files together.
 
 The `prompts` map in `pr-review.config.yml` accepts these keys:
 
@@ -474,6 +485,7 @@ The `prompts` map in `pr-review.config.yml` accepts these keys:
 | `judging-surfacing.md`                | Surfacing mode's judging rules, shared by both of its tasks |
 | `quality-standards.md`                | Bundled code standards                                      |
 | `layering-guidance.md`                | Guidance for grouping related changes                       |
+| `writing.md`                          | How generated text is written                               |
 | `chat-seed.md`                        | Opening AI Chat instructions                                |
 
 Each configured file replaces a whole template. Paths resolve from the project root,
@@ -491,30 +503,45 @@ validation rules enforced by the tool.
 
 Run `prepare` again to apply generation edits (use `--force` for an existing canvas).
 Restart the server after changing the config; chat template edits apply to new threads.
-Custom templates persist across tool upgrades. When a release adds a token to a bundled template,
-`pr-review upgrade` and `pr-review doctor` name each custom copy that lacks it and where it goes.
-Compare the rest of your templates with the new bundled ones when upgrading.
+Custom templates persist across tool upgrades. A copy's first line names the bundled template it
+was copied from, with the start of that file's SHA-256:
+
+```markdown
+<!-- pr-review-canvas 0.11.1 generation-format.md 8da76a1e136d -->
+```
+
+pr-review drops the line before rendering, so prompts are the same with or without it.
+`pr-review upgrade` and `pr-review doctor` compare it with the installed bundled template. When
+that template changed, they link the changes on GitHub and give the new line to paste once you
+merge them. A copy without a line counts as copied from 0.10.0, the last release before these
+lines. When a release adds a token to a bundled template, they also name each copy that lacks it
+and where it goes.
 
 ### Text limits
 
 Set any of these keys under `generation.caps`. Prose limits count visible characters, so Markdown
-link targets do not count. `diagram` counts raw Mermaid source characters.
+link targets, backticks, and asterisks do not count. Fold titles and background topic names are plain text and count in full.
+`diagram` counts raw Mermaid source characters. A stored canvas holds at most four times each
+default as raw text, so a higher cap stops there.
 
-| Key            | Default |
-| -------------- | ------- |
-| `summary`      | 1200    |
-| `layerTitle`   | 60      |
-| `rationale`    | 300     |
-| `decisions`    | 600     |
-| `checkByHand`  | 400     |
-| `annotation`   | 240     |
-| `pointTitle`   | 90      |
-| `pointBody`    | 600     |
-| `testBehavior` | 120     |
-| `diagram`      | 1500    |
+| Key                     | Default |
+| ----------------------- | ------- |
+| `summary`               | 1200    |
+| `layerTitle`            | 60      |
+| `rationale`             | 300     |
+| `decisions`             | 600     |
+| `checkByHand`           | 400     |
+| `annotation`            | 240     |
+| `pointTitle`            | 90      |
+| `pointBody`             | 600     |
+| `testBehavior`          | 120     |
+| `backgroundTopic`       | 60      |
+| `backgroundExplanation` | 400     |
+| `diagram`               | 1500    |
 
 The canvas has a separate limit of 12 attention points, including entries generated from missing
-tests. Increasing text caps does not increase that limit. `decisions` and `checkByHand` remain
+tests, and a separate limit of 10 background topics. Increasing text caps does not increase either
+limit. `decisions` and `checkByHand` remain
 accepted for compatibility; new canvases use attention points. Use the `diagram` field for node
 links, or a Mermaid fence in the rationale, with only one of these per layer.
 
@@ -525,7 +552,8 @@ optional `anchor: { "path": "src/file.ts", "line": 42, "side": "new" }` places i
 assigned to its layer (`side` may also be `old`). Without an anchor, publish uses the first
 changed row of the source matched by `testPath`, then falls back to the layer's first changed row.
 It never defaults to context. Optional `title` uses the point-title cap; otherwise the title is
-shortened at a word boundary. Published entries retain their title, audience, and anchor when
+the behavior's name, shortened at a word boundary. The entry's `note` is the point's body and uses
+the `pointBody` cap; without a note, the body reads "No test covers this behavior." Published entries retain their title, audience, and anchor when
 carried, including older generated points and their resolutions. Author and
 reviewer counts include these generated points, including counts reported for refs runs.
 
@@ -553,13 +581,23 @@ The data directory's `settings.yml` accepts these keys and values:
 | `skin`                 | `github`  | `terminal`, `github`, `olive`                                                    |
 | `theme`                | `auto`    | `auto`, `light`, `dark`                                                          |
 | `foldLevel`            | `light`   | `light`, `moderate`, `aggressive`                                                |
+| `diffLayout`           | `unified` | `unified`, `split`                                                               |
 | `layerView`            | `all`     | `all`, `one`, `board`                                                            |
+| `readByPoints`         | `false`   | `true`, `false`                                                                  |
 | `pointColors`          | `classic` | `classic`, `action`                                                              |
+| `backgroundOpen`       | `off`     | `off`, `others`, `all`                                                           |
+| `startCollapsed`       | `false`   | `true` opens only the first layer and no file; `false` opens them all            |
+| `compactPoints`        | `false`   | `true` lists each point as one line until opened; `false` draws them whole       |
+| `fullWidthText`        | `false`   | `true` lets the summary, rationale and PR description fill their panel           |
+| `hideInline`           | `false`   | `true` hides the inline items; see [Hiding inline items](#hiding-inline-items)   |
+| `hideInlineKinds`      | all four  | One or more of `points`, `comments`, `pending`, `annotations`                    |
+| `hiddenItemClick`      | `reveal`  | `reveal` shows only the item gone to; `show-all` turns `hideInline` off          |
 | `chatAgent`            | `claude`  | `claude`, `codex` (2)                                                            |
 | `chatModel`            | `null`    | A model ID, or `null` for the agent's default (1) (2)                            |
 | `chatTimeoutSec`       | `600`     | Integer seconds, 30–3600                                                         |
 | `maxTurns`             | `null`    | Integer 1–100, or `null` for the agent's default                                 |
 | `chatThreadPerPlace`   | `true`    | `true` opens the thread of the place asked about; `false` uses the open one      |
+| `chatStartMinimized`   | `false`   | `true` starts AI Chat minimized on a wide screen; `false` opens it as last left  |
 | `checkoutEnabled`      | `true`    | `true` reads a [review checkout](#review-checkouts); `false` reads your checkout |
 | `checkoutIdleDays`     | `7`       | Integer 1–365, or `-1` to never remove an idle checkout                          |
 | `checkoutSweepMinutes` | `60`      | Integer minutes, 5–1440, between `serve`'s idle sweeps                           |
@@ -638,7 +676,29 @@ Use the layer key and file path from the canvas. Links open the target file when
 line is unavailable, navigation uses the nearest visible row. Recipients need their own running
 server and the corresponding canvas to use a localhost link.
 
+### Background
+
+The overview's **Background** block, under the summary, lists the topics the change builds on for
+a reader new to the project or its stack: project concepts, languages, frameworks, libraries, and
+tools. Each topic has a short explanation of what it is and how the change uses it, with links to
+the code and, when the generator is sure of one, to official documentation. The block starts
+closed. Under **Settings → Reading → Background**, choose **Open except on my PRs** to open it
+when the signed-in account differs from the author, or **Open for all PRs** to open it on every
+review, including local work. You can always toggle the block by hand. A canvas with no topics
+omits Background. External links open in a new tab.
+
 ### Collapsed diffs
+
+The page opens with every layer and file open, except a layer or file marked reviewed and a file
+the reading level hides whole. With `startCollapsed: true` in `settings.yml` (**Start collapsed**
+in the settings dialog), it opens with the first layer open and the others closed, and every file
+closed under its name, its counts, and its **reviewed** box: click the name or the chevron, or
+press `o` on it, to read its diff. The rail, the keys that step through layers and files (`j`,
+`k`, `n`, `p`), and any link into a layer or a file open what they land on. When you mark a file
+reviewed, the focus moves to the next file that is not reviewed. That file opens too, unless the
+reading level hides it whole. A click that opens or closes a file or a point keeps its title where
+you clicked it, so the file reads from its start; only closing one at the very end of the page
+moves it, as the page gets shorter than the scroll.
 
 Import-only changes, whitespace changes, moved code, and ranges selected by the generator may
 start collapsed. Click the summary to expand them. Moves are detected within a file; moves
@@ -666,13 +726,14 @@ in its Files heading, and the sign-off dialog records the total.
 The page opens at `foldLevel` from `settings.yml` (`light` by default), which the **Hide code by
 default** field in the settings dialog sets. The control and the `f` key change the level for the
 current page only. Changing the level redraws the visible diffs and re-applies file collapse,
-including cards opened by hand.
+including cards opened by hand. With `startCollapsed`, it only closes the files it hides whole and
+never opens one: lowering the level leaves closed files closed.
 
 These always stay visible:
 
 - Attention points, comment threads, and pending review drafts. A file with a thread or a draft
   folds nothing.
-- Files with an annotation or an attention point. They never collapse whole.
+- Files with an annotation or an attention point. No level closes them whole.
 - Annotations, except under an `aggressive` fold that covers the whole annotation and no other. That
   fold shows the annotation's text instead of its title.
 - Test files at `light`, except snapshots and fixtures. From `moderate`, each test body folds under
@@ -695,6 +756,49 @@ A `light` fold may cover at most 40 lines of generated content.
 Files with patches longer than 2,000 lines wait behind **show diff**. A link into the file opens
 it automatically.
 
+### Diff layout
+
+A diff reads in one of two layouts, as on GitHub:
+
+- **unified**: one column, each deleted line above the line that replaced it (the default).
+- **split**: the old file on the left and the new file on the right. In each run of changes, the
+  first deleted line sits beside the first added line, the second beside the second, and the
+  shorter side is left blank. Long lines wrap.
+
+The layout button in the header, beside skin and theme, shows the layout on screen. It, the `s`
+key, and **Diff layout** in the settings dialog switch every diff, in the layers and in the stops
+of [one point at a time](#one-point-at-a-time), and save the choice as `diffLayout` in
+`settings.yml`. What you opened or closed, an open comment box, and your place stay as they were.
+
+Split needs a diff column at least 900px wide. Narrower, as at 1440px with the AI Chat pane
+docked, the page draws unified and keeps the saved choice: the button is disabled and says why,
+and split comes back once the column is wide enough.
+
+In split, each side has its own line numbers, comment button and selection; a selection stays on
+one side, and so does the text you drag over to copy. Comments, attention points and annotations
+span both sides under their line.
+
+### Hiding inline items
+
+To read the code before the attention points and comments shape what you think of it, turn on the
+**Hide comments** switch beside the **Hide code** control, or press `i`. The diff then hides its
+inline attention points, review comments (earlier and carried), pending drafts, and annotations.
+This changes only the view. The layer summary, the review panel, counts, and statuses stay as they
+are, and nothing is dismissed or deleted. Switch it off to get back the same items. Points stay in
+the layer summary and drafts in the review panel. Comments, annotations, and the points of the
+Other layer show only in the diff, so they come back when you switch it off; `]` also reaches
+Other-layer points. Code lines, folds, and line links do not move, and the code in the middle of the
+screen stays in place. You can still comment on a line while items are hidden: the composer opens
+as usual, and the review panel lists the draft.
+
+The choice is saved as `hideInline` in `settings.yml`, so the next page opens the same way. In the
+settings dialog, **what it hides** picks the kinds (`hideInlineKinds`); at least one stays
+checked, so to hide nothing you leave the switch off. **Going to a hidden item**
+(`hiddenItemClick`) sets what happens when you follow a point's link in the layer summary, a
+draft's link in the review panel, or press `]` onto a hidden point. **show only that item** brings
+back that one row and keeps the rest hidden until the next switch. **turn hiding off** shows
+everything again.
+
 ### One layer at a time
 
 By default the canvas is one page: the overview, then every layer in order. Set **Show layers**
@@ -705,6 +809,58 @@ first. Navigation writes the layer hash so a reload keeps your place. `k` on the
 returns to Overview. Landing on Other or a reviewed layer opens its body.
 Marking the last open file of a layer reviewed keeps you on that layer. The choice is saved as `layerView` in `settings.yml`, applies to the open page at once, and
 holds for every review until changed.
+
+A bar over and under the layer leads back and on, as in [One point at a time](#one-point-at-a-time):
+back to the previous layer by its title, or to the overview from the first layer, and on to the
+next layer by its title. On the overview it leads to the first layer. After the last layer, where
+`j` stops, it leads to the first other layer you have not marked reviewed, by its number and title,
+or says that all other layers are reviewed. A rail link, a bar link, `j`, `k` and `g o`, back and
+forward, and every switch to one layer at a time, from **Attention points** or from the settings, put
+the bar at the top of the screen, with the layer or the overview right under it. A switch from a
+point's stop puts that point at the top of the screen instead, as with all the layers at once.
+
+### One point at a time
+
+With **Read by attention points** turned on in the settings dialog (`readByPoints`, off by default),
+a review opens on its attention points, one stop at a time. A stop is its layer's section seen
+through a lens, always open, with no chevron to fold it:
+
+- Each layer with points or tests opens with a stop of its own: its heading with the **reviewed**
+  mark and **ask about this layer**, its description, and its tests table.
+- Each point's stop shows the layer's heading, the point's card, and its file with only the chunk
+  that holds its lines. The file stays open there even when marked reviewed.
+- A layer's points come from the most severe: decide, then check, then fyi, a decide point's impact
+  worst first. A point you acted on keeps its stop, and dims in the rail. So does a point the author
+  resolved, which the layers hide until **show the N resolved**: its stop shows it folded under the
+  author's reason.
+- A layer's stop opens its tests table; leaving the stop closes it again when the layers had it
+  closed.
+- A bar over and under each stop leads back and on: to the previous point, to the opening of the
+  stop's own layer by its title, or to the previous layer, and on in the same words. After the last
+  point, **the rest of the diff, by layer** switches to **Layers**, on the first layer. On the
+  overview it leads to the first stop. After a step from the bar, the keyboard focus is on the same
+  way in the new bar over the stop, so `Enter` again moves on.
+- The step keys walk the stops: `j` and `k` the layers' opening stops, `n` and `p` every stop, and
+  `]` and `[` the stops of the open points. On a point you reached by the rail or a link, the first
+  `]` puts the focus on it, so `c`, `d` and `o` act on it.
+
+The view opens on its first stop. The rail lists the stops and marks the one that shows; on a narrow
+screen, where the rail is a strip of chips, the strip scrolls to that chip. A stop takes the place
+of the one before under a page that stays at the top, from its links and its keys alike, and the URL
+names it with the same fragment the layers use (`#layer-…`, `#point-…`), so a reload, back and
+forward, and a switch of view keep your place. Back or forward to a place you read as a stop, while
+**Layers** shows, goes to its layer or card there. Since a stop shows the layer's own cards,
+whatever you do there is what the layer has. Whatever leads to a line, a chunk, a file or a point (a
+link, **go to code**, `c`, a proposed comment) opens the stop that shows it; when none does, the
+page moves to your layers, goes there, and a note says so. On a canvas with no point the view shows
+the overview and the layers, one at a time.
+
+On a canvas with points, a switch at the head of the rail moves between **Attention points** and
+**Layers**, and keeps the keyboard on the button you pressed. **Layers** shows the layer view **Show
+layers** chooses: all at once, one at a time, or on a board. The switch changes the open page only; a reload
+opens on what the settings say. Turning **Read by attention points** on or off in the settings
+dialog moves the open page the same way, and the URL names where it lands. With **Read by attention
+points** off, a review shows its layers alone, with no switch.
 
 ### On a board
 
@@ -745,7 +901,7 @@ the point, click elsewhere, or press Escape first to stay where you are.
   and puts the file away. The point shows no link to its line, since its file opens with it. A
   link to a file or a line from the tests or AI Chat opens that file in the panel too. The attention points in the panel show as
   one line each, so the code reads on; click a point's title to open it. A point you acted on
-  folds to its title and one line until you click **show**. **close** puts the file away.
+  opens whole from its title, as in the other views. **close** puts the file away.
 - **Move a node:** drag a node by its title bar. A layer takes its points with it. The board keeps
   where you put each node in this browser; **tidy** puts every node back.
 - **Pan:** scroll, or drag the empty board. A drag with the middle button pans from anywhere.
@@ -759,6 +915,16 @@ A link in the URL then goes on to its target; a key or a canvas link opens the l
 that hold its target, at 100%. **fit** shows the whole tree. Comments, drafts, and
 dismissals work as in the other views. The choice is saved as `layerView` in `settings.yml`.
 
+### Notifications
+
+What a command did shows as a notification at the window's top right, over the header and the side
+pane at every width. Its tone has an icon and a color of its own: **done** (a check) for something
+you did that worked, **note** (an i) for news or a hint, such as the reading level `f` chose, and
+**failed** (an !) for something that did not happen. A notification stays up while the pointer is
+on it and for five seconds after it leaves. A click on it clears it, so the next click reaches what
+it covered; a click on its link opens the link and clears it. While a dialog is open, the
+notification shows inside the dialog. Screen readers hear it as a polite status.
+
 ### Finding shared canvases
 
 Recent entries with no published canvas say **no canvas yet**.
@@ -768,6 +934,23 @@ canvas ZIP links. Both use the same ZIP validation and import path. It prefers a
 matching the current head, then the PR number, then the most recently edited source text.
 If a candidate fails, it tries other matching canvases. Keep the exported filename so the
 canvas can be recognized. **Refresh** also checks for regenerated canvases at the same head commit.
+
+Discovery takes a canvas only from the PR's author or from someone with a role on the repository.
+On GitHub that is an owner, member, or collaborator, as the comment's `author_association` says.
+On GitLab, where a note carries no role, discovery asks the project's members API, once per
+commenter. Anyone can comment on a public PR, so a canvas from anyone else, whether a canvas
+comment or a ZIP link, is skipped, and the page warns with the commenter's name. When GitLab's
+membership check fails, that commenter's canvases are skipped with a warning too.
+
+One canvas is stored per commit, and two pull requests can have the same head commit. The author
+of one is not trusted to explain the other, so a canvas imported for one pull request is shown on
+that pull request only; a branch review at that commit does not show it either. A canvas found on a
+pull request fills an empty place or replaces that pull request's own canvas, which an imported
+canvas that names no pull request yet also is, and changes nothing else. A canvas generated on
+this machine for another review stays as it is, and still shows wherever its commit is the head. A
+canvas imported for another pull request stays too: the page then says the commit's canvas is
+another pull request's. Generate a canvas for this one, or drop its ZIP on the page, and it
+replaces the stored one.
 
 An attachment exported for a different pull request is reported rather than imported, and is not
 downloaded at all when its filename already names the other PR. The page says so and offers the
@@ -826,17 +1009,25 @@ in the layer, your draft with **edit** and **delete**; in the diff the draft has
 under the point), and the commands that undo it: **reopen**, **restore**, or
 deleting the draft. The point collapses again when its status changes. A reload also collapses it.
 
-The counts in the rail, the layer headings, and the overview squares include only open points. The
-overview line **Attention points: 2 open · 1 in your review · 1 resolved by the author · …** counts
-each status, and adds **(N with your draft in the review)** after the resolved ones that still hold
-a draft. Resolved points start off the page for every reader, the author too: **show the N
-resolved** brings them back, collapsed in place, until you click it again. A layer whose points are
-all resolved drops its **Attention points** heading while they are hidden. A link to a resolved
-point shows that one point, and a point you just resolved stays shown until the next load. The
-line's **hide the N acted on** command removes your other collapsed points from the page until you
-click it again; **edit** on an AI Chat proposed resolution brings its point back while the reason
-box is open. `]` and `[` step only through open points. `o` on a collapsed point expands it or collapses
-it again.
+A layer's list draws each open point whole. With `compactPoints: true` in `settings.yml`
+(**Compact attention points** in the settings dialog), every point in the list starts as one line:
+its level, title, a `decide` point's impact, kind, audience, and location, with **show** at the end
+of the line however far the rest wraps. Saving the setting applies to the open page at once. Click the
+title or **show** to read it and use its commands. **show details** in the heading of a list shows every
+open point whole, in every layer, and **compact** goes back; the browser remembers the choice. A
+point on its line in the diff is always drawn whole while it is open.
+
+The counts in the rail, the layer headings, and the overview's level counts include only open
+points. The overview line **Attention points: 2 open · 1 in your review · 1 resolved by the author ·
+…** counts each status, and adds **(N with your draft in the review)** after the resolved ones that
+still hold a draft. Resolved points start off the page for every reader, the author too: **show
+the N resolved** brings them back, collapsed in place, until you click it again. A layer whose
+points are all resolved drops its **Attention points** heading while they are hidden. A link to a
+resolved point shows that one point, and a point you just resolved stays shown until the next load.
+The line's **hide the N acted on** command removes your other collapsed points from the page until
+you click it again; **edit** on an AI Chat proposed resolution brings its point back while the
+reason box is open. `]` and `[` step only through open points. `o` on a point drawn as one line
+expands it or collapses it again.
 
 ### Self-review
 
@@ -973,7 +1164,8 @@ repository permissions.
 Click a line number to comment on one line. Shift-click a second line number, or drag across a
 range, to select several lines: the comment then covers the whole range, and posts as a multi-line
 comment (`start_line` on GitHub, a `line_range` position on GitLab). A range must stay inside one
-chunk of the diff.
+chunk of the diff. This holds for a comment AI Chat proposes too: see
+[Pending reviews](#pending-reviews).
 
 ### Pending reviews
 
@@ -998,6 +1190,12 @@ A pending review holds comments on your machine until you submit them together.
   other turns share the same status. The fingerprint follows its draft and identifies the posted
   comment, so its link survives draft edits, GitHub edits, and later commits moving the lines.
   Delayed receipts and older records use GitHub's complete original range to find the comment.
+  When the proposal's range crosses two chunks, the card says so and names the chunk ranges of
+  that side, as a `#line:` link check does, with a button for the part of the range inside each
+  chunk. **post to github** and **add to review** stay disabled until you choose one; the card
+  then shows that range and sends the comment on it, and still offers the other parts. **edit**
+  and **copy** work throughout. The card does not choose a chunk for you: the comment may be about
+  one chunk only.
 - AI Chat can tie a proposed comment to an attention point when the comment acts on it, for
   example when it answers what the point asks you to decide. The card then says **about the
   point "…"**. AI Chat decides this from the conversation: the context chip names where the talk
@@ -1040,12 +1238,27 @@ dialog previewing an editable review body summarizing reviewed layers, dismissed
 and comments posted from the canvas, so an approval or a rejection always carries a comment.
 With `sharing.mentionCanvas` off, the dialog opens with an empty body for you to write.
 
-Once the review is posted, the dialog closes and a message links to the review on the forge; the
-page already shows what it changed. When the forge answered with a warning, such as comments it
-could not load back, the dialog stays open with it.
+Once the review is posted, the dialog closes and a notification says what was posted, such as
+**review posted with 2 comments**, with a link to the review on the forge; the page already shows
+what it changed. When the forge answered with a warning, such as comments it could not load back,
+the dialog stays open and says the same thing, then the warning.
 
 Approval requires every layer except **Other changes** to be reviewed for the current head.
-Requesting changes and a comment-only review do not require that completion. On GitLab,
+Requesting changes and a comment-only review do not require that completion.
+
+The author cannot sign off. When the signed-in login opened the pull request, **approve** and
+**request changes** are disabled with the reason "You opened this pull request. Sign-off comes from
+another reviewer." GitLab says "merge request". The server also refuses both with
+`SIGNOFF_BY_AUTHOR`. **comment** stays available. GitHub refuses both from the author anyway, with a
+422; the canvas says so before the review is written. On GitLab the rule is stricter than the forge:
+it also applies on a project that lets authors approve their own merge requests, so approve those
+in GitLab itself. This is intentional and has no setting.
+
+The server may not know the login, for example after a transient `gh api user` failure, or with a
+GitHub App installation token that cannot read `/user`. The server then sends the review, and the
+forge applies its own rule.
+
+On GitLab,
 **approve** calls GitLab's approve API; **request changes** and **comment** post the review body
 as a merge request note. If the head moves before submission, reload and review the current
 commit.
@@ -1143,6 +1356,11 @@ Install and sign in to Claude Code or Codex on the same machine. Start or restar
 The chat uses that agent's account. Click **Test agent** to check the connection, then **save**.
 Chat is optional; reviewing canvases does not require `acpx`.
 
+On a wide screen the chat docks beside the canvas. **Minimize AI Chat** gives the canvas the full
+width and leaves a launcher at the bottom right; the browser remembers which way you left it. With
+`chatStartMinimized: true` (**Start minimized** under **AI Chat** in the settings dialog), every
+review opens with the chat minimized.
+
 Leave **Chat model** blank to use the agent's default, or enter a model ID. See
 [model families](#model-families) for version selection. Switching agents starts a new thread
 and keeps earlier threads. `--chat-agent` and `--chat-model` override saved preferences for
@@ -1179,8 +1397,11 @@ To send every ask to the open thread instead, clear **A thread per place** under
 An ask then only chooses the context of your next message, which the line above the message box
 names; choosing another target replaces it, and **clear** returns to the whole PR.
 
-Chat can propose an inline comment. A valid proposal appears with controls to post, edit,
-or copy it. A proposal outside the current diff remains text with an explanation.
+Chat can propose an inline comment. The opening instructions list the line ranges of each file's
+chunks on each side, by layer, so AI Chat can keep a proposed range inside one chunk. A valid
+proposal appears with controls to post, edit, or copy it. A proposal outside the current diff
+remains text with an explanation. A proposal whose range crosses two chunks shows as a card with
+the reason, and sends once you choose the part of the range inside one chunk.
 
 Use **stop** to interrupt a reply. Only one chat turn can run per PR at a time. While an answer is
 coming in, ask, the list of threads, and **new thread** still open any thread, and the answer keeps
@@ -1205,6 +1426,9 @@ chat pane shows **Creating the review checkout** or **Checking out** while that 
   review.
 - A review checkout holds tracked files only, and no submodules. The agent reads installed
   dependencies from your checkout and is told they may not match a pull request that changes them.
+- A symbolic link in the reviewed commit is written as a small file that holds the link's target,
+  so reading it never opens a file outside the checkout. A checkout an earlier version made, with
+  its links as links, is made again on its next chat turn or generation.
 - In a repository that uses Git LFS, creating or moving a review checkout downloads its LFS files,
   like any checkout does. On a large LFS repository the first chat turn of a review can take a
   while and use network and disk; the chat pane shows the checkout while it runs.
@@ -1345,7 +1569,8 @@ the model on every repair attempt, with the problems of the last attempt on stde
 
 ## Network access and permissions
 
-The server binds to `127.0.0.1` and rejects browser writes from other origins. It is intended for
+The server binds to `127.0.0.1`, rejects browser writes from other origins, and rejects reads of
+its API from other sites. It is intended for
 local use with your GitHub or GitLab login. One server serves every project you open with
 `pr-review open`, so any page it serves can read the review data of each of them. Projects are
 added only by a command that can read `~/.pr-review/server.json`, which is readable by its owner
@@ -1390,6 +1615,7 @@ sandbox for the agent. Its access also depends on the agent's own permissions. D
 | `COMMENT_LINE_NOT_IN_DIFF`              | Choose a line shown in the current diff                                                                                                                                                                 |
 | `NOT_AUTHOR`                            | Only the pull request's author resolves points; sign in with that account, or dismiss the point instead                                                                                                 |
 | `SIGNOFF_INCOMPLETE`                    | Mark every layer except Other reviewed for this head                                                                                                                                                    |
+| `SIGNOFF_BY_AUTHOR`                     | The pull request's author cannot approve or request changes; ask another reviewer, or post a comment-only review                                                                                        |
 | `FORBIDDEN_HOST` / `CROSS_ORIGIN`       | Open the local server using `localhost` or `127.0.0.1` and submit actions from that page                                                                                                                |
 | `SERVER_NOT_RUNNING`                    | Start the server with `pr-review serve` in any terminal, then run `pr-review open` again                                                                                                                |
 | `SERVER_TOKEN_INVALID`                  | Run the command as the user who started the server, or restart it so `~/.pr-review/server.json` is written again                                                                                        |
@@ -1409,6 +1635,7 @@ Validation reports name the field, file, hunk, or line to fix. Common groups are
 | `ANNOTATION_OUTSIDE_HUNK`, `POINT_OUTSIDE_DIFF`, `FOLD_INVALID` | Locations and fold ranges fit the assigned diff                                                                                                        |
 | `FOLD_MISSING`                                                  | Using diff rows in chunks: a file over 20 unannotated rows hides something; an open file over 60 folds half; a layer over 100 hides more at aggressive |
 | `TOO_MANY_POINTS`                                               | Count explicit points and missing-test entries together                                                                                                |
+| `TOO_MANY_TOPICS`                                               | At most 10 background topics                                                                                                                           |
 | `POINT_IMPACT`                                                  | Every `decide` point has an impact, and no other point has one                                                                                         |
 | `POINT_LEVEL`                                                   | A `question` point is `decide` or `check`                                                                                                              |
-| `LINK_UNRESOLVED`, `DIAGRAM_NODE_UNKNOWN`, `DIAGRAM_LIMIT`      | Link targets, diagram node IDs, and diagram counts                                                                                                     |
+| `LINK_UNRESOLVED`, `DIAGRAM_NODE_UNKNOWN`, `DIAGRAM_LIMIT`      | Canvas link targets, a code link in each background explanation, diagram node IDs, and diagram counts                                                  |

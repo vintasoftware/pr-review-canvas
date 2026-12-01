@@ -149,8 +149,8 @@ test('takes the reader from each point they dismiss to the next, until the layer
   // With its points done, the layer counts as reviewed on the root, though the board has no box.
   await expect(reviewed).toHaveText(new RegExp(`^${layersBefore + 1} of \\d+ layers reviewed`))
 
-  // A dismissed point opened again shows its title and one line until show; its file opens.
-  // Marked reviewed, the layer folds; the reader opens it again.
+  // A dismissed point opened again by its title shows whole, as its title shows it in the other
+  // views, and its file opens. Marked reviewed, the layer folds; the reader opens it again.
   const done = page.locator(`.bnode[data-node="${id}"]`)
   await expect(done.locator('section > .layer-body')).toBeHidden()
   await done.locator('.layer-h h2').click()
@@ -159,11 +159,10 @@ test('takes the reader from each point they dismiss to the next, until the layer
     .locator('.bnode.b-point:visible')
     .filter({ has: page.locator('[data-status="dismissed"]') })
     .first()
-  await dismissed.locator('.p-title').click()
   await expect(dismissed.locator('.prose')).toBeHidden()
-  await expect(page.locator('.b-filepanel')).toBeVisible()
-  await dismissed.locator('[data-act="point-expand"]').click()
+  await dismissed.locator('.p-title').click()
   await expect(dismissed.locator('.prose')).toBeVisible()
+  await expect(page.locator('.b-filepanel')).toBeVisible()
 })
 
 test('drags a layer with what hangs from it, keeps it there after a reload, and tidies it back', async ({

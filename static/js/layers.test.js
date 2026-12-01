@@ -8,11 +8,18 @@ import { toPatchMap } from '../../src/git/diff-collector.js'
 import { createGit } from '../../src/git/git.js'
 import { mapReviewComment } from '../../src/github/comments.js'
 import { PACKAGE_ROOT } from '../../src/server/context.js'
-import { GH_REVIEW_COMMENTS, SYNTHETIC_FILES, syntheticArtifact } from '../../src/testing/synthetic.js'
+import {
+  GH_REVIEW_COMMENTS,
+  publishedSyntheticArtifact,
+  SYNTHETIC_FILES,
+  syntheticArtifact,
+  withMarkdownTitles,
+} from '../../src/testing/synthetic.js'
 import { setChatEnabled } from './ask.js'
 import {
   applyDecorations,
   commentHtml,
+  holdDecorations,
   insertNoteRow,
   insertPointRow,
   insertThreadRow,
@@ -21,7 +28,7 @@ import {
 import {
   DEFERRED_DIFF_LINES,
   defineLayerElements,
-  dotColor,
+  drawCardsOnScreen,
   elsewhereHtml,
   fileCount,
   getFoldLevel,
@@ -40,16 +47,17 @@ import {
   renderLayerSection,
   renderLayers,
   refreshFolds,
-  refreshRail,
-  renderRail,
+  setCardCollapsed,
   setCardRenderedHook,
   setFoldLevel,
   setRenderContext,
-  testCountsOf,
+  setStartCollapsed,
+  testCoverage,
   testMapHtml,
   threadsForHunks,
 } from './layers.js'
 import { hiddenLabel } from './reading-level.js'
+import { renderRail } from './rail.js'
 import { progressSummary } from './progress.js'
 import { buildThreads } from './threads.js'
 
@@ -102,92 +110,60 @@ describe('pending draft placement', () => {
   })
 })
 
-describe('rail', () => {
-  it('lists overview, layers with dots, and Other muted', () => {
-    document.body.innerHTML = renderRail(artifact, state)
-    const items = [...document.querySelectorAll('.tree a')]
-    expect(items.map(a => a.getAttribute('href'))).toEqual(['#overview', '#layer-run-path', '#layer-other'])
-    expect(items[0]?.getAttribute('aria-current')).toBe('location')
-    expect(items[0]?.querySelector('.m')?.textContent).toBe('3 attention points')
-    expect(items[1]?.querySelector('.dot')?.getAttribute('aria-label')).toBe('not started')
-    expect(items[1]?.querySelector('.dot')?.getAttribute('style')).toBe('--dc:var(--s1)')
-    expect(items[1]?.querySelector('.m')?.textContent).toBe('3 files · schema')
-    expect(document.querySelector('li.other .m')?.textContent).toBe('3 files, ignored')
-    expect(dotColor(7)).toBe('var(--s2)')
-  })
-
-  it('shows partial and done dots and the active item', () => {
-    const partial = { ...state, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
-    document.body.innerHTML = renderRail(artifact, partial, { activeId: 'layer-run-path' })
-    const a = document.querySelector('a[href="#layer-run-path"]')
-    expect(a?.getAttribute('aria-current')).toBe('location')
-    expect(a?.querySelector('.dot')?.className).toBe('dot half')
-    expect(a?.querySelector('.m')?.textContent).toBe('1 of 3 files · schema')
-    const done = { ...state, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
-    document.body.innerHTML = renderRail(artifact, done)
-    expect(document.querySelector('a[href="#layer-run-path"] .dot')?.className).toBe('dot on')
-    document.body.innerHTML = renderRail(
-      {
-        ...artifact,
-        layers: artifact.layers.filter(l => l.kind !== 'other'),
-        points: artifact.points.slice(0, 1),
-      },
-      state
-    )
-    expect(document.querySelector('li.other')).toBeNull()
-    expect(document.querySelector('a[href="#overview"] .m')?.textContent).toBe('1 attention point')
-  })
-
-  it('shows the lines each layer adds and removes next to its file count, after a state change too', () => {
-    setRenderContext(ctx())
-    document.body.innerHTML = renderRail(artifact, state)
-    const stat = document.querySelector('a[href="#layer-run-path"] .diffstat')
-    expect(stat?.getAttribute('title')).toBe('code +3 −2 · tests +2 −1')
-    expect(document.querySelector('a[href="#layer-run-path"] .m')?.textContent).toBe(
-      '3 files · +5 −3 (code +3 −2 · tests +2 −1) · schema'
-    )
-    expect(document.querySelector('li.other .m')?.textContent).toBe('3 files, ignored')
-    const partial = { ...state, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
-    expect(refreshRail(document, artifact, partial)).toBe(true)
-    expect(document.querySelector('a[href="#layer-run-path"] .m')?.textContent).toBe(
-      '1 of 3 files · +5 −3 (code +3 −2 · tests +2 −1) · schema'
-    )
-    setRenderContext(null)
-  })
-})
-
 describe('layer sections', () => {
   const paths = pathSet(files)
 
   it('renders the test map with links for covered tests', () => {
-    const layer = artifact.layers[0]
+    const published = publishedSyntheticArtifact()
+    const layer = published.layers[0]
     if (!layer) {
       throw new Error('no layer')
     }
-    document.body.innerHTML = testMapHtml(layer, paths)
+    document.body.innerHTML = testMapHtml(layer, published.points, paths)
+    // Closed, under a label that says how much of what needs a test has one.
+    expect(document.querySelector('details.test-map')?.hasAttribute('open')).toBe(false)
+    expect(document.querySelector('.test-map > summary.lbl.sub h3')?.textContent).toBe('Tests')
+    expect(document.querySelector('.test-map > summary .test-cov.partial')?.textContent).toBe(
+      '1 of 2 covered'
+    )
     const rows = [...document.querySelectorAll('tbody tr')]
     expect(rows.map(r => r.querySelector('.st')?.textContent)).toEqual(['covered', 'missing', 'not-needed'])
     expect(rows[0]?.querySelector('a.loc')?.getAttribute('href')).toBe('#file:src/app.test.ts')
-    expect(rows[1]?.querySelector('.muted.small')?.textContent?.trim()).toBe('y is unused')
-    // The table starts closed under a title that counts the tests.
-    const details = document.querySelector('details.tests')
-    expect(details?.hasAttribute('open')).toBe(false)
-    const summary = details?.querySelector(':scope > summary.lbl.sub')
-    expect(summary?.getAttribute('aria-label')).toBe('Tests: 1/3 covered, 1 missing, 1 not needed')
-    expect([...(summary?.querySelectorAll('span:not(.chev)') ?? [])].map(s => s.className)).toEqual([
-      't-name',
-      't-covered',
-      't-missing',
-      't-skip',
-    ])
-    expect(testMapHtml({ ...layer, tests: [] }, paths)).toBe('')
+    // A behavior's name renders like the title of the point it becomes.
+    expect(rows[0]?.querySelector('td')?.innerHTML).toMatch(/^run\(\) adds b\(\)/)
+    const coded = {
+      ...layer,
+      tests: [{ behavior: '`run()` adds **b**', status: /** @type {const} */ ('not-needed') }],
+    }
+    document.body.innerHTML = testMapHtml(coded, published.points, paths)
+    expect(document.querySelector('tbody td')?.innerHTML).toBe('<code>run()</code> adds <strong>b</strong>')
+    document.body.innerHTML = testMapHtml(layer, published.points, paths)
+    // A missing behavior's note is the body of the point publish made for it; the row links to
+    // that point's card, not to its line, where the layer's decision sits too.
+    expect(rows[1]?.querySelector('.muted.small')?.textContent?.trim()).toBe('See its attention point')
+    const href = rows[1]?.querySelector('.muted.small a')?.getAttribute('href') ?? ''
+    document.body.innerHTML = renderLayers(published, files, state)
+    const card = document.querySelector(href)
+    expect(card?.matches('li.finding')).toBe(true)
+    expect(card?.querySelector('.prose')?.textContent?.trim()).toBe('y is unused')
+    // A canvas written before tests stored their anchor and title keeps the note in the row.
+    const legacy = layer.tests.map(t =>
+      t.status === 'missing' ? { ...t, anchor: undefined, title: undefined } : t
+    )
+    document.body.innerHTML = testMapHtml({ ...layer, tests: legacy }, published.points, paths)
+    expect(document.querySelectorAll('tbody tr')[1]?.querySelector('.muted.small')?.textContent?.trim()).toBe(
+      'y is unused'
+    )
+    expect(testMapHtml({ ...layer, tests: [] }, published.points, paths)).toBe('')
   })
 
-  it('counts only the kinds of test a layer has', () => {
-    expect(testCountsOf([{ status: 'covered' }, { status: 'covered' }])).toEqual({
-      html: '<span class="t-covered">2/2 covered</span>',
-      text: '2/2 covered',
-    })
+  it('labels the coverage from the behaviors that need a test', () => {
+    /** @param {Array<'covered' | 'missing' | 'not-needed'>} statuses */
+    const coverage = statuses => testCoverage(statuses.map(status => ({ status })))
+    expect(coverage(['covered', 'covered', 'not-needed'])).toEqual({ level: 'full', label: 'fully covered' })
+    expect(coverage(['covered', 'missing', 'missing'])).toEqual({ level: 'partial', label: '1 of 3 covered' })
+    expect(coverage(['missing', 'not-needed'])).toEqual({ level: 'none', label: 'not covered' })
+    expect(coverage(['not-needed'])).toEqual({ level: 'not-needed', label: 'no tests needed' })
   })
 
   it('renders a file card that was already reviewed as checked and folded away', () => {
@@ -200,6 +176,14 @@ describe('layer sections', () => {
     expect(card?.classList.contains('is-reviewed')).toBe(true)
     expect(card?.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
     expect(card?.querySelector('.chev')?.getAttribute('aria-expanded')).toBe('false')
+    expect(card?.querySelector('.chev')?.getAttribute('aria-label')).toBe('Expand file')
+    // The label says what a press does, so it turns with the card.
+    if (card instanceof HTMLElement) setCardCollapsed(card, false)
+    expect(card?.querySelector('.chev')?.getAttribute('aria-label')).toBe('Collapse file')
+    const layer = document.querySelector('section.layer')
+    if (layer instanceof HTMLElement) setCardCollapsed(layer, true)
+    expect(layer?.querySelector('.layer-h > .chev')?.getAttribute('aria-label')).toBe('Expand layer')
+    if (card instanceof HTMLElement) setCardCollapsed(card, true)
     const box = card?.querySelector('input[data-reviewed-id]')
     expect(box?.hasAttribute('checked')).toBe(true)
     expect(box?.getAttribute('data-reviewed-id')).toBe('layer:run-path/file:src_app_ts')
@@ -242,8 +226,8 @@ describe('layer sections', () => {
       )
     ).toEqual(['body', 'lbl sub', 'testmap', 'lbl sub', 'findings', 'lbl sub', 'files'])
     expect([...(section?.querySelectorAll('.lbl.sub') ?? [])].map(h => h.textContent)).toEqual([
-      'Tests1/3 covered1 missing1 not needed',
-      'Attention points · 1',
+      'Tests1 of 2 covered',
+      'Attention points · 1show detailscompact',
       'Files · 3',
     ])
     expect(
@@ -280,6 +264,18 @@ describe('layer sections', () => {
     expect(other?.querySelector('article.file#file-src_app_ts-other')).not.toBeNull()
     expect(other?.querySelector('article.file#file-src_app_ts-other .more-hunks')?.textContent).toBe(
       '1 more chunk in layer 1 · Run path'
+    )
+    // Every layer title on the page renders its Markdown: the headings and the "more chunks" links.
+    document.body.innerHTML = renderLayers(withMarkdownTitles(artifact), files, state)
+    expect(document.querySelector('#layer-run-path h2')?.innerHTML).toContain('Run <code>path</code>')
+    expect(document.querySelector('#layer-run-path .more-hunks a')?.innerHTML).toBe(
+      'Other <strong>changes</strong>'
+    )
+    expect(document.querySelector('#layer-other summary h2')?.innerHTML).toContain(
+      'Other <strong>changes</strong>'
+    )
+    expect(document.querySelector('#file-src_app_ts-other .more-hunks a')?.innerHTML).toBe(
+      'layer 1 · Run <code>path</code>'
     )
   })
 
@@ -378,6 +374,16 @@ describe('layer sections', () => {
     const done = { ...state, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
     document.body.innerHTML = renderLayerSection(layer, 0, artifact, files, done, cctx)
     expect(document.querySelector('.layer-ctl input')?.hasAttribute('checked')).toBe(true)
+    // The heading renders the title's Markdown.
+    document.body.innerHTML = renderLayerSection(
+      { ...layer, title: 'How `run()` adds' },
+      0,
+      artifact,
+      files,
+      state,
+      cctx
+    )
+    expect(document.querySelector('h2')?.innerHTML).toContain('How <code>run()</code> adds')
   })
 
   it('starts routine files collapsed without marking them reviewed', () => {
@@ -432,6 +438,46 @@ describe('layer sections', () => {
       expect(document.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
     } finally {
       setFoldLevel(document.body, 'light')
+    }
+  })
+
+  it('starts every layer open but a reviewed one, or only the first with startCollapsed', () => {
+    const [first, other] = artifact.layers
+    if (first === undefined || other === undefined) throw new Error('missing layer')
+    const second = { ...first, id: 'second', key: 'second', title: 'Second', files: [] }
+    const two = { ...artifact, layers: [first, second, other] }
+    /** @param {import('./contract-types.js').PrState} at */
+    const openLayers = at => {
+      document.body.innerHTML = renderLayers(two, files, at)
+      return [...document.querySelectorAll('section.layer')].map(section => ({
+        id: section.id,
+        open: !section.querySelector(':scope > .layer-body')?.hasAttribute('hidden'),
+        expanded: section.querySelector(':scope > .layer-h > .chev')?.getAttribute('aria-expanded'),
+      }))
+    }
+    const openFiles = () =>
+      [...document.querySelectorAll('article.file > .file-body')].filter(b => !b.hasAttribute('hidden'))
+        .length
+    const done = { ...state, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    expect(openLayers(state)).toEqual([
+      { id: 'layer-run-path', open: true, expanded: 'true' },
+      { id: 'layer-second', open: true, expanded: 'true' },
+    ])
+    expect(openFiles()).toBeGreaterThan(0)
+    expect(openLayers(done)[0]).toEqual({ id: 'layer-run-path', open: false, expanded: 'false' })
+
+    setStartCollapsed(true)
+    try {
+      expect(openLayers(state)).toEqual([
+        { id: 'layer-run-path', open: true, expanded: 'true' },
+        { id: 'layer-second', open: false, expanded: 'false' },
+      ])
+      // Every file starts closed; the reader opens the ones they read.
+      expect(openFiles()).toBe(0)
+      expect(document.querySelector('article.file .chev')?.getAttribute('aria-expanded')).toBe('false')
+      expect(openLayers(done)[0]).toEqual({ id: 'layer-run-path', open: false, expanded: 'false' })
+    } finally {
+      setStartCollapsed(false)
     }
   })
 
@@ -734,6 +780,31 @@ describe('hydration', () => {
     setRenderContext(null)
   })
 
+  it('draws the cards on screen that wait to be seen, and only those, so a scroll can land again', () => {
+    setRenderContext(ctx())
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    )
+    const seen = upgradedCard()
+    const below = upgradedCard()
+    for (const el of [seen, below]) el.connectedCallback()
+    vi.spyOn(seen, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -20, 100, 140))
+    vi.spyOn(below, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, window.innerHeight + 10, 100, 140)
+    )
+    expect(drawCardsOnScreen(document)).toBe(1)
+    expect(seen.rendered).toBe(true)
+    expect(below.rendered).toBe(false)
+    // A card already drawn is not drawn again.
+    expect(drawCardsOnScreen(document)).toBe(0)
+    vi.unstubAllGlobals()
+    setRenderContext(null)
+  })
+
   it('<pr-file> drops the watcher of its previous connection and the one it leaves behind', () => {
     setRenderContext(ctx())
     let created = 0
@@ -836,6 +907,29 @@ const repoGit = createGit(path.resolve(PACKAGE_ROOT, '..', '..'))
 const liveHead = await repoGit.revParse('refs/pr/278/head').catch(() => null)
 const liveDiffAvailable =
   liveHead === fixture.pr.headSha && (await repoGit.commitExists(fixture.pr.mergeBaseSha))
+
+describe('holdDecorations', () => {
+  it('puts back the threads and points it saw, and leaves alone the ones drawn since', () => {
+    const thread = (/** @type {number} */ id, hidden = '') =>
+      `<tr class="thread" data-thread="${id}"><td><div class="thread-full"${hidden}></div>` +
+      '<div class="thread-collapsed"></div></td></tr>'
+    const point = (/** @type {string} */ fp, attrs = '') =>
+      `<tr class="ifind is-handled" data-fingerprint="${fp}"${attrs}><td></td></tr>`
+    document.body.innerHTML = `<table><tbody>${thread(1, ' hidden')}${point('a', ' data-expanded data-revealed')}</tbody></table>`
+    const restore = holdDecorations(document)
+    // Drawn again as the page first draws them, with a thread and a point that were not there.
+    document.body.innerHTML = `<table><tbody>${thread(1)}${thread(2)}${point('a')}${point('b')}</tbody></table>`
+    restore()
+    const full = (/** @type {number} */ id) => document.querySelector(`[data-thread="${id}"] .thread-full`)
+    expect(full(1)?.hasAttribute('hidden')).toBe(true)
+    expect(full(2)?.hasAttribute('hidden')).toBe(false)
+    const drawn = (/** @type {string} */ fp) => document.querySelector(`[data-fingerprint="${fp}"]`)
+    expect(drawn('a')?.hasAttribute('data-expanded')).toBe(true)
+    expect(drawn('a')?.hasAttribute('data-revealed')).toBe(true)
+    expect(drawn('b')?.hasAttribute('data-expanded')).toBe(false)
+    expect(drawn('b')?.hasAttribute('data-revealed')).toBe(false)
+  })
+})
 
 describe('canvas without an Other layer', () => {
   it('renders the rail, the sections, and the progress count with every layer semantic', () => {
@@ -1115,6 +1209,48 @@ it('reopens routine files when the reading level drops and leaves reviewed files
   } finally {
     setRenderContext(null)
     setFoldLevel(document.body, 'light')
+  }
+})
+
+it('with startCollapsed, closes the files a reading level hides whole, and opens none when it drops', () => {
+  setStartCollapsed(true)
+  const copy = {
+    ...artifact,
+    layers: artifact.layers.map(l => ({
+      ...l,
+      files: l.files.map(f => ({ ...f, collapsed: /** @type {const} */ ('moderate') })),
+    })),
+  }
+  const context = { ...ctx(), artifact: copy, comments: [] }
+  setRenderContext(context)
+  document.body.innerHTML = renderLayers(copy, files, state)
+  try {
+    const card = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.querySelector(id))
+    const isOpen = (/** @type {string} */ id) => !card(id).querySelector('.file-body')?.hasAttribute('hidden')
+    // The reader opens the test file and the file that holds an attention point.
+    setCardCollapsed(card('#file-src_app_test_ts'), false)
+    setCardCollapsed(card('#file-src_app_ts'), false)
+    setFoldLevel(document.body, 'light')
+    expect(isOpen('#file-src_app_test_ts')).toBe(true)
+    setFoldLevel(document.body, 'moderate')
+    expect(isOpen('#file-src_app_test_ts')).toBe(false)
+    // A file with an attention point never closes whole.
+    expect(isOpen('#file-src_app_ts')).toBe(true)
+    // Lowering the level opens nothing.
+    setFoldLevel(document.body, 'light')
+    expect(isOpen('#file-src_app_test_ts')).toBe(false)
+    expect(isOpen('#file-src_new_name_ts')).toBe(false)
+    // A card that names no file of the canvas is left as the reader had it.
+    setCardCollapsed(card('#file-src_new_name_ts'), false)
+    card('#file-src_new_name_ts').removeAttribute('data-layer')
+    setFoldLevel(document.body, 'moderate')
+    expect(isOpen('#file-src_new_name_ts')).toBe(true)
+    document.querySelector('[data-layer="run-path"]')?.removeAttribute('data-layer')
+    refreshFolds(document.body)
+  } finally {
+    setRenderContext(null)
+    setFoldLevel(document.body, 'light')
+    setStartCollapsed(false)
   }
 })
 

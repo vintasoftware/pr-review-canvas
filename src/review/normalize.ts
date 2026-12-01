@@ -148,13 +148,13 @@ function testPoints(
     const title =
       t.title ??
       shortTitle(t.behavior, titleCap, titleCap >= 13 ? 'Missing test' : titleCap >= 5 ? 'Test' : '')
-    const note = t.note === undefined ? '' : ` ${t.note}`
+    // The writer's note is the explanation; the point sits in its layer, so it need not say so.
     const point: Unassigned = {
       kind: 'tests',
       level: 'check',
       title,
       ...anchor,
-      body: `The layer "${layer.title}" lists this behavior without a test.${note}`,
+      body: t.note?.trim() ? t.note : 'No test covers this behavior.',
       audience: t.audience ?? 'reviewer',
       fingerprint: fingerprint({ kind: 'tests', path: anchor.path, title }),
       origin: 'tests',
@@ -283,6 +283,7 @@ export function normalize(output: ModelOutput, input: NormalizeInput): ReviewArt
     risk: unionRisk(layers),
     layers,
     points: sortPoints(points),
+    background: output.background,
     generatedAt: input.generatedAt,
     generator: input.generator,
     source: 'local',
@@ -332,5 +333,6 @@ export function artifactToModelOutput(artifact: ReviewArtifact): ModelOutput {
     points: artifact.points
       .filter(isGeneratorPoint)
       .map(({ id: _id, fingerprint: _fp, origin: _origin, layerId: _layerId, ...p }) => p),
+    background: artifact.background,
   }
 }

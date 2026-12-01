@@ -1,9 +1,17 @@
 import { z } from 'zod'
 import type { GenerationModels, Sharing } from '../project-config.js'
 import type { ReviewKey } from './review-key.js'
+import { BACKGROUND_MODES } from '../../static/js/background-mode.js'
+import { DEFAULT_DIFF_LAYOUT, DIFF_LAYOUTS } from '../../static/js/diff-layouts.js'
 import { DEFAULT_FOLD_LEVEL, FOLD_LEVELS } from '../../static/js/fold-levels.js'
 import { DEFAULT_LAYER_VIEW, LAYER_VIEWS } from '../../static/js/layer-views.js'
 import { DEFAULT_POINT_COLORS, POINT_COLORS } from '../../static/js/point-colors.js'
+import {
+  DEFAULT_HIDDEN_ITEM_CLICK,
+  DEFAULT_INLINE_KINDS,
+  HIDDEN_ITEM_CLICKS,
+  INLINE_KINDS,
+} from '../../static/js/inline-hide.js'
 import { DEFAULT_SKIN, isSkin, SKINS, type Skin } from '../../static/js/skin.js'
 import { DEFAULT_THEME, isTheme, THEMES, type Theme } from '../../static/js/theme.js'
 
@@ -16,7 +24,16 @@ export { DEFAULT_THEME, THEMES } from '../../static/js/theme.js'
 export type { LayerView } from '../../static/js/layer-views.js'
 export { DEFAULT_LAYER_VIEW, LAYER_VIEWS } from '../../static/js/layer-views.js'
 export type { PointColors } from '../../static/js/point-colors.js'
+export type { DiffLayout } from '../../static/js/diff-layouts.js'
+export { DEFAULT_DIFF_LAYOUT, DIFF_LAYOUTS } from '../../static/js/diff-layouts.js'
 export { DEFAULT_POINT_COLORS, POINT_COLORS } from '../../static/js/point-colors.js'
+export type { HiddenItemClick, InlineKind } from '../../static/js/inline-hide.js'
+export {
+  DEFAULT_HIDDEN_ITEM_CLICK,
+  DEFAULT_INLINE_KINDS,
+  HIDDEN_ITEM_CLICKS,
+  INLINE_KINDS,
+} from '../../static/js/inline-hide.js'
 
 /** The agents the chat knows how to reach through acpx. */
 export const CHAT_AGENTS = ['claude', 'codex'] as const
@@ -41,6 +58,11 @@ const CheckoutIdleDaysSchema = z
   .min(CHECKOUT_IDLE_NEVER)
   .max(CHECKOUT_IDLE_MAX_DAYS)
   .refine(days => days !== 0, { message: 'checkoutIdleDays is -1 or at least 1' })
+/** The kinds the inline switch hides: each named once, in any order. */
+const InlineKindsSchema = z
+  .array(z.enum(INLINE_KINDS))
+  .min(1, { message: 'hideInlineKinds names no kind; leave the switch off to hide nothing' })
+  .refine(kinds => new Set(kinds).size === kinds.length, { message: 'hideInlineKinds names a kind twice' })
 const CheckoutSweepMinutesSchema = z
   .number()
   .int()
@@ -53,10 +75,30 @@ export const SettingsSchema = z.object({
   theme: z.enum(THEMES),
   /** The reading level every review opens at; the control on the page changes it for one page. */
   foldLevel: z.enum(FOLD_LEVELS),
+  /** Whether a diff reads as one column, or with the old and new code side by side. */
+  diffLayout: z.enum(DIFF_LAYOUTS),
   /** Whether a review shows every layer on one page, or the overview or one layer at a time. */
   layerView: z.enum(LAYER_VIEWS),
+  /**
+   * Whether a review opens on its attention points, one at a time, with the rail's switch to its
+   * layers; false reads the layers alone, as `layerView` shows them.
+   */
+  readByPoints: z.boolean(),
   /** The palette of the attention point level icons; their shapes are the same in each. */
   pointColors: z.enum(POINT_COLORS),
+  /** Whether a review opens with only its first layer open and every file closed. */
+  startCollapsed: z.boolean(),
+  backgroundOpen: z.enum(BACKGROUND_MODES),
+  /** Whether a layer's list draws each attention point as one line until the reader opens it. */
+  compactPoints: z.boolean(),
+  /** Whether the overview summary, a layer's rationale and the PR description fill their panel. */
+  fullWidthText: z.boolean(),
+  /** Whether the diff hides its inline items. A view setting only. */
+  hideInline: z.boolean(),
+  /** Which inline items the switch hides. */
+  hideInlineKinds: InlineKindsSchema,
+  /** What going to a hidden item does: show only that item, or turn hiding off. */
+  hiddenItemClick: z.enum(HIDDEN_ITEM_CLICKS),
   /** The agent that answers in AI Chat. Canvas generation does not read it. */
   chatAgent: z.enum(CHAT_AGENTS),
   /** The model AI Chat runs, or null for the agent's default. Canvas generation does not read it. */
@@ -68,6 +110,8 @@ export const SettingsSchema = z.object({
    * or goes to the open thread.
    */
   chatThreadPerPlace: z.boolean(),
+  /** Whether AI Chat starts minimized behind its launcher on a wide screen, on every load. */
+  chatStartMinimized: z.boolean(),
   /** Whether AI Chat reads a review checkout at the reviewed commit, or the reader's own checkout. */
   checkoutEnabled: z.boolean(),
   /** Days without a chat turn before a review checkout is removed; -1 never removes one for that. */
@@ -86,13 +130,23 @@ export const DEFAULT_SETTINGS: Settings = {
   skin: DEFAULT_SKIN,
   theme: DEFAULT_THEME,
   foldLevel: DEFAULT_FOLD_LEVEL,
+  diffLayout: DEFAULT_DIFF_LAYOUT,
   layerView: DEFAULT_LAYER_VIEW,
+  readByPoints: false,
   pointColors: DEFAULT_POINT_COLORS,
+  startCollapsed: false,
+  backgroundOpen: 'off',
+  compactPoints: false,
+  fullWidthText: false,
+  hideInline: false,
+  hideInlineKinds: [...DEFAULT_INLINE_KINDS],
+  hiddenItemClick: DEFAULT_HIDDEN_ITEM_CLICK,
   chatAgent: 'claude',
   chatModel: null,
   chatTimeoutSec: 600,
   maxTurns: null,
   chatThreadPerPlace: true,
+  chatStartMinimized: false,
   checkoutEnabled: true,
   checkoutIdleDays: 7,
   checkoutSweepMinutes: 60,
@@ -116,13 +170,23 @@ export const SettingsInputSchema = z.strictObject({
   skin: z.enum(SKINS).optional(),
   theme: z.enum(THEMES).optional(),
   foldLevel: z.enum(FOLD_LEVELS).optional(),
+  diffLayout: z.enum(DIFF_LAYOUTS).optional(),
   layerView: z.enum(LAYER_VIEWS).optional(),
+  readByPoints: z.boolean().optional(),
   pointColors: z.enum(POINT_COLORS).optional(),
+  startCollapsed: z.boolean().optional(),
+  backgroundOpen: SettingsSchema.shape.backgroundOpen.optional(),
+  compactPoints: z.boolean().optional(),
+  fullWidthText: z.boolean().optional(),
+  hideInline: z.boolean().optional(),
+  hideInlineKinds: InlineKindsSchema.optional(),
+  hiddenItemClick: z.enum(HIDDEN_ITEM_CLICKS).optional(),
   chatAgent: z.enum(CHAT_AGENTS).optional(),
   chatModel: z.string().max(200).nullable().optional(),
   chatTimeoutSec: z.number().int().min(CHAT_TIMEOUT_MIN_SEC).max(CHAT_TIMEOUT_MAX_SEC).optional(),
   maxTurns: z.number().int().positive().max(100).nullable().optional(),
   chatThreadPerPlace: z.boolean().optional(),
+  chatStartMinimized: z.boolean().optional(),
   checkoutEnabled: z.boolean().optional(),
   checkoutIdleDays: CheckoutIdleDaysSchema.optional(),
   checkoutSweepMinutes: CheckoutSweepMinutesSchema.optional(),

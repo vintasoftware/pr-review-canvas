@@ -61,7 +61,7 @@ test('warns above an outdated canvas and clears the warning after refresh', asyn
   // The outdated canvas is drawn, so how much of its diff to hide is still the reader's choice.
   await expect(page.locator('#fold-level')).toBeVisible()
   await page.locator('#fold-level').selectOption('aggressive')
-  await expect(page.locator('.fold-hint')).toContainText('only the code you have to judge stays open')
+  await expect(page.locator('.fold-hint')).toContainText('shows only the code to judge')
   await warning.locator('#stale-generate').click()
   await expect(page.locator('#regenerate-dialog code')).toHaveText('/pr-review-canvas 42')
   await page.locator('#regenerate-dialog button[value="close"]').click()
@@ -69,6 +69,8 @@ test('warns above an outdated canvas and clears the warning after refresh', asyn
   await expect(page.locator('#regenerate-dialog code')).toHaveText('/pr-review-canvas 42')
   await page.locator('#regenerate-dialog button[value="close"]').click()
   outdated = false
+  // The note that code is hidden sits over the page actions; a click clears it.
+  await page.locator('.toast').click()
   await page.locator('#refresh').click()
   await expect(page.locator('section.layer').first()).toBeVisible()
   await expect(warning).toHaveCount(0)

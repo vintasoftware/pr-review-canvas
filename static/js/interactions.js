@@ -8,8 +8,8 @@ import { toggleMarkdownPreview } from './composer.js'
 /** @typedef {import('./contract-types.js').ReviewComment} ReviewComment */
 /** @typedef {import('./review-session.js').ReviewSession} ReviewSession */
 /** @typedef {import('./selection.js').Selection} Selection */
-import { cssEscape, drawCardOf, drawCardsOf, fileCardOf, findRow } from './anchors.js'
-import { fetchReviewBody } from './api.js'
+import { cssEscape, drawCardOf, drawCardsOf, fileCardOf, findRow, parseLineId } from './anchors.js'
+import { fetchReviewBody, saveSettings } from './api.js'
 import { chatContextFromElement, WHOLE_PR } from './chat-context.js'
 import { setFoldShown } from './code-folds.js'
 import { runCommand, runControl, showCommandError, toast } from './commands.js'
@@ -23,13 +23,16 @@ import {
   composerRowHtml,
   concealForComposer,
   focusComposer,
+  liftComposer,
   revealConcealed,
+  setDisabledReason,
   refreshComposerCommands,
 } from './composer.js'
 import { commentHtml, setThreadCollapsed, threadRowHtml } from './diff-decorations.js'
 import { conversationHtml } from './overview.js'
 import { flash, scrollIntoViewSafe } from './dom.js'
 import { hostLabel } from './host.js'
+import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
 import { refreshProgress } from './header.js'
 import { keyAction, openHelpDialog } from './keyboard.js'
@@ -39,18 +42,22 @@ import {
   cardOf,
   getFoldLevel,
   getRenderContext,
+  getStartCollapsed,
+  hiddenByLevel,
   pathSet,
   refreshCardDecorations,
   refreshFolds,
+  scrollToDrawn,
   setCardCollapsed,
   setCardRenderedHook,
+  redrawDiffs,
   setFoldLevel,
   wireCardReveal,
   setRenderContext,
   updateRenderState,
 } from './layers.js'
 import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
-import { inHiddenSection } from './one-layer.js'
+import { inHiddenSection, isPageSection } from './one-layer.js'
 import { issueCommentHtml } from './overview.js'
 import { pendingCount, refreshPendingBar, refreshResolvedDrafts } from './pending.js'
 import { refreshReviewPanel } from './review-panel.js'
@@ -61,12 +68,24 @@ import {
   pointSwitches,
   pointToMarkdown,
   postedUrls,
+  pointCollapses,
+  readPageDensity,
   setPointExpanded,
+  setPointsDensity,
 } from './points.js'
 import { openSettleBox, resolvePoint, selfReviewActions, setSettled } from './self-review.js'
 import { layerProgress } from './progress.js'
+import {
+  getInlineHide,
+  inlineKindsText,
+  isHiddenRow,
+  itemRowSelector,
+  setInlineHide,
+  showRow,
+} from './inline-hide.js'
 import { FOLD_LEVEL_SELECT_ID, hiddenLabel, refreshFoldLevel } from './reading-level.js'
-import { lineRefFromEvent, markSelection, selectionReducer } from './selection.js'
+import { initLayoutSwitch, TOO_NARROW } from './layout-switch.js'
+import { confineTextSelection, lineRefFromEvent, markSelection, selectionReducer } from './selection.js'
 import {
   fillSignoffDialog,
   openSignoffDialog,
@@ -105,15 +124,22 @@ function drawnTop(el) {
 }
 
 /**
- * False for an element inside a collapsed card or a closed details, which a key should not stop at.
- * A layer the page is not showing does not count: the key shows it.
+ * False for an element a key should not stop at: inside a closed details, a closed file card, or
+ * a layer marked reviewed. A layer the page is not showing, or one not opened yet, does not count:
+ * the key lands there and `reveal-code` opens it.
  * @param {Element} el
  */
 function isShown(el) {
-  return (
-    (el.closest('[hidden]') === null || inHiddenSection(el)) &&
-    (el.parentElement?.closest('details:not([open])') ?? null) === null
-  )
+  for (
+    let hider = el.closest('[hidden]');
+    hider !== null;
+    hider = hider.parentElement?.closest('[hidden]') ?? null
+  ) {
+    if (!isPageSection(hider) && !hider.matches('section.layer:not(.is-reviewed) > .layer-body')) {
+      return false
+    }
+  }
+  return (el.parentElement?.closest('details:not([open])') ?? null) === null
 }
 
 /**
@@ -178,7 +204,8 @@ export function nextUnreviewedTarget(root, session, fromId, kind) {
     const id = item.kind === 'file' ? reviewedId(item.layerKey, item.path) : reviewedId(item.layerKey)
     if (!session.isReviewed(id)) {
       const card = root.querySelector(`#${cssEscape(item.id)}`)
-      return card !== null && inHiddenSection(card) ? null : card
+      // The one-point view's lens shows no other card than the one marked.
+      return card !== null && (inHiddenSection(card) || card.closest('[data-lens]') !== null) ? null : card
     }
   }
   return null
@@ -241,6 +268,9 @@ export function padUnderStickyBar(doc, bar) {
  *   fetchReviewBody?: typeof fetchReviewBody,
  *   chat?: () => ChatHandle | null,
  *   openSettings?: (el: HTMLElement) => void,
+ *   setLayerView?: (view: string, place?: string) => void,
+ *   stepStop?: (direction: 1 | -1, fits: (stop: import('./point-steps.js').Stop) => boolean, here?: boolean) => HTMLElement | null | undefined,
+ *   openAtTop?: (el: Element | null) => boolean,
  *   openReview?: () => void,
  *   uncover?: () => void,
  * }} [opts]
@@ -301,18 +331,20 @@ export function wireReview(root, session, opts = {}) {
   const onState = (/** @type {PrState} */ state) => {
     updateRenderState(state)
     if (session.issueComments !== null && session.issueComments !== drawnIssues) {
-      const conversation = root.querySelector('.conversation')
-      if (conversation !== null) {
+      const conversation = root.querySelector('.pr-conversation')
+      if (conversation instanceof HTMLDetailsElement) {
         const replacement = doc.createElement('template')
         replacement.innerHTML = conversationHtml(session.issueComments, new Date())
+        const next = /** @type {HTMLDetailsElement} */ (replacement.content.firstElementChild)
+        // The block stays open or closed as the reader left it.
+        next.open = conversation.open
         const composer = conversation.querySelector('.pr-composer-host')
         const focused = doc.activeElement
         if (composer !== null) {
-          const slot = /** @type {Element} */ (replacement.content.querySelector('.pr-composer-host'))
+          const slot = /** @type {Element} */ (next.querySelector('.pr-composer-host'))
           slot.replaceWith(composer)
         }
-        conversation.previousElementSibling?.remove()
-        conversation.replaceWith(replacement.content)
+        conversation.replaceWith(next)
         if (focused instanceof HTMLElement && composer?.contains(focused)) focused.focus()
       }
       drawnIssues = session.issueComments
@@ -356,11 +388,13 @@ export function wireReview(root, session, opts = {}) {
       }
       const reviewed = isCardReviewed(id, state)
       input.checked = reviewed
-      // A card the server reopened (marking a layer reopens its files) opens here as well.
+      // A card marked reviewed closes, and one the server reopened (unmarking a layer reopens its
+      // files) opens. With startCollapsed it stays closed like every file at first; markReviewed
+      // opens the card whose box the reader unticked.
       const parts = cardOf(input)
       if (parts !== null && parts.card.classList.contains('is-reviewed') !== reviewed) {
         parts.card.classList.toggle('is-reviewed', reviewed)
-        setCardCollapsed(parts.card, reviewed)
+        if (reviewed || !getStartCollapsed()) setCardCollapsed(parts.card, reviewed)
       }
     }
     refreshPendingBar(root, state, session)
@@ -406,9 +440,11 @@ export function wireReview(root, session, opts = {}) {
 
   /**
    * @param {Element | null} el
-   * @param {ScrollLogicalPosition} [block] `start` for a card, `center` for a point
+   * @param {ScrollLogicalPosition | null} [block] `start` for a card, `center` for a point, and
+   *   null for what a stop of the one-point view shows, which the stop already put on screen
+   * @param {{ openTarget?: boolean }} [reveal] `openTarget: false` keeps a closed card closed
    */
-  const focusItem = (el, block = 'start') => {
+  const focusItem = (el, block = 'start', reveal = {}) => {
     for (const marked of Array.from(root.querySelectorAll('.is-focused'))) {
       marked.classList.remove('is-focused')
     }
@@ -418,9 +454,11 @@ export function wireReview(root, session, opts = {}) {
       el.classList.add('is-focused')
       // The page's scroll padding already clears the outdated bar; this is the gap under it.
       el.style.scrollMarginTop = `${FOCUS_GAP}px`
-      // Scrolls first, which opens a collapsed card, closed details, or a hidden layer around the
-      // element: a hidden element cannot take the focus.
-      scrollIntoViewSafe(el, block)
+      if (block !== null) {
+        // Scrolls first, which opens what hides the element: a hidden element cannot take the
+        // focus. `reveal` can keep the card itself closed.
+        scrollToDrawn(root, el, block, reveal)
+      }
       // The ring follows the keyboard, so the focus does too: a screen reader reads the card
       // the reader moved to instead of the command they pressed the key on.
       el.tabIndex = -1
@@ -541,6 +579,8 @@ export function wireReview(root, session, opts = {}) {
       found = pick()
     }
     if (found !== undefined) {
+      // A point of the Other layer has only its row, which the inline switch may hide.
+      goToHidden(found.el)
       focusItem(found.el, 'center')
     }
   }
@@ -651,6 +691,8 @@ export function wireReview(root, session, opts = {}) {
           const node = nodeFrom(doc, issueCommentHtml(answer.comment, renderNow()))
           if (node !== null) {
             root.querySelector('.conversation .pr-composer-host')?.before(node)
+            const count = root.querySelector('.pr-conversation .conversation-count')
+            if (count !== null) count.textContent = String(Number(count.textContent) + 1)
           }
           // Only the box that posted goes away; a draft the reader started meanwhile stays.
           box.remove()
@@ -708,7 +750,8 @@ export function wireReview(root, session, opts = {}) {
         if (reviewed && parts.card.closest('.board-plane') === null) {
           const next = nextUnreviewedTarget(root, session, parts.card.id, kind)
           if (next instanceof HTMLElement) {
-            focusItem(next)
+            // The next card opens, but not a file that the reading level hides whole.
+            focusItem(next, 'start', { openTarget: !hiddenByLevel(next) })
           }
         }
       }
@@ -794,7 +837,7 @@ export function wireReview(root, session, opts = {}) {
   }
 
   /** @param {HTMLElement} button */
-  const postSignoff = button => {
+  const postSignoff = async button => {
     const dialog = button.closest('dialog')
     if (!(dialog instanceof HTMLDialogElement)) {
       return
@@ -803,7 +846,7 @@ export function wireReview(root, session, opts = {}) {
     const body = signoffBody(dialog)
     const editor = dialog.querySelector('textarea')
     const submittedText = editor?.value ?? ''
-    void runCommand(
+    const posted = await runCommand(
       button,
       async () => {
         const { review, submitted, warnings } = await session.postReview(
@@ -817,26 +860,28 @@ export function wireReview(root, session, opts = {}) {
             : review.state === 'CHANGES_REQUESTED'
               ? 'changes requested'
               : 'review posted'
-        toast(
-          root,
-          `${verdict}${submitted > 0 ? ` with ${submitted} comment${submitted === 1 ? '' : 's'}` : ''}`,
-          { link: { url: review.url, text: `see it on ${hostLabel()}` } }
-        )
+        const receipt = `${verdict}${submitted > 0 ? ` with ${submitted} comment${submitted === 1 ? '' : 's'}` : ''}`
+        // A warning is the one thing still to read in the dialog, which shows the receipt with it.
+        if (warnings.length > 0) {
+          showSignoffResult(dialog, review, receipt)
+          for (const warning of warnings) {
+            dialog.querySelector('.signoff-result')?.append(document.createTextNode(` ${warning}`))
+          }
+          return true
+        }
         // The page behind already shows what the review changed, so the dialog gets out of the way,
-        // and so does a pane floating over the page, which would cover the receipt. A warning is the
-        // one thing still to read there.
-        if (warnings.length === 0) {
-          dialog.close()
-          opts.uncover?.()
-          return
-        }
-        showSignoffResult(dialog, review)
-        for (const warning of warnings) {
-          dialog.querySelector('.signoff-result')?.append(document.createTextNode(` ${warning}`))
-        }
+        // and so does a pane floating over the page, which would cover the receipt.
+        dialog.close()
+        opts.uncover?.()
+        toast(root, receipt, { link: { url: review.url, text: `see it on ${hostLabel()}` } })
+        return true
       },
       { pendingLabel: 'posting…' }
     )
+    if (posted === true) {
+      setDisabledReason(button, 'This review has already been posted')
+      button.textContent = 'posted'
+    }
   }
 
   /**
@@ -850,7 +895,125 @@ export function wireReview(root, session, opts = {}) {
     }
     setFoldLevel(root, value)
     refreshFoldLevel(root, value, hiddenAt(value))
-    toast(root, `hiding code: ${value}`)
+    toast(root, `hiding code: ${value}`, { tone: 'note' })
+  }
+
+  /** @param {boolean} on */
+  const switchInline = on => {
+    setInlineHide({ ...getInlineHide(), hideInline: on }, root)
+    toast(root, `${inlineKindsText(getInlineHide().hideInlineKinds)} ${on ? 'hidden' : 'shown'}`)
+    saveSettings({ hideInline: on }).catch(() => {
+      toast(root, 'could not save the inline switch; it holds for this page only')
+    })
+  }
+
+  /**
+   * Shows a hidden row the reader went to, or turns hiding off, as hiddenItemClick says.
+   * @param {Element | null} row
+   */
+  const goToHidden = row => {
+    if (row === null || !isHiddenRow(row, doc.documentElement)) {
+      return
+    }
+    if (getInlineHide().hiddenItemClick === 'show-all') {
+      switchInline(false)
+    } else {
+      showRow(row)
+    }
+  }
+
+  /**
+   * Runs in the capture phase, before the link scrolls to its line, so the page lands with the row
+   * in place. It draws the row's file first, because a card draws its diff only when on screen.
+   * @param {MouseEvent} event
+   */
+  const onItemLink = event => {
+    const link = event.target instanceof Element ? event.target.closest('a[data-item-link]') : null
+    const item = link?.closest('[data-point], [data-pending-id]') ?? null
+    if (item === null || !getInlineHide().hideInline) {
+      return
+    }
+    const pointId = item.getAttribute('data-point')
+    const draftId = item.getAttribute('data-pending-id') ?? ''
+    const path =
+      pointId === null
+        ? session.pending.find(p => p.id === draftId)?.path
+        : session.artifact.points.find(p => p.id === pointId)?.path
+    if (path !== undefined) drawCardsOf(root, path)
+    goToHidden(
+      root.querySelector(
+        pointId === null
+          ? itemRowSelector('pending', cssEscape(draftId))
+          : itemRowSelector('points', cssEscape(pointId))
+      )
+    )
+  }
+
+  /**
+   * Draws every diff again in `layout`, keeping the line at the top of the screen where it was, and
+   * the open composer, the selection, and the keys' ring on their lines.
+   * @param {import('./diff-layouts.js').DiffLayout} layout
+   */
+  const relayout = layout => {
+    const keepPlace = holdReadingPlace()
+    const restoreComposer = liftComposer(root)
+    const ringed = focused()?.closest('tr.ifind')?.getAttribute('data-fingerprint') ?? null
+    setDrawnDiffLayout(layout)
+    redrawDiffs(root)
+    restoreComposer()
+    markSelection(root, selection)
+    if (ringed !== null)
+      focusItem(root.querySelector(`tr.ifind[data-fingerprint="${cssEscape(ringed)}"]`), null)
+    keepPlace()
+  }
+
+  /**
+   * The line row, or else the card or the element, at the top of the canvas column, and what
+   * scrolls it back to the same height once the diffs are drawn again.
+   */
+  const holdReadingPlace = () => {
+    const box = root.querySelector('main')?.getBoundingClientRect()
+    if (box === undefined) {
+      return () => {}
+    }
+    const x = box.left + box.width / 2
+    const edge = Math.max(box.top, stickyTop())
+    // Mid-file the file's header sticks over the top of the column and never moves, so the
+    // reader's first line is the one under it.
+    const header = doc.elementFromPoint(x, edge + FOCUS_GAP)?.closest('.file-h')
+    const hit = doc.elementFromPoint(x, (header?.getBoundingClientRect().bottom ?? edge) + FOCUS_GAP)
+    let row = hit?.closest('table.diff tr') ?? null
+    while (row !== null && row.id === '') row = row.previousElementSibling
+    const line = row === null ? null : parseLineId(row.id)
+    const held = line === null ? (hit?.closest('article.file') ?? hit) : row
+    if (held === null || held === undefined) {
+      return () => {}
+    }
+    const top = held.getBoundingClientRect().top
+    return () => {
+      const now = line === null ? held : findRow(root, line.key, line.side, line.line)
+      // A card, or anything outside the cards, outlives the redraw; a line may not be drawn again.
+      if (now !== null) doc.defaultView?.scrollBy(0, now.getBoundingClientRect().top - top)
+    }
+  }
+
+  const layoutSwitch = initLayoutSwitch(root, relayout)
+
+  /**
+   * Switches the diffs to the other layout from the header's button or the `s` key, and saves it
+   * as the reader's choice. Split waits for a column wide enough to hold it.
+   */
+  const toggleDiffLayout = () => {
+    const layout = nextDiffLayout(drawnDiffLayout())
+    if (layout === 'split' && !layoutSwitch.fits()) {
+      toast(root, TOO_NARROW, { tone: 'note' })
+      return
+    }
+    setChosenDiffLayout(layout)
+    layoutSwitch.apply()
+    void saveSettings({ diffLayout: layout }).catch(() =>
+      toast(root, 'could not save the diff layout to settings.yml', { tone: 'failed' })
+    )
   }
 
   /**
@@ -960,37 +1123,71 @@ export function wireReview(root, session, opts = {}) {
     }
   }
 
+  /**
+   * A click on a file's or a point's title, or its toggle, flips what it heads. A double or triple
+   * click selects the title to copy it: its first click already flipped it, so the second flips it
+   * back and the third does nothing. The click that ends a drag selecting the title flips nothing.
+   * @param {HTMLElement} el the title or toggle clicked
+   * @param {MouseEvent} event
+   * @param {() => void} flip
+   */
+  const toggleFromTitle = (el, event, flip) => {
+    if (event.detail > 1) {
+      if (event.detail === 2 && toggledByClick === el) {
+        flipInPlace(el, flip)
+      }
+      toggledByClick = null
+      return
+    }
+    const picked = window.getSelection()
+    if (picked !== null && !picked.isCollapsed && el.contains(picked.anchorNode)) {
+      toggledByClick = null
+      return
+    }
+    flipInPlace(el, flip)
+    toggledByClick = el
+  }
+
+  /**
+   * Flips what a title heads and keeps the title where it was on screen. Near the end of the page
+   * the browser's scroll anchoring would otherwise move it as the body opens or closes: the reader
+   * would see the end of a file instead of its start, and the second click of a double click would
+   * land on whatever moved under the pointer.
+   * @param {HTMLElement} el the title or toggle clicked
+   * @param {() => void} flip
+   */
+  const flipInPlace = (el, flip) => {
+    const before = el.getBoundingClientRect().top
+    flip()
+    const moved = el.getBoundingClientRect().top - before
+    if (moved !== 0) {
+      window.scrollBy(0, moved)
+    }
+  }
+
   /** @type {Record<string, (el: HTMLElement, event: MouseEvent) => void>} */
   const actions = {
-    'toggle-card': (el, event) => {
-      // A double or triple click selects the file name. Its first click already flipped the card,
-      // so the second one flips it back and the third does nothing.
-      if (event.detail > 1) {
-        if (event.detail === 2 && toggledByClick === el) {
-          setCardCollapsed(el)
-        }
-        toggledByClick = null
-        return
-      }
-      // A file's title toggles its card too, but not at the end of a drag that selected its text.
-      const picked = window.getSelection()
-      if (picked !== null && !picked.isCollapsed && el.contains(picked.anchorNode)) {
-        toggledByClick = null
-        return
-      }
-      setCardCollapsed(el)
-      toggledByClick = el
-    },
+    'diff-layout': toggleDiffLayout,
+    'toggle-card': (el, event) => toggleFromTitle(el, event, () => setCardCollapsed(el)),
     'mark-layer': el => {
       const id = el.getAttribute('data-reviewed-id') ?? ''
       markReviewed(el, id, !session.isReviewed(id), 'layer')
     },
     'point-dismiss': el => setDismissed(el, el.getAttribute('data-fingerprint') ?? '', true),
     'point-restore': el => setDismissed(el, el.getAttribute('data-fingerprint') ?? '', false),
-    'point-expand': el => {
+    'point-expand': (el, event) => {
       const point = el.closest('[data-point]')
       if (point !== null) {
-        setPointExpanded(point)
+        toggleFromTitle(el, event, () => setPointExpanded(point))
+      }
+    },
+    'points-density': () => {
+      const page = doc.documentElement
+      const storage = typeof localStorage === 'undefined' ? null : localStorage
+      setPointsDensity(page, readPageDensity(page) === 'compact' ? 'detailed' : 'compact', storage)
+      // A point opened by hand closes with the switch, so the list reads as the switch says.
+      for (const point of Array.from(root.querySelectorAll('.findings > li[data-expanded]'))) {
+        setPointExpanded(point, false)
       }
     },
     'toggle-handled': el => flipSwitch(el, 'hiding'),
@@ -1167,7 +1364,7 @@ export function wireReview(root, session, opts = {}) {
     ask: el => {
       const chat = opts.chat?.() ?? null
       if (chat === null) {
-        toast(root, NO_CHAT_NOTE)
+        toast(root, NO_CHAT_NOTE, { tone: 'note' })
         return
       }
       chat.ask(chatContextFromElement(el))
@@ -1194,6 +1391,15 @@ export function wireReview(root, session, opts = {}) {
     },
     settings: el => {
       opts.openSettings?.(el)
+    },
+    'layer-view': el => {
+      // A link names the place to open on; the rail's switch keeps the reader's.
+      if (el.getAttribute('aria-pressed') !== 'true') {
+        opts.setLayerView?.(el.getAttribute('data-view') ?? '', el.getAttribute('href') ?? undefined)
+      }
+    },
+    'toggle-inline': () => {
+      switchInline(!getInlineHide().hideInline)
     },
     help: () => {
       openHelpDialog(root)
@@ -1234,6 +1440,7 @@ export function wireReview(root, session, opts = {}) {
 
   /** @param {PointerEvent} event */
   const onPointerDown = event => {
+    confineTextSelection(root, event)
     const target = lineRefFromEvent(event, key => session.pathForKey(key))
     if (target === null) {
       return
@@ -1279,6 +1486,7 @@ export function wireReview(root, session, opts = {}) {
     if (doc.querySelector('dialog[open]') !== null) {
       return
     }
+    event.preventDefault()
     const order = buildNavOrder(session.artifact)
     const points = openPoints(session.artifact.points, session.state)
     switch (decided.action) {
@@ -1287,22 +1495,42 @@ export function wireReview(root, session, opts = {}) {
       case 'next-file':
       case 'prev-file': {
         const [kind, direction] = STEPS[decided.action]
+        // The one-point view walks its stops: j and k the layers' openings, n and p every stop.
+        const stop = opts.stepStop?.(direction, s => kind !== 'layer' || s.kind === 'layer')
+        if (stop !== undefined) {
+          if (stop !== null) focusItem(stop, null)
+          break
+        }
         const item = step(order, itemAround(order, here(order)), kind, direction, isCardShown)
         if (item !== null) {
-          if (kind === 'layer') window.history.pushState(null, '', `#${item.id}`)
-          focusItem(byId(item.id))
+          const el = byId(item.id)
+          // openAtTop writes the history entry itself.
+          const opened = kind === 'layer' && opts.openAtTop?.(el) === true
+          if (kind === 'layer' && !opened) window.history.pushState(null, '', `#${item.id}`)
+          focusItem(el, opened ? null : 'start')
         }
         break
       }
       case 'next-point':
-      case 'prev-point':
-        stepPoint(order, points, decided.action === 'next-point' ? 1 : -1)
+      case 'prev-point': {
+        const direction = decided.action === 'next-point' ? 1 : -1
+        // The open points' stops, the one on screen first while nothing shown in it has the focus.
+        const open = new Set(points.map(p => p.id))
+        const at = focused()
+        const onStop = at !== null && at.closest('[data-lens]') !== null && at.getClientRects().length > 0
+        const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onStop)
+        if (stop === undefined) {
+          stepPoint(order, points, direction)
+        } else if (stop !== null) {
+          focusItem(stop, null)
+        }
         break
+      }
       case 'toggle': {
-        // A point already acted on opens or collapses itself.
-        const handled = focused()?.closest('[data-point].is-handled')
-        if (handled !== null && handled !== undefined) {
-          setPointExpanded(handled)
+        // A point drawn as its title line opens or collapses itself.
+        const collapsible = focused()?.closest('[data-point]')
+        if (collapsible !== null && collapsible !== undefined && pointCollapses(collapsible)) {
+          setPointExpanded(collapsible)
           break
         }
         // An open point in focus stands for the file card that holds its line, not the layer it is listed in.
@@ -1315,8 +1543,13 @@ export function wireReview(root, session, opts = {}) {
       }
       case 'reviewed-file':
       case 'reviewed-layer': {
-        // A point in focus stands for the card that holds it.
-        const itemId = itemAround(order, focused())
+        // A point in focus stands for the file card that holds its line, as with `o`, also once it
+        // was acted on and left the open points.
+        const point = focusedPoint(session.artifact.points)
+        const itemId = itemAround(
+          order,
+          point === undefined ? focused() : fileCardOf(root, point.path, point.layerId)
+        )
         const item = order.find(i => i.id === itemId)
         const wanted = decided.action === 'reviewed-file' ? 'file' : 'layer'
         const found =
@@ -1337,8 +1570,8 @@ export function wireReview(root, session, opts = {}) {
           openLineComposer({ ...selection, line: selection.end, startLine: selection.start })
           break
         }
-        // With nothing selected, c comments on the line of the attention point in focus.
-        const point = focusedPoint(points)
+        // With nothing selected, c comments on the line of the attention point in focus, open or not.
+        const point = focusedPoint(session.artifact.points)
         const key = point === undefined ? null : keyForPath(point.path)
         if (point !== undefined && key !== null) {
           const target = { key, path: point.path, side: point.side ?? 'new', line: point.line }
@@ -1367,9 +1600,17 @@ export function wireReview(root, session, opts = {}) {
         // The key steps through the levels, so the reader can open the code up without the mouse.
         applyFoldLevel(nextFoldLevel(getFoldLevel()))
         break
-      case 'overview':
-        focusItem(byId('overview'))
+      case 'toggle-inline':
+        switchInline(!getInlineHide().hideInline)
         break
+      case 'diff-layout':
+        toggleDiffLayout()
+        break
+      case 'overview': {
+        const el = byId('overview')
+        focusItem(el, opts.openAtTop?.(el) === true ? null : 'start')
+        break
+      }
       case 'help':
         openHelpDialog(root)
         break
@@ -1378,7 +1619,7 @@ export function wireReview(root, session, opts = {}) {
         const chat = opts.chat?.() ?? null
         const target = askTargetFor(focused(), selection)
         if (chat === null) {
-          toast(root, NO_CHAT_NOTE)
+          toast(root, NO_CHAT_NOTE, { tone: 'note' })
           break
         }
         chat.ask(target)
@@ -1402,6 +1643,7 @@ export function wireReview(root, session, opts = {}) {
   doc.addEventListener('pointerup', onPointerUp)
   doc.addEventListener('pointercancel', onPointerUp)
   doc.addEventListener('keydown', /** @type {EventListener} */ (onKeyDown))
+  doc.addEventListener('click', onItemLink, true)
   const stopCardReveal = wireCardReveal(root)
   applyCapabilityGating(root, session.capabilities)
 
@@ -1486,6 +1728,8 @@ export function wireReview(root, session, opts = {}) {
           return
         }
         opts.uncover?.()
+        // Brings the line on screen: its layer, or the stop that shows it.
+        scrollIntoViewSafe(row)
         openComposer(row, options, 'row')
         return
       }
@@ -1524,6 +1768,10 @@ export function wireReview(root, session, opts = {}) {
         { pendingLabel: 'posting…' }
       )
     },
+    /** Draws the diffs in the layout the settings chose, as far as the column allows. */
+    applyDiffLayout() {
+      layoutSwitch.apply()
+    },
     /** Lets the caller re-apply the gating after the probe answers. */
     refreshCapabilities() {
       applyCapabilityGating(root, session.capabilities)
@@ -1538,8 +1786,10 @@ export function wireReview(root, session, opts = {}) {
       doc.removeEventListener('pointerup', onPointerUp)
       doc.removeEventListener('pointercancel', onPointerUp)
       doc.removeEventListener('keydown', /** @type {EventListener} */ (onKeyDown))
+      doc.removeEventListener('click', onItemLink, true)
       stopCardReveal()
       stopPaddingUnderBar()
+      layoutSwitch.stop()
     },
   }
 }

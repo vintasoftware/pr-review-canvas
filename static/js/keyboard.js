@@ -6,22 +6,24 @@ import { esc } from './dom.js'
 /**
  * @typedef {'next-layer' | 'prev-layer' | 'next-file' | 'prev-file' | 'next-point' | 'prev-point'
  *   | 'toggle' | 'reviewed-file' | 'reviewed-layer' | 'comment' | 'dismiss' | 'overview'
- *   | 'help' | 'escape' | 'ask' | 'focus-chat' | 'fold-level'} KeyAction
+ *   | 'help' | 'escape' | 'ask' | 'focus-chat' | 'fold-level' | 'toggle-inline' | 'diff-layout'} KeyAction
  */
 
 export const KEY_HELP = [
   { keys: 'j / k', what: 'next / previous layer' },
-  { keys: 'n / p', what: 'next / previous file' },
+  { keys: 'n / p', what: 'next / previous file, or stop when reading by points' },
   { keys: '] / [', what: 'next / previous open attention point' },
   {
     keys: 'o',
-    what: "open or collapse the card in focus, the point's file card, or a point already acted on",
+    what: "open or collapse the card in focus, the point's file card, or a point drawn as one line",
   },
-  { keys: 'r', what: 'mark the file in focus reviewed' },
+  { keys: 'r', what: 'mark the file in focus reviewed and move on to the next file' },
   { keys: 'R', what: 'mark the layer in focus reviewed and move on to the next open layer on screen' },
   { keys: 'c', what: 'comment on the line in focus or on the selection' },
   { keys: 'd', what: 'dismiss the attention point in focus' },
   { keys: 'f', what: 'step through how much code is hidden: light, moderate, aggressive' },
+  { keys: 'i', what: 'hide or show the inline points, comments, drafts, and annotations' },
+  { keys: 's', what: 'switch the diff between unified and split, and save the choice' },
   { keys: 'g o', what: 'go to the overview' },
   { keys: '?', what: 'this help' },
   { keys: 'Esc', what: 'clear the selection, close a composer or a dialog' },
@@ -92,6 +94,10 @@ export function keyAction(event, opts = {}) {
       return { action: 'dismiss', pendingG: false }
     case 'f':
       return { action: 'fold-level', pendingG: false }
+    case 'i':
+      return { action: 'toggle-inline', pendingG: false }
+    case 's':
+      return { action: 'diff-layout', pendingG: false }
     case 'g':
       return { action: null, pendingG: true }
     case '?':

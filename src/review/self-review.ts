@@ -1,6 +1,7 @@
 // Self-review: the author settles attention points before asking for review, and the canvas carries
 // each answer to every reviewer. Any point can be settled, a reviewer point too when it does not
 // apply. A settled point leaves the reviewer's list; its reason stays.
+import { isAuthor } from '../../static/js/host.js'
 import type { Point, Pr, ReopenedDecision, ReviewArtifact, Settlement } from '../contract/review-artifact.js'
 import { POINT_LEVELS } from '../contract/review-artifact.js'
 import { isLocalKey, type ReviewKey } from '../contract/review-key.js'
@@ -101,11 +102,16 @@ export function settlementCommentBody(
 }
 
 /**
- * Whether the signed-in login wrote the pull request. The forge compares logins without case, so
- * this does too.
+ * Why the signed-in login cannot approve or request changes, or null when it did not write the pull
+ * request. The page shows this sentence on both commands, and the review route refuses with it.
+ * @param noun `pull request` or `merge request`, as the host names it
  */
-export function isAuthor(login: string | null, pr: Pick<Pr, 'author'>): boolean {
-  return login !== null && login.toLowerCase() === pr.author.toLowerCase()
+export function authorSignOffReason(
+  login: string | null,
+  pr: Pick<Pr, 'author'>,
+  noun: string
+): string | null {
+  return isAuthor(login, pr) ? `You opened this ${noun}. Sign-off comes from another reviewer.` : null
 }
 
 /**

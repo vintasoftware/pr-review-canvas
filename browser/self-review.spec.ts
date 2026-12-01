@@ -12,7 +12,7 @@ test('the author settles a reviewer point with a reason, reads it after a reload
   await page.goto(selfReviewUrl)
   await expect(page.locator('.self-review-note')).toContainText('2 points are marked yours')
   const railCount = page.locator('nav.rail a[href="#overview"] .m')
-  await expect(railCount).toHaveText('3 attention points')
+  await expect(railCount).toHaveText('3 open attention points')
   const card = page.locator('section.layer li.finding[data-fingerprint="fp-1"]')
   await expect(card.locator('.pill.audience')).toHaveText('reviewer')
   await card.locator('[data-act="point-settle"]').click()
@@ -27,7 +27,7 @@ test('the author settles a reviewer point with a reason, reads it after a reload
     'Resolved by the author: The spec says sum; see the linked issue.'
   )
   await expect(page.locator('.toast')).toContainText('canvas comment is updated')
-  await expect(railCount).toHaveText('2 attention points')
+  await expect(railCount).toHaveText('2 open attention points')
   await expect(page.locator('.conversation')).toContainText('For the reviewer: no open attention points')
 
   await page.reload()
@@ -41,17 +41,39 @@ test('the author settles a reviewer point with a reason, reads it after a reload
   await expect(showResolved).toHaveText('show the 1 resolved')
   await showResolved.click()
   await expect(card).toBeVisible()
-  await card.locator('[data-act="point-expand"]').click()
+  await card.locator('.p-toggle').click()
   await expect(card.locator('.settled-reason')).toContainText('The spec says sum')
   await expect(card.locator('a[href$="#discussion_r5001"]')).toHaveCount(1)
   await card.locator('[data-act="point-unsettle"]').click()
   await expect(card).toHaveAttribute('data-status', 'open')
-  await expect(railCount).toHaveText('3 attention points')
+  await expect(railCount).toHaveText('3 open attention points')
   await expect(card.locator('[data-act="point-settle"]')).toBeVisible()
   await expect(page.locator('.point-statuses')).not.toContainText('resolved')
   await expect(page.locator('.conversation')).toContainText('For the reviewer: 1 attention point to judge')
   await page.reload()
   await expect(page.locator('.conversation')).toContainText('For the reviewer: 1 attention point to judge')
+})
+
+test('the author may comment but neither approve nor request changes, even with every layer reviewed', async ({
+  page,
+  selfReviewUrl,
+}) => {
+  const reason = 'You opened this pull request. Sign-off comes from another reviewer.'
+  await page.goto(selfReviewUrl)
+  const approve = page.locator('#approve')
+  const changes = page.locator('#request-changes')
+  for (const button of [approve, changes]) {
+    await expect(button).toBeDisabled()
+    await expect(button).toHaveAttribute('data-disabled-reason', reason)
+    await expect(button).toHaveAttribute('title', reason)
+  }
+  await expect(page.locator('#comment-review')).toBeEnabled()
+  // Reviewing every layer clears the layer reason, not the author's.
+  await page.locator('section.layer[data-layer="run-path"] [data-act="mark-layer"]').click()
+  await expect(page.locator('.ptext')).toHaveText('1 of 1 layers reviewed')
+  await expect(approve).toBeDisabled()
+  await expect(approve).toHaveAttribute('title', reason)
+  await expect(changes).toBeDisabled()
 })
 
 test('completed self-review leaves only the done sentence and reviewer count', async ({
@@ -103,7 +125,7 @@ test('generated missing-test points use reviewer routing, changed code, and a wo
   await page.goto(server.url)
   const card = page.locator(`section.layer li.finding[data-fingerprint="${point.fingerprint}"]`)
   await expect(card.locator('.pill.audience')).toHaveText('reviewer')
-  await expect(card.locator('.f-title > span').first()).toHaveText(point.title)
+  await expect(card.locator('.f-title .p-title')).toHaveText(point.title)
   await expect(card.locator('[data-act="point-settle"]')).toHaveCount(0)
   expect(point.title).toMatch(/(?:A|missing|behavior)…$/)
   expect(point.title.length).toBeLessThanOrEqual(90)
@@ -228,7 +250,7 @@ test('the author reopens a settled decision, which then gives the commit’s ans
   await page.goto(server.url)
   await page.locator('[data-act="toggle-resolved"]').click()
   const card = page.locator('section.layer li.finding[data-fingerprint="fp-4"]')
-  await card.locator('[data-act="point-expand"]').click()
+  await card.locator('.p-toggle').click()
   await card.locator('[data-act="point-unsettle"]').click()
   await expect(card).toHaveAttribute('data-status', 'open')
   await expect(card.locator('.p-summary')).toHaveText(

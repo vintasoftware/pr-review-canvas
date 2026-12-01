@@ -5,6 +5,7 @@ import { emptyState } from '../../src/contract/state.js'
 import { UNKNOWN_CAPABILITIES } from '../../src/host/capabilities.js'
 import { mapReviewComment } from '../../src/github/comments.js'
 import { GH_ISSUE_COMMENTS, GH_REVIEW_COMMENTS, syntheticArtifact } from '../../src/testing/synthetic.js'
+import { opensBackground } from './background-mode.js'
 import { renderChatShell } from './chat.js'
 import { fullDate } from './dom.js'
 import { setHost } from './host.js'
@@ -19,7 +20,8 @@ import {
   riskLineHtml,
   statePill,
 } from './header.js'
-import { conversationHtml, renderOverview, summaryHtml } from './overview.js'
+import { backgroundHtml, conversationHtml, renderOverview, summaryHtml } from './overview.js'
+import { setAuthorSignOffReason } from './signoff.js'
 import { foldLevelControlHtml, foldLevelHint, refreshFoldLevel } from './reading-level.js'
 
 /** @typedef {import('./contract-types.js').PrBundle} PrBundle */
@@ -69,6 +71,7 @@ function bundle(over = {}) {
     chat: { enabled: true, acpx: true },
     largePr: false,
     selfReview: false,
+    authorSignOffReason: null,
     mentionCanvas: true,
     canvasComment: true,
     warnings: [],
@@ -225,6 +228,7 @@ describe('header', () => {
       'refresh',
       'settings',
       'help',
+      'layout: unified',
       'skin: terminal',
       'theme: auto',
     ])
@@ -393,6 +397,56 @@ describe('header', () => {
     )
   })
 
+  describe('when the reader opened the pull request', () => {
+    const REASON = 'You opened this pull request. Sign-off comes from another reviewer.'
+    beforeEach(() => setAuthorSignOffReason(REASON))
+    afterEach(() => setAuthorSignOffReason(null))
+
+    /** @param {import('./contract-types.js').PrState} state */
+    function drawProgress(state) {
+      document.body.innerHTML = `<div id="root">${progressHtml(syntheticArtifact(), state)}<nav class="rail"></nav></div>`
+      const root = document.querySelector('#root')
+      if (!(root instanceof HTMLElement)) {
+        throw new Error('no root')
+      }
+      return root
+    }
+
+    it('disables approve and request changes with the one reason, and leaves comment on', () => {
+      const root = drawProgress(emptyState('x'))
+      for (const id of ['#approve', '#request-changes']) {
+        const el = root.querySelector(id)
+        expect(el?.hasAttribute('disabled')).toBe(true)
+        // The author's reason replaces the layer reason.
+        expect(el?.getAttribute('data-disabled-reason')).toBe(REASON)
+        expect(el?.getAttribute('title')).toBe(REASON)
+      }
+      const comment = root.querySelector('#comment-review')
+      expect(comment?.hasAttribute('disabled')).toBe(false)
+      expect(comment?.hasAttribute('data-disabled-reason')).toBe(false)
+    })
+
+    it('keeps the reason when the approve command is redrawn after every layer is reviewed', () => {
+      const artifact = syntheticArtifact()
+      const base = emptyState('x')
+      const root = drawProgress(base)
+      const done = { ...base, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+      refreshProgress(root, artifact, done)
+      expect(root.querySelector('#approve')?.getAttribute('data-disabled-reason')).toBe(REASON)
+      expect(root.querySelector('#approve')?.hasAttribute('disabled')).toBe(true)
+      refreshProgress(root, artifact, base)
+      expect(root.querySelector('#approve')?.getAttribute('title')).toBe(REASON)
+      expect(root.querySelector('#request-changes')?.getAttribute('title')).toBe(REASON)
+    })
+  })
+
+  it('leaves request changes on for a reader who did not open the pull request', () => {
+    document.body.innerHTML = progressHtml(syntheticArtifact(), emptyState('x'))
+    const changes = document.querySelector('#request-changes')
+    expect(changes?.hasAttribute('disabled')).toBe(false)
+    expect(changes?.getAttribute('title')).toBe('Write and preview a review requesting changes on GitHub')
+  })
+
   it('changes nothing on a page that has no progress line', () => {
     document.body.innerHTML = '<div id="bare"></div>'
     const root = document.querySelector('#bare')
@@ -495,9 +549,66 @@ describe('overview', () => {
     expect(document.querySelector('.summary h4')?.textContent).toBe('Heading')
   })
 
+  it('opens Background according to the reader and PR author, even on an older canvas', () => {
+    const reviewer = bundle({ capabilities: { ...UNKNOWN_CAPABILITIES, login: 'reviewer' } })
+    const author = bundle({ status: 'stale', capabilities: { ...UNKNOWN_CAPABILITIES, login: 'OctoCat' } })
+    const local = { ...reviewer, local: /** @type {const} */ ('branch') }
+    expect(opensBackground('off', reviewer)).toBe(false)
+    expect(opensBackground('others', reviewer)).toBe(true)
+    expect(opensBackground('others', author)).toBe(false)
+    expect(opensBackground('others', bundle())).toBe(false)
+    expect(opensBackground('others', local)).toBe(false)
+    expect(opensBackground('all', author)).toBe(true)
+    expect(opensBackground('all', local)).toBe(true)
+  })
+
+  it('renders the background closed, with escaped topics, kinds, and safe links', () => {
+    expect(backgroundHtml([], paths)).toBe('')
+    document.body.innerHTML = backgroundHtml(
+      [
+        {
+          topic: '<Hooks>',
+          kind: 'framework',
+          explanation: 'Used in [the app](#file:src/app.ts). See [docs](https://example.com/hooks).',
+        },
+        { topic: 'Retry', kind: 'concept', explanation: 'Try again.' },
+      ],
+      paths
+    )
+    const details = document.querySelector('details.background')
+    expect(details?.hasAttribute('open')).toBe(false)
+    expect(details?.querySelector('summary .chev + span')?.textContent).toBe('Background · 2 topics')
+    const items = [...document.querySelectorAll('.background-topics > li')]
+    expect(items.map(li => li.querySelector('strong')?.textContent)).toEqual(['<Hooks>', 'Retry'])
+    expect(items.map(li => li.querySelector('.pill')?.textContent)).toEqual(['framework', 'concept'])
+    expect(items[0]?.querySelector('a[href="#file:src/app.ts"]')).not.toBeNull()
+    const external = items[0]?.querySelector('a[href="https://example.com/hooks"]')
+    expect(external?.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(external?.getAttribute('target')).toBe('_blank')
+    document.body.innerHTML = backgroundHtml([{ topic: 'One', kind: 'tool', explanation: 'x' }], paths)
+    expect(document.querySelector('details.background summary .chev + span')?.textContent).toBe(
+      'Background · 1 topic'
+    )
+  })
+
+  it('places the background after the summary in the overview, only when the canvas has one', () => {
+    document.body.innerHTML = renderOverview(bundle(), { paths, now: NOW })
+    expect(document.querySelector('#overview details.background')).toBeNull()
+    const withTopics = bundle()
+    if (!withTopics.artifact) throw new Error('no artifact')
+    withTopics.artifact.background = [{ topic: 'Retry', kind: 'concept', explanation: 'Try again.' }]
+    document.body.innerHTML = renderOverview(withTopics, { paths, now: NOW, backgroundOpen: true })
+    expect(document.querySelector('details.background')?.hasAttribute('open')).toBe(true)
+    const order = [...document.querySelectorAll('#overview > *')].map(el => el.className)
+    expect(order.indexOf('background')).toBe(order.indexOf('pr-desc') - 1)
+  })
+
   it('renders the conversation with bots collapsed and a comment command', () => {
     document.body.innerHTML = conversationHtml(bundle().comments.issueComments, NOW)
-    expect(document.querySelector('h3.lbl.sub')?.textContent).toBe('Conversation · 2')
+    expect(document.querySelector('details.pr-conversation > summary .chev + span')?.textContent).toBe(
+      'Conversation · 2'
+    )
+    expect(document.querySelector('details.pr-conversation')?.hasAttribute('open')).toBe(false)
     expect(document.querySelector('.cmt .who b')?.textContent).toBe('reviewer')
     expect(document.querySelector('.cmt .prose strong')?.textContent).toBe('good')
     expect(document.querySelector('details.bots summary .chev + span')?.textContent).toBe('1 bot comment')
@@ -534,7 +645,9 @@ describe('overview', () => {
       '#layer-other',
     ])
     expect(panel?.querySelector('.findings')).toBeNull()
-    expect(panel?.querySelector('.lbl.sub')?.textContent).toBe('Conversation · 2')
+    expect(panel?.querySelector('details.pr-conversation summary .chev + span')?.textContent).toBe(
+      'Conversation · 2'
+    )
     expect(panel?.querySelector('details.pr-desc summary .chev + span')?.textContent).toBe(
       'PR description (from GitHub)'
     )
@@ -703,23 +816,32 @@ describe('the reading level control', () => {
     expect([...(select?.options ?? [])].map(o => o.value)).toEqual(['light', 'moderate', 'aggressive'])
     expect(select?.value).toBe('light')
     expect(document.querySelector('label')?.getAttribute('for')).toBe(select?.id)
-    expect(document.querySelector('.fold-hint')?.textContent).toContain(
-      'imports, whitespace, moved blocks, and generated files'
+    expect(document.querySelector('.fold-hint')?.textContent).toBe(
+      'hides imports, whitespace, moved and generated code'
     )
   })
 
   it('names what each level adds and how much of the diff it hides', () => {
-    // A level that hides nothing says so rather than showing 0.
-    expect(foldLevelHint('light', { total: 40, hidden: 0 })).toContain('nothing else hidden')
-    expect(foldLevelHint('moderate', { total: 40, hidden: 12 })).toContain(
-      'also test bodies, helpers, wiring, templates'
+    // A level that hides nothing beyond the renderer's own folds shows no count.
+    expect(foldLevelHint('light', { total: 40, hidden: 0 })).toBe(
+      'hides imports, whitespace, moved and generated code'
     )
-    expect(foldLevelHint('moderate', { total: 40, hidden: 12 })).toContain(
-      '12 of 40 lines hidden of the diff'
+    expect(foldLevelHint('moderate', { total: 40, hidden: 12 })).toBe(
+      'also hides tests, helpers, wiring, and boilerplate · 12 of 40 lines hidden'
     )
-    expect(foldLevelHint('aggressive', { total: 40, hidden: 30 })).toContain(
-      'only the code you have to judge'
+    expect(foldLevelHint('aggressive', { total: 40, hidden: 30 })).toBe(
+      'shows only the code to judge · 30 of 40 lines hidden'
     )
+  })
+
+  it('draws a control beside it on the same row, with that control hint under its own', () => {
+    document.body.innerHTML = foldLevelControlHtml(
+      'light',
+      { total: 40, hidden: 0 },
+      { control: '<button id="beside"></button>', hint: '<span id="beside-hint"></span>' }
+    )
+    expect(document.querySelector('.reading-row #beside')).not.toBeNull()
+    expect(document.querySelector('.fold-hint + #beside-hint')).not.toBeNull()
   })
 
   it('follows a level chosen with the keyboard', () => {
@@ -727,6 +849,6 @@ describe('the reading level control', () => {
     refreshFoldLevel(document.body, 'aggressive', { total: 40, hidden: 30 })
 
     expect(document.querySelector('select')?.value).toBe('aggressive')
-    expect(document.querySelector('.fold-hint')?.textContent).toContain('only the code you have to judge')
+    expect(document.querySelector('.fold-hint')?.textContent).toContain('only the code to judge')
   })
 })

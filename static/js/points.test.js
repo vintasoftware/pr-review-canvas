@@ -3,6 +3,7 @@
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact } from '../../src/testing/synthetic.js'
 import {
+  POINTS_DENSITY_KEY,
   applyPointStates,
   openPoints,
   pointCardHtml,
@@ -15,8 +16,13 @@ import {
   impactPillHtml,
   pointsByLevel,
   pointToMarkdown,
+  readPageDensity,
+  readPointsDensity,
+  applyPointsDensity,
+  expandOpenPoint,
   setMentionCanvas,
   setPointExpanded,
+  setPointsDensity,
   postedUrls,
   refreshPoint,
   sevsumHtml,
@@ -56,12 +62,22 @@ describe('points', () => {
     document.body.innerHTML = `<ol>${pointCardHtml(p, ctx)}</ol>`
     const li = document.querySelector('li.finding')
     expect(li?.id).toBe('point-p-1')
+    // The title renders its Markdown; the button that opens a collapsed point names it in words.
+    document.body.innerHTML = `<ol>${pointCardHtml({ ...p, title: '`run()` ignores **Show layers**' }, ctx)}</ol>`
+    expect(document.querySelector('.p-title')?.innerHTML).toBe(
+      '<code>run()</code> ignores <strong>Show layers</strong>'
+    )
+    expect(document.querySelector('.p-toggle')?.getAttribute('aria-label')).toBe(
+      'Show the point: run() ignores Show layers'
+    )
+    document.body.innerHTML = `<ol>${pointCardHtml(p, ctx)}</ol>`
     expect(li?.querySelector('.lv.decide')?.getAttribute('aria-label')).toBe('decide')
     expect(li?.querySelector('.pill.impact.high')?.textContent).toBe('high')
     expect(li?.querySelector('.pill.kind')?.textContent).toBe('design choice')
     expect(li?.querySelector('a.loc')?.getAttribute('href')).toBe('#line:src/app.ts:4')
     expect(li?.querySelector('.prose p')?.textContent).toContain('Look at the operator')
     expect([...(li?.querySelectorAll('button.cmd') ?? [])].map(b => b.textContent)).toEqual([
+      'show',
       'copy',
       'post to github',
       'add to review',
@@ -92,7 +108,8 @@ describe('points', () => {
     const tr = document.querySelector('tr.ifind')
     expect(tr?.classList.contains('check')).toBe(true)
     expect(tr?.getAttribute('data-point')).toBe('p-2')
-    expect(tr?.querySelector('.f-title span:not(.lv):not(.pill)')?.textContent).toBe(p.title)
+    expect(tr?.querySelector('.f-title .p-title')?.textContent).toBe(p.title)
+    expect(tr?.querySelector('.f-title > .lv.check')?.getAttribute('aria-label')).toBe('check')
     document.body.innerHTML = sevsumHtml(points)
     expect(document.querySelector('.sevsum')?.textContent).toBe('111decidecheckfyi')
     expect(document.querySelector('.sevsum a')).toBeNull()
@@ -118,6 +135,11 @@ describe('pointCountText', () => {
 })
 
 describe('where a point stands', () => {
+  // A test that picks the points' density leaves the page without one, as compactPoints off does.
+  afterEach(() => {
+    delete document.documentElement.dataset['points']
+  })
+
   const artifact = syntheticArtifact()
   const BASE = emptyState('2026-09-10T12:00:00.000Z')
   const dismissed = { ...BASE, dismissed: { 'fp-1': { at: BASE.updatedAt } } }
@@ -270,15 +292,19 @@ describe('where a point stands', () => {
         'point-restore',
       ])
     }
-    // An open point is drawn whole and has nothing to expand.
+    // An open point in a list has its toggle, for the compact list, and nothing acted on to sum up.
     document.body.innerHTML = `<ol>${pointCardHtml(first, ctx)}</ol>`
+    expect(document.querySelector('.is-handled, .p-summary')).toBeNull()
+    expect(document.querySelector('.p-toggle')).not.toBeNull()
+    // Its row in the diff is drawn whole and has nothing to expand.
+    document.body.innerHTML = `<table><tbody>${pointRowHtml(first, ctx)}</tbody></table>`
     expect(document.querySelector('.is-handled, [data-act="point-expand"], .p-summary')).toBeNull()
   })
 
-  it('expands and collapses a point acted on, never an open one', () => {
-    document.body.innerHTML = `<ol>${pointCardHtml(first, { ...ctx, state: dismissed })}</ol>`
+  it('expands and collapses a point acted on, and an open one only in a compact list', () => {
+    document.body.innerHTML = `<ol class="findings">${pointCardHtml(first, { ...ctx, state: dismissed })}</ol>`
     const el = document.querySelector('li.finding')
-    const toggle = el?.querySelector('[data-act="point-expand"]')
+    const toggle = el?.querySelector('.p-toggle')
     if (el === null || toggle === null || toggle === undefined) throw new Error('no point')
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     setPointExpanded(el)
@@ -289,11 +315,73 @@ describe('where a point stands', () => {
     setPointExpanded(el)
     expect(el.hasAttribute('data-expanded')).toBe(false)
     expect(toggle.textContent).toBe('show')
-    document.body.innerHTML = `<ol>${pointCardHtml(first, ctx)}</ol>`
+    document.body.innerHTML = `<ol class="findings">${pointCardHtml(first, ctx)}</ol>`
     const open = document.querySelector('li.finding')
     if (open === null) throw new Error('no point')
     setPointExpanded(open, true)
     expect(open.hasAttribute('data-expanded')).toBe(false)
+    document.documentElement.dataset['points'] = 'compact'
+    setPointExpanded(open, true)
+    expect(open.hasAttribute('data-expanded')).toBe(true)
+    setPointExpanded(open, false)
+    document.documentElement.dataset['points'] = 'detailed'
+    setPointExpanded(open, true)
+    expect(open.hasAttribute('data-expanded')).toBe(false)
+    document.body.innerHTML = `<table><tbody>${pointRowHtml(first, ctx)}</tbody></table>`
+    const row = document.querySelector('tr.ifind')
+    if (row === null) throw new Error('no row')
+    setPointExpanded(row, true)
+    expect(row.hasAttribute('data-expanded')).toBe(false)
+  })
+
+  it('expands an open point of a compact list that a reader goes to, and only that', () => {
+    document.documentElement.dataset['points'] = 'compact'
+    document.body.innerHTML =
+      `<ol class="findings">${pointCardHtml({ ...first, id: 'p-x', fingerprint: 'fp-x' }, ctx)}${pointCardHtml(first, { ...ctx, state: dismissed })}</ol>` +
+      `<table><tbody>${pointRowHtml(first, ctx)}</tbody></table>`
+    const [open, acted] = document.querySelectorAll('li.finding')
+    const row = document.querySelector('tr.ifind')
+    if (open === undefined || acted === undefined || row === null) throw new Error('no point')
+    expandOpenPoint(open)
+    expandOpenPoint(acted)
+    expandOpenPoint(row)
+    expandOpenPoint(document.body)
+    expect(open.hasAttribute('data-expanded')).toBe(true)
+    expect(acted.hasAttribute('data-expanded')).toBe(false)
+    expect(row.hasAttribute('data-expanded')).toBe(false)
+    delete document.documentElement.dataset['points']
+  })
+
+  it('draws points whole without a density, and remembers the density the reader chose', () => {
+    /** @type {Record<string, string>} */
+    const store = {}
+    const storage = /** @type {Storage} */ (
+      /** @type {unknown} */ ({
+        getItem: (/** @type {string} */ key) => store[key] ?? null,
+        setItem: (/** @type {string} */ key, /** @type {string} */ value) => {
+          store[key] = value
+        },
+      })
+    )
+    const page = document.documentElement
+    expect(readPointsDensity(storage)).toBe('compact')
+    expect(readPointsDensity(null)).toBe('compact')
+    expect(readPageDensity(page)).toBe('detailed')
+    setPointsDensity(page, 'detailed', storage)
+    expect(store[POINTS_DENSITY_KEY]).toBe('detailed')
+    expect(readPointsDensity(storage)).toBe('detailed')
+    expect(readPageDensity(page)).toBe('detailed')
+    setPointsDensity(page, 'compact')
+    expect(readPageDensity(page)).toBe('compact')
+    expect(store[POINTS_DENSITY_KEY]).toBe('detailed')
+    // The setting turned on gives the page the density this browser remembers; off, none at all.
+    applyPointsDensity(page, true, storage)
+    expect(page.dataset['points']).toBe('detailed')
+    applyPointsDensity(page, false, storage)
+    expect(page.hasAttribute('data-points')).toBe(false)
+    applyPointsDensity(page, true, null)
+    expect(page.dataset['points']).toBe('compact')
+    delete page.dataset['points']
   })
 
   it('leaves a page that holds none of its parts alone', () => {
@@ -332,6 +420,7 @@ describe('where a point stands', () => {
     document.body.innerHTML = `<ol>${pointCardHtml(first, { ...ctx, state })}</ol>`
     // A point's text is written in advance, so it keeps both ways out even with a review open.
     expect([...document.querySelectorAll('li.finding button.cmd')].map(b => b.textContent)).toEqual([
+      'show',
       'copy',
       'post to github',
       'add to review',
@@ -424,7 +513,7 @@ describe('where a point stands', () => {
     const edited = { ...state, pending: [{ ...draftFor(first), body: 'my words' }] }
     expect(refreshPoint(el, first, { ...ctx, state: edited })).toBe(true)
     expect(el.hasAttribute('data-expanded')).toBe(true)
-    expect(el.querySelector('[data-act="point-expand"]')?.textContent).toBe('hide')
+    expect(el.querySelector('.p-toggle')?.textContent).toBe('hide')
     expect(el.querySelector('.pending-cmt .prose')?.textContent).toContain('my words')
 
     // Taking the draft away opens the point again, with every command back.
@@ -432,6 +521,7 @@ describe('where a point stands', () => {
     expect(el.classList.contains('is-handled')).toBe(false)
     expect(el.hasAttribute('data-expanded')).toBe(false)
     expect([...el.querySelectorAll('button.cmd')].map(b => b.getAttribute('data-act'))).toEqual([
+      'point-expand',
       null,
       'point-post',
       'point-queue',
@@ -446,8 +536,20 @@ describe('where a point stands', () => {
     const dismiss = el?.querySelector('[data-act="point-dismiss"]')
     if (el === null || !(dismiss instanceof HTMLElement)) throw new Error('no point')
     dismiss.focus()
+    // The keys' ring on the point stays through the new classes of where it stands.
+    el.classList.add('is-focused')
     refreshPoint(el, first, { ...ctx, state: dismissed })
-    expect(document.activeElement?.getAttribute('data-act')).toBe('point-expand')
+    expect(document.activeElement?.classList.contains('p-toggle')).toBe(true)
+    expect(el.classList.contains('is-focused')).toBe(true)
+    expect(el.classList.contains('is-handled')).toBe(true)
+
+    // Restored, the point is whole and its toggle hidden: the focus goes to its first command.
+    setPointExpanded(el, true)
+    const restore = el.querySelector('[data-act="point-restore"]')
+    if (!(restore instanceof HTMLElement)) throw new Error('no restore')
+    restore.focus()
+    refreshPoint(el, first, { ...ctx, state })
+    expect(document.activeElement).toBe(el.querySelector('.tbtns button'))
   })
 
   it('redraws a row in the diff in place', () => {

@@ -1,10 +1,11 @@
 // @ts-check
 // @vitest-environment happy-dom
 import { emptyState } from '../../src/contract/state.js'
-import { syntheticArtifact } from '../../src/testing/synthetic.js'
+import { syntheticArtifact, withMarkdownTitles } from '../../src/testing/synthetic.js'
 import { externalLink } from './dom.js'
 import {
-  approveBlockedReason,
+  setAuthorSignOffReason,
+  signoffDisabledReason,
   FAILED_REASON,
   fillSignoffDialog,
   openSignoffDialog,
@@ -19,9 +20,13 @@ import {
 const artifact = syntheticArtifact()
 const BASE = emptyState('2026-09-10T12:00:00.000Z')
 
-describe('approveBlockedReason', () => {
+describe('signoffDisabledReason for approve', () => {
   it('names the one layer that is still open', () => {
-    expect(approveBlockedReason(artifact, BASE)).toBe('1 layer is not reviewed yet: Run path')
+    expect(signoffDisabledReason('APPROVE', artifact, BASE)).toBe('1 layer is not reviewed yet: Run path')
+    // The reason is a tooltip, so it names the layer in its title's words.
+    expect(signoffDisabledReason('APPROVE', withMarkdownTitles(artifact), BASE)).toBe(
+      '1 layer is not reviewed yet: Run path'
+    )
   })
 
   it('counts them when more than one is open', () => {
@@ -29,14 +34,31 @@ describe('approveBlockedReason', () => {
       ...artifact,
       layers: [...artifact.layers, { ...artifact.layers[0], id: 'layer-3', key: 'third', title: 'Third' }],
     }
-    expect(approveBlockedReason(/** @type {typeof artifact} */ (two), BASE)).toBe(
+    expect(signoffDisabledReason('APPROVE', /** @type {typeof artifact} */ (two), BASE)).toBe(
       '2 layers are not reviewed yet'
     )
   })
 
   it('clears once every layer that is not Other is reviewed', () => {
     const done = { ...BASE, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
-    expect(approveBlockedReason(artifact, done)).toBeNull()
+    expect(signoffDisabledReason('APPROVE', artifact, done)).toBeNull()
+  })
+})
+
+describe('signoffDisabledReason for the author', () => {
+  const reason = 'You opened this pull request. Sign-off comes from another reviewer.'
+  const done = { ...BASE, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+  afterEach(() => setAuthorSignOffReason(null))
+
+  it('leaves request changes on for a reader who did not open the pull request', () => {
+    expect(signoffDisabledReason('REQUEST_CHANGES', artifact, BASE)).toBeNull()
+  })
+
+  it('comes before the unreviewed layers and stays once they are all reviewed', () => {
+    setAuthorSignOffReason(reason)
+    expect(signoffDisabledReason('APPROVE', artifact, BASE)).toBe(reason)
+    expect(signoffDisabledReason('APPROVE', artifact, done)).toBe(reason)
+    expect(signoffDisabledReason('REQUEST_CHANGES', artifact, done)).toBe(reason)
   })
 })
 
@@ -91,12 +113,12 @@ describe('the sign-off dialog', () => {
 
   it('shows the link to the review it posted, and clears it when reopened', () => {
     const dialog = openSignoffDialog(root(), { event: 'APPROVE' })
-    showSignoffResult(dialog, {
-      id: 7,
-      state: 'APPROVED',
-      url: 'https://github.com/acme/widgets/pull/42',
-      submittedAt: null,
-    })
+    showSignoffResult(
+      dialog,
+      { id: 7, state: 'APPROVED', url: 'https://github.com/acme/widgets/pull/42', submittedAt: null },
+      'approved'
+    )
+    expect(dialog.querySelector('.signoff-result')?.textContent).toBe('approved · see it on GitHub')
     expect(dialog.querySelector('.signoff-result a')?.getAttribute('href')).toBe(
       'https://github.com/acme/widgets/pull/42'
     )
@@ -162,7 +184,11 @@ describe('a dialog the page stripped of its parts', () => {
       fillSignoffDialog(dialog, { headSha: 'a'.repeat(40), body: 'x', unreviewed: [], pending: 0 })
     ).toBe(dialog)
     expect(
-      showSignoffResult(dialog, { id: 1, state: 'APPROVED', url: 'https://x.test', submittedAt: null })
+      showSignoffResult(
+        dialog,
+        { id: 1, state: 'APPROVED', url: 'https://x.test', submittedAt: null },
+        'approved'
+      )
     ).toBeNull()
   })
 

@@ -1,5 +1,6 @@
 // @ts-check
 // Small DOM helpers. Everything that builds HTML from data goes through esc().
+import { diffColumns } from './diff-layouts.js'
 
 /**
  * @param {unknown} value
@@ -38,7 +39,7 @@ export function optionsHtml(values, selected, labels) {
  * @param {string} inner HTML
  */
 export function wideCellHtml(inner) {
-  return `<td class="code x" colspan="4"><div class="x-in">${inner}</div></td>`
+  return `<td class="code x" colspan="${diffColumns()}"><div class="x-in">${inner}</div></td>`
 }
 
 /** The chevron every collapse toggle draws. It points right; CSS turns it down while open. */
@@ -64,11 +65,11 @@ export function chevronHtml(label, expanded = true, opts = {}) {
  * native <details> toggle. The decorative chevron lets clicks activate the summary.
  * @param {string} titleHtml already escaped
  * @param {string} label the summary's accessible name
- * @param {string} [className] classes for the summary, to style it like another heading
+ * @param {string} [cls] classes for the summary, when it takes another header's look
  */
-export function detailsSummaryHtml(titleHtml, label, className) {
-  const cls = className === undefined ? '' : ` class="${esc(className)}"`
-  return `<summary${cls} aria-label="${esc(label)}"><span class="chev" aria-hidden="true">${CHEVRON_ICON}</span>${titleHtml}</summary>`
+export function detailsSummaryHtml(titleHtml, label, cls) {
+  const classes = cls === undefined ? '' : ` class="${esc(cls)}"`
+  return `<summary${classes} aria-label="${esc(label)}"><span class="chev" aria-hidden="true">${CHEVRON_ICON}</span>${titleHtml}</summary>`
 }
 
 /**
@@ -109,9 +110,13 @@ export function flash(el, ms = 2000) {
  * would hide its heading above the fold.
  * @param {Element} el
  * @param {ScrollLogicalPosition} [block]
+ * @param {{ openTarget?: boolean }} [opts] `openTarget: false` opens what is around the element,
+ *   but not the element itself
  */
-export function scrollIntoViewSafe(el, block = 'center') {
-  el.dispatchEvent(new Event('reveal-code', { bubbles: true }))
+export function scrollIntoViewSafe(el, block = 'center', opts = {}) {
+  el.dispatchEvent(
+    new CustomEvent('reveal-code', { bubbles: true, detail: { openTarget: opts.openTarget !== false } })
+  )
   if (typeof el.scrollIntoView === 'function') {
     el.scrollIntoView({ block })
   }

@@ -6,6 +6,7 @@
 /** @typedef {import('./contract-types.js').ReviewBodyResponse} ReviewBodyResponse */
 import { previewControlsHtml, setDisabledReason, setMarkdownPreview } from './composer.js'
 import { esc, externalLink } from './dom.js'
+import { titleText } from './markdown.js'
 import { hostLabel } from './host.js'
 import { pendingLabel } from './pending.js'
 import { layerProgress } from './progress.js'
@@ -18,13 +19,34 @@ export const LOADING_REASON = 'the review body is still loading'
 /** Why it waits after the body failed to load: there is nothing to post. */
 export const FAILED_REASON = 'the review body could not be loaded'
 
+/** The bundle's `authorSignOffReason`. Set it before the header renders. */
+let authorReason = /** @type {string | null} */ (null)
+
+/** @param {string | null} reason */
+export function setAuthorSignOffReason(reason) {
+  authorReason = reason
+}
+
 /**
- * Why approve is not allowed yet, or null when it is. Other changes never counts.
+ * Why approve or request changes is disabled, or null when it is not. It follows the server's
+ * order: the author cannot approve or request changes; and approve waits until every layer that is
+ * not Other is reviewed. Reviewing every layer does not clear the author's reason.
+ * @param {'APPROVE' | 'REQUEST_CHANGES'} event
  * @param {ReviewArtifact} artifact
  * @param {PrState} state
  * @returns {string | null}
  */
-export function approveBlockedReason(artifact, state) {
+export function signoffDisabledReason(event, artifact, state) {
+  return authorReason ?? (event === 'APPROVE' ? unreviewedReason(artifact, state) : null)
+}
+
+/**
+ * Why approve waits for the layers, or null when every layer is reviewed. Other changes never counts.
+ * @param {ReviewArtifact} artifact
+ * @param {PrState} state
+ * @returns {string | null}
+ */
+function unreviewedReason(artifact, state) {
   const [first, ...rest] = artifact.layers.filter(
     l => l.kind !== 'other' && layerProgress(l, state) !== 'done'
   )
@@ -32,7 +54,7 @@ export function approveBlockedReason(artifact, state) {
     return null
   }
   return rest.length === 0
-    ? `1 layer is not reviewed yet: ${first.title}`
+    ? `1 layer is not reviewed yet: ${titleText(first.title)}`
     : `${rest.length + 1} layers are not reviewed yet`
 }
 
@@ -190,14 +212,15 @@ export function fillSignoffDialog(dialog, preview) {
 }
 
 /**
- * Shows the link to the review GitHub created.
+ * Shows what was posted and the link to the review the forge created.
  * @param {HTMLDialogElement} dialog
  * @param {import('./contract-types.js').ReviewSummary} review
+ * @param {string} receipt what was posted, such as `review posted with 2 comments`
  */
-export function showSignoffResult(dialog, review) {
+export function showSignoffResult(dialog, review, receipt) {
   const result = dialog.querySelector('.signoff-result')
   if (result !== null) {
-    result.textContent = 'Posted · '
+    result.textContent = `${receipt} · `
     result.append(externalLink(review.url, `see it on ${hostLabel()}`))
   }
   return result

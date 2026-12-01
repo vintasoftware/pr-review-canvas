@@ -6,8 +6,9 @@ import { DEFAULT_SETTINGS } from '../../src/contract/settings.js'
 import { emptyState } from '../../src/contract/state.js'
 import { UNKNOWN_CAPABILITIES } from '../../src/host/capabilities.js'
 import { mapReviewComment } from '../../src/github/comments.js'
-import { GH_REVIEW_COMMENTS, syntheticArtifact } from '../../src/testing/synthetic.js'
+import { GH_REVIEW_COMMENTS, syntheticArtifact, withMarkdownTitles } from '../../src/testing/synthetic.js'
 import { cssEscape } from './anchors.js'
+import { applyCapabilityGating } from './composer.js'
 import { setChatEnabled } from './ask.js'
 import {
   answerHtml,
@@ -19,7 +20,6 @@ import {
   checkoutActivityText,
   checkoutWarningHtml,
   clampWidth,
-  proposedCommentHtml,
   readChatMinimized,
   readChatWidth,
   renderChatShell,
@@ -27,6 +27,7 @@ import {
   writeChatMinimized,
   writeChatWidth,
 } from './chat.js'
+import { proposedCommentHtml } from './proposed-card.js'
 import { proposalFingerprint, SETTLEMENT_REASON_MAX, targetsFromFiles } from './proposed-comment.js'
 import { wireQuickQuestions } from './quick-questions.js'
 import { createReviewSession } from './review-session.js'
@@ -36,11 +37,11 @@ const artifact = syntheticArtifact()
 const targets = targetsFromFiles(artifact.files)
 const paths = new Set(artifact.files.map(f => f.path))
 
-function session() {
+function session(canvas = artifact) {
   return createReviewSession({
     prNumber: 42,
-    artifact,
-    files: artifact.files,
+    artifact: canvas,
+    files: canvas.files,
     state: emptyState('2026-09-11T10:00:00.000Z'),
     capabilities: UNKNOWN_CAPABILITIES,
     headSha: artifact.pr.headSha,
@@ -62,6 +63,7 @@ function mount(api = {}, extra = {}) {
     prNumber: 42,
     session: session(),
     storage: null,
+    minimized: false,
     reducedMotion: true,
     api: {
       fetchThreads: async () => ({ threads: [], activeThread: null, agent: 'claude' }),
@@ -243,7 +245,7 @@ describe('minimizing a docked chat', () => {
     expect(readChatMinimized(storage)).toBe(true)
 
     // A reload with that memory starts minimized, out of the grid.
-    const again = mount({}, { storage })
+    const again = mount({}, { storage, minimized: readChatMinimized(storage) })
     expect(el(again.root, '.chat').hidden).toBe(true)
     expect(el(again.root, '#chat-launcher').hidden).toBe(false)
     again.root.querySelector('#chat-launcher')?.dispatchEvent(new MouseEvent('click'))
@@ -304,6 +306,61 @@ describe('the context chip', () => {
     const { root, chat } = mount()
     chat.setContext({ kind: 'layer', layerId: 'run-path' })
     expect(el(root, '#chat-ctx').textContent).toBe('layer · Run path')
+  })
+
+  it('names places in their titles’ words, and renders a proposal’s point title', async () => {
+    const { root, chat } = mount(
+      {
+        fetchThreads: async () => ({
+          threads: [
+            {
+              name: 't1',
+              agent: 'claude',
+              title: 'point · `gone()` **left**',
+              createdAt: '',
+              turns: 1,
+              anchor: { kind: 'point', fingerprint: 'gone' },
+            },
+            {
+              name: 't2',
+              agent: 'claude',
+              title: 'src/__tests__/gone.test.ts',
+              createdAt: '',
+              turns: 1,
+              anchor: { kind: 'file', path: 'src/__tests__/gone.test.ts' },
+            },
+          ],
+          activeThread: 't1',
+          agent: 'claude',
+        }),
+        streamChat: async (_pr, _input, opts) => {
+          opts.onEvent({ event: 'turn', data: { thread: 't1', agent: 'claude', seeded: true } })
+          opts.onEvent({
+            event: 'chunk',
+            data: {
+              text: '```comment\n{"path":"src/app.ts","line":3,"body":"Rename.","point":"fp-1"}\n```\n',
+            },
+          })
+        },
+      },
+      { session: session(withMarkdownTitles(artifact)) }
+    )
+    await flush()
+    // A thread saved under a place's title, Markdown and all, shows it in words.
+    expect(el(root, '#thread-title').textContent).toBe('point · gone() left · not on this canvas')
+    // One saved under a path shows the path as saved: it is not Markdown.
+    expect([...root.querySelectorAll('#thread-index .thread-item-t')].map(item => item.textContent)).toEqual([
+      'point · gone() left',
+      'src/__tests__/gone.test.ts',
+    ])
+    chat.setContext({ kind: 'layer', layerId: 'run-path' })
+    expect(el(root, '#chat-ctx').textContent).toBe('layer · Run path')
+    chat.setContext({ kind: 'point', fingerprint: 'fp-1' })
+    expect(el(root, '#chat-ctx').textContent).toBe('point · run() sums twice')
+    await sendMessage(root, 'x')
+    expect(el(root, '.proposed-point').innerHTML).toContain(
+      'about the point “<code>run()</code> sums <strong>twice</strong>”'
+    )
   })
 
   it('clear is the only way back to the whole pull request', () => {
@@ -1612,6 +1669,7 @@ describe('a place’s thread, in its corners', () => {
     expect(root.querySelector('.toast')?.textContent).toBe(
       'A question already waits for the answer in “overall”. Ask this once it is sent.'
     )
+    expect(root.querySelector('.toast')?.getAttribute('data-tone')).toBe('failed')
   })
 
   it('records the thread a draft on screen gets as the one a reload opens, and only that one', async () => {
@@ -1870,7 +1928,7 @@ describe('answerHtml', () => {
       const sink = new Map()
       answerHtml(
         text,
-        { hasPath: path => present.includes(path), hasLine: () => true },
+        { hasPath: path => present.includes(path), hasLine: () => true, anchorError: () => null },
         sink,
         new Set(present),
         { turnKey: 'turn' }
@@ -2077,6 +2135,190 @@ describe('the proposed-comment commands', () => {
   })
 })
 
+describe('a proposed comment whose range crosses two chunks', () => {
+  // src/app.ts shows new-side lines 1-5 and 11-14, in two chunks.
+  /** @param {string} json */
+  const card = json => {
+    document.body.innerHTML = answerHtml('```comment\n' + json + '\n```', targets, new Map(), paths)
+    return /** @type {HTMLElement} */ (document.querySelector('.proposed'))
+  }
+  /** @param {string} selector */
+  const button = selector => /** @type {HTMLButtonElement} */ (document.querySelector(selector))
+
+  it('offers both ways of sending for a range inside one chunk', () => {
+    card('{"path":"src/app.ts","startLine":2,"line":4,"body":"Rename."}')
+    expect(document.querySelector('.proposed-anchor')).toBeNull()
+    expect(button('[data-act="proposed-post"]').disabled).toBe(false)
+    expect(button('[data-act="proposed-queue"]').disabled).toBe(false)
+  })
+
+  it('says why a range across two chunks cannot be sent, and keeps edit and copy', () => {
+    const message = 'src/app.ts:3-12 (new) is not inside one chunk of the diff (new-side lines 1-5, 11-14)'
+    const drawn = card('{"path":"src/app.ts","startLine":3,"line":12,"body":"Rename."}')
+    // The agent's lines stay as it wrote them until the reader chooses a chunk.
+    expect(drawn.querySelector('.proposed-h .mono')?.textContent).toBe('src/app.ts:3–12')
+    expect(drawn.querySelector('.proposed-anchor .bad')?.textContent).toBe(message)
+    expect([...drawn.querySelectorAll('[data-act="proposed-range"]')].map(b => b.textContent)).toEqual([
+      'lines 3–5',
+      'lines 11–12',
+    ])
+    for (const act of ['proposed-post', 'proposed-queue']) {
+      expect(button(`[data-act="${act}"]`).disabled).toBe(true)
+      expect(button(`[data-act="${act}"]`).title).toBe(message)
+    }
+    expect(button('[data-act="proposed-edit"]').disabled).toBe(false)
+    expect(button('[data-copy]').disabled).toBe(false)
+    // Posting rights coming back do not enable a command the anchor blocks.
+    applyCapabilityGating(document, { ...UNKNOWN_CAPABILITIES, canComment: true })
+    expect(button('[data-act="proposed-post"]').disabled).toBe(true)
+    expect(button('[data-act="proposed-edit"]').disabled).toBe(false)
+  })
+
+  it('keeps a line outside the diff as a code block with the reason, not a card', () => {
+    expect(card('{"path":"src/app.ts","line":8,"body":"x"}')).toBeNull()
+    expect(document.querySelector('.proposed-invalid + p')?.textContent).toBe(
+      'src/app.ts:8 is not a line the diff shows'
+    )
+  })
+
+  it('keeps sending blocked when the pane draws the card again', async () => {
+    const { root, chat } = mount({
+      streamChat: async (_pr, _input, opts) => {
+        opts.onEvent({ event: 'turn', data: { thread: 't1', agent: 'claude', seeded: true } })
+        opts.onEvent({
+          event: 'chunk',
+          data: { text: '```comment\n{"path":"src/app.ts","startLine":3,"line":12,"body":"Rename."}\n```\n' },
+        })
+      },
+    })
+    const box = el(root, '#msg')
+    if (!(box instanceof HTMLTextAreaElement)) throw new Error('no box')
+    box.value = 'x'
+    el(root, '#chat-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    // A stale key makes the refresh draw the commands again.
+    el(root, '.proposed').setAttribute('data-key', 'stale')
+    chat.refreshProposed()
+    expect(/** @type {HTMLButtonElement} */ (el(root, '[data-act="proposed-post"]')).disabled).toBe(true)
+    expect(/** @type {HTMLButtonElement} */ (el(root, '[data-act="proposed-queue"]')).disabled).toBe(true)
+    expect(/** @type {HTMLButtonElement} */ (el(root, '[data-act="proposed-edit"]')).disabled).toBe(false)
+  })
+
+  it('sends the part of the range the reader chose, under the proposal it came from', async () => {
+    /** @type {Array<[string, import('./proposed-comment.js').ProposedComment]>} */
+    const seen = []
+    const { root, chat } = mount(
+      {
+        streamChat: async (_pr, _input, opts) => {
+          opts.onEvent({ event: 'turn', data: { thread: 't1', agent: 'claude', seeded: true } })
+          opts.onEvent({
+            event: 'chunk',
+            data: {
+              text: '```comment\n{"path":"src/app.ts","startLine":3,"line":12,"body":"Rename."}\n```\n',
+            },
+          })
+        },
+      },
+      { onProposed: (what, comment) => seen.push([what, comment]) }
+    )
+    const box = el(root, '#msg')
+    if (!(box instanceof HTMLTextAreaElement)) throw new Error('no box')
+    box.value = 'x'
+    el(root, '#chat-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flush()
+    el(root, '[data-act="proposed-range"][data-start-line="11"]').click()
+    expect(el(root, '.proposed-h .mono').textContent).toBe('src/app.ts:11–12')
+    expect(el(root, '.proposed-anchor').textContent).toBe(
+      'AI Chat proposed lines 3–12, across more than one chunk. Or: lines 3–5'
+    )
+    const queue = /** @type {HTMLButtonElement} */ (el(root, '[data-act="proposed-queue"]'))
+    expect(queue.disabled).toBe(false)
+    expect(document.activeElement).toBe(queue)
+    // A redraw keeps the choice.
+    el(root, '.proposed').setAttribute('data-key', 'stale')
+    chat.refreshProposed()
+    el(root, '[data-act="proposed-queue"]').click()
+    el(root, '[data-act="proposed-edit"]').click()
+    const fingerprint = proposalFingerprint({
+      path: 'src/app.ts',
+      startLine: 3,
+      line: 12,
+      side: 'new',
+      body: 'Rename.',
+    })
+    const sent = {
+      path: 'src/app.ts',
+      startLine: 11,
+      line: 12,
+      side: 'new',
+      body: 'Rename.',
+      proposalFingerprint: fingerprint,
+    }
+    expect(seen).toEqual([
+      ['queue', sent],
+      ['edit', sent],
+    ])
+  })
+
+  it('shows the lines a sent comment went out on, after the choice itself is gone', () => {
+    const proposal = {
+      path: 'src/app.ts',
+      startLine: 3,
+      line: 12,
+      side: /** @type {const} */ ('new'),
+      body: 'Rename.',
+    }
+    const fingerprint = proposalFingerprint(proposal)
+    const draft = {
+      id: 'd1',
+      ...proposal,
+      startLine: 11,
+      proposalFingerprint: fingerprint,
+      headSha: 'h',
+      createdAt: 'x',
+      updatedAt: 'x',
+    }
+    const answer = '```comment\n' + JSON.stringify(proposal) + '\n```'
+    // A reload forgets the choice; the draft still has the lines.
+    document.body.innerHTML = answerHtml(answer, targets, new Map(), paths, { pending: [draft] })
+    expect(document.querySelector('.proposed-h .mono')?.textContent).toBe('src/app.ts:11–12')
+    expect(document.querySelector('.proposed-anchor')).toBeNull()
+    expect(document.querySelector('.proposed .tbtns')?.textContent).toBe('in your revieweditcopy')
+    // Once posted, the comment's original range, which later commits do not move.
+    const comment = {
+      id: 7,
+      author: 'me',
+      body: 'Rename.',
+      path: 'src/app.ts',
+      line: 14,
+      originalLine: 12,
+      originalStartLine: 11,
+      side: /** @type {const} */ ('new'),
+      startLine: 13,
+      outdated: false,
+      commitId: 'c',
+      createdAt: 'x',
+      updatedAt: 'x',
+      url: 'https://example.test/c/7',
+      resolved: false,
+      proposalFingerprint: fingerprint,
+    }
+    document.body.innerHTML = answerHtml(answer, targets, new Map(), paths, { posted: [comment] })
+    expect(document.querySelector('.proposed-h .mono')?.textContent).toBe('src/app.ts:11–12')
+    expect(document.querySelector('.proposed .tbtns a')?.textContent).toBe('view comment')
+    // GitLab gives no original range start, and its original line is the old side's on a context
+    // line: the current lines hold.
+    const { originalStartLine: _github, ...gitlab } = {
+      ...comment,
+      line: 12,
+      startLine: 11,
+      originalLine: 10,
+    }
+    document.body.innerHTML = answerHtml(answer, targets, new Map(), paths, { posted: [gitlab] })
+    expect(document.querySelector('.proposed-h .mono')?.textContent).toBe('src/app.ts:11–12')
+  })
+})
+
 describe('a proposed resolution', () => {
   const BASE = emptyState('2026-09-10T12:00:00.000Z')
   afterEach(() => setSelfReview(false, {}))
@@ -2249,14 +2491,16 @@ describe('the tie a reader takes off', () => {
 describe('wireChat', () => {
   it('does nothing when the pane is not on the page', () => {
     const root = document.createElement('div')
-    expect(wireChat({ root, prNumber: 42, session: session(), storage: null })).toBeNull()
+    expect(wireChat({ root, prNumber: 42, session: session(), storage: null, minimized: false })).toBeNull()
   })
 
   it('says which part of the pane is missing rather than half-wiring it', () => {
     const root = document.createElement('div')
     root.innerHTML = renderChatShell({ enabled: true })
     root.querySelector('#msg')?.remove()
-    expect(() => wireChat({ root, prNumber: 42, session: session(), storage: null })).toThrow(/no #msg/)
+    expect(() =>
+      wireChat({ root, prNumber: 42, session: session(), storage: null, minimized: false })
+    ).toThrow(/no #msg/)
   })
 
   it('takes its listeners off on stop', async () => {
@@ -2540,7 +2784,7 @@ describe('the pane wiring', () => {
     const root = document.createElement('div')
     root.innerHTML = renderChatShell({ enabled: true })
     document.body.replaceChildren(root)
-    const chat = wireChat({ root, prNumber: 42, session: session(), storage: null })
+    const chat = wireChat({ root, prNumber: 42, session: session(), storage: null, minimized: false })
     expect(chat).not.toBeNull()
     chat?.stop()
   })
@@ -2601,7 +2845,7 @@ describe('the pane in the last few corners', () => {
     root.innerHTML = renderChatShell({ enabled: true })
     document.body.replaceChildren(root)
     localStorage.setItem(CHAT_WIDTH_KEY, '500')
-    const chat = wireChat({ root, prNumber: 42, session: session() })
+    const chat = wireChat({ root, prNumber: 42, session: session(), minimized: false })
     expect(root.style.getPropertyValue('--chat-w')).toBe('500px')
     chat?.stop()
     localStorage.removeItem(CHAT_WIDTH_KEY)
