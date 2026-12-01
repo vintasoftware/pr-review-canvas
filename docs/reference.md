@@ -296,6 +296,11 @@ pr-review import <zip> [--pr <n>] [--force]
   PR. A canvas generated before the PR existed names none and joins the pull request it is
   imported for. A stored canvas that was imported for another pull request with the same commit
   is replaced, since this pull request's page cannot read it.
+- Import refuses, with `CANVAS_INVALID`, a canvas dated more than a day ahead of this machine's
+  clock, and one whose dates are not ISO times in UTC to the millisecond, as pr-review writes them.
+  The newest copy of a commit's canvas wins by the dates the canvas itself states, so one dated
+  ahead would never be replaced. A stored canvas dated that way, which an earlier version could
+  import, is replaced by the next canvas imported for its commit.
 - Import returns `ready`, `stale`, or `exists`, plus commit information and warnings. `exists`
   keeps a stored canvas generated at the same time or later. `derivable: false` means the canvas
   was accepted but its source diffs could not be rebuilt from Git.
@@ -1236,7 +1241,9 @@ by a base change, marks the canvas outdated as before, because the canvas's laye
 attention points describe the diff it was generated from. It needs `canvas.keepForIdenticalDiff`
 (the default) and both commits in the local clone: the canvas's own commit has to be there for its
 diff to be rebuilt, and without that diff there is nothing to compare, so the canvas reads outdated.
-Two empty change sets are not compared either. `pr-review publish` and `pr-review import` apply the
+Two empty change sets are not compared either. The commit messages count as well: a head whose
+commits carry other [`Settled-decision`](#settled-decisions) lines than the canvas's commits marks
+the canvas outdated, since the canvas does not show those decisions. `pr-review publish` and `pr-review import` apply the
 same rule, so the CLI never calls a canvas stale that the page shows as current.
 
 AI Chat also answers on an outdated canvas: it quotes the diff of the canvas's own commit, the
@@ -1362,12 +1369,28 @@ the reason, and sends once you choose the part of the range inside one chunk.
 
 Use **stop** to interrupt a reply. Only one chat turn can run per PR at a time. While an answer is
 coming in, ask, the list of threads, and **new thread** still open any thread, and the answer keeps
-arriving in its own. A question asked in another thread meanwhile waits, marked as waiting, and is
-sent once the answer ends; one question waits at a time. If the server cannot take it then, a
-message says so wherever you are, and its thread shows the question with the reason; for a question
-asked from **new thread**, the next new thread does. Updating the review while a question waits asks
-first, as it does for unsent text. A timeout or incomplete answer can be retried; increase
-`chatTimeoutSec` if replies need more time.
+arriving in its own. The message box stays open: a question you ask meanwhile, in this thread or in
+any other, waits its turn. Questions wait in the order you asked them, and each one is sent when the
+answer before it ends; it goes into the thread then. Until then it is in the **Queued** panel over
+the context line, which lists the thread's waiting questions, says when each goes, and counts the
+ones that wait in other threads. Its head folds the list. Each waiting question has three commands:
+
+- **stop and send** puts it first and stops the answer coming in, so it goes next. The agent
+  cannot take a question during an answer, so the answer stops. When no answer comes in, the
+  command is **send now** and sends the question at once.
+- **edit** changes it in place: `Enter` saves, `Esc` cancels. It keeps its place in the queue and its
+  context. While you edit the next question to go, it waits for you, and its row says so once the
+  answer before it ends. Leaving the thread, or folding the panel, cancels the edit.
+- **remove** takes it out of the queue.
+
+**stop** ends only the answer coming in; the questions that wait still go. An answer that fails does
+not stop them either: each question shows its own error. The waiting questions of a new thread all
+go to the thread its first question starts. If the server cannot take a question, a message says so
+wherever you are, and its thread shows the question with the reason; for a question asked from
+**new thread**, the next new thread where no question waits does. Waiting questions live in the
+page: a reload drops them, and updating the review while one waits asks first, as it does for
+unsent text. A timeout or incomplete answer can be retried; increase `chatTimeoutSec` if replies
+need more time.
 
 ### Review checkouts
 
@@ -1383,6 +1406,9 @@ chat pane shows **Creating the review checkout** or **Checking out** while that 
   review.
 - A review checkout holds tracked files only, and no submodules. The agent reads installed
   dependencies from your checkout and is told they may not match a pull request that changes them.
+- A symbolic link in the reviewed commit is written as a small file that holds the link's target,
+  so reading it never opens a file outside the checkout. A checkout an earlier version made, with
+  its links as links, is made again on its next chat turn or generation.
 - In a repository that uses Git LFS, creating or moving a review checkout downloads its LFS files,
   like any checkout does. On a large LFS repository the first chat turn of a review can take a
   while and use network and disk; the chat pane shows the checkout while it runs.
@@ -1523,7 +1549,8 @@ the model on every repair attempt, with the problems of the last attempt on stde
 
 ## Network access and permissions
 
-The server binds to `127.0.0.1` and rejects browser writes from other origins. It is intended for
+The server binds to `127.0.0.1`, rejects browser writes from other origins, and rejects reads of
+its API from other sites. It is intended for
 local use with your GitHub or GitLab login. One server serves every project you open with
 `pr-review open`, so any page it serves can read the review data of each of them. Projects are
 added only by a command that can read `~/.pr-review/server.json`, which is readable by its owner
