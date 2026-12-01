@@ -374,13 +374,18 @@ export function publishedSyntheticArtifact(): ReviewArtifact {
   })
 }
 
-/** A clone that holds PR #42: the head and base refs, the diff between them, and the file blobs. */
-export function gitFor42(): FakeGit {
+/**
+ * A clone that holds PR #42: the head and base refs, the diff between them, and the file blobs.
+ * `content` swaps the diff and blobs for a variant of the PR, which keeps the same refs.
+ */
+export function gitFor42(
+  content: { diff: string; blobs: Record<string, string> } = { diff: SYNTHETIC_DIFF, blobs: SYNTHETIC_BLOBS }
+): FakeGit {
   return createFakeGit({
     refs: { 'refs/pull/42/head': HEAD_SHA, 'refs/heads/main': BASE_SHA, main: BASE_SHA, 'feat/b': HEAD_SHA },
     mergeBases: { [`refs/pr/42/base..${HEAD_SHA}`]: BASE_SHA, [`main..${HEAD_SHA}`]: BASE_SHA },
-    diffs: { [`${BASE_SHA}..${HEAD_SHA}`]: SYNTHETIC_DIFF },
-    blobs: SYNTHETIC_BLOBS,
+    diffs: { [`${BASE_SHA}..${HEAD_SHA}`]: content.diff },
+    blobs: content.blobs,
     authors: { [HEAD_SHA]: 'octocat' },
     topLevel: '/repo',
   })
@@ -474,15 +479,7 @@ export const MARKDOWN_DIFF = [
 
 /** PR 42 with a Markdown guide changed too, for the rendered view of a Markdown file. */
 export function gitFor42WithMarkdown(): FakeGit {
-  const diff = SYNTHETIC_DIFF + MARKDOWN_DIFF
-  return createFakeGit({
-    refs: { 'pull/42/head': HEAD_SHA, 'refs/heads/main': BASE_SHA, main: BASE_SHA, 'feat/b': HEAD_SHA },
-    mergeBases: { [`refs/pr/42/base..${HEAD_SHA}`]: BASE_SHA, [`main..${HEAD_SHA}`]: BASE_SHA },
-    diffs: { [`${BASE_SHA}..${HEAD_SHA}`]: diff },
-    blobs: { ...SYNTHETIC_BLOBS, ...MARKDOWN_BLOBS },
-    authors: { [HEAD_SHA]: 'octocat' },
-    topLevel: '/repo',
-  })
+  return gitFor42({ diff: SYNTHETIC_DIFF + MARKDOWN_DIFF, blobs: { ...SYNTHETIC_BLOBS, ...MARKDOWN_BLOBS } })
 }
 
 /** The synthetic canvas with the guide of `gitFor42WithMarkdown` in its first layer. */
