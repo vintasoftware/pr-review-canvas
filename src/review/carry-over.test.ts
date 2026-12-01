@@ -161,7 +161,7 @@ describe('standsForHead and lookupCanvas', () => {
     expect(await standsForHead(t.ctx, PR, { headSha: REBASED, mergeBaseSha: BASE_SHA })).toBe(true)
     // The clone lost the commits: the diffs built earlier are still read, the messages cannot be.
     git.commitExists = async () => false
-    expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(true)
+    expect(await t.ctx.derived.readOrBuild(CANVAS)).not.toBeNull()
     git.commitKeyedLines = async () => Promise.reject(new Error('fatal: bad revision'))
     expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(false)
   })
