@@ -1,5 +1,6 @@
 // A canvas carried over to a later head: the head's diff is identical to the diff the canvas was
-// generated from, so the canvas stands for it. The one place that reads the rule.
+// generated from, and its commits carry the same `Settled-decision` lines, so the canvas stands for
+// it. The one place that reads the rule.
 import type { CarriedOverInfo, StaleRelation } from '../contract/api.js'
 import type { Pr } from '../contract/review-artifact.js'
 import type { AppContext } from '../server/context.js'

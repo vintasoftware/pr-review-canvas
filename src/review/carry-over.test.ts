@@ -137,16 +137,31 @@ describe('standsForHead and lookupCanvas', () => {
   })
 
   it('does not carry a canvas over to a head whose commit messages settle other decisions', async () => {
-    const decided = (sha: string, value: string) => ({
-      [`${BASE_SHA}..${sha}`]: [{ sha, authorEmail: 'a@example.com', date: '2026-11-24', values: [value] }],
+    const DECIDED = 'd'.repeat(40)
+    const REBASED = 'c'.repeat(40)
+    const decision = (sha: string) => ({
+      sha,
+      authorEmail: 'a@example.com',
+      date: '2026-11-24',
+      values: ['src/a.ts:1 Keep it.'],
     })
-    // A commit that changed no code added the line: the canvas does not show the decision yet.
-    await context({ ...history(SYNTHETIC_DIFF), keyedLines: decided(HEAD_SHA, 'src/a.ts:1 Keep it.') })
+    // A commit after the canvas's, changing no code, added the line: the canvas does not show it.
+    await context({
+      ...history(SYNTHETIC_DIFF),
+      keyedLines: { [`${BASE_SHA}..${HEAD_SHA}`]: [decision(DECIDED)] },
+    })
     expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(false)
-    // A rebase that kept the message kept the line, under another commit.
-    Object.assign(git.options.keyedLines ?? {}, decided(OLD, 'src/a.ts:1 Keep it.'))
+    // The line came before the canvas's commit, so both ranges list it.
+    Object.assign(git.options.keyedLines ?? {}, { [`${BASE_SHA}..${OLD}`]: [decision(DECIDED)] })
     expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(true)
-    // The diffs were built earlier, and the clone has since lost the commits to read messages from.
+    // A canvas of the history before a rebase: the same line under another commit still matches.
+    Object.assign(git.options.refs ?? {}, { rebased: REBASED })
+    Object.assign(git.options.diffs ?? {}, { [`${BASE_SHA}..${REBASED}`]: SYNTHETIC_DIFF })
+    Object.assign(git.options.keyedLines ?? {}, { [`${BASE_SHA}..${REBASED}`]: [decision(REBASED)] })
+    expect(await standsForHead(t.ctx, PR, { headSha: REBASED, mergeBaseSha: BASE_SHA })).toBe(true)
+    // The clone lost the commits: the diffs built earlier are still read, the messages cannot be.
+    git.commitExists = async () => false
+    expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(true)
     git.commitKeyedLines = async () => Promise.reject(new Error('fatal: bad revision'))
     expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(false)
   })
