@@ -5,7 +5,7 @@ import type { ReviewEvent } from '../contract/reviews.js'
 import type { Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import type { PrState } from '../contract/state.js'
 import { AppError } from '../server/app-error.js'
-import type { DiffedCommit } from '../store/derived-store.js'
+import type { Derived, DiffedCommit } from '../store/derived-store.js'
 import { unreviewedLayers } from './review-body.js'
 import { authorSignOffReason } from './self-review.js'
 import { draftDiff, sameDiff, samePatches } from '../../static/js/diff-identity.js'
@@ -29,17 +29,17 @@ export function requireSameDiff(
 /**
  * Refuses a review that carries a draft written on another diff, of an earlier commit or of
  * another base, unless that diff is identical to the one the review lands on: only then do the
- * draft's lines name the same code. `patchesOf` reads a diff's patches, or null when it cannot.
+ * draft's lines name the same code. `changeOf` reads what a diff changes, or null when it cannot.
  */
 export async function requireDraftsOnDiff(
   pending: readonly PendingComment[],
   pr: DiffedCommit,
-  patchesOf: (diff: DiffedCommit) => Promise<Readonly<Record<string, string>> | null>
+  changeOf: (diff: DiffedCommit) => Promise<Pick<Derived, 'files' | 'patches'> | null>
 ): Promise<void> {
   const written = new Map(pending.map(p => draftDiff(p, pr)).map(d => [`${d.headSha}..${d.mergeBaseSha}`, d]))
   for (const other of written.values()) {
     if (sameDiff(other, pr)) continue
-    const [original, current] = await Promise.all([patchesOf(other), patchesOf(pr)])
+    const [original, current] = await Promise.all([changeOf(other), changeOf(pr)])
     if (original === null || current === null || !samePatches(original, current)) {
       throw new AppError(
         'CANVAS_STALE',

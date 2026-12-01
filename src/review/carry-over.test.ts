@@ -18,7 +18,7 @@ import {
   SYNTHETIC_DIFF_MOVED_BY_BASE,
   syntheticArtifact,
 } from '../testing/synthetic.js'
-import { samePatches as samePatchMaps } from '../../static/js/diff-identity.js'
+import { samePatches } from '../../static/js/diff-identity.js'
 import { lookupCanvas, standsForHead } from './carry-over.js'
 
 /** The commit the canvas describes; the pull request moved on to HEAD_SHA afterwards. */
@@ -48,8 +48,6 @@ function history(headDiff: string): FakeGitOptions {
   }
 }
 
-const samePatches = (a: Derived, b: Derived): boolean => samePatchMaps(a.patches, b.patches)
-
 describe('samePatches', () => {
   it('is identity: the same changed lines in moved hunks are another diff', () => {
     const canvas = derivedOf(SYNTHETIC_DIFF)
@@ -58,6 +56,13 @@ describe('samePatches', () => {
     expect(samePatches(canvas, derivedOf(SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3')))).toBe(
       false
     )
+  })
+
+  it('reads the paths, so a file renamed to a name with the same key is another diff', () => {
+    // `src/app.ts` and `src/app-ts` share the key `src_app_ts`, and the rename leaves the hunks alone.
+    const renamed = derivedOf(SYNTHETIC_DIFF.replaceAll('src/app.ts', 'src/app-ts'))
+    expect(Object.keys(renamed.patches)).toEqual(Object.keys(derivedOf(SYNTHETIC_DIFF).patches))
+    expect(samePatches(derivedOf(SYNTHETIC_DIFF), renamed)).toBe(false)
   })
 
   it('reads the patches, so a file the diff no longer touches is another diff', () => {

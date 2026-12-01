@@ -390,11 +390,7 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     // A project that marks the canvas outdated on any commit takes no draft from an earlier diff.
     const keep = ctx.projectConfig.config.canvas.keepForIdenticalDiff
     await requireDraftsOnDiff(pending, pr, async other =>
-      sameDiff(other, pr)
-        ? diff.patches
-        : keep
-          ? ((await ctx.derived.readOrBuild(other))?.patches ?? null)
-          : null
+      sameDiff(other, pr) ? diff : keep ? ctx.derived.readOrBuild(other) : null
     )
     const posted = await ctx.prs.postComments(number, async () => {
       const {

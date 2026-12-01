@@ -30,7 +30,8 @@ limit has room; the page says when it runs out.
 2. Open one whose canvas is older, such as `/123`. The page says the canvas is outdated, and
    "view stale canvas" shows it with its own diffs.
 3. Open one with no canvas comment, such as `/131`. The page says there is no canvas.
-4. Mark a file reviewed and reload. The mark is still there.
+4. Mark a file reviewed, switch the diff layout and the inline switch, and reload. The mark and
+   both choices are still there, and no command said it could not save.
 5. The top strip reads "Reading anonymously: public pull requests only." and posting is off, with
    "sign in with GitHub to post comments and reviews".
 6. Open a private pull request. The page says it was not found, or is not public, and suggests

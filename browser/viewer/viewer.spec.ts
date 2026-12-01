@@ -92,6 +92,21 @@ test("says when GitHub's anonymous rate limit is used up", async ({ page, open, 
   await expect(page.locator('section.error-card')).not.toContainText('gh api')
 })
 
+test('keeps the diff layout the reader chose in this browser, where no settings file is', async ({
+  page,
+  open,
+  github,
+}) => {
+  github.comment(canvasComment())
+  await open('acme/widgets/42')
+  await page.locator('#diff-layout-toggle').click()
+  await expect(page.locator('#diff-layout-toggle')).toHaveAttribute('data-layout', 'split')
+  await expect(page.getByText(/could not save/)).toHaveCount(0)
+
+  await page.reload()
+  await expect(page.locator('#diff-layout-toggle')).toHaveAttribute('data-layout', 'split')
+})
+
 test('keeps review marks in this browser across a reload', async ({ page, open, github }) => {
   github.comment(canvasComment())
   await open('acme/widgets/42')

@@ -9,6 +9,14 @@
 /** A commit and the merge base its diff runs from. @typedef {{ headSha: string, mergeBaseSha: string }} Diff */
 
 /**
+ * What a diff changes: its files in the diff's order, and each file's patch under the file's key.
+ * @typedef {{
+ *   files: ReadonlyArray<{ path: string, key: string }>,
+ *   patches: Readonly<Record<string, string>>,
+ * }} Change
+ */
+
+/**
  * @param {Diff} a
  * @param {Diff} b
  */
@@ -53,15 +61,20 @@ export function marksOn(state, canvas) {
 }
 
 /**
- * Whether two diffs change the same code: the same patch keys, each with the same patch body.
- * The patches are the diff; the files listed beside them only count and flag what the patches
- * already say, so comparing the patches is comparing the whole change.
- * @param {Readonly<Record<string, string>>} a
- * @param {Readonly<Record<string, string>>} b
+ * Whether two diffs change the same code: the same files by path, each with the same patch body.
+ * The path is compared, not the key its patch is kept under: two paths can share a key (`a-b.ts`
+ * and `a_b.ts`), so a file renamed from one to the other would pass for the same file.
+ * @param {Change} a
+ * @param {Change} b
  */
 export function samePatches(a, b) {
-  const keys = Object.keys(a)
-  return keys.length === Object.keys(b).length && keys.every(k => a[k] === b[k])
+  return (
+    a.files.length === b.files.length &&
+    a.files.every((file, i) => {
+      const other = b.files[i]
+      return other !== undefined && file.path === other.path && a.patches[file.key] === b.patches[other.key]
+    })
+  )
 }
 
 /**
@@ -69,9 +82,9 @@ export function samePatches(a, b) {
  * Two empty diffs are equal by having nothing to compare, which is no evidence that the canvas
  * explains the head; an empty change set has nothing to review either way, so the strict reading
  * costs the reviewer nothing.
- * @param {Readonly<Record<string, string>>} canvas
- * @param {Readonly<Record<string, string>>} head
+ * @param {Change} canvas
+ * @param {Change} head
  */
 export function explainsHead(canvas, head) {
-  return Object.keys(head).length > 0 && samePatches(canvas, head)
+  return head.files.length > 0 && samePatches(canvas, head)
 }

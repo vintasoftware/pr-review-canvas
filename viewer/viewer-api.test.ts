@@ -341,11 +341,11 @@ it('keeps review marks per canvas, and dismissals and hidden threads, in the bro
   expect(marked.state.reviewed).toEqual({ 'layer:run-path': true })
   expect(marked.state.reviewedCanvasSha).toBe(HEAD_SHA)
 
-  await call('PUT', '/api/prs/42/points/fp-1/dismissed', { dismissed: true, reason: 'known' })
+  await call('PUT', '/api/prs/42/points/fp-1/dismissed', { dismissed: true })
   await call('PUT', '/api/prs/42/threads/1001/hidden', { hidden: true })
   const { state } = (await call('GET', '/api/prs/42')).body as PrBundle
   expect(state.reviewed).toEqual({ 'layer:run-path': true })
-  expect(state.dismissed).toEqual({ 'fp-1': { at: now().toISOString(), reason: 'known' } })
+  expect(state.dismissed).toEqual({ 'fp-1': { at: now().toISOString() } })
   expect(state.hiddenThreads).toEqual({ '1001': { at: now().toISOString() } })
 
   // A mark made on another canvas starts the marks again.
@@ -615,7 +615,7 @@ it('keeps the pending review in the browser and submits it with the review', asy
 
 it('submits a draft of an earlier diff when the new diff is identical, and refuses it otherwise', async () => {
   const pushed = 'f'.repeat(40)
-  const changed = '1'.repeat(40)
+  const renamed = '1'.repeat(40)
   const { call, posts, routes } = signedInViewer(
     {
       'repos/acme/widgets/pulls/42/reviews': {
@@ -627,7 +627,8 @@ it('submits a draft of an earlier diff when the new diff is identical, and refus
     {
       diffs: {
         [`${BASE_SHA}...${pushed}`]: SYNTHETIC_DIFF,
-        [`${BASE_SHA}...${changed}`]: SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3'),
+        // `src/app.ts` renamed to a name with the same file key, its hunks as they were.
+        [`${BASE_SHA}...${renamed}`]: SYNTHETIC_DIFF.replaceAll('src/app.ts', 'src/app-ts'),
       },
       routes: { 'repos/acme/widgets/pulls/42/reviews/7003/comments': [GH_POSTED_INLINE] },
     }
@@ -664,10 +665,10 @@ it('submits a draft of an earlier diff when the new diff is identical, and refus
     comments: [{ path: 'src/app.ts', body: 'Why b?', line: 2 }],
   })
 
-  // A draft written on that head does not go out on a head that changed the code.
+  // A draft written on that head does not go out on a head that renamed the draft's file.
   const { state } = (await call('POST', '/api/prs/42/pending', { ...draft, headSha: pushed }))
     .body as StateResponse
-  const review = await push(changed)
+  const review = await push(renamed)
   expect(await call('POST', '/api/prs/42/review', review)).toMatchObject({
     status: 409,
     body: { error: { code: 'CANVAS_STALE', message: 'pending comments were written on a different diff' } },
@@ -718,7 +719,11 @@ it("keeps each reader's drafts and marks apart, so one never submits another's",
     side: 'new',
     body: "alice's draft",
   })
-  await call('PUT', '/api/prs/42/reviewed/layer:run-path', { reviewed: true })
+  await call('PUT', '/api/prs/42/reviewed/layer:run-path', {
+    reviewed: true,
+    canvasSha: HEAD_SHA,
+    canvasMergeBaseSha: BASE_SHA,
+  })
 
   reader = 'bob'
   const { state } = (await call('GET', '/api/prs/42')).body as PrBundle

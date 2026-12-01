@@ -37,7 +37,7 @@ export async function standsForHead(
   if (older === null || head === null) {
     return false
   }
-  if (!explainsHead(older.patches, head.patches)) {
+  if (!explainsHead(older, head)) {
     return false
   }
   const [was, now] = await Promise.all([decisionLines(ctx, commit), decisionLines(ctx, pr)])

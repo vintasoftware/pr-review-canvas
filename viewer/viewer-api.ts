@@ -398,9 +398,7 @@ export function createViewerApi(
     let stale: StaleInfo | undefined
     if (!sameDiff(manifest, pr)) {
       const head = await diffOf(pr.mergeBaseSha, pr.headSha)
-      const stands =
-        explainsHead(own.patches, head.patches) &&
-        (await decisionLines(manifest)) === (await decisionLines(pr))
+      const stands = explainsHead(own, head) && (await decisionLines(manifest)) === (await decisionLines(pr))
       if (!stands) {
         status = 'stale'
         stale = await staleRelation(pr, manifest)
@@ -531,12 +529,7 @@ export function createViewerApi(
     const text = input.body ?? viewerReviewBody({ artifact, state: marks, comments, headSha: pr.headSha })
     const key = keyOf(reader)
     const pending = input.includePending ? (await store.read(key)).pending : []
-    await requireDraftsOnDiff(pending, pr, diff =>
-      diffOf(diff.mergeBaseSha, diff.headSha).then(
-        d => d.patches,
-        () => null
-      )
-    )
+    await requireDraftsOnDiff(pending, pr, diff => diffOf(diff.mergeBaseSha, diff.headSha).catch(() => null))
     let posted: Awaited<ReturnType<typeof postReview>>
     try {
       posted = await postReview(gh, pr.repo, target.number, pr.headSha, {
@@ -597,19 +590,17 @@ export function createViewerApi(
     const input = (body ?? {}) as Record<string, unknown>
     if (method === 'PUT' && rest[0] === 'reviewed' && rest.length > 1) {
       const id = decodeURIComponent(rest.slice(1).join('/'))
-      // The page names the canvas it shows with every mark; with none, the marks are the head's.
-      const { pr } = await loaded(false)
+      // The page names the canvas it shows with every mark.
       const canvas: DiffedCommit = {
-        headSha: typeof input['canvasSha'] === 'string' ? input['canvasSha'] : pr.headSha,
-        mergeBaseSha:
-          typeof input['canvasMergeBaseSha'] === 'string' ? input['canvasMergeBaseSha'] : pr.mergeBaseSha,
+        headSha: input['canvasSha'] as string,
+        mergeBaseSha: input['canvasMergeBaseSha'] as string,
       }
       return stateBody(await store.setReviewed(key, id, input['reviewed'] === true, { canvas }))
     }
     if (method === 'PUT' && rest[0] === 'points' && rest[2] === 'dismissed') {
-      const reason = typeof input['reason'] === 'string' ? input['reason'] : undefined
+      // The page sends no reason with a dismissal, so the browser keeps no text the reader typed.
       const fingerprint = decodeURIComponent(rest[1]!)
-      return stateBody(await store.setDismissed(key, fingerprint, input['dismissed'] === true, reason))
+      return stateBody(await store.setDismissed(key, fingerprint, input['dismissed'] === true))
     }
     if (method === 'PUT' && rest[0] === 'threads' && rest[2] === 'hidden') {
       return stateBody(await store.setThreadHidden(key, Number(rest[1]), input['hidden'] === true))

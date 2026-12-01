@@ -34,8 +34,9 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   local app does (`rankCandidates`): a canvas of the head first, then one exported for this pull
   request, then the newest. It shows as ready, carried over, or outdated by the same rules as the
   local app.
-- Review marks, dismissals, hidden threads, and the skin and theme stay in `localStorage`. The
-  pending review stays in `sessionStorage`: its comments can quote private code, so they end with
+- Review marks, dismissals, hidden threads, and the choices the header saves (skin, theme, diff
+  layout, and the inline switch) stay in `localStorage`. The pending review stays in
+  `sessionStorage`: its comments can quote private code, so they end with
   the tab, as the sign-in does, and the review tab says so. The state follows the local app's own
   rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
 - A signed-in reader posts comments (on a line, as a reply, or on the pull request) and submits
@@ -169,6 +170,8 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
   minutes, and the page's refresh command asks again. Signed in, the limit is the reader's own.
   The page never asks on a timer: a canvas published after the page loaded shows on refresh, and
   so do the author's resolutions.
+- GitHub lists at most 250 commits of a comparison, so on a pull request with more, a
+  `Settled-decision` line in a commit GitHub leaves out is not compared.
 - The viewer does not read `pr-review.config.yml`, so two project settings do not reach it:
   - `canvas.keepForIdenticalDiff: false`. A canvas whose diff is identical to the head's, with
     the same `Settled-decision` lines in its commits, always stands for the head. In such a

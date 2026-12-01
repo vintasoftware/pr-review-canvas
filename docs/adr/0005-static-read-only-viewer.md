@@ -99,11 +99,12 @@ of descent, which the viewer has no history to trace. The state stays in that br
 between machines, or between the viewer and the local app, does not carry it.
 
 Answers from the GitHub API are cached by ETag. Anonymous answers, which are public data, go in
-`sessionStorage`; answers fetched with a token stay in memory. So nothing the host sends of a
-private repository is written to browser storage, and what the reader writes about it, the pending
-review, is gone when the tab closes. `localStorage` holds the marks only: layer and file ids, point
-fingerprints, comment ids, and a dismissal's reason, a note of at most 500 characters the reader
-types.
+`sessionStorage`; answers fetched with a token stay in memory. So no code, diff text, or comment
+text the host sends of a private repository is written to browser storage, and what the reader
+writes about it, the pending review, is gone when the tab closes. `localStorage` holds the marks,
+and they name things of the repository: the key holds the repository, the pull request number, and
+the reader's login, and under it are the canvas's layer keys and the paths of the files marked
+reviewed, the commit SHAs of the canvas the marks belong to, point fingerprints, and comment ids.
 
 ### API seam
 

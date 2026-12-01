@@ -5,10 +5,9 @@
 // oxlint-disable-next-line import/no-unassigned-import -- must run before any module builds a zod schema.
 import './zod-config.js'
 import { version } from '../package.json'
+import type { z } from 'zod'
 import type { ReviewBootstrap } from '../src/contract/api.js'
-import { type Appearance, DEFAULT_SETTINGS } from '../src/contract/settings.js'
-import { isSkin } from '../static/js/skin.js'
-import { isTheme } from '../static/js/theme.js'
+import { DEFAULT_SETTINGS, SettingsSchema } from '../src/contract/settings.js'
 import { authConfigFrom, renderAccount, safeReturnTo } from './account.js'
 import { type Auth, createAuth } from './auth.js'
 import { type BrowserGithub, createBrowserGithub } from './github-client.js'
@@ -22,32 +21,37 @@ const SIGN_IN_LOST = 'GitHub no longer accepts your sign-in; the page reads anon
 
 /** The page's API base. Nothing is served here: the fetch below answers it. */
 const API_BASE = '/__viewer/'
-const APPEARANCE_KEY = 'pr-review-viewer:appearance'
+const CHOICES_KEY = 'pr-review-viewer:appearance'
 
-function readAppearance(): Appearance {
-  const fallback: Appearance = { skin: DEFAULT_SETTINGS.skin, theme: DEFAULT_SETTINGS.theme }
+/**
+ * What the header's commands save: the skin and theme, the diff layout, and the inline switch. The
+ * local app keeps them in its settings file; the viewer keeps them in this browser.
+ */
+const ChoicesSchema = SettingsSchema.pick({ skin: true, theme: true, diffLayout: true, hideInline: true })
+type Choices = z.infer<typeof ChoicesSchema>
+
+function readChoices(): Choices {
+  const fallback = ChoicesSchema.parse(DEFAULT_SETTINGS)
   try {
-    const stored = JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? 'null') as Partial<Appearance> | null
-    return {
-      skin: isSkin(stored?.skin) ? stored.skin : fallback.skin,
-      theme: isTheme(stored?.theme) ? stored.theme : fallback.theme,
-    }
+    const stored: unknown = JSON.parse(localStorage.getItem(CHOICES_KEY) ?? '{}')
+    const parsed = ChoicesSchema.safeParse({ ...fallback, ...(stored as object) })
+    return parsed.success ? parsed.data : fallback
   } catch {
     return fallback
   }
 }
 
-function saveAppearance(input: Partial<Appearance>): Appearance {
-  const next = { ...readAppearance(), ...input }
+function saveChoices(input: Partial<Choices>): Choices {
+  const next = { ...readChoices(), ...input }
   try {
-    localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next))
+    localStorage.setItem(CHOICES_KEY, JSON.stringify(next))
   } catch {
     // Kept for this page only.
   }
   return next
 }
 
-function bootstrapFor(target: ViewerTarget): ReviewBootstrap {
+function bootstrapFor(target: ViewerTarget, choices: Choices): ReviewBootstrap {
   const s = DEFAULT_SETTINGS
   return {
     prNumber: target.number,
@@ -59,7 +63,7 @@ function bootstrapFor(target: ViewerTarget): ReviewBootstrap {
     version: `${version}+${import.meta.env.VITE_VIEWER_COMMIT ?? 'dev'}`,
     host: { kind: 'github', label: 'GitHub', webBase: 'https://github.com' },
     foldLevel: s.foldLevel,
-    diffLayout: s.diffLayout,
+    diffLayout: choices.diffLayout,
     layerView: s.layerView,
     readByPoints: s.readByPoints,
     pointColors: s.pointColors,
@@ -67,7 +71,7 @@ function bootstrapFor(target: ViewerTarget): ReviewBootstrap {
     backgroundOpen: s.backgroundOpen,
     compactPoints: s.compactPoints,
     fullWidthText: s.fullWidthText,
-    hideInline: s.hideInline,
+    hideInline: choices.hideInline,
     hideInlineKinds: s.hideInlineKinds,
     hiddenItemClick: s.hiddenItemClick,
     viewer: true,
@@ -92,9 +96,10 @@ function installApi(handle: ReturnType<typeof createViewerApi>['handle'], realFe
       }
     }
     const apiUrl = new URL(`/${url.pathname.slice(API_BASE.length)}${url.search}`, location.origin)
+    // The header's commands save here what they save to the local app's settings file.
     const answer =
-      apiUrl.pathname === '/api/appearance' && method === 'PUT'
-        ? { status: 200, body: saveAppearance((body ?? {}) as Partial<Appearance>) }
+      method === 'PUT' && (apiUrl.pathname === '/api/appearance' || apiUrl.pathname === '/api/settings')
+        ? { status: 200, body: saveChoices((body ?? {}) as Partial<Choices>) }
         : await handle(method, apiUrl, body)
     return new Response(JSON.stringify(answer.body), {
       status: answer.status,
@@ -163,9 +168,9 @@ function mountAccount(
 }
 
 async function main(): Promise<void> {
-  const appearance = readAppearance()
-  document.documentElement.dataset['skin'] = appearance.skin
-  document.documentElement.dataset['theme'] = appearance.theme
+  const choices = readChoices()
+  document.documentElement.dataset['skin'] = choices.skin
+  document.documentElement.dataset['theme'] = choices.theme
 
   const realFetch = window.fetch.bind(window)
   const config = authConfigFrom(import.meta.env)
@@ -211,7 +216,7 @@ async function main(): Promise<void> {
   const bootstrap = document.createElement('script')
   bootstrap.id = 'bootstrap'
   bootstrap.type = 'application/json'
-  bootstrap.textContent = JSON.stringify(bootstrapFor(target))
+  bootstrap.textContent = JSON.stringify(bootstrapFor(target, choices))
   document.head.append(bootstrap)
   document.body.innerHTML = `<a class="skip" href="#main">Skip to content</a>
 <pr-app class="page" data-pr="${target.number}"><div class="loading">Loading PR #${target.number}…</div></pr-app>`
