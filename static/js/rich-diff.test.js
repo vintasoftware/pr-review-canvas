@@ -9,7 +9,7 @@ import {
   richDiffHtml,
   showSource,
   switchCardView,
-  viewToggleHtml,
+  viewSwitchHtml,
 } from './rich-diff.js'
 
 /** @typedef {import('./contract-types.js').FileEntry} FileEntry */
@@ -72,7 +72,16 @@ function card(file) {
   return /** @type {HTMLElement} */ (document.querySelector('article.file'))
 }
 
-const toggle = () => /** @type {HTMLButtonElement} */ (document.querySelector('[data-act="rich-diff"]'))
+/**
+ * The switch's button for one view.
+ * @param {'source' | 'rendered'} view
+ */
+const button = view =>
+  /** @type {HTMLButtonElement} */ (document.querySelector(`[data-act="rich-diff"][data-view="${view}"]`))
+const pressed = () =>
+  [...document.querySelectorAll('[data-act="rich-diff"][aria-pressed="true"]')].map(b =>
+    b.getAttribute('data-view')
+  )
 
 describe('which files have a rendered view', () => {
   it('offers Markdown, not MDX, code, or a binary file', () => {
@@ -83,9 +92,25 @@ describe('which files have a rendered view', () => {
     expect(hasRenderedView({ path: 'logo.md', status: 'binary' })).toBe(false)
   })
 
-  it('puts the command on a Markdown card only', () => {
+  it('puts the switch on a Markdown card only, between the change counts and reviewed', () => {
     card(entry())
-    expect(toggle().textContent).toBe('view: source')
+    const views = document.querySelector('.file-h .view-switch')
+    expect(views?.getAttribute('role')).toBe('group')
+    expect(views?.previousElementSibling?.matches('.pill.del')).toBe(true)
+    expect(views?.nextElementSibling?.matches('label.chk')).toBe(true)
+    // Each icon has a name for a screen reader and the same words as its tooltip; the icon itself
+    // is hidden from the screen reader.
+    for (const [view, name] of /** @type {const} */ ([
+      ['source', 'Show the source diff'],
+      ['rendered', 'Show the rendered file'],
+    ])) {
+      expect(button(view).getAttribute('aria-label')).toBe(name)
+      expect(button(view).getAttribute('title')).toBe(name)
+      expect(button(view).querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    }
+    expect(button('source').querySelector('svg')).not.toBeNull()
+    expect(button('rendered').querySelector('svg')).not.toBeNull()
+    expect(pressed()).toEqual(['source'])
     card(entry({ path: 'src/app.ts', key: 'src_app_ts' }))
     expect(document.querySelector('[data-act="rich-diff"]')).toBeNull()
   })
@@ -153,9 +178,12 @@ describe('switching a card', () => {
     }
     const ctx = { files: [entry()], readFile }
 
-    await switchCardView(toggle(), ctx)
+    // The view on screen does nothing when pressed again.
+    await switchCardView(button('source'), ctx)
+    expect(reads).toEqual([])
+    await switchCardView(button('rendered'), ctx)
     expect(cardView(el)).toBe('rendered')
-    expect(toggle().textContent).toBe('view: rendered')
+    expect(pressed()).toEqual(['rendered'])
     expect(el.querySelector('.diff-host')?.hasAttribute('hidden')).toBe(true)
     expect(el.querySelector('.rich-host')?.hasAttribute('hidden')).toBe(false)
     expect(reads).toEqual([
@@ -163,13 +191,15 @@ describe('switching a card', () => {
       ['docs/guide.md', 'new'],
     ])
 
-    await switchCardView(toggle(), ctx)
+    await switchCardView(button('rendered'), ctx)
+    expect(reads).toHaveLength(2)
+    await switchCardView(button('source'), ctx)
     expect(cardView(el)).toBe('source')
-    expect(toggle().textContent).toBe('view: source')
+    expect(pressed()).toEqual(['source'])
     expect(el.querySelector('.diff-host')?.hasAttribute('hidden')).toBe(false)
     expect(el.querySelector('.rich-host')?.hasAttribute('hidden')).toBe(true)
 
-    await switchCardView(toggle(), ctx)
+    await switchCardView(button('rendered'), ctx)
     expect(cardView(el)).toBe('rendered')
     expect(reads).toHaveLength(2)
   })
@@ -188,7 +218,7 @@ describe('switching a card', () => {
       entry({ status: 'deleted' }),
     ]) {
       card(file)
-      await switchCardView(toggle(), { files: [file], readFile })
+      await switchCardView(button('rendered'), { files: [file], readFile })
     }
     expect(reads).toEqual([
       ['docs/old.md', 'old'],
@@ -203,17 +233,21 @@ describe('switching a card', () => {
     const readFile = async () => {
       throw new Error('docs/guide.md is not available locally for this head')
     }
-    await switchCardView(toggle(), { files: [entry()], readFile })
+    await switchCardView(button('rendered'), { files: [entry()], readFile })
     expect(cardView(el)).toBe('source')
     expect(el.querySelector('.rich-host')).toBeNull()
     expect(document.body.textContent).toContain('not available locally')
-    expect(toggle().disabled).toBe(false)
+    expect(button('rendered').disabled).toBe(false)
+    expect(button('rendered').getAttribute('title')).toBe('Show the rendered file')
+    expect(button('rendered').getAttribute('aria-label')).toBe('Show the rendered file')
+    expect(button('rendered').querySelector('svg')).not.toBeNull()
+    expect(pressed()).toEqual(['source'])
   })
 
   it('does nothing without a file to read or a reader', async () => {
     const el = card(entry())
-    await switchCardView(toggle(), { files: [] })
-    await switchCardView(toggle(), null)
+    await switchCardView(button('rendered'), { files: [] })
+    await switchCardView(button('rendered'), null)
     expect(cardView(el)).toBe('source')
     const loose = document.createElement('button')
     await switchCardView(loose, { files: [entry()] })
@@ -221,7 +255,7 @@ describe('switching a card', () => {
 
   it('goes back to source when a link reaches into the hidden code', async () => {
     const el = card(entry())
-    await switchCardView(toggle(), { files: [entry()], readFile: async () => 'a' })
+    await switchCardView(button('rendered'), { files: [entry()], readFile: async () => 'a' })
     const stop = wireCardReveal(document.body)
     document.getElementById('row-1')?.dispatchEvent(new Event('reveal-code', { bubbles: true }))
     stop()
@@ -231,8 +265,9 @@ describe('switching a card', () => {
     expect(cardView(el)).toBe('source')
   })
 
-  it('names the view in the command', () => {
-    expect(viewToggleHtml('rendered')).toContain('>view: rendered<')
+  it('presses the view it is drawn for', () => {
+    document.body.innerHTML = viewSwitchHtml('rendered')
+    expect(pressed()).toEqual(['rendered'])
   })
 })
 
@@ -269,13 +304,13 @@ describe('diagrams in the rendered view', () => {
     const readFile = /** @type {import('./rich-diff.js').ReadFile} */ (
       async (_path, side) => (side === 'old' ? FLOW : FLOW.replace('B', 'C'))
     )
-    await switchCardView(toggle(), { files: [entry()], readFile, diagrams: { load: mermaid.load } })
+    await switchCardView(button('rendered'), { files: [entry()], readFile, diagrams: { load: mermaid.load } })
     expect(mermaid.drawn).toHaveLength(2)
     expect(el.querySelector('.rich-block.del .diagram svg')).not.toBeNull()
     expect(el.querySelector('.rich-block.add .diagram svg')).not.toBeNull()
     // Back to source and to rendered again: the drawings are still there, so nothing is drawn twice.
-    await switchCardView(toggle(), { files: [entry()], readFile })
-    await switchCardView(toggle(), { files: [entry()], readFile, diagrams: { load: mermaid.load } })
+    await switchCardView(button('source'), { files: [entry()], readFile })
+    await switchCardView(button('rendered'), { files: [entry()], readFile, diagrams: { load: mermaid.load } })
     expect(mermaid.drawn).toHaveLength(2)
   })
 
@@ -283,7 +318,7 @@ describe('diagrams in the rendered view', () => {
     const el = card(entry())
     const mermaid = fakeMermaid()
     const readFile = async () => '```mermaid\n%%{init: {"themeCSS": "*{}"}}%%\nflowchart LR\n  A --> B\n```'
-    await switchCardView(toggle(), { files: [entry()], readFile, diagrams: { load: mermaid.load } })
+    await switchCardView(button('rendered'), { files: [entry()], readFile, diagrams: { load: mermaid.load } })
     expect(mermaid.drawn).toEqual([])
     expect(el.querySelector('.rich-diff')?.textContent).toContain(DIRECTIVE_NOTE)
   })
