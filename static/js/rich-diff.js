@@ -1,12 +1,12 @@
 // @ts-check
 // The rendered view of a Markdown file, beside its source diff, as a GitHub pull request offers it:
 // the file rendered whole, with the blocks the change added and removed marked. A file card
-// switches between the two from its header. The source diff stays in the card, hidden, so the
+// switches between the two from a pair of icon buttons in its header. The source diff stays in the card, hidden, so the
 // comments, points and folds drawn on it, and the links into it, still work: a link into the code
 // switches the card back to source.
 /** @typedef {import('./contract-types.js').FileEntry} FileEntry */
 import { diffArrays } from 'diff'
-import { runCommand } from './commands.js'
+import { runControl } from './commands.js'
 import { renderDiagrams } from './diagram.js'
 import { esc } from './dom.js'
 import { markdownBlocks, renderMarkdownBlock } from './markdown.js'
@@ -73,22 +73,30 @@ export function richDiffHtml(oldSrc, newSrc) {
   return `<p class="rich-hint">${esc(hint)}</p><div class="rich-diff prose">${body}</div>`
 }
 
+// Octicons `code-16` and `file-16`, drawn in the text color of their button.
+const CODE_ICON =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z"/></svg>'
+const FILE_ICON =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>'
+
+/** What each button of the switch shows, and its name for a screen reader and the tooltip. */
+const VIEWS = /** @type {const} */ ([
+  { view: 'source', icon: CODE_ICON, label: 'Show the source diff' },
+  { view: 'rendered', icon: FILE_ICON, label: 'Show the rendered file' },
+])
+
 /**
- * The header command of a card that has a rendered view; it names the view on screen.
+ * The switch in the header of a card that has a rendered view: a code icon for the source diff
+ * and a document icon for the rendered file, as GitHub draws it. The view on screen is pressed.
  * @param {CardView} view
  */
-export function viewToggleHtml(view = 'source') {
-  return `<button class="cmd" type="button" data-act="rich-diff" data-view="${view}" title="${esc(toggleTitle(view))}">${toggleLabel(view)}</button>`
+export function viewSwitchHtml(view = 'source') {
+  const buttons = VIEWS.map(
+    v =>
+      `<button class="view-btn" type="button" data-act="rich-diff" data-view="${v.view}" aria-pressed="${v.view === view}" aria-label="${v.label}" title="${v.label}">${v.icon}</button>`
+  ).join('')
+  return `<span class="view-switch" role="group" aria-label="File view">${buttons}</span>`
 }
-
-/** @param {CardView} view */
-const toggleLabel = view => `view: ${view}`
-
-/** @param {CardView} view */
-const toggleTitle = view =>
-  view === 'source'
-    ? 'Showing the source diff. Switch to the rendered file'
-    : 'Showing the rendered file. Switch to the source diff'
 
 /**
  * @param {HTMLElement} card the <article class="file">
@@ -108,11 +116,8 @@ function showView(card, view) {
   if (source instanceof HTMLElement) source.hidden = view === 'rendered'
   if (rendered instanceof HTMLElement) rendered.hidden = view === 'source'
   card.setAttribute('data-view', view)
-  const button = card.querySelector('.file-h [data-act="rich-diff"]')
-  if (button instanceof HTMLElement) {
-    button.textContent = toggleLabel(view)
-    button.title = toggleTitle(view)
-    button.setAttribute('data-view', view)
+  for (const button of card.querySelectorAll('.file-h [data-act="rich-diff"]')) {
+    button.setAttribute('aria-pressed', String(button.getAttribute('data-view') === view))
   }
 }
 
@@ -149,10 +154,10 @@ async function ensureRendered(card, entry, readFile) {
 }
 
 /**
- * The header command: switches the card to the other view, reading the file the first time. A
- * failed read leaves the card on source, with the reason beside the command. The diagrams of a new
- * view are drawn once it shows; the page's own watch redraws them when the theme flips, and opens
- * and closes them, as it does for every diagram under it.
+ * A press on the switch: shows the view its button names, reading the file the first time the
+ * rendered view is asked for. A failed read leaves the card on source, with the reason beside the
+ * switch. The diagrams of a new view are drawn once it shows; the page's own watch redraws them
+ * when the theme flips, and opens and closes them, as it does for every diagram under it.
  * @param {HTMLElement} button
  * @param {{ files: ReadonlyArray<FileEntry>, readFile?: ReadFile, diagrams?: import('./diagram.js').RenderOptions } | null} ctx
  */
@@ -161,18 +166,25 @@ export async function switchCardView(button, ctx) {
   if (!(card instanceof HTMLElement)) {
     return
   }
-  if (cardView(card) === 'rendered') {
+  const want = button.getAttribute('data-view') === 'rendered' ? 'rendered' : 'source'
+  if (want === cardView(card)) {
+    return
+  }
+  if (want === 'source') {
     showView(card, 'source')
     return
   }
   const key = card.getAttribute('data-key')
   const entry = ctx?.files.find(f => f.key === key)
   const readFile = ctx?.readFile
-  if (entry === undefined || readFile === undefined) {
+  if (entry === undefined || readFile === undefined || !(button instanceof HTMLButtonElement)) {
     return
   }
-  const built = await runCommand(button, async () => ensureRendered(card, entry, readFile), {
-    pendingLabel: 'view: loading…',
+  // runControl keeps the icon, where runCommand would write a label over it; the button is held
+  // off by hand so a second press waits for the first read.
+  button.disabled = true
+  const built = await runControl(button, async () => ensureRendered(card, entry, readFile)).finally(() => {
+    button.disabled = false
   })
   if (built === undefined) {
     return

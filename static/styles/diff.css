@@ -374,6 +374,46 @@ tr.move-to .ln {
 }
 
 /* ---- The rendered view of a Markdown file (rich-diff.js) ---- */
+/* The switch in a Markdown file's header: two icon buttons joined into one control, as GitHub
+   draws its source and rich diff buttons, with the view on screen pressed. A skin that styles its
+   buttons lends their fill and hover. */
+.view-switch {
+  display: inline-flex;
+  height: var(--btn-h, 26px);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  background: var(--btn-bg, transparent);
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.view-btn + .view-btn {
+  border-left: 1px solid var(--line);
+}
+.view-btn:hover {
+  background: var(--btn-bg-hover, var(--panel-2));
+  color: var(--fg);
+}
+.view-btn[aria-pressed='true'] {
+  background: var(--accent-bg);
+  color: var(--fg);
+  cursor: default;
+}
+.view-btn:disabled {
+  cursor: progress;
+}
+.view-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 .rich-hint {
   margin: 0;
   padding: 8px 14px;
@@ -382,37 +422,35 @@ tr.move-to .ln {
   border-bottom: 1px solid var(--line);
 }
 .rich-diff {
-  padding: 8px 0 12px;
+  padding: 16px 32px 24px;
 }
-/* A block keeps the page's prose spacing; a changed one also carries a bar and a sign in its
-   gutter, so the change reads without its color. */
+/* The rendered file reads as a document, as GitHub's rich diff does: it fills the card, centered
+   between equal gutters, instead of the line length prose keeps elsewhere. */
+.rich-diff.prose {
+  max-width: none;
+}
+/* Every block leaves room for a bar on its left, so the text of changed and unchanged blocks lines
+   up. A changed block colors its bar and nothing else, as on GitHub; its group name says
+   "Added" or "Removed" to a screen reader. */
 .rich-block {
-  position: relative;
-  padding: 2px 14px 2px 28px;
-  border-left: 4px solid transparent;
-}
-.rich-block::before {
-  position: absolute;
-  left: 8px;
-  top: 2px;
-  font-family: var(--mono);
-  font-weight: 700;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid transparent;
 }
 .rich-block.add {
-  background: var(--add-bg);
-  border-left-color: var(--ok);
-}
-.rich-block.add::before {
-  content: '+';
-  color: var(--ok);
+  border-left-color: color-mix(in srgb, var(--ok) 45%, transparent);
 }
 .rich-block.del {
-  background: var(--del-bg);
-  border-left-color: var(--bad);
+  border-left-color: color-mix(in srgb, var(--bad) 45%, transparent);
 }
-.rich-block.del::before {
-  content: '\2212';
-  color: var(--bad);
+/* A removed block and the one that replaced it keep their bars apart. */
+.rich-block:is(.add, .del) + .rich-block:is(.add, .del) {
+  margin-top: 6px;
+}
+/* On a phone the gutters give the text the room. */
+@media (width <= 600px) {
+  .rich-diff {
+    padding-inline: 14px;
+  }
 }
 .rich-block > :first-child {
   margin-top: 0;
