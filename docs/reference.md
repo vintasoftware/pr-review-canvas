@@ -777,12 +777,14 @@ span both sides under their line.
 
 ### Rendered Markdown
 
-A Markdown file (`.md` or `.markdown`, not `.mdx`) has a **view** command in its header, as GitHub
-has its rich diff. `view: source` is the diff; press it for `view: rendered`, the whole file as it
-renders, and press it again to go back. The rendered view compares the two versions block by block
-(a heading, a paragraph, a list, a table, a code block): an unchanged block shows once, a removed
-block shows on red with a `−`, and the block that replaced it follows on green with a `+`. A change
-to one item of a list marks the whole list.
+A Markdown file (`.md` or `.markdown`, not `.mdx`) has two view buttons in its header, between
+the change counts and **reviewed**, as GitHub has its rich diff: the code icon (`<>`) shows the
+source diff, and the document icon shows the whole file as it renders. The view on screen is
+highlighted. The rendered view fills the card, centered between equal margins, and compares the
+two versions block by block (a heading, a paragraph, a list, a table, a code block): an unchanged
+block shows once, a removed block shows with a red bar on its left, and the block that replaced it
+follows with a green bar. A screen reader names them "Removed" and "Added". A change to one item of
+a list marks the whole list.
 
 The view is per card and is not saved. Comments, attention points, annotations and folds stay on
 the source view; a link to a line of the file goes back to it. A ` ```mermaid ` block draws as a
