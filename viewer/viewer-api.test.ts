@@ -264,8 +264,8 @@ it('marks a canvas outdated when a commit only renames a file to a name with the
     comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
     diffs: {
       [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
-      // `src/app.ts` and `src/app-ts` share the key `src_app_ts`, and the rename leaves the hunks alone.
-      [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replaceAll('src/app.ts', 'src/app-ts'),
+      // The file the change adds, under another name: `src/new.ts` and `src/new-ts` share the key `src_new_ts`.
+      [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replaceAll('src/new.ts', 'src/new-ts'),
     },
     routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
   })

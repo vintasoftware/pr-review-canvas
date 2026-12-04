@@ -59,8 +59,8 @@ describe('samePatches', () => {
   })
 
   it('reads the paths, so a file renamed to a name with the same key is another diff', () => {
-    // `src/app.ts` and `src/app-ts` share the key `src_app_ts`, and the rename leaves the hunks alone.
-    const renamed = derivedOf(SYNTHETIC_DIFF.replaceAll('src/app.ts', 'src/app-ts'))
+    // The file the change adds, under another name: `src/new.ts` and `src/new-ts` share the key `src_new_ts`.
+    const renamed = derivedOf(SYNTHETIC_DIFF.replaceAll('src/new.ts', 'src/new-ts'))
     expect(Object.keys(renamed.patches)).toEqual(Object.keys(derivedOf(SYNTHETIC_DIFF).patches))
     expect(samePatches(derivedOf(SYNTHETIC_DIFF), renamed)).toBe(false)
   })
