@@ -790,9 +790,9 @@ The view is per card and is not saved. Comments, attention points, annotations a
 the source view; a link to a line of the file goes back to it. A ` ```mermaid ` block draws as a
 diagram, as the summary's diagrams do: in the page's theme, with the same safety rules, so one that
 sets mermaid options (`%%{init: …}%%`) shows its source instead. Raw HTML in the file goes through
-the same sanitizer as a pull request description, and images and links show only when they point
-to an `https` address. A file that was not saved locally (binary, or over 1 MB) says so beside the
-command and stays on source.
+the same sanitizer as a pull request description: an image shows only from an `https` address,
+and a link stays a link only to an `http` or `https` address or an anchor on the page. A file that
+was not saved locally (binary, or over 1 MB) says so beside the command and stays on source.
 
 ### Hiding inline items
 

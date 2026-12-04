@@ -268,7 +268,7 @@ function writeDefinitions(links) {
  * A Markdown file cut into its top-level blocks (a heading, a paragraph, a list, a table, a code
  * block), each as its source text, so two versions of the file can be compared block by block.
  * Blank lines and link reference definitions are no blocks: they render nothing. `defs` holds the
- * file's definitions written out again, for `renderMarkdownBlock`.
+ * file's definitions written out again, to render each block with.
  * @param {string} src markdown
  * @returns {{ blocks: string[], defs: string }}
  */
@@ -278,19 +278,6 @@ export function markdownBlocks(src) {
     blocks: tokens.filter(t => t.type !== 'space' && t.type !== 'def').map(t => t.raw.replace(/\n+$/, '')),
     defs: writeDefinitions(tokens.links),
   }
-}
-
-/**
- * One block of a file from the diff, as sanitized HTML. It is forge text, so raw HTML in it goes
- * through the sanitizer as in a pull request description. A ```mermaid fence becomes a diagram
- * placeholder, as GitHub draws it in a file, and `renderDiagrams` draws it the way it draws the
- * model's diagrams: mermaid in strict mode, no option directives, the SVG sanitized.
- * @param {string} block a block from `markdownBlocks`
- * @param {string} defs the definitions `markdownBlocks` returned with it
- * @returns {string} sanitized HTML
- */
-export function renderMarkdownBlock(block, defs) {
-  return renderMarkdown(defs === '' ? block : `${defs}\n\n${block}`, { github: true, diagrams: true })
 }
 
 /** What a title keeps of its Markdown: it is one line, and it often sits inside a link. */

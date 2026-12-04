@@ -2,22 +2,14 @@
 // @vitest-environment happy-dom
 import { DIRECTIVE_NOTE, resetMermaid } from './diagram.js'
 import { renderFileCard, wireCardReveal } from './layers.js'
-import {
-  blockDiff,
-  cardView,
-  hasRenderedView,
-  richDiffHtml,
-  showSource,
-  switchCardView,
-  viewSwitchHtml,
-} from './rich-diff.js'
+import { hasRenderedView, richDiffHtml, switchCardView } from './rich-diff.js'
 
 /** @typedef {import('./contract-types.js').FileEntry} FileEntry */
 
 const OLD = [
   '# Guide',
   '',
-  'Install it with npm.',
+  'Install it with [npm][d].',
   '',
   '- one',
   '- two',
@@ -84,12 +76,11 @@ const pressed = () =>
   )
 
 describe('which files have a rendered view', () => {
-  it('offers Markdown, not MDX, code, or a binary file', () => {
-    expect(hasRenderedView({ path: 'README.md', status: 'modified' })).toBe(true)
-    expect(hasRenderedView({ path: 'docs/Notes.MARKDOWN', status: 'added' })).toBe(true)
-    expect(hasRenderedView({ path: 'page.mdx', status: 'modified' })).toBe(false)
-    expect(hasRenderedView({ path: 'src/app.ts', status: 'modified' })).toBe(false)
-    expect(hasRenderedView({ path: 'logo.md', status: 'binary' })).toBe(false)
+  it('offers Markdown, not MDX or code', () => {
+    expect(hasRenderedView({ path: 'README.md' })).toBe(true)
+    expect(hasRenderedView({ path: 'docs/Notes.MARKDOWN' })).toBe(true)
+    expect(hasRenderedView({ path: 'page.mdx' })).toBe(false)
+    expect(hasRenderedView({ path: 'src/app.ts' })).toBe(false)
   })
 
   it('puts the switch on a Markdown card only, between the change counts and reviewed', () => {
@@ -116,39 +107,32 @@ describe('which files have a rendered view', () => {
   })
 })
 
-describe('blockDiff', () => {
-  it('keeps unchanged blocks once and puts a removed block before what replaced it', () => {
-    const { blocks, oldDefs, newDefs } = blockDiff(OLD, NEW)
-    expect(blocks).toEqual([
-      { kind: 'same', block: '# Guide' },
-      { kind: 'del', block: 'Install it with npm.' },
-      { kind: 'add', block: 'Install it with pnpm.' },
-      { kind: 'same', block: '- one\n- two' },
-      { kind: 'same', block: 'See [the docs][d].' },
-    ])
-    expect(oldDefs).toBe('[d]: <https://old.example/>')
-    expect(newDefs).toBe('[d]: <https://new.example/>')
-  })
-
-  it('reads an added file as all added and a deleted one as all removed', () => {
-    expect(blockDiff('', 'a\n\nb').blocks.map(b => b.kind)).toEqual(['add', 'add'])
-    expect(blockDiff('a\n\nb', '').blocks.map(b => b.kind)).toEqual(['del', 'del'])
-  })
-})
-
 describe('richDiffHtml', () => {
-  it('marks changed blocks with a name and renders each with its own side’s links', () => {
+  it('keeps unchanged blocks once, puts a removed block before what replaced it, and renders each with its own side’s links', () => {
     document.body.innerHTML = richDiffHtml(OLD, NEW)
-    const added = document.querySelector('.rich-block.add')
+    expect([...document.querySelectorAll('.rich-block')].map(b => b.getAttribute('aria-label'))).toEqual([
+      null,
+      'Removed',
+      'Added',
+      null,
+      null,
+    ])
     const removed = document.querySelector('.rich-block.del')
-    expect(added?.getAttribute('aria-label')).toBe('Added')
-    expect(removed?.getAttribute('aria-label')).toBe('Removed')
     expect(removed?.textContent).toContain('npm.')
+    expect(removed?.querySelector('a')?.getAttribute('href')).toBe('https://old.example/')
     expect(document.querySelector('.rich-block:not(.add, .del) h3')?.textContent).toBe('Guide')
     expect(document.querySelector('.rich-block:last-child a')?.getAttribute('href')).toBe(
       'https://new.example/'
     )
     expect(document.querySelector('.rich-hint')?.textContent).toContain('source view')
+  })
+
+  it('reads an added file as all added and a deleted one as all removed', () => {
+    const kinds = () => [...document.querySelectorAll('.rich-block')].map(b => b.className)
+    document.body.innerHTML = richDiffHtml('', 'a\n\nb')
+    expect(kinds()).toEqual(['rich-block add', 'rich-block add'])
+    document.body.innerHTML = richDiffHtml('a\n\nb', '')
+    expect(kinds()).toEqual(['rich-block del', 'rich-block del'])
   })
 
   it('says so when no block renders differently', () => {
@@ -182,7 +166,6 @@ describe('switching a card', () => {
     await switchCardView(button('source'), ctx)
     expect(reads).toEqual([])
     await switchCardView(button('rendered'), ctx)
-    expect(cardView(el)).toBe('rendered')
     expect(pressed()).toEqual(['rendered'])
     expect(el.querySelector('.diff-host')?.hasAttribute('hidden')).toBe(true)
     expect(el.querySelector('.rich-host')?.hasAttribute('hidden')).toBe(false)
@@ -194,13 +177,12 @@ describe('switching a card', () => {
     await switchCardView(button('rendered'), ctx)
     expect(reads).toHaveLength(2)
     await switchCardView(button('source'), ctx)
-    expect(cardView(el)).toBe('source')
     expect(pressed()).toEqual(['source'])
     expect(el.querySelector('.diff-host')?.hasAttribute('hidden')).toBe(false)
     expect(el.querySelector('.rich-host')?.hasAttribute('hidden')).toBe(true)
 
     await switchCardView(button('rendered'), ctx)
-    expect(cardView(el)).toBe('rendered')
+    expect(pressed()).toEqual(['rendered'])
     expect(reads).toHaveLength(2)
   })
 
@@ -234,7 +216,6 @@ describe('switching a card', () => {
       throw new Error('docs/guide.md is not available locally for this head')
     }
     await switchCardView(button('rendered'), { files: [entry()], readFile })
-    expect(cardView(el)).toBe('source')
     expect(el.querySelector('.rich-host')).toBeNull()
     expect(document.body.textContent).toContain('not available locally')
     expect(button('rendered').disabled).toBe(false)
@@ -245,10 +226,10 @@ describe('switching a card', () => {
   })
 
   it('does nothing without a file to read or a reader', async () => {
-    const el = card(entry())
+    card(entry())
     await switchCardView(button('rendered'), { files: [] })
     await switchCardView(button('rendered'), null)
-    expect(cardView(el)).toBe('source')
+    expect(pressed()).toEqual(['source'])
     const loose = document.createElement('button')
     await switchCardView(loose, { files: [entry()] })
   })
@@ -259,15 +240,8 @@ describe('switching a card', () => {
     const stop = wireCardReveal(document.body)
     document.getElementById('row-1')?.dispatchEvent(new Event('reveal-code', { bubbles: true }))
     stop()
-    expect(cardView(el)).toBe('source')
+    expect(pressed()).toEqual(['source'])
     expect(el.querySelector('.diff-host')?.hasAttribute('hidden')).toBe(false)
-    showSource(el)
-    expect(cardView(el)).toBe('source')
-  })
-
-  it('presses the view it is drawn for', () => {
-    document.body.innerHTML = viewSwitchHtml('rendered')
-    expect(pressed()).toEqual(['rendered'])
   })
 })
 

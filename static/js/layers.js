@@ -27,7 +27,7 @@ import { pendingForPath } from './pending.js'
 import { openPoints, pointCardHtml, pointCountText, pointsDensityToggleHtml, postedUrls } from './points.js'
 import { layerProgress } from './progress.js'
 import { foldCountText } from './reading-level.js'
-import { hasRenderedView, showSource, viewSwitchHtml } from './rich-diff.js'
+import { hasRenderedView, showView, viewSwitchHtml } from './rich-diff.js'
 import { anchorKey, buildThreads } from './threads.js'
 
 /**
@@ -450,7 +450,7 @@ export function wireCardReveal(root) {
       } else if (node instanceof HTMLElement && node.hidden && node.matches('.diff-host')) {
         // A card on its rendered view hides the code the link points into.
         const card = node.closest('article.file')
-        if (card instanceof HTMLElement) showSource(card)
+        if (card instanceof HTMLElement) showView(card, 'source')
       }
     }
   }

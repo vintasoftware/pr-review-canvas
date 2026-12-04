@@ -9,65 +9,52 @@ import { diffArrays } from 'diff'
 import { runControl } from './commands.js'
 import { renderDiagrams } from './diagram.js'
 import { esc } from './dom.js'
-import { markdownBlocks, renderMarkdownBlock } from './markdown.js'
+import { markdownBlocks, renderMarkdown } from './markdown.js'
 
 /**
  * Reads one side of a changed file whole, as the server serves it for the diff on screen.
  * @typedef {(path: string, side: 'new' | 'old') => Promise<string>} ReadFile
  */
 /** @typedef {'source' | 'rendered'} CardView */
-/** @typedef {{ kind: 'same' | 'add' | 'del', block: string }} RichBlock */
 
 const MARKDOWN_PATH = /\.(?:md|markdown)$/i
 
 /**
  * Whether a file has a rendered view: Markdown, not MDX, whose JSX would render as text.
- * @param {Pick<FileEntry, 'path' | 'status'>} entry
+ * @param {Pick<FileEntry, 'path'>} entry
  */
 export function hasRenderedView(entry) {
-  return entry.status !== 'binary' && MARKDOWN_PATH.test(entry.path)
+  return MARKDOWN_PATH.test(entry.path)
 }
 
 /**
- * The blocks of both versions in the order a reader meets them: unchanged blocks once, a removed
- * block where it stood, before what replaced it.
+ * The rendered file as sanitized HTML: the blocks of both versions in the order a reader meets
+ * them, unchanged blocks once and a removed block where it stood, before what replaced it. A
+ * removed block renders with the old file's link definitions, every other block with the new
+ * file's. Raw HTML goes through the sanitizer as in a pull request description, and a ```mermaid
+ * fence becomes a diagram for `renderDiagrams`, as GitHub draws it in a file.
  * @param {string} oldSrc the file at the merge base, empty for an added file
  * @param {string} newSrc the file at the head, empty for a deleted file
- * @returns {{ blocks: RichBlock[], oldDefs: string, newDefs: string }}
- */
-export function blockDiff(oldSrc, newSrc) {
-  const before = markdownBlocks(oldSrc)
-  const after = markdownBlocks(newSrc)
-  /** @type {RichBlock[]} */
-  const blocks = []
-  for (const part of diffArrays(before.blocks, after.blocks)) {
-    const kind = part.added ? 'add' : part.removed ? 'del' : 'same'
-    for (const block of part.value) blocks.push({ kind, block })
-  }
-  return { blocks, oldDefs: before.defs, newDefs: after.defs }
-}
-
-const BLOCK_LABEL = { add: 'Added', del: 'Removed' }
-
-/**
- * The rendered file as sanitized HTML. A removed block renders with the old file's link
- * definitions, every other block with the new file's.
- * @param {string} oldSrc
- * @param {string} newSrc
  * @returns {string}
  */
 export function richDiffHtml(oldSrc, newSrc) {
-  const { blocks, oldDefs, newDefs } = blockDiff(oldSrc, newSrc)
-  const changed = blocks.some(b => b.kind !== 'same')
-  const hint = changed
+  const before = markdownBlocks(oldSrc)
+  const after = markdownBlocks(newSrc)
+  const parts = diffArrays(before.blocks, after.blocks)
+  const hint = parts.some(p => p.added || p.removed)
     ? 'Comments, attention points and folds are on the source view.'
     : 'No block renders differently: the change is in blank lines, spacing, or link definitions. The source view shows it.'
-  const body = blocks
-    .map(b => {
-      const html = renderMarkdownBlock(b.block, b.kind === 'del' ? oldDefs : newDefs)
-      return b.kind === 'same'
-        ? `<div class="rich-block">${html}</div>`
-        : `<div class="rich-block ${b.kind}" role="group" aria-label="${BLOCK_LABEL[b.kind]}">${html}</div>`
+  const body = parts
+    .flatMap(part => {
+      const defs = part.removed ? before.defs : after.defs
+      const open = part.added
+        ? '<div class="rich-block add" role="group" aria-label="Added">'
+        : part.removed
+          ? '<div class="rich-block del" role="group" aria-label="Removed">'
+          : '<div class="rich-block">'
+      return part.value.map(
+        block => `${open}${renderMarkdown(`${defs}\n\n${block}`, { github: true, diagrams: true })}</div>`
+      )
     })
     .join('')
   return `<p class="rich-hint">${esc(hint)}</p><div class="rich-diff prose">${body}</div>`
@@ -87,47 +74,31 @@ const VIEWS = /** @type {const} */ ([
 
 /**
  * The switch in the header of a card that has a rendered view: a code icon for the source diff
- * and a document icon for the rendered file, as GitHub draws it. The view on screen is pressed.
- * @param {CardView} view
+ * and a document icon for the rendered file, as GitHub draws it. The view on screen is pressed: a
+ * card is drawn on source.
  */
-export function viewSwitchHtml(view = 'source') {
+export function viewSwitchHtml() {
   const buttons = VIEWS.map(
     v =>
-      `<button class="view-btn" type="button" data-act="rich-diff" data-view="${v.view}" aria-pressed="${v.view === view}" aria-label="${v.label}" title="${v.label}">${v.icon}</button>`
+      `<button class="view-btn" type="button" data-act="rich-diff" data-view="${v.view}" aria-pressed="${v.view === 'source'}" aria-label="${v.label}" title="${v.label}">${v.icon}</button>`
   ).join('')
   return `<span class="view-switch" role="group" aria-label="File view">${buttons}</span>`
 }
 
 /**
+ * Shows one view of a card and presses its button. Nothing is fetched, so a link into the code
+ * puts the card back on source before the scroll that follows.
  * @param {HTMLElement} card the <article class="file">
- * @returns {CardView}
- */
-export function cardView(card) {
-  return card.getAttribute('data-view') === 'rendered' ? 'rendered' : 'source'
-}
-
-/**
- * @param {HTMLElement} card
  * @param {CardView} view
  */
-function showView(card, view) {
+export function showView(card, view) {
   const source = card.querySelector('.diff-host')
   const rendered = card.querySelector('.rich-host')
   if (source instanceof HTMLElement) source.hidden = view === 'rendered'
   if (rendered instanceof HTMLElement) rendered.hidden = view === 'source'
-  card.setAttribute('data-view', view)
   for (const button of card.querySelectorAll('.file-h [data-act="rich-diff"]')) {
     button.setAttribute('aria-pressed', String(button.getAttribute('data-view') === view))
   }
-}
-
-/**
- * Puts the card back on its source diff, as a link into its code needs. Nothing is fetched, so it
- * runs before the scroll that follows.
- * @param {HTMLElement} card
- */
-export function showSource(card) {
-  if (cardView(card) === 'rendered') showView(card, 'source')
 }
 
 /**
@@ -166,11 +137,7 @@ export async function switchCardView(button, ctx) {
   if (!(card instanceof HTMLElement)) {
     return
   }
-  const want = button.getAttribute('data-view') === 'rendered' ? 'rendered' : 'source'
-  if (want === cardView(card)) {
-    return
-  }
-  if (want === 'source') {
+  if (button.getAttribute('data-view') !== 'rendered') {
     showView(card, 'source')
     return
   }
@@ -183,9 +150,8 @@ export async function switchCardView(button, ctx) {
   // runControl keeps the icon, where runCommand would write a label over it; the button is held
   // off by hand so a second press waits for the first read.
   button.disabled = true
-  const built = await runControl(button, async () => ensureRendered(card, entry, readFile)).finally(() => {
-    button.disabled = false
-  })
+  const built = await runControl(button, () => ensureRendered(card, entry, readFile))
+  button.disabled = false
   if (built === undefined) {
     return
   }
