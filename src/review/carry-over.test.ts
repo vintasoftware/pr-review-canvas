@@ -67,10 +67,10 @@ describe('samePatches', () => {
 
   it('reads the patches, so a file the diff no longer touches is another diff', () => {
     const canvas = derivedOf(SYNTHETIC_DIFF)
-    const fewer: Derived = { files: canvas.files, patches: { ...canvas.patches } }
-    const dropped = Object.keys(fewer.patches)[0]
-    expect(dropped).toBeDefined()
-    delete fewer.patches[dropped as string]
+    // The same diff without its first file, as after a commit that puts that file back.
+    const [dropped, ...files] = canvas.files
+    const { [dropped!.key]: _patch, ...patches } = canvas.patches
+    const fewer: Derived = { files, patches }
     expect(samePatches(canvas, fewer)).toBe(false)
     expect(samePatches(fewer, canvas)).toBe(false)
   })

@@ -35,6 +35,11 @@ test('opens the canvas comment the author published, under the CSP Pages sends',
   await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
   await expect(page.getByText('Reading anonymously: public pull requests only.')).toBeVisible()
   await expect(page.getByText(/^pr-review \d+\.\d+\.\d+\S*\+[0-9a-f]{7}$/)).toBeVisible()
+  // The viewer serves no project page: the project's name links to its repository.
+  await expect(page.getByTitle("This project's home page")).toHaveAttribute(
+    'href',
+    'https://github.com/acme/widgets'
+  )
   // Anonymous: every call went without a token, and nothing was written.
   expect(github.requests.every(r => r.authorization === null && r.method === 'GET')).toBe(true)
 })

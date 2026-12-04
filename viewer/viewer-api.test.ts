@@ -259,6 +259,21 @@ it('marks a canvas outdated when a commit only settles a decision, as the local 
   expect(((await rebased.call('GET', '/api/prs/42')).body as PrBundle).status).toBe('ready')
 })
 
+it('marks a canvas outdated when a commit only renames a file to a name with the same file key', async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
+      // `src/app.ts` and `src/app-ts` share the key `src_app_ts`, and the rename leaves the hunks alone.
+      [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replaceAll('src/app.ts', 'src/app-ts'),
+    },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  })
+  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.status).toBe('stale')
+  expect(bundle.carriedOver).toBeUndefined()
+})
+
 it('does not carry an older canvas over when both diffs are empty, as the local app does not', async () => {
   const { call } = viewer({
     comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
@@ -615,7 +630,7 @@ it('keeps the pending review in the browser and submits it with the review', asy
 
 it('submits a draft of an earlier diff when the new diff is identical, and refuses it otherwise', async () => {
   const pushed = 'f'.repeat(40)
-  const renamed = '1'.repeat(40)
+  const changed = '1'.repeat(40)
   const { call, posts, routes } = signedInViewer(
     {
       'repos/acme/widgets/pulls/42/reviews': {
@@ -627,8 +642,7 @@ it('submits a draft of an earlier diff when the new diff is identical, and refus
     {
       diffs: {
         [`${BASE_SHA}...${pushed}`]: SYNTHETIC_DIFF,
-        // `src/app.ts` renamed to a name with the same file key, its hunks as they were.
-        [`${BASE_SHA}...${renamed}`]: SYNTHETIC_DIFF.replaceAll('src/app.ts', 'src/app-ts'),
+        [`${BASE_SHA}...${changed}`]: SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3'),
       },
       routes: { 'repos/acme/widgets/pulls/42/reviews/7003/comments': [GH_POSTED_INLINE] },
     }
@@ -665,10 +679,10 @@ it('submits a draft of an earlier diff when the new diff is identical, and refus
     comments: [{ path: 'src/app.ts', body: 'Why b?', line: 2 }],
   })
 
-  // A draft written on that head does not go out on a head that renamed the draft's file.
+  // A draft written on that head does not go out on a head that changed the code.
   const { state } = (await call('POST', '/api/prs/42/pending', { ...draft, headSha: pushed }))
     .body as StateResponse
-  const review = await push(renamed)
+  const review = await push(changed)
   expect(await call('POST', '/api/prs/42/review', review)).toMatchObject({
     status: 409,
     body: { error: { code: 'CANVAS_STALE', message: 'pending comments were written on a different diff' } },

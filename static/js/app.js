@@ -64,7 +64,7 @@ import { openSettingsDialog } from './settings.js'
 import { wireAppearanceCommands } from './appearance-commands.js'
 import { readSkin } from './skin.js'
 import { readTheme } from './theme.js'
-import { hostLabel, isViewer, setHost, setViewer } from './host.js'
+import { currentHost, hostLabel, isViewer, setHost, setViewer } from './host.js'
 
 /** @typedef {import('./contract-types.js').ReviewKey} ReviewKey */
 /** @typedef {import('./contract-types.js').ReviewBootstrap} Bootstrap */
@@ -88,7 +88,9 @@ function readBootstrap() {
  * @returns {import('./header-bar.js').ProjectLink}
  */
 function projectLinkOf(bootstrap) {
-  return { slug: bootstrap.project, home: bootstrap.base, reopenIn: bootstrap.reopenIn }
+  // The hosted viewer serves no project page, so there the project's home is its repository.
+  const home = isViewer() ? `${currentHost().webBase}/${bootstrap.project}` : bootstrap.base
+  return { slug: bootstrap.project, home, reopenIn: bootstrap.reopenIn }
 }
 
 /**

@@ -77,7 +77,9 @@ It skips any other canvas comment and names its author in a warning on the page.
 
 The canvas stores hunk headers, not diff text. The viewer fetches the diff between the manifest's
 `mergeBaseSha` and the canvas's head from the host API (`compare` on GitHub, the repository compare
-endpoint on GitLab) and checks every file and hunk against the canvas before rendering. If the head
+endpoint on GitLab) and draws the canvas over it. The canvas names each hunk by its place in its
+file, as the author's `git diff` split it. The host's diff splits the same way under git's default
+settings, and the viewer does not check that the two agree. If the head
 moved, the carried-over and outdated rules apply as they do locally: an identical diff whose commits
 carry the same `Settled-decision` lines shows the canvas as current, and anything else shows the
 outdated bar. The viewer reads those lines from the commit messages the host's compare lists.
