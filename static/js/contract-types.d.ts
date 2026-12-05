@@ -6,6 +6,7 @@ export type {
   Capabilities,
   ChatStatus,
   ErrorEnvelope,
+  FileResponse,
   ImportResult,
   PatchesResponse,
   PostCommentResponse,

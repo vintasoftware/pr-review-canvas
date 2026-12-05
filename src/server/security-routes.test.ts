@@ -26,6 +26,7 @@ const ROUTES: Array<{ method: string; path: string; body?: unknown }> = [
   { method: 'GET', path: '/api/prs/42/patches' },
   { method: 'GET', path: '/api/prs/42/comments' },
   { method: 'GET', path: '/api/prs/42/context?path=src/app.ts&side=new&from=1&to=2' },
+  { method: 'GET', path: '/api/prs/42/file?path=src/app.ts&side=new' },
   { method: 'GET', path: '/api/prs/42/export' },
   { method: 'GET', path: '/api/prs/42/state' },
   { method: 'GET', path: '/api/prs/42/capabilities' },

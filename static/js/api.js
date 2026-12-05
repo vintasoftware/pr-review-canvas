@@ -116,6 +116,21 @@ export function fetchPatches(prNumber, opts = {}) {
 }
 
 /**
+ * A whole changed file on one side of the diff. `headSha` names an outdated canvas on screen, as
+ * for `fetchPatches`, so its own commit's file is read.
+ * @param {ReviewKey} prNumber
+ * @param {string} path
+ * @param {'new' | 'old'} side
+ * @param {{ headSha?: string, fetchImpl?: typeof fetch }} [opts]
+ * @returns {Promise<import('./contract-types.js').FileResponse>}
+ */
+export function fetchFile(prNumber, path, side, opts = {}) {
+  const q = new URLSearchParams({ path, side })
+  if (opts.headSha) q.set('headSha', opts.headSha)
+  return fetchJson(`/api/prs/${prNumber}/file?${q}`, { fetchImpl: opts.fetchImpl })
+}
+
+/**
  * @param {ReviewKey} prNumber
  * @param {{ fetchImpl?: typeof fetch }} [opts]
  * @returns {Promise<import('./contract-types.js').StateResponse>}

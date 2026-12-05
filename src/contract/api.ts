@@ -226,6 +226,14 @@ export interface ContextResponse {
   lines: string[]
 }
 
+/** One changed file, whole, on one side of the diff on screen: what the rendered Markdown view reads. */
+export interface FileResponse {
+  path: string
+  side: 'new' | 'old'
+  headSha: string
+  text: string
+}
+
 export interface HealthCheck {
   ok: boolean
   detail?: string

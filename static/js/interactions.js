@@ -84,6 +84,7 @@ import {
   showRow,
 } from './inline-hide.js'
 import { FOLD_LEVEL_SELECT_ID, hiddenLabel, refreshFoldLevel } from './reading-level.js'
+import { switchCardView } from './rich-diff.js'
 import { initLayoutSwitch, TOO_NARROW } from './layout-switch.js'
 import { confineTextSelection, lineRefFromEvent, markSelection, selectionReducer } from './selection.js'
 import {
@@ -1167,6 +1168,7 @@ export function wireReview(root, session, opts = {}) {
   /** @type {Record<string, (el: HTMLElement, event: MouseEvent) => void>} */
   const actions = {
     'diff-layout': toggleDiffLayout,
+    'rich-diff': el => void switchCardView(el, getRenderContext()),
     'toggle-card': (el, event) => toggleFromTitle(el, event, () => setCardCollapsed(el)),
     'mark-layer': el => {
       const id = el.getAttribute('data-reviewed-id') ?? ''
