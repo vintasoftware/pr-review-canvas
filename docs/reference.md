@@ -775,6 +775,25 @@ In split, each side has its own line numbers, comment button and selection; a se
 one side, and so does the text you drag over to copy. Comments, attention points and annotations
 span both sides under their line.
 
+### Rendered Markdown
+
+A Markdown file (`.md` or `.markdown`, not `.mdx`) has two view buttons in its header, between
+the change counts and **reviewed**, as GitHub has its rich diff: the code icon (`<>`) shows the
+source diff, and the document icon shows the whole file as it renders. The view on screen is
+highlighted. The rendered view fills the card, centered between equal margins, and compares the
+two versions block by block (a heading, a paragraph, a list, a table, a code block): an unchanged
+block shows once, a removed block shows with a red bar on its left, and the block that replaced it
+follows with a green bar. A screen reader names them "Removed" and "Added". A change to one item of
+a list marks the whole list.
+
+The view is per card and is not saved. Comments, attention points, annotations and folds stay on
+the source view; a link to a line of the file goes back to it. A ` ```mermaid ` block draws as a
+diagram, as the summary's diagrams do: in the page's theme, with the same safety rules, so one that
+sets mermaid options (`%%{init: …}%%`) shows its source instead. Raw HTML in the file goes through
+the same sanitizer as a pull request description: an image shows only from an `https` address,
+and a link stays a link only to an `http` or `https` address or an anchor on the page. A file that
+was not saved locally (binary, or over 1 MB) says so beside the command and stays on source.
+
 ### Hiding inline items
 
 To read the code before the attention points and comments shape what you think of it, turn on the

@@ -249,11 +249,35 @@ function renderProse(src, opts) {
  * @returns {string}
  */
 function linkDefinitions(src) {
+  return writeDefinitions(marked.lexer(src).links)
+}
+
+/**
+ * @param {import('marked').Links} links
+ * @returns {string}
+ */
+function writeDefinitions(links) {
   // The destination is already parsed, so the characters marked reads in one are written back
   // escaped: it parses this text a second time and must arrive at the same destination.
-  return Object.entries(marked.lexer(src).links)
+  return Object.entries(links)
     .map(([label, def]) => `[${label}]: <${def.href.replace(/[\\<>]/g, ch => `\\${ch}`)}>`)
     .join('\n')
+}
+
+/**
+ * A Markdown file cut into its top-level blocks (a heading, a paragraph, a list, a table, a code
+ * block), each as its source text, so two versions of the file can be compared block by block.
+ * Blank lines and link reference definitions are no blocks: they render nothing. `defs` holds the
+ * file's definitions written out again, to render each block with.
+ * @param {string} src markdown
+ * @returns {{ blocks: string[], defs: string }}
+ */
+export function markdownBlocks(src) {
+  const tokens = githubMarked.lexer(src)
+  return {
+    blocks: tokens.filter(t => t.type !== 'space' && t.type !== 'def').map(t => t.raw.replace(/\n+$/, '')),
+    defs: writeDefinitions(tokens.links),
+  }
 }
 
 /** What a title keeps of its Markdown: it is one line, and it often sits inside a link. */
@@ -318,7 +342,8 @@ export function titleText(src) {
 
 /**
  * Markdown as sanitized HTML. Two fields draw diagrams, the PR summary and a layer rationale, and
- * they ask for it with `diagrams`. Everywhere else a ```mermaid fence stays a code block: a PR
+ * they ask for it with `diagrams`; so does the rendered view of a Markdown file in the diff, which
+ * shows the file as GitHub would. Everywhere else a ```mermaid fence stays a code block: a PR
  * description and a GitHub comment are text from anyone, and the validator counts and measures
  * diagrams only in the two fields the model writes them in.
  * @param {string} src markdown

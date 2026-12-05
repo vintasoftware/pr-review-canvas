@@ -5,6 +5,7 @@ import { importCanvas } from '../../canvas/import.js'
 import { CANVAS_ZIP_MAX_BYTES } from '../../canvas/zip.js'
 import type {
   ContextResponse,
+  FileResponse,
   HealthResponse,
   PatchesResponse,
   SharedCanvasFetchResponse,
@@ -60,6 +61,11 @@ const ContextQuerySchema = z.object({
 })
 
 export const CONTEXT_MAX_LINES = 500
+
+const FileQuerySchema = z.object({
+  path: z.string().min(1),
+  side: z.enum(['new', 'old']),
+})
 
 const SHA_RE = /^[0-9a-f]{40}$/
 
@@ -205,17 +211,18 @@ export function apiRoutes(ctx: AppContext): Hono {
     return c.json(bundle)
   })
 
+  // The diff on screen, which the patches and file routes both read. A sha the page names is the
+  // outdated canvas on screen, whose diff runs from the merge base it was generated against; the
+  // head's own canvas too, once the pull request moved to another base. Otherwise it is the
+  // target's diff.
+  const diffOnScreen = (key: ReviewKey, named: string | undefined) =>
+    named === undefined ? loader.currentTarget(key) : ctx.canvases.readManifest(named)
+
   api.get('/prs/:n/patches', async c => {
     const key = parseTargetKey(c.req.param('n'))
-    const pr = await loader.currentTarget(key)
-    const named = parseHeadShaQuery(c.req.query('headSha'))
-    const headSha = named ?? pr.headSha
-    // A sha the page names is the outdated canvas on screen, whose diff runs from the merge base
-    // it was generated against; the head's own canvas too, once the pull request moved to another
-    // base. Otherwise it is the target's diff.
-    const diff = named === undefined ? pr : await ctx.canvases.readManifest(named)
+    const diff = await diffOnScreen(key, parseHeadShaQuery(c.req.query('headSha')))
     const derived = diff === null ? null : await ctx.derived.readOrBuild(diff)
-    if (derived === null) {
+    if (diff === null || derived === null) {
       throw new AppError(
         'NOT_FOUND',
         'diffs for this head are not available locally',
@@ -223,7 +230,7 @@ export function apiRoutes(ctx: AppContext): Hono {
         'fetch the PR head and reload'
       )
     }
-    const body: PatchesResponse = { headSha, patches: derived.patches }
+    const body: PatchesResponse = { headSha: diff.headSha, patches: derived.patches }
     return c.json(body)
   })
 
@@ -255,6 +262,34 @@ export function apiRoutes(ctx: AppContext): Hono {
       to: q.from + lines.length - 1,
       lines,
     }
+    return c.json(body)
+  })
+
+  // A whole changed file, for the rendered Markdown view, read from the diff on screen, so an
+  // outdated canvas renders its own commit's files. Only the files the diff materialized are
+  // there: changed, not binary, at most 1 MB.
+  api.get('/prs/:n/file', async c => {
+    const key = parseTargetKey(c.req.param('n'))
+    const parsed = FileQuerySchema.safeParse(c.req.query())
+    if (!parsed.success) {
+      throw new AppError('BAD_REQUEST', 'file needs path and side (new|old)', 400)
+    }
+    const q = parsed.data
+    const diff = await diffOnScreen(key, parseHeadShaQuery(c.req.query('headSha')))
+    const lines =
+      diff === null
+        ? null
+        : await ctx.derived.readLines(
+            diff,
+            q.side === 'new' ? 'head' : 'base',
+            q.path,
+            1,
+            Number.MAX_SAFE_INTEGER
+          )
+    if (diff === null || lines === null) {
+      throw new AppError('NOT_FOUND', `${q.path} is not available locally for this head`, 404)
+    }
+    const body: FileResponse = { path: q.path, side: q.side, headSha: diff.headSha, text: lines.join('\n') }
     return c.json(body)
   })
 

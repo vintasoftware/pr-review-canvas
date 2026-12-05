@@ -374,13 +374,18 @@ export function publishedSyntheticArtifact(): ReviewArtifact {
   })
 }
 
-/** A clone that holds PR #42: the head and base refs, the diff between them, and the file blobs. */
-export function gitFor42(): FakeGit {
+/**
+ * A clone that holds PR #42: the head and base refs, the diff between them, and the file blobs.
+ * `content` swaps the diff and blobs for a variant of the PR, which keeps the same refs.
+ */
+export function gitFor42(
+  content: { diff: string; blobs: Record<string, string> } = { diff: SYNTHETIC_DIFF, blobs: SYNTHETIC_BLOBS }
+): FakeGit {
   return createFakeGit({
     refs: { 'refs/pull/42/head': HEAD_SHA, 'refs/heads/main': BASE_SHA, main: BASE_SHA, 'feat/b': HEAD_SHA },
     mergeBases: { [`refs/pr/42/base..${HEAD_SHA}`]: BASE_SHA, [`main..${HEAD_SHA}`]: BASE_SHA },
-    diffs: { [`${BASE_SHA}..${HEAD_SHA}`]: SYNTHETIC_DIFF },
-    blobs: SYNTHETIC_BLOBS,
+    diffs: { [`${BASE_SHA}..${HEAD_SHA}`]: content.diff },
+    blobs: content.blobs,
     authors: { [HEAD_SHA]: 'octocat' },
     topLevel: '/repo',
   })
@@ -443,3 +448,59 @@ export const SYNTHETIC_DIFF_MOVED_BY_BASE = SYNTHETIC_DIFF.replace(
     return `@@ -${shift(oldStart)},${oldLines} +${shift(newStart)},${newLines} @@`
   }
 )
+
+/** The guide PR 42 changes in `gitFor42WithMarkdown`: one paragraph rewritten and a diagram added. */
+export const MARKDOWN_BLOBS: Record<string, string> = {
+  [`${BASE_SHA}:docs/guide.md`]: '# Guide\n\nInstall it with npm.\n\n- run it\n- read the output\n',
+  [`${HEAD_SHA}:docs/guide.md`]:
+    '# Guide\n\nInstall it with pnpm.\n\n- run it\n- read the output\n\n```mermaid\nflowchart LR\n  install --> run\n```\n',
+}
+
+export const MARKDOWN_DIFF = [
+  'diff --git a/docs/guide.md b/docs/guide.md',
+  'index bbbbbbb..ccccccc 100644',
+  '--- a/docs/guide.md',
+  '+++ b/docs/guide.md',
+  '@@ -1,6 +1,11 @@',
+  ' # Guide',
+  ' ',
+  '-Install it with npm.',
+  '+Install it with pnpm.',
+  ' ',
+  ' - run it',
+  ' - read the output',
+  '+',
+  '+```mermaid',
+  '+flowchart LR',
+  '+  install --> run',
+  '+```',
+  '',
+].join('\n')
+
+/** PR 42 with a Markdown guide changed too, for the rendered view of a Markdown file. */
+export function gitFor42WithMarkdown(): FakeGit {
+  return gitFor42({ diff: SYNTHETIC_DIFF + MARKDOWN_DIFF, blobs: { ...SYNTHETIC_BLOBS, ...MARKDOWN_BLOBS } })
+}
+
+/** The synthetic canvas with the guide of `gitFor42WithMarkdown` in its first layer. */
+export function markdownArtifact(): ReviewArtifact {
+  const artifact = syntheticArtifact()
+  const [first, ...rest] = artifact.layers
+  if (first === undefined) {
+    throw new Error('the synthetic canvas has no layer')
+  }
+  return {
+    ...artifact,
+    files: [...artifact.files, ...parseUnifiedDiff(MARKDOWN_DIFF).map(toFileEntry)],
+    layers: [
+      {
+        ...first,
+        files: [
+          ...first.files,
+          { path: 'docs/guide.md', hunks: ['docs_guide_md#1'], isTest: false, annotations: [] },
+        ],
+      },
+      ...rest,
+    ],
+  }
+}
