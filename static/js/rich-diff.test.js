@@ -1,6 +1,7 @@
 // @ts-check
 // @vitest-environment happy-dom
 import { DIRECTIVE_NOTE, resetMermaid } from './diagram.js'
+import { setViewer } from './host.js'
 import { renderFileCard, wireCardReveal } from './layers.js'
 import { hasRenderedView, richDiffHtml, switchCardView } from './rich-diff.js'
 
@@ -104,6 +105,16 @@ describe('which files have a rendered view', () => {
     expect(pressed()).toEqual(['source'])
     card(entry({ path: 'src/app.ts', key: 'src_app_ts' }))
     expect(document.querySelector('[data-act="rich-diff"]')).toBeNull()
+  })
+
+  it('leaves the switch out on the hosted viewer, which serves no whole file', () => {
+    setViewer(true)
+    try {
+      card(entry())
+      expect(document.querySelector('[data-act="rich-diff"]')).toBeNull()
+    } finally {
+      setViewer(false)
+    }
   })
 })
 

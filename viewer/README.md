@@ -170,6 +170,8 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
   minutes, and the page's refresh command asks again. Signed in, the limit is the reader's own.
   The page never asks on a timer: a canvas published after the page loaded shows on refresh, and
   so do the author's resolutions.
+- A Markdown file shows as its source diff only. The rendered view of the local app reads the
+  whole file, and the viewer has no route that serves one.
 - A canvas names each hunk by its place in its file, as the author's `git diff` split it, and the
   viewer draws GitHub's diff. The two split the same way under git's default settings. When the
   author's git config splits hunks another way (`diff.interHunkContext`, for one), a hunk can be
