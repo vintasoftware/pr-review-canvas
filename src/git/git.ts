@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
+import { keyedValues } from './commit-lines.js'
 import { envWithoutRepo } from './environment.mjs'
 
 /**
@@ -254,20 +255,13 @@ export function createGit(cwd: string, exec: GitExec = execGit): Git {
         '--format=%H%x1f%ae%x1f%aI%x1f%B%x1d',
         `${from}..${to}`,
       ])
-      // The key is one of this tool's own names, letters and dashes, so it needs no escaping. A line
-      // indented, as under a list item, counts too.
-      const keyed = new RegExp(`^\\s*${key}:(.*)$`, 'i')
       return out
         .split('\x1d')
         .map(record => record.replace(/^\n/, ''))
         .filter(record => record !== '')
         .map(record => {
           const [sha = '', authorEmail = '', date = '', message = ''] = record.split('\x1f')
-          const values = message
-            .split(/\r?\n/)
-            .map(line => keyed.exec(line)?.[1]?.trim() ?? '')
-            .filter(value => value !== '')
-          return { sha, authorEmail, date, values }
+          return { sha, authorEmail, date, values: keyedValues(message, key) }
         })
         .filter(commit => commit.values.length > 0)
     },

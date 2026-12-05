@@ -14,6 +14,13 @@ export interface CanvasAuthor {
   association?: string
 }
 
+/** A comment's author, with the role GitHub reports on the comment itself. */
+export function commentAuthor(c: { author: string; authorAssociation?: string | undefined }): CanvasAuthor {
+  return c.authorAssociation === undefined
+    ? { login: c.author }
+    : { login: c.author, association: c.authorAssociation }
+}
+
 /** The name both forges give every deleted account, so it names nobody in particular. */
 const DELETED_ACCOUNT = 'ghost'
 

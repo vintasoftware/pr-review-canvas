@@ -18,7 +18,8 @@ import {
   SYNTHETIC_DIFF_MOVED_BY_BASE,
   syntheticArtifact,
 } from '../testing/synthetic.js'
-import { lookupCanvas, samePatches, standsForHead } from './carry-over.js'
+import { samePatches } from '../../static/js/diff-identity.js'
+import { lookupCanvas, standsForHead } from './carry-over.js'
 
 /** The commit the canvas describes; the pull request moved on to HEAD_SHA afterwards. */
 const OLD = 'e'.repeat(40)
@@ -57,12 +58,19 @@ describe('samePatches', () => {
     )
   })
 
+  it('reads the paths, so a file renamed to a name with the same key is another diff', () => {
+    // The file the change adds, under another name: `src/new.ts` and `src/new-ts` share the key `src_new_ts`.
+    const renamed = derivedOf(SYNTHETIC_DIFF.replaceAll('src/new.ts', 'src/new-ts'))
+    expect(Object.keys(renamed.patches)).toEqual(Object.keys(derivedOf(SYNTHETIC_DIFF).patches))
+    expect(samePatches(derivedOf(SYNTHETIC_DIFF), renamed)).toBe(false)
+  })
+
   it('reads the patches, so a file the diff no longer touches is another diff', () => {
     const canvas = derivedOf(SYNTHETIC_DIFF)
-    const fewer: Derived = { files: canvas.files, patches: { ...canvas.patches } }
-    const dropped = Object.keys(fewer.patches)[0]
-    expect(dropped).toBeDefined()
-    delete fewer.patches[dropped as string]
+    // The same diff without its first file, as after a commit that puts that file back.
+    const [dropped, ...files] = canvas.files
+    const { [dropped!.key]: _patch, ...patches } = canvas.patches
+    const fewer: Derived = { files, patches }
     expect(samePatches(canvas, fewer)).toBe(false)
     expect(samePatches(fewer, canvas)).toBe(false)
   })

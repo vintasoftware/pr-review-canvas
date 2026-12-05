@@ -12,7 +12,7 @@ import { cssEscape, drawCardOf, drawCardsOf, fileCardOf, findRow, parseLineId } 
 import { fetchReviewBody, saveSettings } from './api.js'
 import { chatContextFromElement, WHOLE_PR } from './chat-context.js'
 import { setFoldShown } from './code-folds.js'
-import { runCommand, runControl, showCommandError, toast } from './commands.js'
+import { errorText, runCommand, runControl, showCommandError, toast } from './commands.js'
 import {
   applyCapabilityGating,
   closeComposers,
@@ -827,7 +827,7 @@ export function wireReview(root, session, opts = {}) {
         } catch (err) {
           // The command that opened the dialog sits behind it, so the reason is shown inside.
           if (opening === signoffOpening) {
-            showSignoffError(dialog, err instanceof Error ? err.message : String(err))
+            showSignoffError(dialog, errorText(err))
           }
           throw err
         }
