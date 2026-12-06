@@ -37,7 +37,9 @@ async function stderrOf(argv: string[]): Promise<string> {
 it('says on stderr that an invalid project config fell back to the defaults', async () => {
   await writeFile(path.join(repo, 'pr-review.config.yml'), 'sharing:\n  viewerLink: true\n')
   const stderr = await stderrOf(['validate', '--repo', repo, '--data-dir', path.join(dir, 'data')])
-  expect(stderr).toContain('warning: pr-review.config.yml is invalid, using defaults: sharing.viewerLink')
+  expect(stderr).toContain(
+    'warning: pr-review.config.yml is invalid, using defaults with sharing and chat off: sharing.viewerLink'
+  )
 })
 
 it('prints no warning when the project config is valid', async () => {

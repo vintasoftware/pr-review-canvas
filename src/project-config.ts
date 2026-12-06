@@ -173,6 +173,24 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   sharing: { canvasComment: true, mentionCanvas: true, viewerLink: false },
 }
 
+/**
+ * What a file that does not parse falls back to: the defaults, with everything that leaves this
+ * machine off, since the value that failed may be the one that turned sharing or chat off.
+ */
+function invalidProjectConfig(
+  problem: string,
+  detail: string
+): { config: ProjectConfig; warnings: string[] } {
+  return {
+    config: {
+      ...DEFAULT_PROJECT_CONFIG,
+      chat: { enabled: false },
+      sharing: { canvasComment: false, mentionCanvas: false, viewerLink: false },
+    },
+    warnings: [`${PROJECT_CONFIG_FILE} ${problem}, using defaults with sharing and chat off: ${detail}`],
+  }
+}
+
 export interface LoadedProjectConfig {
   config: ProjectConfig
   warnings: string[]
@@ -188,10 +206,7 @@ function formatIssues(err: z.ZodError): string {
 export function mergeProjectConfig(raw: unknown): { config: ProjectConfig; warnings: string[] } {
   const parsed = PartialProjectConfigSchema.safeParse(raw)
   if (!parsed.success) {
-    return {
-      config: DEFAULT_PROJECT_CONFIG,
-      warnings: [`${PROJECT_CONFIG_FILE} is invalid, using defaults: ${formatIssues(parsed.error)}`],
-    }
+    return invalidProjectConfig('is invalid', formatIssues(parsed.error))
   }
   const user = parsed.data
   const generation: ProjectConfig['generation'] = {
@@ -273,13 +288,8 @@ async function readProjectConfig(repoRoot: string): Promise<LoadedProjectConfig>
   try {
     raw = parseYaml(text)
   } catch (err) {
-    return {
-      config: DEFAULT_PROJECT_CONFIG,
-      warnings: [
-        `${PROJECT_CONFIG_FILE} is not valid YAML, using defaults: ${err instanceof Error ? err.message : String(err)}`,
-      ],
-      source: file,
-    }
+    const message = err instanceof Error ? err.message : String(err)
+    return { ...invalidProjectConfig('is not valid YAML', message), source: file }
   }
   const merged = mergeProjectConfig(raw ?? {})
   return { ...merged, source: file }

@@ -138,7 +138,8 @@ On a public test repository of your own (not this one), with a pull request that
 http://127.0.0.1:4174`, and publish a canvas. The canvas comment on the pull request opens
    with "Open the canvas in the viewer", which opens that pull request in the viewer.
 2. Remove the setting and publish again. The comment says only to run `pr-review serve`.
-3. Set `viewerLink: true`. The CLI warns that the config is invalid and uses the defaults.
+3. Set `viewerLink: true`. The CLI warns that the config is invalid, and publish
+   posts no canvas comment until the value is fixed.
 
 ## The built page and its headers
 

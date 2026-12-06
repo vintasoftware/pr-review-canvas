@@ -12,6 +12,13 @@ import { DEFAULT_TEST_PATTERNS } from './review/test-paths.js'
 import { PACKAGE_ROOT } from './server/context.js'
 import { makeTempDir } from './testing/fakes.js'
 
+/** What a file that does not parse falls back to. */
+const INVALID_FALLBACK = {
+  ...DEFAULT_PROJECT_CONFIG,
+  chat: { enabled: false },
+  sharing: { canvasComment: false, mentionCanvas: false, viewerLink: false },
+}
+
 describe('mergeProjectConfig', () => {
   it('keeps prompt overrides and rejects misspelled template names or empty paths', () => {
     const prompts = { 'generation-format.md': 'docs/prompts/format.md', 'chat-seed.md': '/shared/chat.md' }
@@ -151,25 +158,35 @@ describe('mergeProjectConfig', () => {
     expect(mergeProjectConfig({ sharing: { viewerLink: true } }).warnings[0]).toContain('sharing.viewerLink')
   })
 
-  it('warns and uses defaults for an unknown generation mode', () => {
+  it('keeps sharing and chat off when another value in the file is invalid', () => {
+    const { config } = mergeProjectConfig({ sharing: { canvasComment: false, viewerLink: true } })
+    expect(config.sharing).toEqual({ canvasComment: false, mentionCanvas: false, viewerLink: false })
+    expect(config.chat).toEqual({ enabled: false })
+  })
+
+  it('warns and uses the invalid-file fallback for an unknown generation mode', () => {
     const result = mergeProjectConfig({ generation: { mode: 'relaxed' } })
-    expect(result.config).toEqual(DEFAULT_PROJECT_CONFIG)
+    expect(result.config).toEqual(INVALID_FALLBACK)
     expect(result.warnings).toEqual([expect.stringContaining('generation.mode')])
   })
 
   it.each([null, [], 'layers: []'])('warns and uses defaults for a non-object config: %j', raw => {
     const result = mergeProjectConfig(raw)
-    expect(result.config).toEqual(DEFAULT_PROJECT_CONFIG)
+    expect(result.config).toEqual(INVALID_FALLBACK)
     expect(result.warnings).toEqual([
-      expect.stringMatching(/^pr-review\.config\.yml is invalid, using defaults: \(root\): /),
+      expect.stringMatching(
+        /^pr-review\.config\.yml is invalid, using defaults with sharing and chat off: \(root\): /
+      ),
     ])
   })
 
   it('falls back to defaults with a warning when the shape is wrong', () => {
     const { config, warnings } = mergeProjectConfig({ layers: 'nope', generation: { maxRepairRounds: -1 } })
-    expect(config).toEqual(DEFAULT_PROJECT_CONFIG)
+    expect(config).toEqual(INVALID_FALLBACK)
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toMatch(/^pr-review\.config\.yml is invalid, using defaults: layers: /)
+    expect(warnings[0]).toMatch(
+      /^pr-review\.config\.yml is invalid, using defaults with sharing and chat off: layers: /
+    )
     expect(warnings[0]).toMatch(/generation\.maxRepairRounds/)
   })
 
@@ -210,8 +227,10 @@ describe('loadProjectConfig', () => {
     expect((await loadProjectConfig(dir)).config).toEqual(DEFAULT_PROJECT_CONFIG)
     await writeFile(path.join(dir, 'pr-review.config.yml'), 'layers: [\n')
     const bad = await loadProjectConfig(dir)
-    expect(bad.config).toEqual(DEFAULT_PROJECT_CONFIG)
-    expect(bad.warnings[0]).toMatch(/^pr-review\.config\.yml is not valid YAML, using defaults: /)
+    expect(bad.config).toEqual(INVALID_FALLBACK)
+    expect(bad.warnings[0]).toMatch(
+      /^pr-review\.config\.yml is not valid YAML, using defaults with sharing and chat off: /
+    )
   })
 
   it('takes REVIEW.md, code_review.md, or code-review.md at the root, in any case, as the rulebook', async () => {
