@@ -47,7 +47,7 @@ export function generateRoutes(ctx: AppContext): Hono {
         'NOT_FOUND',
         'agents are turned off for this repository',
         404,
-        'set chat.enabled in pr-review.config.yml, or run the skill from Claude Code or Codex'
+        'set chat.enabled in pr-review.config.yml (an invalid file turns it off), or run the skill from Claude Code or Codex'
       )
     }
     await next()
