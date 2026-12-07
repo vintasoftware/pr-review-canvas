@@ -481,9 +481,10 @@ export function createGeneration(root, opts) {
     }
     const kind = action.dataset['gen']
     if (kind === 'start') {
-      // An unticked or absent box is off: with no blank-page box there is no earlier canvas to
-      // update, and a head that has its own canvas the server writes again anyway.
-      const form = new FormData(action.form ?? undefined)
+      // The start command is in the dialog's form. An unticked or absent box is off: with no
+      // blank-page box there is no earlier canvas to update, and a head that has its own canvas
+      // the server writes again anyway.
+      const form = new FormData(/** @type {HTMLFormElement} */ (action.form))
       action.disabled = true
       void start({ force: form.has('force'), share: form.has('share') })
     } else if (kind === 'stop') {
