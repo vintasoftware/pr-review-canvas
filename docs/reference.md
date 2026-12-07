@@ -1476,11 +1476,13 @@ do not have to run the skill in Claude Code or Codex:
 The dialog names the agent. When sharing is on, its **Share the canvas** box decides whether
 publishing posts the canvas on the PR or MR as a comment with your login. The box starts ticked
 only when your login opened the PR or MR: a canvas another reader shares sits beside the author's,
-and readers open the newest canvas of the head. Click **start**. When publishing would share it,
-the server first checks that `gh` or `glab` is logged in with an account that can comment, and
-refuses with what to do, so no agent time goes into a canvas that could not be shared. A token
-whose rights cannot be read, such as a fine-grained or app token, is let through, and the host
-decides at publish time. Local reviews, and sharing turned off, need no login.
+and readers open the newest canvas of the head. Unticking it holds for this run only:
+[resolving](#self-review) a point later shares the canvas, unless sharing is off. Click **start**.
+When publishing would share it, the server first checks that `gh` or `glab` is logged in with an
+account that can comment, and refuses with what to do, so no agent time goes into a canvas that
+could not be shared. A token whose rights cannot be read, such as a fine-grained or app token, is
+let through, and the host decides at publish time. Local reviews, and sharing turned off, need no
+login.
 
 One generation runs at a time across the worktrees of a clone; projects of other clones run their
 own. The job runs in the server, so you can close the dialog

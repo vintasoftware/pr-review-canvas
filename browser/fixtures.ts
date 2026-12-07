@@ -81,7 +81,7 @@ export const test = base.extend<{
           ...(options.noCanvas ? { fixtureArtifact: null } : {}),
         },
         settings,
-        options.login === undefined ? {} : { login: options.login }
+        options
       )
       stops.push(server.stop)
       await options.setup?.(server.t)

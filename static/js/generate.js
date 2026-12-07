@@ -481,16 +481,11 @@ export function createGeneration(root, opts) {
     }
     const kind = action.dataset['gen']
     if (kind === 'start') {
-      // A box not on screen is off: with no blank-page box there is no earlier canvas to update,
-      // and a head that has its own canvas the server writes again anyway; with no share box,
-      // sharing is off or the review is local.
-      /** @param {string} name */
-      const ticked = name => {
-        const box = root.querySelector(`#${GENERATE_DIALOG_ID} input[name="${name}"]`)
-        return box instanceof HTMLInputElement && box.checked
-      }
+      // An unticked or absent box is off: with no blank-page box there is no earlier canvas to
+      // update, and a head that has its own canvas the server writes again anyway.
+      const form = new FormData(action.form ?? undefined)
       action.disabled = true
-      void start({ force: ticked('force'), share: ticked('share') })
+      void start({ force: form.has('force'), share: form.has('share') })
     } else if (kind === 'stop') {
       action.disabled = true
       void stopGeneration(opts.prNumber, api).then(
