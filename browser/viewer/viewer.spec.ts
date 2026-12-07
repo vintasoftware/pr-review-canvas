@@ -1,5 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import {
+  BASE_SHA,
+  HEAD_SHA,
+  MARKDOWN_BLOBS,
+  MARKDOWN_DIFF,
+  markdownArtifact,
+  SYNTHETIC_DIFF,
+} from '../../src/testing/synthetic.js'
 import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIR } from './fixtures.js'
 
 const reviewed = (text: string) => `${text} layers reviewed`
@@ -42,6 +50,31 @@ test('opens the canvas comment the author published, under the CSP Pages sends',
   )
   // Anonymous: every call went without a token, and nothing was written.
   expect(github.requests.every(r => r.authorization === null && r.method === 'GET')).toBe(true)
+})
+
+test('renders a Markdown file whole, read from GitHub at both commits of its diff', async ({
+  page,
+  open,
+  github,
+}) => {
+  github.comment(canvasComment({ artifact: markdownArtifact() }))
+  github.routes[`diff:${BASE_SHA}...${HEAD_SHA}`] = SYNTHETIC_DIFF + MARKDOWN_DIFF
+  for (const [commitAndPath, text] of Object.entries(MARKDOWN_BLOBS)) {
+    github.routes[`file:${commitAndPath}`] = text
+  }
+  await open('acme/widgets#42')
+
+  const file = page.locator('article.file[data-path="docs/guide.md"]')
+  await file.getByRole('button', { name: 'Show the rendered file' }).click()
+  await expect(file.locator('table.diff')).toBeHidden()
+  await expect(file.getByRole('group', { name: 'Removed' })).toHaveText('Install it with npm.')
+  await expect(file.getByRole('group', { name: 'Added' }).first()).toHaveText('Install it with pnpm.')
+  // The diagram the change adds is drawn under the viewer's Content Security Policy.
+  await expect(file.getByRole('group', { name: 'Added' }).locator('svg.flowchart')).toContainText('install')
+  expect(github.requests.filter(r => r.path.includes('/contents/')).map(r => r.path)).toEqual([
+    'repos/acme/widgets/contents/docs/guide.md',
+    'repos/acme/widgets/contents/docs/guide.md',
+  ])
 })
 
 test('shows how to make a canvas when the pull request has none', async ({ page, open }) => {

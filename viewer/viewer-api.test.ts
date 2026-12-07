@@ -12,6 +12,7 @@ import {
   GH_PULL,
   GH_REVIEW_COMMENTS,
   HEAD_SHA,
+  MARKDOWN_BLOBS,
   publishedSyntheticArtifact,
   SYNTHETIC_DIFF,
 } from '../src/testing/synthetic.js'
@@ -71,6 +72,8 @@ function fakeGithub(opts: {
   /** The commit messages of each `base...head`, oldest first; one plain commit when not given. */
   messages?: Record<string, string[]>
   routes?: Record<string, unknown>
+  /** The text of each file GitHub has, keyed `sha:path`. */
+  files?: Record<string, string>
   signedIn?: boolean
   /** What GitHub answers to each write, by path; an Error is thrown as GitHub's refusal. */
   writes?: Record<string, unknown>
@@ -121,6 +124,10 @@ function fakeGithub(opts: {
       const text = diffs[`${base}...${head}`]
       if (text instanceof Error) return Promise.reject(text)
       return text === undefined ? Promise.reject(new Error('HTTP 404: no diff')) : Promise.resolve(text)
+    },
+    file(_owner, _repo, path, sha) {
+      const text = opts.files?.[`${sha}:${path}`]
+      return text === undefined ? Promise.reject(new Error('HTTP 404: Not Found')) : Promise.resolve(text)
     },
     refresh: () => calls.push('refresh'),
     apiFresh(path) {
@@ -898,4 +905,52 @@ it("serves the head's patches beside an outdated canvas's own", async () => {
     patches: Record<string, string>
   }
   expect(Object.values(head.patches).join('\n')).toContain('const y = 2')
+})
+
+it('serves a file whole on either side of the diff on screen, for the rendered Markdown view', async () => {
+  const { call } = viewer({ comments: [canvasComment(manifest())], files: MARKDOWN_BLOBS })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=new')).body).toEqual({
+    path: 'docs/guide.md',
+    side: 'new',
+    headSha: HEAD_SHA,
+    text: MARKDOWN_BLOBS[`${HEAD_SHA}:docs/guide.md`],
+  })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=old')).body).toMatchObject({
+    text: MARKDOWN_BLOBS[`${BASE_SHA}:docs/guide.md`],
+  })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=both')).status).toBe(400)
+})
+
+it("serves an outdated canvas its own commit's file", async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF },
+    files: { ...MARKDOWN_BLOBS, [`${OLD_HEAD}:docs/guide.md`]: '# Older guide\n' },
+  })
+  const file = (headSha: string) => call('GET', `/api/prs/42/file?path=docs/guide.md&side=new${headSha}`)
+  expect((await file(`&headSha=${OLD_HEAD}`)).body).toMatchObject({
+    headSha: OLD_HEAD,
+    text: '# Older guide\n',
+  })
+  expect((await file('')).body).toMatchObject({ headSha: HEAD_SHA })
+})
+
+it('says which file GitHub does not have, and refuses one over 1 MB', async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest())],
+    files: { [`${HEAD_SHA}:docs/big.md`]: 'x'.repeat(1024 * 1024 + 1) },
+  })
+  expect(await call('GET', '/api/prs/42/file?path=docs/gone.md&side=old')).toEqual({
+    status: 404,
+    body: {
+      error: {
+        code: 'NOT_FOUND',
+        message: `GitHub does not have docs/gone.md at commit ${BASE_SHA.slice(0, 7)}`,
+      },
+    },
+  })
+  expect(await call('GET', '/api/prs/42/file?path=docs/big.md&side=new')).toMatchObject({
+    status: 404,
+    body: { error: { message: 'docs/big.md is over 1 MB, which is too large to render here' } },
+  })
 })
