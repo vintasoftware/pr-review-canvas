@@ -431,6 +431,15 @@ describe('runUpgrade', () => {
     expect(err.at(-2)).toMatch(/^ {2}- add \{\{RESOLVED\}\} to review-prompts\/format\.md/)
   })
 
+  it('says an invalid project config left the own templates unchecked', async () => {
+    await writeFile(path.join(repo, 'pr-review.config.yml'), 'sharing:\n  viewerLink: true\n')
+    const { deps } = fake({ version: '0.6.0', latest: { [NAME]: '0.6.0', acpx: '0.19.1' }, acpx: '0.19.1' })
+    const { io, err } = capture(false)
+    expect(await runUpgrade(deps, [], io)).toBe(0)
+    expect(err.at(-1)).toBe('Nothing to upgrade; update your templates as above.')
+    expect(err.at(-2)).toMatch(/^ {2}- pr-review\.config\.yml is invalid: sharing\.viewerLink: /)
+  })
+
   it('names the own templates copied from another version, as the new pr-review sees them', async () => {
     await mkdir(path.join(repo, 'review-prompts'), { recursive: true })
     await writeFile(
@@ -451,7 +460,9 @@ describe('runUpgrade', () => {
       'Merge what you want from https://github.com/vintasoftware/pr-review-canvas/compare/v0.5.0...v0.6.0, ' +
       `then make \`${baseLine('generation-format.md', '0.6.0', bundled)}\` its first line`
     expect(JSON.parse(out[0] ?? '').templates).toEqual([{ file: 'review-prompts/format.md', message }])
-    expect(err).toContain("Your own prompt templates were copied from another version of pr-review's:")
+    expect(err).toContain(
+      "Your own prompt templates were copied from another version of pr-review's, or not checked:"
+    )
     expect(err).toContain(`  - ${message}`)
   })
 

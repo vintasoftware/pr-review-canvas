@@ -424,11 +424,16 @@ Validation failures from `validate` use its report format instead.
 ## Project config
 
 All keys are optional. See the [example configuration](../pr-review.config.example.yml) for a
-starting file. Invalid YAML or an invalid value produces a warning, and the whole file falls back to
-the defaults with `sharing.canvasComment`, `sharing.mentionCanvas`, and `chat.enabled` off, so a
-mistake in the file turns none of them back on. The
-warning shows on the review page and in the server log, and the one-shot commands (`prepare`,
-`validate`, `publish`, `export`, `import`, `clean`) print it on stderr.
+starting file. A file that is not YAML, or that has an invalid value, stops the command with an
+error naming each value: no default stands in for a setting the project wrote. `serve` and `open`
+do not add the project, and its page says why the project could not be opened; reload the page
+once the file is fixed. `doctor` reports the file as a failed check, and `upgrade` still runs and
+says it left your own prompt templates unchecked. A server that already has the project open
+keeps the config it read until the project is opened again.
+
+A valid file can still produce warnings, such as an empty `tests.patterns`. They show on the
+review page and in the server log, and the one-shot commands (`prepare`, `validate`, `publish`,
+`export`, `import`, `clean`) print them on stderr.
 Lists you supply replace their defaults.
 
 Path patterns match repository-relative paths. `**` crosses directories; `*` and `?` match

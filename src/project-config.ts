@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { z } from 'zod'
+import { ConfigError } from './config.js'
 import { mapCaps } from './contract/review-artifact.js'
 import { DEFAULT_TEST_PATTERNS } from './review/test-paths.js'
 import { readText } from './store/atomic-json.js'
@@ -174,21 +175,15 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
 }
 
 /**
- * What a file that does not parse falls back to: the defaults, with everything that leaves this
- * machine off, since the value that failed may be the one that turned sharing or chat off.
+ * A file that does not parse stops whatever read it. No default stands in for it, since the value
+ * that failed may be the one that turned sharing or chat off.
  */
-function invalidProjectConfig(
-  problem: string,
-  detail: string
-): { config: ProjectConfig; warnings: string[] } {
-  return {
-    config: {
-      ...DEFAULT_PROJECT_CONFIG,
-      chat: { enabled: false },
-      sharing: { canvasComment: false, mentionCanvas: false, viewerLink: false },
-    },
-    warnings: [`${PROJECT_CONFIG_FILE} ${problem}, using defaults with sharing and chat off: ${detail}`],
-  }
+function invalidFile(problem: string, detail: string): ConfigError {
+  return new ConfigError(
+    'BAD_REQUEST',
+    `${PROJECT_CONFIG_FILE} ${problem}: ${detail}`,
+    'fix the file, then try again'
+  )
 }
 
 export interface LoadedProjectConfig {
@@ -202,11 +197,14 @@ function formatIssues(err: z.ZodError): string {
   return err.issues.map(i => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ')
 }
 
-/** Merges a parsed user file over the defaults. Exported for tests; `loadProjectConfig` reads the file. */
+/**
+ * Merges a parsed user file over the defaults, and throws a `ConfigError` for one that does not fit.
+ * Exported for tests; `loadProjectConfig` reads the file.
+ */
 export function mergeProjectConfig(raw: unknown): { config: ProjectConfig; warnings: string[] } {
   const parsed = PartialProjectConfigSchema.safeParse(raw)
   if (!parsed.success) {
-    return invalidProjectConfig('is invalid', formatIssues(parsed.error))
+    throw invalidFile('is invalid', formatIssues(parsed.error))
   }
   const user = parsed.data
   const generation: ProjectConfig['generation'] = {
@@ -262,7 +260,10 @@ export function mergeProjectConfig(raw: unknown): { config: ProjectConfig; warni
 /** The names a rulebook at the repository root goes by when the config names none: first wins, any case. */
 const RULEBOOK_NAMES = ['review.md', 'code_review.md', 'code-review.md']
 
-/** The project config, with a rulebook found at the repository root when it names none. */
+/**
+ * The project config, with a rulebook found at the repository root when it names none. Throws a
+ * `ConfigError` when the file is not YAML or a value does not fit.
+ */
 export async function loadProjectConfig(repoRoot: string): Promise<LoadedProjectConfig> {
   const loaded = await readProjectConfig(repoRoot)
   if (loaded.config.rulebook !== undefined) return loaded
@@ -288,8 +289,7 @@ async function readProjectConfig(repoRoot: string): Promise<LoadedProjectConfig>
   try {
     raw = parseYaml(text)
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    return { ...invalidProjectConfig('is not valid YAML', message), source: file }
+    throw invalidFile('is not valid YAML', err instanceof Error ? err.message : String(err))
   }
   const merged = mergeProjectConfig(raw ?? {})
   return { ...merged, source: file }

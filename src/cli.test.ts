@@ -22,28 +22,43 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-/** Runs the CLI and returns what it wrote to stderr. */
-async function stderrOf(argv: string[]): Promise<string> {
-  const written: string[] = []
-  vi.spyOn(process.stderr, 'write').mockImplementation(chunk => {
-    written.push(String(chunk))
-    return true
-  })
-  vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
-  await main(argv)
-  return written.join('')
+/** Runs the CLI and returns its exit code and what it wrote. */
+async function run(argv: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+  const written = { stdout: '', stderr: '' }
+  for (const stream of ['stdout', 'stderr'] as const) {
+    vi.spyOn(process[stream], 'write').mockImplementation(chunk => {
+      written[stream] += String(chunk)
+      return true
+    })
+  }
+  return { code: await main(argv), ...written }
 }
 
-it('says on stderr that an invalid project config fell back to the defaults', async () => {
-  await writeFile(path.join(repo, 'pr-review.config.yml'), 'sharing:\n  viewerLink: true\n')
-  const stderr = await stderrOf(['validate', '--repo', repo, '--data-dir', path.join(dir, 'data')])
-  expect(stderr).toContain(
-    'warning: pr-review.config.yml is invalid, using defaults with sharing and chat off: sharing.viewerLink'
+it('fails on an invalid project config, naming the value and how to go on', async () => {
+  await writeFile(
+    path.join(repo, 'pr-review.config.yml'),
+    'sharing:\n  canvasComment: false\n  viewerLink: true\n'
   )
+  // publish is a command the skill runs, so its error is the JSON line on stdout.
+  const { code, stdout } = await run(['publish', '--repo', repo, '--data-dir', path.join(dir, 'data')])
+  expect(code).toBe(1)
+  expect(JSON.parse(stdout)).toEqual({
+    error: {
+      code: 'BAD_REQUEST',
+      message: expect.stringMatching(/^pr-review\.config\.yml is invalid: sharing\.viewerLink: /),
+      hint: 'fix the file, then try again',
+    },
+  })
+})
+
+it("prints the project config's warnings on stderr", async () => {
+  await writeFile(path.join(repo, 'pr-review.config.yml'), 'tests:\n  patterns: []\n')
+  const { stderr } = await run(['validate', '--repo', repo, '--data-dir', path.join(dir, 'data')])
+  expect(stderr).toContain('warning: pr-review.config.yml: "tests.patterns" is empty')
 })
 
 it('prints no warning when the project config is valid', async () => {
   await writeFile(path.join(repo, 'pr-review.config.yml'), 'sharing:\n  viewerLink: false\n')
-  const stderr = await stderrOf(['validate', '--repo', repo, '--data-dir', path.join(dir, 'data')])
+  const { stderr } = await run(['validate', '--repo', repo, '--data-dir', path.join(dir, 'data')])
   expect(stderr).not.toContain('warning:')
 })

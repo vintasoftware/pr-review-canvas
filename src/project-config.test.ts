@@ -2,6 +2,7 @@
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { TEXT_CAPS } from './contract/review-artifact.js'
+import { ConfigError } from './config.js'
 import {
   DEFAULT_PROJECT_CONFIG,
   loadProjectConfig,
@@ -12,19 +13,12 @@ import { DEFAULT_TEST_PATTERNS } from './review/test-paths.js'
 import { PACKAGE_ROOT } from './server/context.js'
 import { makeTempDir } from './testing/fakes.js'
 
-/** What a file that does not parse falls back to. */
-const INVALID_FALLBACK = {
-  ...DEFAULT_PROJECT_CONFIG,
-  chat: { enabled: false },
-  sharing: { canvasComment: false, mentionCanvas: false, viewerLink: false },
-}
-
 describe('mergeProjectConfig', () => {
   it('keeps prompt overrides and rejects misspelled template names or empty paths', () => {
     const prompts = { 'generation-format.md': 'docs/prompts/format.md', 'chat-seed.md': '/shared/chat.md' }
     expect(mergeProjectConfig({ prompts }).config.prompts).toEqual(prompts)
-    expect(mergeProjectConfig({ prompts: { 'typo.md': 'x' } }).warnings[0]).toContain('invalid')
-    expect(mergeProjectConfig({ prompts: { 'chat-seed.md': '' } }).warnings[0]).toContain('invalid')
+    expect(() => mergeProjectConfig({ prompts: { 'typo.md': 'x' } })).toThrow(/is invalid: prompts/)
+    expect(() => mergeProjectConfig({ prompts: { 'chat-seed.md': '' } })).toThrow(/is invalid: prompts/)
   })
 
   it('fills every missing key from the defaults', () => {
@@ -83,7 +77,9 @@ describe('mergeProjectConfig', () => {
     ).toEqual({
       claude: 'sonnet',
     })
-    expect(mergeProjectConfig({ generation: { models: { claude: '' } } }).warnings[0]).toContain('invalid')
+    expect(() => mergeProjectConfig({ generation: { models: { claude: '' } } })).toThrow(
+      /is invalid: generation\.models/
+    )
     expect(mergeProjectConfig({ generation: { smallPrHunks: 25 } }).config.generation.smallPrHunks).toBe(25)
   })
 
@@ -106,7 +102,7 @@ describe('mergeProjectConfig', () => {
       keepForIdenticalDiff: true,
       incremental: false,
     })
-    expect(mergeProjectConfig({ canvas: { keepForIdenticalDiff: 'no' } }).warnings[0]).toContain(
+    expect(() => mergeProjectConfig({ canvas: { keepForIdenticalDiff: 'no' } })).toThrow(
       'canvas.keepForIdenticalDiff'
     )
   })
@@ -127,9 +123,7 @@ describe('mergeProjectConfig', () => {
       mentionCanvas: false,
       viewerLink: false,
     })
-    expect(mergeProjectConfig({ sharing: { canvasComment: 'no' } }).warnings[0]).toContain(
-      'sharing.canvasComment'
-    )
+    expect(() => mergeProjectConfig({ sharing: { canvasComment: 'no' } })).toThrow('sharing.canvasComment')
   })
 
   it.each([
@@ -144,50 +138,40 @@ describe('mergeProjectConfig', () => {
     ['javascript:alert(1)', false],
     ['viewer.example.com', false],
   ])('takes %s as sharing.viewerLink: %s', (link, ok) => {
-    const merged = mergeProjectConfig({ sharing: { viewerLink: link } })
+    const merge = (): unknown => mergeProjectConfig({ sharing: { viewerLink: link } })
     if (ok) {
-      expect(merged.warnings).toEqual([])
-      expect(merged.config.sharing.viewerLink).toBe(link)
+      expect(merge()).toEqual({
+        config: {
+          ...DEFAULT_PROJECT_CONFIG,
+          sharing: { ...DEFAULT_PROJECT_CONFIG.sharing, viewerLink: link },
+        },
+        warnings: [],
+      })
     } else {
-      expect(merged.warnings[0]).toContain('sharing.viewerLink')
-      expect(merged.config.sharing.viewerLink).toBe(false)
+      expect(merge).toThrow('sharing.viewerLink')
     }
   })
 
   it('refuses true for sharing.viewerLink, which needs an address', () => {
-    expect(mergeProjectConfig({ sharing: { viewerLink: true } }).warnings[0]).toContain('sharing.viewerLink')
-  })
-
-  it('keeps sharing and chat off when another value in the file is invalid', () => {
-    const { config } = mergeProjectConfig({ sharing: { canvasComment: false, viewerLink: true } })
-    expect(config.sharing).toEqual({ canvasComment: false, mentionCanvas: false, viewerLink: false })
-    expect(config.chat).toEqual({ enabled: false })
-  })
-
-  it('warns and uses the invalid-file fallback for an unknown generation mode', () => {
-    const result = mergeProjectConfig({ generation: { mode: 'relaxed' } })
-    expect(result.config).toEqual(INVALID_FALLBACK)
-    expect(result.warnings).toEqual([expect.stringContaining('generation.mode')])
-  })
-
-  it.each([null, [], 'layers: []'])('warns and uses defaults for a non-object config: %j', raw => {
-    const result = mergeProjectConfig(raw)
-    expect(result.config).toEqual(INVALID_FALLBACK)
-    expect(result.warnings).toEqual([
-      expect.stringMatching(
-        /^pr-review\.config\.yml is invalid, using defaults with sharing and chat off: \(root\): /
-      ),
-    ])
-  })
-
-  it('falls back to defaults with a warning when the shape is wrong', () => {
-    const { config, warnings } = mergeProjectConfig({ layers: 'nope', generation: { maxRepairRounds: -1 } })
-    expect(config).toEqual(INVALID_FALLBACK)
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toMatch(
-      /^pr-review\.config\.yml is invalid, using defaults with sharing and chat off: layers: /
+    // Beside a valid `canvasComment: false`, which no default may turn back on.
+    expect(() => mergeProjectConfig({ sharing: { canvasComment: false, viewerLink: true } })).toThrow(
+      /^pr-review\.config\.yml is invalid: sharing\.viewerLink: /
     )
-    expect(warnings[0]).toMatch(/generation\.maxRepairRounds/)
+  })
+
+  it('refuses an unknown generation mode', () => {
+    expect(() => mergeProjectConfig({ generation: { mode: 'relaxed' } })).toThrow(/generation\.mode/)
+  })
+
+  it.each([null, [], 'layers: []'])('refuses a non-object config: %j', raw => {
+    expect(() => mergeProjectConfig(raw)).toThrow(/^pr-review\.config\.yml is invalid: \(root\): /)
+  })
+
+  it('names every value that does not fit, in a ConfigError with a hint', () => {
+    const merge = (): unknown => mergeProjectConfig({ layers: 'nope', generation: { maxRepairRounds: -1 } })
+    expect(merge).toThrow(ConfigError)
+    expect(merge).toThrow(/^pr-review\.config\.yml is invalid: layers: .*generation\.maxRepairRounds/)
+    expect(merge).toThrow(expect.objectContaining({ hint: 'fix the file, then try again' }))
   })
 
   it('accepts empty layers and warns about duplicate ids', () => {
@@ -222,15 +206,11 @@ describe('loadProjectConfig', () => {
     expect(loaded.warnings).toEqual([])
   })
 
-  it('treats an empty file as defaults and invalid YAML as a warning', async () => {
+  it('treats an empty file as defaults and refuses invalid YAML', async () => {
     await writeFile(path.join(dir, 'pr-review.config.yml'), '')
     expect((await loadProjectConfig(dir)).config).toEqual(DEFAULT_PROJECT_CONFIG)
     await writeFile(path.join(dir, 'pr-review.config.yml'), 'layers: [\n')
-    const bad = await loadProjectConfig(dir)
-    expect(bad.config).toEqual(INVALID_FALLBACK)
-    expect(bad.warnings[0]).toMatch(
-      /^pr-review\.config\.yml is not valid YAML, using defaults with sharing and chat off: /
-    )
+    await expect(loadProjectConfig(dir)).rejects.toThrow(/^pr-review\.config\.yml is not valid YAML: /)
   })
 
   it('takes REVIEW.md, code_review.md, or code-review.md at the root, in any case, as the rulebook', async () => {
@@ -250,7 +230,7 @@ describe('loadProjectConfig', () => {
     expect(DEFAULT_PROJECT_CONFIG.rulebook).toBeUndefined()
   })
 
-  it('keeps the configured rulebook, and finds one when the config sets none or is invalid', async () => {
+  it('keeps the configured rulebook, and finds one when the config sets none', async () => {
     await writeFile(path.join(dir, 'REVIEW.md'), 'review')
     await writeFile(path.join(dir, 'pr-review.config.yml'), 'rulebook: docs/STANDARDS.md\n')
     expect((await loadProjectConfig(dir)).config.rulebook).toBe('docs/STANDARDS.md')
@@ -260,9 +240,7 @@ describe('loadProjectConfig', () => {
       chat: { enabled: false },
     })
     await writeFile(path.join(dir, 'pr-review.config.yml'), 'rulebook: ""\n')
-    const invalid = await loadProjectConfig(dir)
-    expect(invalid.config.rulebook).toBe('REVIEW.md')
-    expect(invalid.warnings[0]).toContain('invalid')
+    await expect(loadProjectConfig(dir)).rejects.toThrow(/is invalid: rulebook/)
   })
 
   it('loads the shipped example without warnings', async () => {

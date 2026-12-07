@@ -34,9 +34,10 @@
   was carried over, and the decision never appeared.
 - A clone with `fetch.prune` set keeps the PR head across fetches. Before, every other fetch
   deleted `refs/pr/<n>/head`, so `prepare` or the page failed with `GIT_ERROR` from `rev-parse`.
-- A `pr-review.config.yml` with an invalid value, or one that is not YAML, falls back to the
-  defaults with `sharing.canvasComment`, `sharing.mentionCanvas`, and `chat.enabled` off, and the
-  warning says so. Before, the fallback turned all three on, so one mistake anywhere in the file
+- A `pr-review.config.yml` with an invalid value, or one that is not YAML, stops every command
+  with an error naming the value, and the project's page says why it could not be opened. `doctor`
+  reports the file as a failed check, and `upgrade` still runs. Before, the whole file fell back to
+  the defaults with a warning, so one mistake anywhere in it turned sharing and chat back on and
   posted the canvas on the pull request of a project that had turned sharing off.
 
 ### Sign-off

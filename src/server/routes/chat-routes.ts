@@ -155,7 +155,7 @@ export function chatRoutes(ctx: AppContext, loader: PrLoader): Hono {
         'NOT_FOUND',
         'chat is turned off for this repository',
         404,
-        'set chat.enabled in pr-review.config.yml; an invalid file turns it off'
+        'set chat.enabled in pr-review.config.yml'
       )
     }
     await next()
