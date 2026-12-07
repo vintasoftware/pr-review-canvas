@@ -137,10 +137,23 @@ describe('generationStartHtml', () => {
     document.body.innerHTML = generationStartHtml(bundle())
     expect(document.querySelector('h2')?.textContent).toBe('Generate the canvas')
     expect(document.body.textContent).toContain('claude')
-    expect(document.body.textContent).toContain('shares the canvas as a comment on the pull request')
+    expect(document.body.textContent).toContain('Share the canvas as a comment on the pull request')
     expect(document.querySelector('[data-copy]')?.getAttribute('data-copy')).toBe('/pr-review-canvas 42')
     expect(document.querySelector('[data-gen="start"]')).not.toBeNull()
     expect(document.querySelector('input[name="force"]')).toBeNull()
+  })
+
+  it('ticks sharing only for the login that opened the pull request', () => {
+    const shareBox = (/** @type {string | null} */ login) => {
+      document.body.innerHTML = generationStartHtml(
+        bundle({ capabilities: { ...UNKNOWN_CAPABILITIES, login } })
+      )
+      const box = document.querySelector('input[name="share"]')
+      return box instanceof HTMLInputElement && box.checked
+    }
+    expect(shareBox('OctoCat')).toBe(true)
+    expect(shareBox('reviewer')).toBe(false)
+    expect(shareBox(null)).toBe(false)
   })
 
   it('says nothing is posted when sharing is off, and offers the blank page on an outdated canvas', () => {
@@ -149,12 +162,9 @@ describe('generationStartHtml', () => {
     )
     expect(document.body.textContent).toContain('nothing is posted')
     expect(document.body.textContent).toContain('the chat agent')
+    expect(document.querySelector('input[name="share"]')).toBeNull()
     const box = document.querySelector('input[name="force"]')
     expect(box instanceof HTMLInputElement && box.checked).toBe(false)
-  })
-
-  it('calls a local review a review', () => {
-    expect(generationStartHtml(bundle({ local: 'branch' }))).toContain('comment on the review')
   })
 
   it('names the skill the run would follow once the server has said which', () => {
@@ -450,7 +460,8 @@ describe('createGeneration', () => {
     expect(dialog?.querySelector('h2')?.textContent).toBe('Generate the canvas')
     root.querySelector('[data-gen="start"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flush()
-    expect(fetches.calls.find(c => c.method === 'POST')?.body).toEqual({ force: false })
+    // The login is unknown, so it is not the author's: the canvas stays local unless ticked.
+    expect(fetches.calls.find(c => c.method === 'POST')?.body).toEqual({ force: false, share: false })
     expect(root.querySelector('#regenerate')?.textContent).toContain('generating')
     expect(root.querySelector('#regenerate')?.classList.contains('gen-running')).toBe(true)
     expect(dialog?.querySelector('h2')?.textContent).toBe('Preparing the diff')
@@ -468,7 +479,7 @@ describe('createGeneration', () => {
     generation.stop()
   })
 
-  it('sends the blank-page choice the reader ticked', async () => {
+  it('sends the blank-page and sharing choices the reader ticked', async () => {
     const root = page()
     const fetches = fakeFetch({
       gets: [null],
@@ -484,13 +495,14 @@ describe('createGeneration', () => {
       now: () => NOW,
     })
     generation.open(bundle({ status: 'stale' }))
-    const box = root.querySelector('input[name="force"]')
-    if (box instanceof HTMLInputElement) {
-      box.checked = true
+    for (const box of root.querySelectorAll('input[name="force"], input[name="share"]')) {
+      if (box instanceof HTMLInputElement) {
+        box.checked = true
+      }
     }
     root.querySelector('[data-gen="start"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flush()
-    expect(fetches.calls.find(c => c.method === 'POST')?.body).toEqual({ force: true })
+    expect(fetches.calls.find(c => c.method === 'POST')?.body).toEqual({ force: true, share: true })
     generation.stop()
   })
 

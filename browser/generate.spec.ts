@@ -30,7 +30,9 @@ test('generates the first canvas from the empty screen and loads it', async ({
 
   const dialog = page.locator('#generate-dialog')
   await expect(dialog.locator('h2')).toHaveText('Generate the canvas')
-  await expect(dialog).toContainText('shares the canvas as a comment on the pull request')
+  await expect(dialog).toContainText('Share the canvas as a comment on the pull request')
+  // The login opened the pull request, so its canvas is shared unless it unticks the box.
+  await expect(dialog.locator('input[name="share"]')).toBeChecked()
   await expect(dialog.locator('[data-copy]')).toHaveAttribute('data-copy', '/pr-review-canvas 42')
   // The dialog is modal, so the page's toast would sit behind it: the copy toasts in the dialog.
   await dialog.locator('[data-copy]').click()
@@ -51,6 +53,31 @@ test('generates the first canvas from the empty screen and loads it', async ({
   // The new canvas is current, so the header command regenerates it.
   await expect(page.locator('#regenerate')).toHaveText('regenerate')
   await expect(page.locator('section.layer').first()).toBeVisible()
+})
+
+test("keeps a reviewer's canvas off the pull request unless they tick sharing", async ({
+  page,
+  chatServer,
+}) => {
+  const server = await chatServer({
+    noCanvas: true,
+    login: 'reviewer',
+    runner: {
+      delayMs: 150,
+      script: [
+        { type: 'chunk', text: MODEL },
+        { type: 'done', stopReason: 'end_turn' },
+      ],
+    },
+  })
+  await page.goto(server.url)
+  await page.locator('#generate-start').click()
+  const dialog = page.locator('#generate-dialog')
+  await expect(dialog.locator('input[name="share"]')).not.toBeChecked()
+  await dialog.locator('[data-gen="start"]').click()
+  // Publish never tried the forge, which would have refused the comment.
+  await expect(dialog).toContainText('Sharing is off, so nothing was posted.', { timeout: 15_000 })
+  await expect(dialog.locator('h2')).toHaveText('Done')
 })
 
 test('shows a running generation on the header command and stops it', async ({ page, chatServer }) => {
