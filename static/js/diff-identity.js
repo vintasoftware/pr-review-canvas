@@ -3,6 +3,7 @@
 // pull request moved to another base reviews another diff of the same commit, so the commit alone
 // does not say. The page and the server read these rules from here, so they never disagree on
 // which drafts and marks count.
+/** @typedef {import('./contract-types.js').FileEntry} FileEntry */
 /** @typedef {import('./contract-types.js').PendingComment} PendingComment */
 /** @typedef {import('./contract-types.js').PrState} PrState */
 
@@ -10,13 +11,9 @@
 
 /**
  * One file of a diff, as much as identity checks need: its path, the key its patch is kept under,
- * its status, and for a binary file the `old..new` blob ids from git's `index` line.
- * @typedef {{
- *   path: string,
- *   key: string,
- *   status?: string | undefined,
- *   blobIds?: string | undefined,
- * }} ChangeFile
+ * its status, its prior path when renamed, and for a binary file the `old..new` blob ids from
+ * git's `index` line.
+ * @typedef {Pick<FileEntry, 'path' | 'key' | 'status' | 'oldPath' | 'blobIds'>} ChangeFile
  */
 
 /**
@@ -72,20 +69,21 @@ export function marksOn(state, canvas) {
 }
 
 /**
- * Whether two entries describe the same change to one file: same path and byte-identical patch,
- * plus matching blob ids when either side is a binary file. A binary file has an empty patch, so
- * its `index` blob ids are what tell two versions apart; a binary entry whose ids were not kept
- * (such as one cached by an older version) cannot be proved identical and never matches.
+ * Whether two entries describe the same change to one file: same path, status, prior path, and
+ * byte-identical patch, plus matching blob ids when either side is a binary file. A binary file
+ * has an empty patch, so its `index` blob ids are what tell two versions apart; a binary entry
+ * whose ids were not kept (such as one cached by an older version) cannot be proved identical and
+ * never matches.
  * @param {ChangeFile} a
  * @param {string | undefined} aPatch
  * @param {ChangeFile} b
  * @param {string | undefined} bPatch
  */
 export function sameFileChange(a, aPatch, b, bPatch) {
-  if (a.path !== b.path || aPatch !== bPatch) {
+  if (a.path !== b.path || a.status !== b.status || a.oldPath !== b.oldPath || aPatch !== bPatch) {
     return false
   }
-  if (a.status === 'binary' || b.status === 'binary' || a.blobIds !== undefined || b.blobIds !== undefined) {
+  if (a.status === 'binary' || a.blobIds !== undefined || b.blobIds !== undefined) {
     return a.blobIds !== undefined && a.blobIds === b.blobIds
   }
   return true

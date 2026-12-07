@@ -58,11 +58,15 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
   let newRaw: string | null = null
   let renameFrom: string | null = null
   let indexBlobs: string | null = null
+  let isBinary = false
   for (const l of header) {
     if (l === 'GIT binary patch') {
+      isBinary = true
       break
     }
-    if (l.startsWith('--- ')) {
+    if (l.startsWith('Binary files ')) {
+      isBinary = true
+    } else if (l.startsWith('--- ')) {
       oldRaw = l.slice(4).trim()
     } else if (l.startsWith('+++ ')) {
       newRaw = l.slice(4).trim()
@@ -89,8 +93,6 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
     return null
   }
 
-  const isBinary =
-    header.some(l => l.startsWith('Binary files ')) || header.some(l => l === 'GIT binary patch')
   let status: FileStatus
   if (renameFrom !== null) {
     status = 'renamed'

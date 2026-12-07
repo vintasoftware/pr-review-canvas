@@ -54,34 +54,56 @@ it('reads marks without a merge base as made on the canvas diff, and none as mad
   expect(marksOn(emptyState('2026-09-10T12:00:00.000Z'), ON)).toBe(false)
 })
 
-it('compares binary files by their blob ids, and refuses binary entries without ids', () => {
-  const logoA = {
+it('compares binary files by their blob ids, requires matching status and oldPath, and refuses binary entries without ids', () => {
+  /** @type {(f: import('./diff-identity.js').ChangeFile) => import('./diff-identity.js').ChangeFile} */
+  const file = f => f
+  const logoA = file({
     path: 'assets/logo.png',
     key: 'assets_logo_png',
     status: 'binary',
     blobIds: '1111111..2222222',
-  }
-  const logoB = {
+  })
+  const logoB = file({
     path: 'assets/logo.png',
     key: 'assets_logo_png',
     status: 'binary',
     blobIds: '1111111..3333333',
-  }
-  const legacy = { path: 'assets/logo.png', key: 'assets_logo_png', status: 'binary' }
-  const renamedA = {
-    path: 'assets/new.png',
-    key: 'assets_new_png',
+  })
+  const legacy = file({ path: 'assets/logo.png', key: 'assets_logo_png', status: 'binary' })
+  const renamedA = file({
+    path: 'assets/logo.png',
+    oldPath: 'assets/old.png',
+    key: 'assets_logo_png',
     status: 'renamed',
     blobIds: '1111111..2222222',
-  }
-  const renamedB = {
-    path: 'assets/new.png',
-    key: 'assets_new_png',
+  })
+  const renamedOtherSource = file({
+    path: 'assets/logo.png',
+    oldPath: 'assets/other.png',
+    key: 'assets_logo_png',
+    status: 'renamed',
+    blobIds: '1111111..2222222',
+  })
+  const renamedB = file({
+    path: 'assets/logo.png',
+    oldPath: 'assets/old.png',
+    key: 'assets_logo_png',
     status: 'renamed',
     blobIds: '1111111..3333333',
-  }
-  const pureRename = { path: 'assets/new.png', key: 'assets_new_png', status: 'renamed' }
-  const text = { path: 'assets/logo.png', key: 'assets_logo_png', status: 'modified' }
+  })
+  const pureRenameA = file({
+    path: 'assets/logo.png',
+    oldPath: 'assets/old.png',
+    key: 'assets_logo_png',
+    status: 'renamed',
+  })
+  const pureRenameOther = file({
+    path: 'assets/logo.png',
+    oldPath: 'assets/other.png',
+    key: 'assets_logo_png',
+    status: 'renamed',
+  })
+  const text = file({ path: 'assets/logo.png', key: 'assets_logo_png', status: 'modified' })
 
   expect(sameFileChange(logoA, '', { ...logoA }, '')).toBe(true)
   expect(sameFileChange(logoA, '', logoB, '')).toBe(false)
@@ -90,14 +112,21 @@ it('compares binary files by their blob ids, and refuses binary entries without 
   expect(sameFileChange(legacy, '', { ...legacy }, '')).toBe(false)
   expect(sameFileChange(logoA, '', text, '')).toBe(false)
   expect(sameFileChange(text, '', logoA, '')).toBe(false)
+  // A renamed binary and an in-place binary with the same blob ids are different diffs.
+  expect(sameFileChange(renamedA, '', logoA, '')).toBe(false)
+  expect(sameFileChange(logoA, '', renamedA, '')).toBe(false)
+  // Two renames to the same path from different oldPaths are different diffs, binary or pure.
+  expect(sameFileChange(renamedA, '', renamedOtherSource, '')).toBe(false)
+  expect(sameFileChange(pureRenameA, '', pureRenameOther, '')).toBe(false)
+  expect(sameFileChange(pureRenameA, '', { ...pureRenameA }, '')).toBe(true)
   expect(sameFileChange(renamedA, '', { ...renamedA }, '')).toBe(true)
   expect(sameFileChange(renamedA, '', renamedB, '')).toBe(false)
-  expect(sameFileChange(pureRename, '', renamedA, '')).toBe(false)
-  expect(sameFileChange(renamedA, '', pureRename, '')).toBe(false)
+  expect(sameFileChange(pureRenameA, '', renamedA, '')).toBe(false)
+  expect(sameFileChange(renamedA, '', pureRenameA, '')).toBe(false)
 
-  const change = (/** @type {import('./diff-identity.js').ChangeFile} */ file) => ({
-    files: [file],
-    patches: { [file.key]: '' },
+  const change = (/** @type {import('./diff-identity.js').ChangeFile} */ entry) => ({
+    files: [entry],
+    patches: { [entry.key]: '' },
   })
   expect(samePatches(change(logoA), change({ ...logoA }))).toBe(true)
   expect(samePatches(change(logoA), change(logoB))).toBe(false)
