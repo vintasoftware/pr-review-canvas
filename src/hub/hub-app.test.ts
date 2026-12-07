@@ -2,6 +2,7 @@
 import { mkdir, realpath, rm } from 'node:fs/promises'
 import path from 'node:path'
 import type { Hono } from 'hono'
+import { ConfigError } from '../config.js'
 import { execGit, GitError } from '../git/git.js'
 import { loadContext } from '../load-context.js'
 import { type AppContext, STATIC_DIR } from '../server/context.js'
@@ -252,6 +253,16 @@ describe('createHubApp', () => {
       const html = await res.text()
       expect(html).toContain('could not open this project: /src/widgets is gone')
       expect(html).toContain('pr-review open')
+      // An invalid config file is fixed in place: `open` would fail on it too.
+      failure = new ConfigError(
+        'BAD_REQUEST',
+        'pr-review.config.yml is invalid: x',
+        'fix the file, then try again'
+      )
+      const invalid = await (await app.request('/r/acme/widgets/', { headers: LOCAL })).text()
+      expect(invalid).toContain('could not open this project: pr-review.config.yml is invalid: x')
+      expect(invalid).toContain('fix the file, then try again')
+      expect(invalid).not.toContain('pr-review open')
       failure = 'not an error'
       expect(await (await app.request('/r/acme/widgets/', { headers: LOCAL })).text()).toContain(
         'could not open this project: not an error'
