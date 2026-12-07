@@ -338,7 +338,8 @@ any custom directory flags used during installation). Automatic discovery checks
 
 `doctor`'s `prompts` check fails when one of the project's own prompt templates lacks a token any
 release up to the running one added to the bundled template, or its [base line](#prompt-templates)
-names another version of the bundled template. Its hint says what to add or merge.
+names another version of the bundled template. Its hint says what to add or merge. It also fails
+when `pr-review.config.yml` is invalid, since it cannot read which templates the project names.
 
 `serve` runs the skill and `prompts` checks automatically and prints failures with a repair hint
 to stderr.
@@ -426,10 +427,11 @@ Validation failures from `validate` use its report format instead.
 All keys are optional. See the [example configuration](../pr-review.config.example.yml) for a
 starting file. A file that is not YAML, or that has an invalid value, stops the command with an
 error naming each value: no default stands in for a setting the project wrote. `serve` and `open`
-do not add the project, and its page says why the project could not be opened; reload the page
-once the file is fixed. `doctor` reports the file as a failed check, and `upgrade` still runs and
-says it left your own prompt templates unchecked. A server that already has the project open
-keeps the config it read until the project is opened again.
+do not add the project. After a server restart, the project's page says why it could not be
+opened; reload the page once the file is fixed. `doctor` reports the file as a failed check,
+`upgrade` still runs and says it left your own prompt templates unchecked, and `install-skill`
+reads nothing from the file. A server that already has the project open keeps the config it read
+until the project is opened again.
 
 A valid file can still produce warnings, such as an empty `tests.patterns`. They show on the
 review page and in the server log, and the one-shot commands (`prepare`, `validate`, `publish`,

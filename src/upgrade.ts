@@ -313,7 +313,9 @@ async function ownTemplates(deps: UpgradeDeps, from: string | undefined): Promis
   } catch (err) {
     // The upgrade itself needs nothing from the file, so an invalid one only leaves the templates unchecked.
     if (!(err instanceof ConfigError)) throw err
-    return { prompts: [], templates: [{ file: PROJECT_CONFIG_FILE, message: err.message }] }
+    // The notice says so by itself: the pr-review that handed off prints it under its own heading.
+    const message = `${err.message}, so your own prompt templates were not checked; fix the file`
+    return { prompts: [], templates: [{ file: PROJECT_CONFIG_FILE, message }] }
   }
   const added = (deps.addedTokens ?? ADDED_TOKENS).filter(
     t =>
@@ -334,7 +336,7 @@ function printOwnTemplates(io: CliIo, { prompts, templates }: OwnTemplates): voi
     for (const gap of prompts) io.stderr(`  - ${describeGap(gap)}`)
   }
   if (templates.length > 0) {
-    io.stderr("Your own prompt templates were copied from another version of pr-review's, or not checked:")
+    io.stderr("Your own prompt templates were copied from another version of pr-review's:")
     for (const notice of templates) io.stderr(`  - ${notice.message}`)
   }
 }
