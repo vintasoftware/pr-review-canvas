@@ -73,10 +73,11 @@ describe('createGit (real adapter)', () => {
     await expect(git.revParse('refs/pr/999/head')).rejects.toBeInstanceOf(GitError)
   })
 
-  it('diffs two commits with rename detection and 3 lines of context', async () => {
+  it('diffs two commits with rename detection, full blob ids, and 3 lines of context', async () => {
     const git = createGit(repo.dir)
     const diff = await git.diff(repo.sha1, repo.sha2)
     expect(diff).toContain('diff --git a/src/a.ts b/src/a.ts')
+    expect(diff).toMatch(/^index [0-9a-f]{40}\.\.[0-9a-f]{40} 100644$/m)
     expect(diff).toContain('-export const a = 1')
     expect(diff).toContain('+export const a = 2')
   })

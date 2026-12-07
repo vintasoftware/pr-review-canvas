@@ -74,6 +74,19 @@ describe('samePatches', () => {
     expect(samePatches(canvas, fewer)).toBe(false)
     expect(samePatches(fewer, canvas)).toBe(false)
   })
+
+  it('reads binary blob ids, so replacing a binary file is another diff and missing ids never match', () => {
+    const canvas = derivedOf(SYNTHETIC_DIFF)
+    const replaced = derivedOf(SYNTHETIC_DIFF.replace('index 7777777..8888888', 'index 7777777..9999999'))
+    expect(samePatches(canvas, replaced)).toBe(false)
+    // A binary entry cached before blobIds existed cannot be proved identical.
+    const withoutIds: Derived = {
+      files: canvas.files.map(({ blobIds: _blobIds, ...rest }) => rest),
+      patches: canvas.patches,
+    }
+    expect(samePatches(withoutIds, canvas)).toBe(false)
+    expect(samePatches(withoutIds, withoutIds)).toBe(false)
+  })
 })
 
 describe('standsForHead and lookupCanvas', () => {
@@ -225,6 +238,19 @@ describe('standsForHead and lookupCanvas', () => {
       status: 'ready',
       headSha: FORCE_PUSHED,
       carriedOver: { canvasHeadSha: FORCE_PUSHED, currentHeadSha: HEAD_SHA },
+    })
+  })
+
+  it('does not carry a canvas over when a commit only replaces a binary file', async () => {
+    const replacedBinary = SYNTHETIC_DIFF.replace('index 7777777..8888888', 'index 7777777..9999999')
+    await context(history(replacedBinary))
+    expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(false)
+    await t.ctx.canvases.write(OLD, syntheticArtifact(), manifestOf(OLD), 42)
+    expect(await lookupCanvas(t.ctx, 42, PR)).toEqual({
+      status: 'stale',
+      headSha: OLD,
+      relation: 'ancestor',
+      commitsBehind: 3,
     })
   })
 })

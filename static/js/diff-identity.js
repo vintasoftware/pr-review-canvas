@@ -9,9 +9,20 @@
 /** A commit and the merge base its diff runs from. @typedef {{ headSha: string, mergeBaseSha: string }} Diff */
 
 /**
+ * One file of a diff, as much as identity checks need: its path, the key its patch is kept under,
+ * its status, and for a binary file the `old..new` blob ids from git's `index` line.
+ * @typedef {{
+ *   path: string,
+ *   key: string,
+ *   status?: string | undefined,
+ *   blobIds?: string | undefined,
+ * }} ChangeFile
+ */
+
+/**
  * What a diff changes: its files in the diff's order, and each file's patch under the file's key.
  * @typedef {{
- *   files: ReadonlyArray<{ path: string, key: string }>,
+ *   files: ReadonlyArray<ChangeFile>,
  *   patches: Readonly<Record<string, string>>,
  * }} Change
  */
@@ -61,9 +72,30 @@ export function marksOn(state, canvas) {
 }
 
 /**
- * Whether two diffs change the same code: the same files by path, each with the same patch body.
- * The path is compared, not the key its patch is kept under: two paths can share a key (`a-b.ts`
- * and `a_b.ts`), so a file renamed from one to the other would pass for the same file.
+ * Whether two entries describe the same change to one file: same path and byte-identical patch,
+ * plus matching blob ids when either side is a binary file. A binary file has an empty patch, so
+ * its `index` blob ids are what tell two versions apart; a binary entry whose ids were not kept
+ * (such as one cached by an older version) cannot be proved identical and never matches.
+ * @param {ChangeFile} a
+ * @param {string | undefined} aPatch
+ * @param {ChangeFile} b
+ * @param {string | undefined} bPatch
+ */
+export function sameFileChange(a, aPatch, b, bPatch) {
+  if (a.path !== b.path || aPatch !== bPatch) {
+    return false
+  }
+  if (a.status === 'binary' || b.status === 'binary' || a.blobIds !== undefined || b.blobIds !== undefined) {
+    return a.blobIds !== undefined && a.blobIds === b.blobIds
+  }
+  return true
+}
+
+/**
+ * Whether two diffs change the same code: the same files by path, each with the same patch body
+ * (and for binary files, the same blob ids). The path is compared, not the key its patch is kept
+ * under: two paths can share a key (`a-b.ts` and `a_b.ts`), so a file renamed from one to the
+ * other would pass for the same file.
  * @param {Change} a
  * @param {Change} b
  */
@@ -72,7 +104,7 @@ export function samePatches(a, b) {
     a.files.length === b.files.length &&
     a.files.every((file, i) => {
       const other = b.files[i]
-      return other !== undefined && file.path === other.path && a.patches[file.key] === b.patches[other.key]
+      return other !== undefined && sameFileChange(file, a.patches[file.key], other, b.patches[other.key])
     })
   )
 }
