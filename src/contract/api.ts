@@ -226,6 +226,14 @@ export interface ContextResponse {
   lines: string[]
 }
 
+/** One changed file, whole, on one side of the diff on screen: what the rendered Markdown view reads. */
+export interface FileResponse {
+  path: string
+  side: 'new' | 'old'
+  headSha: string
+  text: string
+}
+
 export interface HealthCheck {
   ok: boolean
   detail?: string
@@ -303,4 +311,11 @@ export interface ReviewBootstrap {
   hideInlineKinds: InlineKind[]
   /** What going to a hidden item does, from the settings file. */
   hiddenItemClick: HiddenItemClick
+  /**
+   * Set by the hosted static viewer (viewer/), never by the local server. No local app stands behind
+   * the page, so it draws no command that generates, imports, or exports a canvas, or opens the
+   * settings, which live in the local app's settings file, and it words its errors and footer for
+   * the viewer (`isViewer` in static/js/host.js).
+   */
+  viewer?: true
 }

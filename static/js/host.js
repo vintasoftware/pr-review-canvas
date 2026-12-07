@@ -15,6 +15,22 @@ export function setHost(host) {
   current = host ?? DEFAULT_HOST
 }
 
+/**
+ * Whether the page is the hosted static viewer (viewer/), as its bootstrap says. No local app
+ * stands behind that page, so it draws no command that generates, imports, or exports a canvas,
+ * or opens the settings, and words what it says without a clone, a CLI, or a server.
+ */
+let viewer = false
+
+/** @param {boolean | undefined} on */
+export function setViewer(on) {
+  viewer = on === true
+}
+
+export function isViewer() {
+  return viewer
+}
+
 export function currentHost() {
   return current
 }

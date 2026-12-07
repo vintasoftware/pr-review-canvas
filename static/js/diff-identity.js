@@ -9,6 +9,14 @@
 /** A commit and the merge base its diff runs from. @typedef {{ headSha: string, mergeBaseSha: string }} Diff */
 
 /**
+ * What a diff changes: its files in the diff's order, and each file's patch under the file's key.
+ * @typedef {{
+ *   files: ReadonlyArray<{ path: string, key: string }>,
+ *   patches: Readonly<Record<string, string>>,
+ * }} Change
+ */
+
+/**
  * @param {Diff} a
  * @param {Diff} b
  */
@@ -50,4 +58,33 @@ export function marksOn(state, canvas) {
       canvas
     )
   )
+}
+
+/**
+ * Whether two diffs change the same code: the same files by path, each with the same patch body.
+ * The path is compared, not the key its patch is kept under: two paths can share a key (`a-b.ts`
+ * and `a_b.ts`), so a file renamed from one to the other would pass for the same file.
+ * @param {Change} a
+ * @param {Change} b
+ */
+export function samePatches(a, b) {
+  return (
+    a.files.length === b.files.length &&
+    a.files.every((file, i) => {
+      const other = b.files[i]
+      return other !== undefined && file.path === other.path && a.patches[file.key] === b.patches[other.key]
+    })
+  )
+}
+
+/**
+ * Whether a canvas of the diff `canvas` explains the head's diff `head` by being identical to it.
+ * Two empty diffs are equal by having nothing to compare, which is no evidence that the canvas
+ * explains the head; an empty change set has nothing to review either way, so the strict reading
+ * costs the reviewer nothing.
+ * @param {Change} canvas
+ * @param {Change} head
+ */
+export function explainsHead(canvas, head) {
+  return head.files.length > 0 && samePatches(canvas, head)
 }

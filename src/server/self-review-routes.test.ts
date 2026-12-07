@@ -187,7 +187,10 @@ describe('settling an attention point', () => {
     t = await withCanvas(forge)
     t.ctx.projectConfig = {
       ...t.ctx.projectConfig,
-      config: { ...t.ctx.projectConfig.config, sharing: { canvasComment: false, mentionCanvas: false } },
+      config: {
+        ...t.ctx.projectConfig.config,
+        sharing: { canvasComment: false, mentionCanvas: false, viewerLink: false },
+      },
     }
     const body = await answer(
       await settle(t, '42', 'fp-2', {
@@ -291,8 +294,6 @@ describe('settling an attention point', () => {
     t = await makeTestContext({ git, gh: gh() })
     await t.ctx.canvases.write(HEAD_SHA, syntheticArtifact(), MANIFEST, 42)
     moveFakeHead(git, {
-      headRef: 'pull/42/head',
-      baseRef: 'refs/pr/42/base',
       headSha: 'c'.repeat(40),
       mergeBaseSha: BASE_SHA,
       diff: SYNTHETIC_DIFF.replace('a() + b()', 'a() * c()'),
@@ -397,8 +398,6 @@ describe('the bundle', () => {
     t = await makeTestContext({ git, gh: gh({ routes: { user: ghJson({ login: 'octocat' }) } }) })
     await t.ctx.canvases.write(HEAD_SHA, syntheticArtifact(), MANIFEST, 42)
     moveFakeHead(git, {
-      headRef: 'pull/42/head',
-      baseRef: 'refs/pr/42/base',
       headSha: 'c'.repeat(40),
       mergeBaseSha: BASE_SHA,
       diff: SYNTHETIC_DIFF.replace('a() + b()', 'a() * c()'),
@@ -421,8 +420,6 @@ describe('the bundle', () => {
     t = await makeTestContext({ git, gh: gh({ routes: { user: ghJson({ login: 'octocat' }) } }) })
     await t.ctx.canvases.write(HEAD_SHA, syntheticArtifact(), MANIFEST, 42)
     moveFakeHead(git, {
-      headRef: 'pull/42/head',
-      baseRef: 'refs/pr/42/base',
       headSha: 'c'.repeat(40),
       mergeBaseSha: BASE_SHA,
       diff: SYNTHETIC_DIFF.replace('a() + b()', 'a() * c()'),
@@ -460,7 +457,10 @@ describe('the bundle', () => {
     expect(await canvasComment('42')).toBe(true)
     t.ctx.projectConfig = {
       ...t.ctx.projectConfig,
-      config: { ...t.ctx.projectConfig.config, sharing: { canvasComment: false, mentionCanvas: true } },
+      config: {
+        ...t.ctx.projectConfig.config,
+        sharing: { canvasComment: false, mentionCanvas: true, viewerLink: false },
+      },
     }
     expect(await canvasComment('42')).toBe(false)
     await t.cleanup()
@@ -552,8 +552,6 @@ it('keeps legacy generated-point identity and resolutions through two incrementa
     for (const sha of ['c'.repeat(40), 'd'.repeat(40)]) {
       now = new Date(now.getTime() + 1000)
       moveFakeHead(clone, {
-        headRef: 'pull/42/head',
-        baseRef: 'refs/pr/42/base',
         headSha: sha,
         mergeBaseSha: BASE_SHA,
         diff,

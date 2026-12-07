@@ -10,12 +10,13 @@ import {
   SETTLEMENT_REASON_MAX,
   type Side,
 } from '../contract/review-artifact.js'
+import { SETTLED_DECISION_KEY } from '../git/commit-lines.js'
 import type { Git } from '../git/git.js'
 import { hunkForLine } from '../git/patch-lines.js'
 import { normalizeTitle } from './normalize.js'
 import { rowsOnSide, unchangedLines } from './point-carry.js'
 
-export const SETTLED_DECISION_KEY = 'Settled-decision'
+export { SETTLED_DECISION_KEY }
 
 /**
  * How many decisions a canvas shows as points: the room a canvas has left once the generator has

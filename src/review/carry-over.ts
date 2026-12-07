@@ -1,11 +1,13 @@
 // A canvas carried over to a later head: the head's diff is identical to the diff the canvas was
-// generated from, so the canvas stands for it. The one place that reads the rule.
+// generated from, and its commits carry the same `Settled-decision` lines, so the canvas stands for
+// it. The one place that reads the rule.
 import type { CarriedOverInfo, StaleRelation } from '../contract/api.js'
 import type { Pr } from '../contract/review-artifact.js'
 import type { AppContext } from '../server/context.js'
 import { type CanvasLookup, relateToHead } from '../store/canvas-store.js'
-import { sameDiff } from '../../static/js/diff-identity.js'
-import type { Derived, DiffedCommit } from '../store/derived-store.js'
+import { explainsHead, sameDiff } from '../../static/js/diff-identity.js'
+import type { DiffedCommit } from '../store/derived-store.js'
+import { SETTLED_DECISION_KEY } from './settled-decisions.js'
 
 export type { DiffedCommit } from '../store/derived-store.js'
 
@@ -16,6 +18,8 @@ export type { DiffedCommit } from '../store/derived-store.js'
  * the one the canvas was generated from, and identity is what guarantees that; a base merge that
  * only moves a hunk down already breaks it. How the head reached that diff does not matter. A diff
  * missing on this machine, and a change set that is empty on both sides, keep the strict reading.
+ * The commit messages must carry the same `Settled-decision` lines too: publish writes each one
+ * into the canvas as a resolved point, so a commit that only adds one changes the canvas.
  * Off when the project marks the canvas outdated on any commit.
  */
 export async function standsForHead(
@@ -33,20 +37,23 @@ export async function standsForHead(
   if (older === null || head === null) {
     return false
   }
-  // Two empty diffs are equal by having nothing to compare, which is no evidence that the canvas
-  // explains the head. An empty change set has nothing to review either way, so the strict
-  // reading costs the reviewer nothing here.
-  return Object.keys(head.patches).length > 0 && samePatches(older, head)
+  if (!explainsHead(older, head)) {
+    return false
+  }
+  const [was, now] = await Promise.all([decisionLines(ctx, commit), decisionLines(ctx, pr)])
+  return was !== null && was === now
 }
 
 /**
- * Whether two diffs change the same code: the same patch keys, each with the same patch body.
- * The patches are the diff; the files array beside them only counts and flags what the patches
- * already say, so comparing the patches is comparing the whole change.
+ * Every `Settled-decision` line of the commits under review, whoever wrote them, so each machine
+ * gives the same answer. A rebase that keeps the messages keeps the lines. Null when the clone
+ * lacks the commits.
  */
-export function samePatches(a: Derived, b: Derived): boolean {
-  const keys = Object.keys(a.patches)
-  return keys.length === Object.keys(b.patches).length && keys.every(k => a.patches[k] === b.patches[k])
+async function decisionLines(ctx: AppContext, diff: DiffedCommit): Promise<string | null> {
+  return ctx.git.commitKeyedLines(diff.mergeBaseSha, diff.headSha, SETTLED_DECISION_KEY).then(
+    commits => commits.flatMap(c => c.values).join('\n'),
+    () => null
+  )
 }
 
 /**

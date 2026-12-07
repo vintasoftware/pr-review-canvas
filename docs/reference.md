@@ -242,6 +242,21 @@ Set them for everyone in `pr-review.config.yml`, or for yourself as `canvasComme
 `mentionCanvas` in `.pr-review/settings.yml`. A personal value of `true` or `false` wins over the
 project's; `null` follows it.
 
+### Linking the static viewer
+
+The static viewer (`viewer/` in this repository) opens a canvas from its PR comment in a browser,
+with nothing to install; see [ADR 0005](adr/0005-static-read-only-viewer.md). Set
+`sharing.viewerLink` to its address, such as `https://viewer.example.com`, and the canvas comment on
+a GitHub pull request opens with a link to the viewer's page for that pull request, followed by
+the `pr-review serve` instructions. GitLab merge requests get no link, since the viewer reads GitHub
+only. The address must be `https`, or `http` on `localhost` or `127.0.0.1` for trying a viewer out,
+with no query or fragment.
+
+The viewer is a page a third party hosts that reads the repository with the reviewer's GitHub
+token, so each project decides whether its client terms allow it. That is why the setting is the
+project's alone, with no personal override in `.pr-review/settings.yml`, and why it is off by
+default.
+
 A scratch `--data-dir` or `PR_REVIEW_DATA_DIR` changes storage, not sharing. Disable
 `sharing.canvasComment` or personal `canvasComment` to keep a PR test run local. For one run only,
 [`pr-review generate <n> --out <file|dir>`](#generating-from-the-terminal) posts nothing and writes
@@ -409,7 +424,9 @@ Validation failures from `validate` use its report format instead.
 ## Project config
 
 All keys are optional. See the [example configuration](../pr-review.config.example.yml) for a
-starting file. Invalid YAML or invalid values produce a warning and fall back to the defaults.
+starting file. Invalid YAML or invalid values produce a warning and fall back to the defaults. The
+warning shows on the review page and in the server log, and the one-shot commands (`prepare`,
+`validate`, `publish`, `export`, `import`, `clean`) print it on stderr.
 Lists you supply replace their defaults.
 
 Path patterns match repository-relative paths. `**` crosses directories; `*` and `?` match
@@ -433,6 +450,7 @@ within one path segment.
 | `canvas.incremental`            | `true`                                                                      | Regenerate a canvas for a new head by updating the newest canvas of a commit the head was built on; see [incremental canvases](#incremental-canvases). Set to `false` to generate every canvas from a blank page                                                                                                                                                                                                                                                                                                   |
 | `sharing.canvasComment`         | `true`                                                                      | Set to `false` to keep canvases local: `publish` posts no PR/MR comment; see [turning sharing off](#turning-sharing-off)                                                                                                                                                                                                                                                                                                                                                                                           |
 | `sharing.mentionCanvas`         | `true`                                                                      | Set to `false` to keep the canvas out of what the review page posts                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `sharing.viewerLink`            | `false`                                                                     | The [static viewer](#linking-the-static-viewer) the canvas comment links to on GitHub pull requests: its `https` address, or `false` for none                                                                                                                                                                                                                                                                                                                                                                      |
 | `prompts`                       | Bundled templates                                                           | See [prompt templates](#prompt-templates) for supported keys and behavior                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 Generation's numeric options and text caps must be positive integers. An empty `layers` list
@@ -777,6 +795,25 @@ and split comes back once the column is wide enough.
 In split, each side has its own line numbers, comment button and selection; a selection stays on
 one side, and so does the text you drag over to copy. Comments, attention points and annotations
 span both sides under their line.
+
+### Rendered Markdown
+
+A Markdown file (`.md` or `.markdown`, not `.mdx`) has two view buttons in its header, between
+the change counts and **reviewed**, as GitHub has its rich diff: the code icon (`<>`) shows the
+source diff, and the document icon shows the whole file as it renders. The view on screen is
+highlighted. The rendered view fills the card, centered between equal margins, and compares the
+two versions block by block (a heading, a paragraph, a list, a table, a code block): an unchanged
+block shows once, a removed block shows with a red bar on its left, and the block that replaced it
+follows with a green bar. A screen reader names them "Removed" and "Added". A change to one item of
+a list marks the whole list.
+
+The view is per card and is not saved. Comments, attention points, annotations and folds stay on
+the source view; a link to a line of the file goes back to it. A ` ```mermaid ` block draws as a
+diagram, as the summary's diagrams do: in the page's theme, with the same safety rules, so one that
+sets mermaid options (`%%{init: …}%%`) shows its source instead. Raw HTML in the file goes through
+the same sanitizer as a pull request description: an image shows only from an `https` address,
+and a link stays a link only to an `http` or `https` address or an anchor on the page. A file that
+was not saved locally (binary, or over 1 MB) says so beside the command and stays on source.
 
 ### Hiding inline items
 
@@ -1279,7 +1316,9 @@ by a base change, marks the canvas outdated as before, because the canvas's laye
 attention points describe the diff it was generated from. It needs `canvas.keepForIdenticalDiff`
 (the default) and both commits in the local clone: the canvas's own commit has to be there for its
 diff to be rebuilt, and without that diff there is nothing to compare, so the canvas reads outdated.
-Two empty change sets are not compared either. `pr-review publish` and `pr-review import` apply the
+Two empty change sets are not compared either. The commit messages count as well: a head whose
+commits carry other [`Settled-decision`](#settled-decisions) lines than the canvas's commits marks
+the canvas outdated, since the canvas does not show those decisions. `pr-review publish` and `pr-review import` apply the
 same rule, so the CLI never calls a canvas stale that the page shows as current.
 
 AI Chat also answers on an outdated canvas: it quotes the diff of the canvas's own commit, the
@@ -1405,12 +1444,28 @@ the reason, and sends once you choose the part of the range inside one chunk.
 
 Use **stop** to interrupt a reply. Only one chat turn can run per PR at a time. While an answer is
 coming in, ask, the list of threads, and **new thread** still open any thread, and the answer keeps
-arriving in its own. A question asked in another thread meanwhile waits, marked as waiting, and is
-sent once the answer ends; one question waits at a time. If the server cannot take it then, a
-message says so wherever you are, and its thread shows the question with the reason; for a question
-asked from **new thread**, the next new thread does. Updating the review while a question waits asks
-first, as it does for unsent text. A timeout or incomplete answer can be retried; increase
-`chatTimeoutSec` if replies need more time.
+arriving in its own. The message box stays open: a question you ask meanwhile, in this thread or in
+any other, waits its turn. Questions wait in the order you asked them, and each one is sent when the
+answer before it ends; it goes into the thread then. Until then it is in the **Queued** panel over
+the context line, which lists the thread's waiting questions, says when each goes, and counts the
+ones that wait in other threads. Its head folds the list. Each waiting question has three commands:
+
+- **stop and send** puts it first and stops the answer coming in, so it goes next. The agent
+  cannot take a question during an answer, so the answer stops. When no answer comes in, the
+  command is **send now** and sends the question at once.
+- **edit** changes it in place: `Enter` saves, `Esc` cancels. It keeps its place in the queue and its
+  context. While you edit the next question to go, it waits for you, and its row says so once the
+  answer before it ends. Leaving the thread, or folding the panel, cancels the edit.
+- **remove** takes it out of the queue.
+
+**stop** ends only the answer coming in; the questions that wait still go. An answer that fails does
+not stop them either: each question shows its own error. The waiting questions of a new thread all
+go to the thread its first question starts. If the server cannot take a question, a message says so
+wherever you are, and its thread shows the question with the reason; for a question asked from
+**new thread**, the next new thread where no question waits does. Waiting questions live in the
+page: a reload drops them, and updating the review while one waits asks first, as it does for
+unsent text. A timeout or incomplete answer can be retried; increase `chatTimeoutSec` if replies
+need more time.
 
 ### Review checkouts
 

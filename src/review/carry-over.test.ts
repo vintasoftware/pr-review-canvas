@@ -18,7 +18,8 @@ import {
   SYNTHETIC_DIFF_MOVED_BY_BASE,
   syntheticArtifact,
 } from '../testing/synthetic.js'
-import { lookupCanvas, samePatches, standsForHead } from './carry-over.js'
+import { samePatches } from '../../static/js/diff-identity.js'
+import { lookupCanvas, standsForHead } from './carry-over.js'
 
 /** The commit the canvas describes; the pull request moved on to HEAD_SHA afterwards. */
 const OLD = 'e'.repeat(40)
@@ -57,12 +58,19 @@ describe('samePatches', () => {
     )
   })
 
+  it('reads the paths, so a file renamed to a name with the same key is another diff', () => {
+    // The file the change adds, under another name: `src/new.ts` and `src/new-ts` share the key `src_new_ts`.
+    const renamed = derivedOf(SYNTHETIC_DIFF.replaceAll('src/new.ts', 'src/new-ts'))
+    expect(Object.keys(renamed.patches)).toEqual(Object.keys(derivedOf(SYNTHETIC_DIFF).patches))
+    expect(samePatches(derivedOf(SYNTHETIC_DIFF), renamed)).toBe(false)
+  })
+
   it('reads the patches, so a file the diff no longer touches is another diff', () => {
     const canvas = derivedOf(SYNTHETIC_DIFF)
-    const fewer: Derived = { files: canvas.files, patches: { ...canvas.patches } }
-    const dropped = Object.keys(fewer.patches)[0]
-    expect(dropped).toBeDefined()
-    delete fewer.patches[dropped as string]
+    // The same diff without its first file, as after a commit that puts that file back.
+    const [dropped, ...files] = canvas.files
+    const { [dropped!.key]: _patch, ...patches } = canvas.patches
+    const fewer: Derived = { files, patches }
     expect(samePatches(canvas, fewer)).toBe(false)
     expect(samePatches(fewer, canvas)).toBe(false)
   })
@@ -134,6 +142,36 @@ describe('standsForHead and lookupCanvas', () => {
     // The canvas's commit is not in the clone, so its diff cannot be built.
     await context({ ...history(SYNTHETIC_DIFF), refs: { head: HEAD_SHA, base: BASE_SHA } })
     expect(await standsForHead(t.ctx, PR, { headSha: FORCE_PUSHED, mergeBaseSha: BASE_SHA })).toBe(false)
+  })
+
+  it('does not carry a canvas over to a head whose commit messages settle other decisions', async () => {
+    const DECIDED = 'd'.repeat(40)
+    const REBASED = 'c'.repeat(40)
+    const decision = (sha: string) => ({
+      sha,
+      authorEmail: 'a@example.com',
+      date: '2026-11-24',
+      values: ['src/a.ts:1 Keep it.'],
+    })
+    // A commit after the canvas's, changing no code, added the line: the canvas does not show it.
+    await context({
+      ...history(SYNTHETIC_DIFF),
+      keyedLines: { [`${BASE_SHA}..${HEAD_SHA}`]: [decision(DECIDED)] },
+    })
+    expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(false)
+    // The line came before the canvas's commit, so both ranges list it.
+    Object.assign(git.options.keyedLines ?? {}, { [`${BASE_SHA}..${OLD}`]: [decision(DECIDED)] })
+    expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(true)
+    // A canvas of the history before a rebase: the same line under another commit still matches.
+    Object.assign(git.options.refs ?? {}, { rebased: REBASED })
+    Object.assign(git.options.diffs ?? {}, { [`${BASE_SHA}..${REBASED}`]: SYNTHETIC_DIFF })
+    Object.assign(git.options.keyedLines ?? {}, { [`${BASE_SHA}..${REBASED}`]: [decision(REBASED)] })
+    expect(await standsForHead(t.ctx, PR, { headSha: REBASED, mergeBaseSha: BASE_SHA })).toBe(true)
+    // The clone lost the commits: the diffs built earlier are still read, the messages cannot be.
+    git.commitExists = async () => false
+    expect(await t.ctx.derived.readOrBuild(CANVAS)).not.toBeNull()
+    git.commitKeyedLines = async () => Promise.reject(new Error('fatal: bad revision'))
+    expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(false)
   })
 
   it('builds the head diff against its current merge base, so a base that advanced is seen', async () => {

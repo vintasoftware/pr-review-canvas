@@ -12,7 +12,7 @@ import { cssEscape, drawCardOf, drawCardsOf, fileCardOf, findRow, parseLineId } 
 import { fetchReviewBody, saveSettings } from './api.js'
 import { chatContextFromElement, WHOLE_PR } from './chat-context.js'
 import { setFoldShown } from './code-folds.js'
-import { runCommand, runControl, showCommandError, toast } from './commands.js'
+import { errorText, runCommand, runControl, showCommandError, toast } from './commands.js'
 import {
   applyCapabilityGating,
   closeComposers,
@@ -84,6 +84,7 @@ import {
   showRow,
 } from './inline-hide.js'
 import { FOLD_LEVEL_SELECT_ID, hiddenLabel, refreshFoldLevel } from './reading-level.js'
+import { switchCardView } from './rich-diff.js'
 import { initLayoutSwitch, TOO_NARROW } from './layout-switch.js'
 import { confineTextSelection, lineRefFromEvent, markSelection, selectionReducer } from './selection.js'
 import {
@@ -827,7 +828,7 @@ export function wireReview(root, session, opts = {}) {
         } catch (err) {
           // The command that opened the dialog sits behind it, so the reason is shown inside.
           if (opening === signoffOpening) {
-            showSignoffError(dialog, err instanceof Error ? err.message : String(err))
+            showSignoffError(dialog, errorText(err))
           }
           throw err
         }
@@ -1168,6 +1169,7 @@ export function wireReview(root, session, opts = {}) {
   /** @type {Record<string, (el: HTMLElement, event: MouseEvent) => void>} */
   const actions = {
     'diff-layout': toggleDiffLayout,
+    'rich-diff': el => void switchCardView(el, getRenderContext()),
     'toggle-card': (el, event) => toggleFromTitle(el, event, () => setCardCollapsed(el)),
     'mark-layer': el => {
       const id = el.getAttribute('data-reviewed-id') ?? ''
@@ -1516,8 +1518,13 @@ export function wireReview(root, session, opts = {}) {
         const direction = decided.action === 'next-point' ? 1 : -1
         // The open points' stops, the one on screen first while nothing shown in it has the focus.
         const open = new Set(points.map(p => p.id))
+        // The section is the stop, not a place in it: a layer's opening focuses it, and a point
+        // shown after that is still the next one.
         const at = focused()
-        const onStop = at !== null && at.closest('[data-lens]') !== null && at.getClientRects().length > 0
+        const onStop =
+          at !== null &&
+          (at.parentElement?.closest('[data-lens]') ?? null) !== null &&
+          at.getClientRects().length > 0
         const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onStop)
         if (stop === undefined) {
           stepPoint(order, points, direction)

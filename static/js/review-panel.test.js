@@ -2,6 +2,7 @@
 // @vitest-environment happy-dom
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact, withMarkdownTitles } from '../../src/testing/synthetic.js'
+import { setViewer } from './host.js'
 import { refreshReviewPanel, reviewPanelHtml } from './review-panel.js'
 
 const artifact = syntheticArtifact()
@@ -88,6 +89,23 @@ describe('the review tab', () => {
       'edit',
       'delete',
     ])
+  })
+
+  it('says on the hosted viewer that the drafts end with the tab', () => {
+    const state = { ...BASE, pending: [draft({ id: 'd1' })] }
+    const head = () => {
+      document.body.innerHTML = reviewPanelHtml(state, { on: ON, points: artifact.points, now: NOW })
+      return document.querySelector('.review-head p')?.textContent
+    }
+    expect(head()).toBe('1 pending comment. Nothing is on GitHub until you submit.')
+    setViewer(true)
+    try {
+      expect(head()).toBe(
+        '1 pending comment. Nothing is on GitHub until you submit. The drafts last until you close this tab.'
+      )
+    } finally {
+      setViewer(false)
+    }
   })
 
   it('keeps drafts of earlier commits apart, to copy or delete', () => {

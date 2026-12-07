@@ -8,6 +8,7 @@ import {
   fetchBundle,
   fetchCapabilities,
   fetchJson,
+  fetchFile,
   fetchPatches,
   fetchReviewBody,
   fetchSettings,
@@ -88,6 +89,16 @@ describe('fetchJson', () => {
       '/api/prs/42?poll=1',
       '/api/prs/42/patches',
       '/api/prs/42/patches?headSha=abc',
+    ])
+  })
+
+  it('reads a whole file, from the canvas commit when one is named', async () => {
+    const f = fakeFetch(200, { path: 'docs/a b.md', side: 'new', headSha: 'h', text: '# A' })
+    expect((await fetchFile(42, 'docs/a b.md', 'new', { fetchImpl: f.impl })).text).toBe('# A')
+    await fetchFile(42, 'docs/a b.md', 'old', { headSha: 'abc', fetchImpl: f.impl })
+    expect(f.calls.map(c => c.url)).toEqual([
+      '/api/prs/42/file?path=docs%2Fa+b.md&side=new',
+      '/api/prs/42/file?path=docs%2Fa+b.md&side=old&headSha=abc',
     ])
   })
 })

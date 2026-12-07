@@ -3,7 +3,7 @@
 import { readCanvasComment } from '../canvas/comment.js'
 import { createHash } from 'node:crypto'
 import { CanvasCommitTakenError, importCanvas } from '../canvas/import.js'
-import { type ParsedCanvasName, parseCanvasZipName } from '../canvas/name.js'
+import { namesAnotherPr, type ParsedCanvasName, parseCanvasZipName, rankCandidates } from '../canvas/name.js'
 import { CANVAS_ZIP_MAX_BYTES, hasZipMagic } from '../canvas/zip.js'
 import type { ImportResult, SharedCanvasInfo } from '../contract/api.js'
 import type { CommentsPayload } from '../contract/comments.js'
@@ -11,7 +11,7 @@ import type { Pr, Repo } from '../contract/review-artifact.js'
 import { BodyTooLargeError, readCappedBody } from '../server/capped-body.js'
 import type { AppContext } from '../server/context.js'
 import { AppError } from '../server/errors.js'
-import { type CanvasAuthor, isReviewAuthor } from './canvas-author.js'
+import { type CanvasAuthor, commentAuthor, isReviewAuthor } from './canvas-author.js'
 import type { HostAttachments } from './host.js'
 
 export const MAX_REDIRECTS = 3
@@ -89,12 +89,6 @@ export function collectCandidates(
   return candidates
 }
 
-function commentAuthor(c: { author: string; authorAssociation?: string | undefined }): CanvasAuthor {
-  return c.authorAssociation === undefined
-    ? { login: c.author }
-    : { login: c.author, association: c.authorAssociation }
-}
-
 /**
  * The candidates whose author may supply the canvas, and a warning for each one skipped: the
  * review's author, or someone with a role on the repository. The host is asked once per commenter;
@@ -139,30 +133,6 @@ export async function keepTrustedCandidates(
     }
   }
   return { trusted, warnings }
-}
-
-/** True when the name names a pull request, and it is not the one being looked at. */
-function namesAnotherPr(c: AttachmentCandidate, prNumber: number): boolean {
-  return c.parsed.prNumber !== undefined && c.parsed.prNumber !== prNumber
-}
-
-/**
- * The canvas for this head wins, then one exported for this PR, then the one attached last. A name
- * that carries another pull request's number sorts below all of them: import refuses it, so it may
- * never take a place in the try budget from an attachment that could be used.
- */
-export function rankCandidates(
-  candidates: AttachmentCandidate[],
-  target: { headSha: string; prNumber: number }
-): AttachmentCandidate[] {
-  const shaPrefix = target.headSha.slice(0, 8)
-  const score = (c: AttachmentCandidate): number =>
-    namesAnotherPr(c, target.prNumber)
-      ? -1
-      : (c.parsed.shaPrefix === shaPrefix ? 2 : 0) + (c.parsed.prNumber === target.prNumber ? 1 : 0)
-  return [...candidates].sort(
-    (a, b) => score(b) - score(a) || b.postedAt.localeCompare(a.postedAt) || b.order - a.order
-  )
 }
 
 /** How many attachments one scan tries before it reports the best one as unusable. */

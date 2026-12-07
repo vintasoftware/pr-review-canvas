@@ -236,8 +236,6 @@ test('reads the canvas as outdated after the pull request moved to another base 
   const git = ctx.git as FakeGit
   Object.assign(git.options.refs ?? {}, { 'refs/heads/release': release })
   moveFakeHead(git, {
-    headRef: 'pull/42/head',
-    baseRef: 'refs/pr/42/base',
     headSha: HEAD_SHA,
     mergeBaseSha: release,
     diff: SYNTHETIC_DIFF_MOVED_BY_BASE,

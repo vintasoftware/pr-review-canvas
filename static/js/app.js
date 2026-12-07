@@ -6,6 +6,7 @@
 import {
   ApiError,
   fetchBundle,
+  fetchFile,
   fetchPatches,
   fetchSharedCanvas,
   importCanvas,
@@ -65,7 +66,7 @@ import { wireAppearanceCommands } from './appearance-commands.js'
 import { initBoard } from './board.js'
 import { readSkin } from './skin.js'
 import { readTheme } from './theme.js'
-import { hostLabel, setHost } from './host.js'
+import { currentHost, hostLabel, isViewer, setHost, setViewer } from './host.js'
 
 /** @typedef {import('./contract-types.js').ReviewKey} ReviewKey */
 /** @typedef {import('./contract-types.js').ReviewBootstrap} Bootstrap */
@@ -89,7 +90,9 @@ function readBootstrap() {
  * @returns {import('./header-bar.js').ProjectLink}
  */
 function projectLinkOf(bootstrap) {
-  return { slug: bootstrap.project, home: bootstrap.base, reopenIn: bootstrap.reopenIn }
+  // The hosted viewer serves no project page, so there the project's home is its repository.
+  const home = isViewer() ? `${currentHost().webBase}/${bootstrap.project}` : bootstrap.base
+  return { slug: bootstrap.project, home, reopenIn: bootstrap.reopenIn }
 }
 
 /**
@@ -100,7 +103,11 @@ function footerHtml(version, bundle) {
   const canvas = bundle?.canvas
     ? `<span>canvas <span class="mono">${esc(bundle.canvas.headSha.slice(0, 7))}</span> · ${esc(bundle.canvas.source)}</span>`
     : ''
-  return `<footer><span>pr-review ${esc(version)}</span>${canvas}<span>local review app · ${esc(hostLabel())} operations and AI requests contact their services</span></footer>`
+  // The hosted viewer runs no AI and has no local app behind it: the browser talks to the forge.
+  const where = isViewer()
+    ? `hosted viewer · your browser talks to ${esc(hostLabel())} directly`
+    : `local review app · ${esc(hostLabel())} operations and AI requests contact their services`
+  return `<footer><span>pr-review ${esc(version)}</span>${canvas}<span>${where}</span></footer>`
 }
 
 /** @param {ReadonlyArray<string>} warnings */
@@ -243,6 +250,7 @@ export class PrAppElement extends HTMLElement {
       return
     }
     setHost(this.bootstrap.host)
+    setViewer(this.bootstrap.viewer)
     setApiBase(this.bootstrap.base)
     // The reading level the canvas opens at comes from the settings file with the page, so the
     // first draw hides what the reader asked for.
@@ -378,6 +386,11 @@ export class PrAppElement extends HTMLElement {
         comments: bundle.comments.reviewComments,
         state: bundle.state,
         now,
+        // From the same commit as the patches, so the rendered view of a file matches its diff.
+        readFile: (path, side) =>
+          fetchFile(boot.prNumber, path, side, staleSha === undefined ? {} : { headSha: staleSha }).then(
+            r => r.text
+          ),
       })
       defineLayerElements()
       const staleBar =
@@ -406,7 +419,8 @@ export class PrAppElement extends HTMLElement {
               canComment: /** @type {const} */ (false),
               tokenKind: bundle.capabilities.tokenKind,
               login: bundle.capabilities.login,
-              reason: `this canvas is for ${bundle.stale?.relation === 'other-base' ? 'an older diff of this commit' : 'an older commit'}; generate one for the current head to post`,
+              // The viewer generates nothing: there, the author publishes the next canvas.
+              reason: `this canvas is for ${bundle.stale?.relation === 'other-base' ? 'an older diff of this commit' : 'an older commit'}; ${isViewer() ? 'posting waits for a canvas of the current head' : 'generate one for the current head to post'}`,
             }
           : bundle.capabilities
       const canvasManifest = bundle.canvas?.manifest ?? null
@@ -462,8 +476,10 @@ export class PrAppElement extends HTMLElement {
       }
       // A reviewer's page follows the author's resolutions while it stays open. The author's own
       // page has them from the server's answer to each settlement.
+      // The hosted viewer has no settle route to ask.
       if (
         typeof boot.prNumber === 'number' &&
+        !isViewer() &&
         bundle.status === 'ready' &&
         !bundle.selfReview &&
         bundle.canvas
@@ -738,7 +754,9 @@ export class PrAppElement extends HTMLElement {
    */
   startPolling(until) {
     const boot = this.bootstrap
-    if (!boot) {
+    // The hosted viewer reads GitHub again only when the reader refreshes, so asking it on a timer
+    // would only spend the reader's rate limit on the same answer.
+    if (!boot || isViewer()) {
       return
     }
     this.stopPolling()

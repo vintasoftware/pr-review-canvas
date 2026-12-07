@@ -22,11 +22,24 @@
   bar at the top of the screen, with the layer right under it. A switch from a point's stop opens
   on that point.
 - Both bars show their ways back and on as buttons, or as bracketed commands in the terminal skin.
+- A Markdown file's header has two view buttons, like GitHub's rich diff: the document icon shows
+  the whole file rendered across the card, with a red bar beside removed blocks and a green bar
+  beside the blocks that replaced them,
+  and the code icon (`<>`) goes back to the source diff. Mermaid blocks draw as diagrams. Comments
+  and attention points stay on the source diff, and a link into the file goes back to it.
+  The server answers it from `GET /api/prs/:n/file`.
 
 ### Fixes
 
 - After `Enter` on a bar link of **One point at a time**, the focus stays on the bar, so `Enter`
   again moves on. Before, it went to the top of the page.
+- In **One point at a time**, `]` after a rail click on a point in the layer whose opening had the
+  focus now focuses that point. Before, it skipped to the next one.
+- A commit that only adds a `Settled-decision` line, or an amend that adds one, marks the canvas
+  outdated, so the next canvas shows the decision. Before, the diff was unchanged, the old canvas
+  was carried over, and the decision never appeared.
+- A clone with `fetch.prune` set keeps the PR head across fetches. Before, every other fetch
+  deleted `refs/pr/<n>/head`, so `prepare` or the page failed with `GIT_ERROR` from `rev-parse`.
 
 ### Sign-off
 
@@ -67,6 +80,14 @@
 
 ### AI Chat
 
+- The message box stays open while an answer comes in. A question asked meanwhile, in any thread,
+  waits its turn, and the questions that wait go in the order you asked them. Before, the box locked
+  while the open thread's answer came in, and only one question asked in another thread could wait.
+  The thread's waiting questions show in a **Queued** panel over the context line, each with
+  **stop and send** (**send now** when no answer comes in), **edit** in place, and **remove**.
+  **stop** and an answer that fails end only the answer coming in; the waiting questions still go.
+  A reload drops them. The quick questions wait their turn too. Before, they showed a message and
+  were not asked.
 - A symbolic link in a review checkout is written as a small file that holds the link's target, so
   reading it never opens a file outside the checkout. A checkout an earlier version made is made
   again the next time its review is chatted about or generated.
