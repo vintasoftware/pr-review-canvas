@@ -62,6 +62,7 @@ const PUBLISHED: PublishResult = {
   attempts: 1,
   sharing: { status: 'shared', url: 'https://github.com/o/r/pull/7#c' },
   reviewUrl: 'http://localhost:3010/review/7',
+  coverage: { files: 0, reason: 'no report found' },
 }
 
 function invalid(attempts: number): ModelInvalidError {

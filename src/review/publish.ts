@@ -12,6 +12,7 @@ import type { ValidationError, ValidationReport } from '../contract/validation.j
 import { fetchPrRefs } from '../git/pr-refs.js'
 import type { AppContext } from '../server/context.js'
 import { readJson, readText } from '../store/atomic-json.js'
+import { collectCoverage, type CoverageSummary } from '../test-coverage/collect.js'
 import { standsForHead } from './carry-over.js'
 import { findResolutionSource, reviewKeyOf } from './incremental.js'
 import { normalize } from './normalize.js'
@@ -35,6 +36,8 @@ export interface PublishResult {
   sharing: CanvasSharing | { status: 'local' }
   /** Where the canvas shows once the server runs; absent only for a `--base/--head` change set. */
   reviewUrl?: string
+  /** What the coverage reports in the checkout gave the canvas. */
+  coverage: CoverageSummary
 }
 
 /** The report of a failed publish. The CLI prints one line per error and exits 5. */
@@ -262,10 +265,11 @@ export async function publish(
   if (opts.model !== undefined) {
     generator.model = opts.model
   }
+  const { patches } = await ctx.derived.ensure(context)
   const artifact = normalize(result.output, {
     pr: context.pr,
     files: context.files,
-    patches: (await ctx.derived.ensure(context)).patches,
+    patches,
     highRisk: context.highRisk,
     caps: context.caps,
     generatedAt: now,
@@ -295,9 +299,26 @@ export async function publish(
     artifact.reopened = kept.reopened
   }
   const manifest = buildManifest(context, artifact, ctx.version)
+  const basisSha = context.basis?.canvasSha
+  // A basis canvas whose coverage.json cannot be read carries nothing over.
+  const basisCoverage =
+    basisSha === undefined ? null : await ctx.canvases.readCoverage(basisSha).catch(() => null)
+  const coverage = await collectCoverage(ctx.git, {
+    repoRoot: ctx.config.repoRoot,
+    headSha: context.headSha,
+    config: ctx.projectConfig.config.coverage,
+    files: context.files,
+    patches,
+    basis:
+      basisSha === undefined || basisCoverage === null
+        ? null
+        : { headSha: basisSha, coverage: basisCoverage },
+    collectedAt: now,
+  })
   // A snapshot commit is on no branch, so it must never be offered as a pull request's canvas.
   const worktree = context.target.kind === 'local' && context.pr.state === UNCOMMITTED_STATE
   await ctx.canvases.write(context.headSha, artifact, manifest, manifest.prNumber, { worktree })
+  await ctx.canvases.writeCoverage(context.headSha, coverage.coverage)
   if (worktree) {
     // The snapshot ref moves with the working tree. This canvas stays, and the page reads its
     // diffs from its own commit, so it gets an anchor that the next edit cannot take away.
@@ -309,6 +330,7 @@ export async function publish(
     headSha: context.headSha,
     reviewJsonPath: path.join(ctx.canvases.canvasDir(context.headSha), 'review.json'),
     attempts,
+    coverage: coverage.summary,
   }
   if (context.target.kind === 'local') {
     published.reviewUrl = `http://localhost:${ctx.config.port}${ctx.config.basePath}review/${context.target.source}`
