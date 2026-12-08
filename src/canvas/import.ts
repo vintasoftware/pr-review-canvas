@@ -98,6 +98,9 @@ export async function importCanvas(ctx: AppContext, opts: ImportOptions): Promis
     )
   }
   const warnings: string[] = []
+  if (contents.coverageWarning !== undefined) {
+    warnings.push(contents.coverageWarning)
+  }
   if (!sameRepo(manifest.repo, ctx.config.repo)) {
     const from = `${manifest.repo.owner}/${manifest.repo.name}`
     if (opts.force !== true) {
@@ -159,6 +162,8 @@ export async function importCanvas(ctx: AppContext, opts: ImportOptions): Promis
   if (!keepStored) {
     const importedAt = ctx.now().toISOString()
     await ctx.canvases.write(headSha, { ...artifact, source: 'import', importedAt }, manifest, opts.prNumber)
+    // The coverage travels with the canvas it replaces: none in the zip removes the stored one.
+    await ctx.canvases.writeCoverage(headSha, contents.coverage ?? null)
   } else if (opts.prNumber !== undefined && !others) {
     await ctx.canvases.attachPrNumber(headSha, opts.prNumber)
   }

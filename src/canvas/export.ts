@@ -36,6 +36,7 @@ export async function zipStoredCanvas(
 ): Promise<{ zip: CanvasZip; artifact: ReviewArtifact }> {
   const artifact = await ctx.canvases.readArtifact(headSha)
   const stored = await ctx.canvases.readManifest(headSha)
+  const coverage = await ctx.canvases.readCoverage(headSha)
   if (artifact === null || stored === null) {
     throw new AppError(
       'CANVAS_NOT_FOUND',
@@ -55,7 +56,7 @@ export async function zipStoredCanvas(
       prNumber: number,
       generatedAt: artifact.generatedAt,
     }),
-    bytes: buildCanvasZip(manifest, artifact),
+    bytes: buildCanvasZip(manifest, artifact, coverage),
     headSha,
   }
   if (number !== undefined) {
