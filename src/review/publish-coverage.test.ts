@@ -69,11 +69,12 @@ afterEach(async () => {
   await rm(checkout, { recursive: true, force: true })
 })
 
-async function published(): Promise<{ json: Record<string, unknown>; err: string[] }> {
+async function published(...flags: string[]): Promise<{ json: Record<string, unknown>; err: string[] }> {
   const out: string[] = []
   const err: string[] = []
   const io: CliIo = { stdout: line => out.push(line), stderr: line => err.push(line), json: true }
-  expect(await runPublish(t.ctx, [canvasDir, '--agent', 'claude', '--harness', 'claude-code'], io)).toBe(0)
+  const argv = [canvasDir, '--agent', 'claude', '--harness', 'claude-code', ...flags]
+  expect(await runPublish(t.ctx, argv, io)).toBe(0)
   const json = JSON.parse(out.at(-1)!) as Record<string, unknown>
   expect(json['status']).toBe('published')
   return { json, err }
@@ -210,6 +211,39 @@ describe('publish with coverage reports', () => {
     await rm(path.join(checkout, 'coverage.json'))
     await published()
     expect(await stored()).toBeNull()
+  })
+
+  it('reports how much coverage the comment carries, and shares all of it with --keep-coverage', async () => {
+    await setUp()
+    await put('coverage.json', COVERAGE_PY, TESTS_RAN)
+    const bodies: string[] = []
+    t.ctx.config.host = {
+      ...t.ctx.config.host,
+      canvasCommentLimit: 1_000_000,
+      shareCanvas: async (_client, _repo, _number, body) => {
+        bodies.push(body)
+        return {
+          id: 1,
+          author: 'octocat',
+          body,
+          createdAt: '2026-09-10T12:00:00.000Z',
+          updatedAt: '2026-09-10T12:00:00.000Z',
+          url: 'https://github.com/acme/widgets/pull/42#issuecomment-1',
+        }
+      },
+    }
+    expect((await published()).json['coverage']).toMatchObject({ files: 1, shared: 'full' })
+    // One character short of the comment with its coverage: the comment goes without it.
+    t.ctx.config.host.canvasCommentLimit = bodies[0]!.length - 1
+    const dropped = await published()
+    expect(dropped.json['coverage']).toMatchObject({ files: 1, shared: 'dropped' })
+    expect(dropped.err[0]).toBe(
+      "coverage: 1 file from coverage.py; not shared: it didn't fit the comment size limit"
+    )
+    const kept = await published('--keep-coverage')
+    expect(kept.json['sharing']).toMatchObject({ status: 'failed' })
+    expect(kept.json['coverage']).toStrictEqual({ files: 1, stale: 0, carried: 0, tools: ['coverage.py'] })
+    expect(bodies).toHaveLength(2)
   })
 
   it('carries nothing from a basis canvas that has no coverage, or one it cannot read', async () => {

@@ -7,6 +7,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import type { CanvasCoverage, CoverageTool } from '../contract/coverage.js'
 import type { FileEntry } from '../contract/review-artifact.js'
+import type { SharedCoverage } from '../contract/self-review.js'
 import type { Git } from '../git/git.js'
 import type { CoverageConfig } from '../project-config.js'
 import { type BasisCoverage, carryCoverage } from './carry.js'
@@ -46,6 +47,8 @@ export type CoverageSummary =
       reason?: string
       /** Reports that could not be used, as `<path> (<why>)`. */
       skipped?: string[]
+      /** How much of it the pull request comment carries, once publish shared the canvas. */
+      shared?: SharedCoverage
     }
   | { files: 0; reason: string; skipped?: string[] }
 
@@ -176,6 +179,12 @@ async function run(git: Git, input: CollectInput): Promise<CollectResult> {
 }
 
 /** The one line `publish` prints about coverage: counts, tools, reasons and report paths. */
+const SHARED_WORDS: Record<SharedCoverage, string> = {
+  full: '',
+  trimmed: '; shared without test names to fit the comment size limit',
+  dropped: "; not shared: it didn't fit the comment size limit",
+}
+
 export function describeCoverage(summary: CoverageSummary): string {
   const skipped = summary.skipped === undefined ? '' : `; skipped ${summary.skipped.join(', ')}`
   if (!('tools' in summary)) {
@@ -188,7 +197,8 @@ export function describeCoverage(summary: CoverageSummary): string {
   ].filter(Boolean)
   const detail = counts.length > 0 ? ` (${counts.join(', ')})` : ''
   const reason = summary.reason === undefined ? '' : `; ${summary.reason}`
-  return `coverage: ${summary.files} file${summary.files === 1 ? '' : 's'}${from}${detail}${reason}${skipped}`
+  const shared = summary.shared === undefined ? '' : SHARED_WORDS[summary.shared]
+  return `coverage: ${summary.files} file${summary.files === 1 ? '' : 's'}${from}${detail}${reason}${shared}${skipped}`
 }
 
 /** Never throws: an unexpected error is a reason naming its kind, not its message. */

@@ -18,9 +18,16 @@ export const SettleInputSchema = z.discriminatedUnion('settled', [
 ])
 export type SettleInput = z.input<typeof SettleInputSchema>
 
+/**
+ * How much of a canvas's coverage its pull request comment carries: all of it, all but the test
+ * names, or none, as the comment's size limit allows.
+ */
+export type SharedCoverage = 'full' | 'trimmed' | 'dropped'
+
 /** How a stored canvas reached its pull request: shared as the canvas comment, or not. */
 export type CanvasSharing =
-  | { status: 'shared'; url: string }
+  /** `coverage` says how much of the canvas's coverage the comment carries, when it has some. */
+  | { status: 'shared'; url: string; coverage?: SharedCoverage }
   | { status: 'failed'; warning: string; zipPath: string }
   /** The config, or the run (`generate --out`), turns the canvas comment off: nothing was posted. */
   | { status: 'off' }

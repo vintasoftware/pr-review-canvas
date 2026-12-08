@@ -207,4 +207,15 @@ describe('describeCoverage', () => {
     ).toBe('coverage: 3 files from lcov (1 stale, 2 carried); skipped a.xml (empty), b.xml (unreadable)')
     expect(describeCoverage({ files: 0, reason: 'disabled' })).toBe('coverage: none (disabled)')
   })
+
+  it('says how much of it the pull request comment carries', () => {
+    const summary = { files: 1, stale: 0, carried: 0, tools: ['lcov' as const] }
+    expect(describeCoverage({ ...summary, shared: 'full' })).toBe('coverage: 1 file from lcov')
+    expect(describeCoverage({ ...summary, shared: 'trimmed', skipped: ['a.xml (empty)'] })).toBe(
+      'coverage: 1 file from lcov; shared without test names to fit the comment size limit; skipped a.xml (empty)'
+    )
+    expect(describeCoverage({ ...summary, shared: 'dropped' })).toBe(
+      "coverage: 1 file from lcov; not shared: it didn't fit the comment size limit"
+    )
+  })
 })

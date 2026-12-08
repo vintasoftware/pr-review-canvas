@@ -26,6 +26,8 @@ export interface PublishOptions {
   allowStale: boolean
   /** False keeps the canvas off the pull request whatever the sharing settings say. */
   share?: boolean | undefined
+  /** Shares the whole coverage, test names included, even when that makes the comment too large. */
+  keepCoverage?: boolean | undefined
 }
 
 export interface PublishResult {
@@ -340,7 +342,12 @@ export async function publish(
     published.sharing =
       opts.share === false
         ? { status: 'off' }
-        : await shareCanvasOnPr(ctx, context.headSha, context.target.number)
+        : await shareCanvasOnPr(ctx, context.headSha, context.target.number, {
+            keepCoverage: opts.keepCoverage,
+          })
+    if (published.sharing.status === 'shared' && published.sharing.coverage !== undefined) {
+      published.coverage = { ...published.coverage, shared: published.sharing.coverage }
+    }
   }
   return published
 }

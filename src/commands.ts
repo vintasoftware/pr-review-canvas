@@ -347,6 +347,7 @@ const PUBLISH_OPTIONS = {
   model: { type: 'string' },
   harness: { type: 'string' },
   'allow-stale': { type: 'boolean' },
+  'keep-coverage': { type: 'boolean' },
 } as const
 
 /**
@@ -392,6 +393,7 @@ export async function runPublish(ctx: AppContext, argv: string[], io: CliIo): Pr
     model: values.model,
     harness: parseHarness(values.harness),
     allowStale: values['allow-stale'] === true,
+    keepCoverage: values['keep-coverage'] === true,
   })
   io.stderr(describeCoverage(result.coverage))
   if (result.sharing.status === 'failed')
