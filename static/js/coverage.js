@@ -55,3 +55,36 @@ export function decodeCoverage(coverage) {
   }
   return files
 }
+
+/**
+ * @typedef {object} CoverageTotals
+ * @property {number} covered Lines covered or partly covered.
+ * @property {number} total Lines with a square.
+ * @property {string[]} stale Files whose code changed after the tests ran, so they have no squares.
+ * @property {string[]} carried Files measured for the canvas this one was built on.
+ */
+
+/**
+ * What the header pill counts and lists.
+ * @param {CanvasCoverage} coverage
+ * @returns {CoverageTotals}
+ */
+export function coverageTotals(coverage) {
+  let covered = 0
+  let total = 0
+  for (const lines of decodeCoverage(coverage).values()) {
+    for (const line of lines.values()) {
+      total++
+      if (line.state !== 'u') {
+        covered++
+      }
+    }
+  }
+  const files = Object.entries(coverage.files)
+  return {
+    covered,
+    total,
+    stale: files.filter(([, file]) => file.status === 'stale').map(([path]) => path),
+    carried: files.filter(([, file]) => file.source === 'carried').map(([path]) => path),
+  }
+}

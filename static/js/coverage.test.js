@@ -1,6 +1,6 @@
 // @ts-check
 // @vitest-environment node
-import { decodeCoverage } from './coverage.js'
+import { coverageTotals, decodeCoverage } from './coverage.js'
 
 /** @typedef {import('./contract-types.js').CanvasCoverage} CanvasCoverage */
 
@@ -55,5 +55,16 @@ describe('decodeCoverage', () => {
     const { sets: _lineSets, ...withoutSets } = login
     const decoded = decodeCoverage({ ...rest, trimmed: 'tests', files: { 'src/auth/login.ts': withoutSets } })
     expect([...(decoded.get('src/auth/login.ts')?.values() ?? [])].some(line => 'tests' in line)).toBe(false)
+  })
+})
+
+describe('coverageTotals', () => {
+  it('counts the lines covered or partly covered of the lines with a square, and lists stale and carried files', () => {
+    expect(coverageTotals(SPEC_EXAMPLE)).toStrictEqual({
+      covered: 5,
+      total: 6,
+      stale: ['src/auth/session.ts'],
+      carried: ['src/auth/token.py'],
+    })
   })
 })

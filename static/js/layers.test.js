@@ -591,6 +591,21 @@ describe('hydration', () => {
     expect(card.querySelectorAll('.cov')).toHaveLength(0)
   })
 
+  it('notes on a card header that its coverage is from different code, when the reports say so', () => {
+    setRenderContext({ ...ctx(), coverageStale: new Set(['src/app.ts']) })
+    document.body.innerHTML = renderLayers(artifact, files, state)
+    const notes = Array.from(document.querySelectorAll('.file-h .cov-stale'), note =>
+      note.closest('article')?.getAttribute('data-path')
+    )
+    expect(notes.length).toBeGreaterThan(0)
+    expect(new Set(notes)).toEqual(new Set(['src/app.ts']))
+    expect(document.querySelector('.cov-stale')?.textContent).toBe('coverage is from different code')
+    setRenderContext(ctx())
+    document.body.innerHTML = renderLayers(artifact, files, state)
+    expect(document.querySelector('.cov-stale')).toBeNull()
+    setRenderContext(null)
+  })
+
   it('hydrates the Other card with the second hunk and its tests-kind point', () => {
     const card = document.querySelector('article.file#file-src_app_ts-other')
     if (!(card instanceof HTMLElement)) {

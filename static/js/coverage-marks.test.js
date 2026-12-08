@@ -2,7 +2,7 @@
 // @vitest-environment happy-dom
 import { toPatchMap } from '../../src/git/diff-collector.js'
 import { SYNTHETIC_FILES } from '../../src/testing/synthetic.js'
-import { applyCoverageMarks, coverageSpoken, coverageTitle } from './coverage-marks.js'
+import { applyCoverageMarks, coveragePillHtml, coverageSpoken, coverageTitle } from './coverage-marks.js'
 import { setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { lineRefFromEvent } from './selection.js'
@@ -128,5 +128,60 @@ describe.each(['unified', 'split'])('applyCoverageMarks in the %s layout', layou
     expect(numberCell(2)?.querySelector('.cov')?.getAttribute('data-path')).toBe('a"<b>.ts')
     expect(card.querySelector('script')).toBeNull()
     expect(numberCell(2)?.querySelector('.cov-sr')?.textContent).toContain('<script>x</script>')
+  })
+})
+
+describe('coveragePillHtml', () => {
+  /** @type {import('./contract-types.js').CanvasCoverage} */
+  const coverage = {
+    version: 1,
+    collectedAt: '2026-12-08T14:02:11.000Z',
+    tools: ['lcov', 'cobertura'],
+    reports: ['lcov.info'],
+    files: {
+      'a.ts': { source: 'report', status: 'ok', lines: [1, 1, 1], states: 'cpu', hits: [1, 1, 0] },
+      'b.ts': { source: 'carried', status: 'ok', lines: [4], states: 'c', hits: [-1] },
+      'c.ts': { source: 'report', status: 'stale' },
+    },
+  }
+
+  /** @param {import('./contract-types.js').CanvasCoverage} value */
+  function pill(value) {
+    document.body.innerHTML = coveragePillHtml(value)
+    return /** @type {HTMLElement} */ (document.querySelector('.pill.cov-pill'))
+  }
+
+  it('counts covered and partly covered lines of all lines with a square, and says where they came from', () => {
+    const el = pill(coverage)
+    expect(el.textContent).toBe('coverage 3/4')
+    const title = el.getAttribute('title')?.split('\n') ?? []
+    expect(title[0]).toBe('Test coverage of the added lines: 3 of 4 covered or partly covered.')
+    expect(title[1]).toBe('From lcov, cobertura.')
+    expect(title[2]).toMatch(/^Collected .*2026/)
+    expect(title.slice(3)).toEqual([
+      'No squares in c.ts: the code changed after the tests ran.',
+      "From an earlier commit's test run: b.ts.",
+    ])
+  })
+
+  it('says when the test names were left out, and names at most three files', () => {
+    const many = Object.fromEntries(
+      ['d', 'e', 'f', 'g', 'h'].map(name => [
+        `${name}.ts`,
+        { source: /** @type {const} */ ('report'), status: /** @type {const} */ ('stale') },
+      ])
+    )
+    const el = pill({
+      ...coverage,
+      tools: [],
+      collectedAt: 'not a time',
+      trimmed: 'tests',
+      files: { ...coverage.files, ...many },
+    })
+    expect(el.getAttribute('title')?.split('\n').slice(1)).toEqual([
+      'No squares in c.ts, d.ts, e.ts, and 3 more: the code changed after the tests ran.',
+      "From an earlier commit's test run: b.ts.",
+      'Test names were left out to fit the pull request comment.',
+    ])
   })
 })

@@ -46,6 +46,7 @@ import { anchorKey, buildThreads } from './threads.js'
  *   readFile?: import('./rich-diff.js').ReadFile,
  *   coverage?: ReadonlyMap<string, ReadonlyMap<number, import('./coverage.js').CoverageLine>> | null,
  *   coverageReports?: ReadonlyArray<string>,
+ *   coverageStale?: ReadonlySet<string>,
  * }} RenderContext
  */
 
@@ -482,6 +483,10 @@ export function renderFileCard(lf, entry, layer, ctx) {
     : ''
   const status =
     entry && entry.status !== 'modified' ? `<span class="status">${esc(entry.status)}</span>` : ''
+  // A file the reports list, but whose code changed after the tests ran, has no squares.
+  const staleCoverage = renderContext?.coverageStale?.has(lf.path)
+    ? '<span class="status cov-stale" title="The tests ran before this file last changed, so its lines have no coverage squares">coverage is from different code</span>'
+    : ''
   const path =
     entry?.oldPath !== undefined
       ? `<span class="old">${esc(entry.oldPath)} &rarr; </span>${esc(lf.path)}`
@@ -495,7 +500,7 @@ export function renderFileCard(lf, entry, layer, ctx) {
   const views = entry !== undefined && hasRenderedView(entry) && !isViewer() ? viewSwitchHtml() : ''
   return (
     `<pr-file><article class="file${lf.isTest ? ' test' : ''}${cardReviewed ? ' is-reviewed' : ''}" id="${esc(id)}" data-key="${esc(key)}" data-path="${esc(lf.path)}" data-layer="${esc(layer.id)}" aria-labelledby="${esc(id)}-h">` +
-    `<div class="file-h">${chevronHtml(chevronLabel('file', collapsed), !collapsed, { act: 'toggle-card' })}<h3 id="${esc(id)}-h" class="path" data-act="toggle-card">${path}${testTag}</h3>${status}${pills}${views}` +
+    `<div class="file-h">${chevronHtml(chevronLabel('file', collapsed), !collapsed, { act: 'toggle-card' })}<h3 id="${esc(id)}-h" class="path" data-act="toggle-card">${path}${testTag}</h3>${status}${staleCoverage}${pills}${views}` +
     `<label class="chk"><input type="checkbox" data-reviewed-id="${esc(cardReviewedId)}"${cardReviewed ? ' checked' : ''}> reviewed</label>` +
     `<span class="tbtns">${askButtonHtml({ kind: 'file', path: lf.path }, { title: 'Ask AI Chat about this file' })}</span></div>` +
     `<div class="file-body"${collapsed ? ' hidden' : ''}>${note}<div class="diff-host" data-key="${esc(key)}" data-hunks="${esc(lf.hunks.join(','))}"><div class="loading">Loading diff…</div></div>${elsewhere}</div></article></pr-file>`

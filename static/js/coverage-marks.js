@@ -4,7 +4,8 @@
 // number. applyCoverageMarks is idempotent, like the other decorations of a drawn diff.
 /** @typedef {import('./coverage.js').CoverageLine} CoverageLine */
 import { findRow } from './anchors.js'
-import { esc } from './dom.js'
+import { coverageTotals } from './coverage.js'
+import { esc, fullDate } from './dom.js'
 
 /** How many test names the hidden phrase reads out before `and N more`. */
 const SPOKEN_NAMES = 3
@@ -132,4 +133,35 @@ export function applyCoverageMarks(card, key, path, lines) {
     drawn++
   }
   return drawn
+}
+
+/**
+ * @param {ReadonlyArray<string>} paths
+ */
+function fileList(paths) {
+  return paths.length <= 3
+    ? paths.join(', ')
+    : `${paths.slice(0, 3).join(', ')}, and ${paths.length - 3} more`
+}
+
+/**
+ * The header's `coverage N/M` pill: lines covered or partly covered, of the lines with a square.
+ * Its title says where the coverage came from and what it leaves out.
+ * @param {import('./contract-types.js').CanvasCoverage} coverage
+ * @returns {string}
+ */
+export function coveragePillHtml(coverage) {
+  const totals = coverageTotals(coverage)
+  const when = fullDate(coverage.collectedAt)
+  const lines = [
+    `Test coverage of the added lines: ${totals.covered} of ${totals.total} covered or partly covered.`,
+    coverage.tools.length > 0 ? `From ${coverage.tools.join(', ')}.` : '',
+    when === '' ? '' : `Collected ${when}.`,
+    totals.stale.length > 0
+      ? `No squares in ${fileList(totals.stale)}: the code changed after the tests ran.`
+      : '',
+    totals.carried.length > 0 ? `From an earlier commit's test run: ${fileList(totals.carried)}.` : '',
+    coverage.trimmed === 'tests' ? 'Test names were left out to fit the pull request comment.' : '',
+  ].filter(Boolean)
+  return `<span class="pill cov-pill" title="${esc(lines.join('\n'))}">coverage ${totals.covered}/${totals.total}</span>`
 }
