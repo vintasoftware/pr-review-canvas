@@ -73,6 +73,12 @@ describe('discoverReports', () => {
     expect(await found()).toEqual([])
   })
 
+  it('finds nothing in a checkout that is gone', async () => {
+    await rm(repo, { recursive: true })
+    expect(await found()).toStrictEqual([])
+    expect(await found(['**/lcov.info'])).toStrictEqual([])
+  })
+
   it('reads config paths and globs in their order, each report once', async () => {
     await files(
       'frontend/coverage/lcov.info',

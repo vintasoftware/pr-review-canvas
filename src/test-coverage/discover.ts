@@ -128,7 +128,11 @@ export async function discoverReports(
     config.reports === undefined
       ? await defaultCandidates(repoRoot)
       : await fromGlobs(repoRoot, config.reports, maxEntries)
-  const realRoot = await realpath(repoRoot)
+  // A checkout that is gone has no report to read.
+  const realRoot = await realpath(repoRoot).catch(() => null)
+  if (realRoot === null) {
+    return []
+  }
   const reports: DiscoveredReport[] = []
   for (const candidate of candidates) {
     const report = await reportAt(repoRoot, realRoot, candidate)
