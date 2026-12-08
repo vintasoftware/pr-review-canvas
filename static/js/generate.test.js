@@ -41,6 +41,7 @@ function bundle(over = {}) {
     files: artifact.files,
     derivable: true,
     skillCommand: '/pr-review-canvas 42',
+    coverage: null,
     comments: { fetchedAt: 'x', headSha: artifact.pr.headSha, reviewComments: [], issueComments: [] },
     state: emptyState('x'),
     capabilities: UNKNOWN_CAPABILITIES,

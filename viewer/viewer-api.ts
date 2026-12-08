@@ -46,6 +46,7 @@ import { isLargePr } from '../src/contract/generation-context.js'
 import { buildSkillCommand } from '../src/review/skill-command.js'
 import { explainsHead, sameDiff } from '../static/js/diff-identity.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
+import type { CanvasCoverage } from '../src/contract/coverage.js'
 import type { CommentsPayload, IssueComment } from '../src/contract/comments.js'
 import type { Pr, ReviewArtifact } from '../src/contract/review-artifact.js'
 import type { PrState } from '../src/contract/state.js'
@@ -180,6 +181,7 @@ function viewerReviewBody(input: Omit<ReviewBodyInput, 'mentionCanvas' | 'footer
 interface SharedCanvas {
   manifest: CanvasManifest
   artifact: ReviewArtifact
+  coverage: CanvasCoverage | null
   commentUrl: string
 }
 
@@ -263,7 +265,15 @@ export function createViewerApi(
           warnings.push(`the canvas comment at ${comment.url} is for #${contents.prNumber}; skipped`)
           continue
         }
-        return { manifest: contents.manifest, artifact: contents.artifact, commentUrl: comment.url }
+        if (contents.coverageWarning !== undefined) {
+          warnings.push(`the canvas comment at ${comment.url}: ${contents.coverageWarning}`)
+        }
+        return {
+          manifest: contents.manifest,
+          artifact: contents.artifact,
+          coverage: contents.coverage ?? null,
+          commentUrl: comment.url,
+        }
       } catch (err) {
         warnings.push(`the canvas comment at ${comment.url} could not be read: ${githubMessage(err)}`)
       }
@@ -374,6 +384,7 @@ export function createViewerApi(
       mentionCanvas: true,
       // The command the local app shows: a canvas of the head itself is written again with --force.
       skillCommand: buildSkillCommand(target.number, { force: canvas?.manifest.headSha === pr.headSha }),
+      coverage: canvas?.coverage ?? null,
       warnings,
     }
 

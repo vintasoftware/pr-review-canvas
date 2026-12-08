@@ -49,6 +49,7 @@ function bundle(over = {}) {
     artifact,
     canvas: { headSha: artifact.pr.headSha, source: 'local', manifest: null },
     skillCommand: '/pr-review-canvas 42 --force',
+    coverage: null,
     comments: {
       fetchedAt: NOW.toISOString(),
       headSha: artifact.pr.headSha,

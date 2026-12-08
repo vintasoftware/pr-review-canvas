@@ -74,6 +74,7 @@ function bundleFor(state, canvas = artifact) {
       manifest: null,
     },
     skillCommand: '/pr-review-canvas 42',
+    coverage: null,
     comments: {
       fetchedAt: NOW.toISOString(),
       headSha: artifact.pr.headSha,

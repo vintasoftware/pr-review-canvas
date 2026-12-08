@@ -8,6 +8,7 @@ import type {
   StaleInfo,
 } from '../contract/api.js'
 import type { CommentsPayload } from '../contract/comments.js'
+import type { CanvasCoverage } from '../contract/coverage.js'
 import { isLargePr, type LocalPrepareTarget } from '../contract/generation-context.js'
 import type { FileEntry, Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import { resolveSharing } from '../contract/settings.js'
@@ -231,6 +232,7 @@ export function rekeyFixture(fixture: ReviewArtifact, pr: Pr): ReviewArtifact {
 export interface LoadedCanvas {
   artifact: ReviewArtifact
   canvas: CanvasInfo
+  coverage: CanvasCoverage | null
 }
 
 async function loadCanvas(
@@ -254,7 +256,9 @@ async function loadCanvas(
   if (artifact.importedAt !== undefined) {
     canvas.importedAt = artifact.importedAt
   }
-  return { artifact, canvas }
+  // Coverage only adds squares to the diff, so a coverage.json that cannot be read shows none.
+  const coverage = await ctx.canvases.readCoverage(found.headSha).catch(() => null)
+  return { artifact, canvas, coverage }
 }
 
 /** The shape of an empty comment payload: a local review has no forge thread to read. */
@@ -401,6 +405,8 @@ async function bundleBase(
           }),
     },
     largePr: largePrOf(input.diff.files),
+    // A loaded canvas replaces it with its own.
+    coverage: null,
     mentionCanvas: sharing.mentionCanvas,
     canvasComment: !isLocalKey(key) && sharing.canvasComment,
     warnings: input.warnings,
