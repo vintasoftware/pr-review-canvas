@@ -1498,9 +1498,9 @@ export function wireReview(root, session, opts = {}) {
     if (decided.action === null) {
       return
     }
-    // While a dialog is open it owns the keyboard, Esc included: the browser closes it, and the
-    // page behind it keeps its selection and its open composer.
-    if (doc.querySelector('dialog[open]') !== null) {
+    // While a dialog or a popover is open it owns the keyboard, Esc included: the browser closes
+    // it, and the page behind it keeps its selection and its open composer.
+    if (doc.querySelector('dialog[open], [popover]:popover-open') !== null) {
       return
     }
     event.preventDefault()
