@@ -4,6 +4,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
 import { emptyComments } from '../contract/comments.js'
+import { CanvasCoverageSchema } from '../contract/coverage.js'
 import { LOCAL_KEYS } from '../contract/review-key.js'
 import { emptyState } from '../contract/state.js'
 import { createFakeGit, makeTempDir, TEST_REPO } from '../testing/fakes.js'
@@ -151,6 +152,34 @@ describe('canvas-store', () => {
     const index = await store.readIndex()
     expect(index.canvases[HEAD_SHA]?.prNumber).toBe(7)
     expect(index.canvases[BASE_SHA]).toEqual({ generatedAt: '2026-09-10T11:00:00.000Z', source: 'local' })
+  })
+
+  it('keeps coverage.json beside a canvas, through a revision, and removes it when told', async () => {
+    const store = createCanvasStore(dir, createFakeGit(), null)
+    const coverage = CanvasCoverageSchema.parse({
+      version: 1,
+      collectedAt: '2026-09-10T11:00:00.000Z',
+      tools: ['lcov'],
+      reports: ['lcov.info'],
+      files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1] } },
+    })
+    await store.write(HEAD_SHA, syntheticArtifact(), manifest())
+    expect(await store.readCoverage(HEAD_SHA)).toBeNull()
+    await store.writeCoverage(HEAD_SHA, coverage)
+    await store.revise(HEAD_SHA, { ...syntheticArtifact(), revisedAt: '2026-09-10T12:00:00.000Z' })
+    expect(await store.readCoverage(HEAD_SHA)).toEqual(coverage)
+    await store.writeCoverage(HEAD_SHA, null)
+    expect(await store.readCoverage(HEAD_SHA)).toBeNull()
+    await store.writeCoverage(HEAD_SHA, null)
+  })
+
+  it('reads a coverage.json it cannot use as none', async () => {
+    const store = createCanvasStore(dir, createFakeGit(), null)
+    const file = path.join(store.canvasDir(HEAD_SHA), 'coverage.json')
+    await writeTextAtomic(file, '{"version": 2}')
+    expect(await store.readCoverage(HEAD_SHA)).toBeNull()
+    await writeTextAtomic(file, 'not json')
+    expect(await store.readCoverage(HEAD_SHA)).toBeNull()
   })
 
   it('refuses a sha that is not 40 hex chars', () => {
