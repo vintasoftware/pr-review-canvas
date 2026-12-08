@@ -1287,14 +1287,15 @@ from it stays disabled, and **regenerate** stays in the header.
 
 `publish` reads the coverage reports the checkout already has and marks which added lines the
 tests ran. It never runs the tests: make the report first, in a CI step, a hook, or a line of the
-rulebook that asks for it. A canvas published without a report shows no coverage.
+rulebook that asks for it. A canvas published without a report shows no coverage. See
+[ADR 0006](adr/0006-coverage-travels-with-the-canvas.md) for why.
 
 **On the page.** A square beside the number of an added line gives its state:
 
-- Green, **covered**: the tests ran the line, and every branch on it.
-- Amber, **partly covered**: the line ran, but some of its branches did not (`b1/2` in its title),
+- Filled green, **covered**: the tests ran the line, and every branch on it.
+- Half-filled amber, **partly covered**: the line ran, but some of its branches did not (`b1/2` in its title),
   or it starts a function or class whose body ran only in part (`f3/8`).
-- Red, **not covered**: no test ran the line.
+- Empty red, **not covered**: no test ran the line.
 
 Its title gives the state and how many times the line ran; a screen reader reads the same words
 after the line number. When the report names the tests that ran the line, the square opens a list
