@@ -105,3 +105,14 @@ canvas:
   # built on, keeping the layers, folds, notes and attention points its diff leaves untouched.
   # Set false to generate every canvas from a blank page, as `--force` always does.
   incremental: true
+
+# Test coverage on the diff. Publish reads coverage reports the project already made (LCOV,
+# Cobertura XML, or coverage.py JSON) and marks which added lines tests ran; it never runs the
+# tests itself, so make the report first (a CI step, a hook, or a line in the rulebook). A file
+# changed after the tests ran gets no marks. Unset `reports` looks for coverage/lcov.info,
+# lcov.info, coverage.xml and coverage.json at the root and one folder down.
+coverage:
+  enabled: true
+  # reports:
+  #   - frontend/coverage/lcov.info
+  #   - backend/coverage.xml
