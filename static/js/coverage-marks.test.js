@@ -2,7 +2,14 @@
 // @vitest-environment happy-dom
 import { toPatchMap } from '../../src/git/diff-collector.js'
 import { SYNTHETIC_FILES } from '../../src/testing/synthetic.js'
-import { applyCoverageMarks, coveragePillHtml, coverageSpoken, coverageTitle } from './coverage-marks.js'
+import {
+  applyCoverageMarks,
+  applyShowCoverage,
+  coveragePillHtml,
+  coverageSpoken,
+  coverageTitle,
+  isShowingCoverage,
+} from './coverage-marks.js'
 import { setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { lineRefFromEvent } from './selection.js'
@@ -161,7 +168,13 @@ describe('coveragePillHtml', () => {
     expect(title.slice(3)).toEqual([
       'No squares in c.ts: the code changed after the tests ran.',
       "From an earlier commit's test run: b.ts.",
+      'Click to hide the squares.',
     ])
+    expect(el.tagName).toBe('BUTTON')
+    expect(el.getAttribute('type')).toBe('button')
+    expect(el.dataset['act']).toBe('toggle-coverage')
+    expect(el.getAttribute('aria-pressed')).toBe('true')
+    expect(el.classList.contains('is-off')).toBe(false)
   })
 
   it('says when the test names were left out, and names at most three files', () => {
@@ -182,6 +195,36 @@ describe('coveragePillHtml', () => {
       'No squares in c.ts, d.ts, e.ts, and 3 more: the code changed after the tests ran.',
       "From an earlier commit's test run: b.ts.",
       'Test names were left out to fit the pull request comment.',
+      'Click to hide the squares.',
+    ])
+  })
+
+  it('shows or hides the squares on the page, and says so on the pill', () => {
+    const el = pill(coverage)
+    const summary = el.getAttribute('title')?.split('\n').slice(0, -1) ?? []
+    applyShowCoverage(document, false)
+    expect(isShowingCoverage()).toBe(false)
+    expect(document.documentElement.getAttribute('data-coverage')).toBe('off')
+    expect(el.classList.contains('is-off')).toBe(true)
+    expect(el.getAttribute('aria-pressed')).toBe('false')
+    expect(el.getAttribute('title')?.split('\n')).toEqual([
+      ...summary,
+      'The squares are hidden. Click to show them.',
+    ])
+    const drawnWhileOff = pill(coverage)
+    expect(drawnWhileOff.classList.contains('is-off')).toBe(true)
+    expect(drawnWhileOff.getAttribute('aria-pressed')).toBe('false')
+    expect(drawnWhileOff.getAttribute('title')?.split('\n').at(-1)).toBe(
+      'The squares are hidden. Click to show them.'
+    )
+    applyShowCoverage(document, true)
+    expect(isShowingCoverage()).toBe(true)
+    expect(document.documentElement.hasAttribute('data-coverage')).toBe(false)
+    expect(drawnWhileOff.classList.contains('is-off')).toBe(false)
+    expect(drawnWhileOff.getAttribute('aria-pressed')).toBe('true')
+    expect(drawnWhileOff.getAttribute('title')?.split('\n')).toEqual([
+      ...summary,
+      'Click to hide the squares.',
     ])
   })
 })

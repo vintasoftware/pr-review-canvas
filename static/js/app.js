@@ -25,6 +25,7 @@ import { readChatMinimized, readChatWidth, renderChatShell, wireChat } from './c
 import { reviewPaneHtml, wireReviewPane } from './side-pane.js'
 import { runCommand, toast, wireCopyCommands } from './commands.js'
 import { coverageTotals, decodeCoverage } from './coverage.js'
+import { applyShowCoverage } from './coverage-marks.js'
 import { initDeepLinks } from './deep-link.js'
 import { initDiagrams } from './diagram.js'
 import { setChosenDiffLayout } from './diff-layouts.js'
@@ -252,6 +253,7 @@ export class PrAppElement extends HTMLElement {
     setStartCollapsed(this.bootstrap.startCollapsed)
     applyPointColors(this.bootstrap.pointColors, document.documentElement)
     document.documentElement.toggleAttribute('data-full-width-text', this.bootstrap.fullWidthText)
+    applyShowCoverage(document, this.bootstrap.showCoverage)
     setInlineHide(this.bootstrap, this)
     applyPointsDensity(
       document.documentElement,
@@ -679,6 +681,7 @@ export class PrAppElement extends HTMLElement {
     this.chat?.followSettings(data.settings)
     applyPointColors(data.settings.pointColors, document.documentElement)
     document.documentElement.toggleAttribute('data-full-width-text', data.settings.fullWidthText)
+    applyShowCoverage(document, data.settings.showCoverage)
     // The dialog fine-tunes the switch; the header button and the i key own on and off.
     setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this)
     setChosenDiffLayout(data.settings.diffLayout)

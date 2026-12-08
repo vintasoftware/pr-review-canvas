@@ -145,15 +145,50 @@ function fileList(paths) {
 }
 
 /**
+ * Whether the squares show, from the `showCoverage` setting. Page state: the pill and the settings
+ * dialog change it, and `applyShowCoverage` paints it without drawing a card again.
+ */
+let showCoverage = true
+
+export function isShowingCoverage() {
+  return showCoverage
+}
+
+/** @param {boolean} on */
+function pillTitleEnd(on) {
+  return on ? 'Click to hide the squares.' : 'The squares are hidden. Click to show them.'
+}
+
+/**
+ * Shows or hides every square, its spoken phrase with it, and says so on the pill.
+ * @param {Document} doc
+ * @param {boolean} on
+ */
+export function applyShowCoverage(doc, on) {
+  showCoverage = on
+  if (on) {
+    doc.documentElement.removeAttribute('data-coverage')
+  } else {
+    doc.documentElement.setAttribute('data-coverage', 'off')
+  }
+  for (const pill of doc.querySelectorAll('.cov-pill')) {
+    pill.classList.toggle('is-off', !on)
+    pill.setAttribute('aria-pressed', String(on))
+    pill.setAttribute('title', `${pill.getAttribute('data-summary') ?? ''}\n${pillTitleEnd(on)}`)
+  }
+}
+
+/**
  * The header's `coverage N/M` pill: lines covered or partly covered, of the lines with a square.
- * Its title says where the coverage came from and what it leaves out.
+ * Its title says where the coverage came from and what it leaves out; a click shows or hides the
+ * squares.
  * @param {import('./contract-types.js').CanvasCoverage} coverage
  * @returns {string}
  */
 export function coveragePillHtml(coverage) {
   const totals = coverageTotals(coverage)
   const when = fullDate(coverage.collectedAt)
-  const lines = [
+  const summary = [
     `Test coverage of the added lines: ${totals.covered} of ${totals.total} covered or partly covered.`,
     coverage.tools.length > 0 ? `From ${coverage.tools.join(', ')}.` : '',
     when === '' ? '' : `Collected ${when}.`,
@@ -162,6 +197,12 @@ export function coveragePillHtml(coverage) {
       : '',
     totals.carried.length > 0 ? `From an earlier commit's test run: ${fileList(totals.carried)}.` : '',
     coverage.trimmed === 'tests' ? 'Test names were left out to fit the pull request comment.' : '',
-  ].filter(Boolean)
-  return `<span class="pill cov-pill" title="${esc(lines.join('\n'))}">coverage ${totals.covered}/${totals.total}</span>`
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return (
+    `<button type="button" class="pill cov-pill${showCoverage ? '' : ' is-off'}" data-act="toggle-coverage"` +
+    ` aria-pressed="${showCoverage}" data-summary="${esc(summary)}" title="${esc(`${summary}\n${pillTitleEnd(showCoverage)}`)}">` +
+    `coverage ${totals.covered}/${totals.total}</button>`
+  )
 }

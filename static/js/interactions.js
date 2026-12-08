@@ -13,6 +13,7 @@ import { fetchReviewBody, saveSettings } from './api.js'
 import { chatContextFromElement, WHOLE_PR } from './chat-context.js'
 import { setFoldShown } from './code-folds.js'
 import { errorText, runCommand, runControl, showCommandError, toast } from './commands.js'
+import { applyShowCoverage, isShowingCoverage } from './coverage-marks.js'
 import { openCoveragePopover } from './coverage-popover.js'
 import {
   applyCapabilityGating,
@@ -1376,6 +1377,14 @@ export function wireReview(root, session, opts = {}) {
       if (summary instanceof HTMLTableRowElement) {
         setFoldShown(summary, el.getAttribute('aria-expanded') !== 'true')
       }
+    },
+    'toggle-coverage': () => {
+      const on = !isShowingCoverage()
+      applyShowCoverage(doc, on)
+      toast(root, `coverage squares ${on ? 'shown' : 'hidden'}`)
+      saveSettings({ showCoverage: on }).catch(() => {
+        toast(root, 'could not save the coverage switch; it holds for this page only')
+      })
     },
     'coverage-tests': el => {
       const ctx = getRenderContext()

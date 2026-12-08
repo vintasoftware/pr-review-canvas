@@ -210,7 +210,7 @@ describe('createApp', () => {
       const html = await res.text()
       expect(html).toContain('<pr-app class="page" data-pr="42">')
       expect(html).toContain(
-        '{"prNumber":42,"owner":"acme","repo":"widgets","base":"/r/acme/widgets/","project":"acme/widgets","version":"0.0.0-test","host":{"kind":"github","label":"GitHub","webBase":"https://github.com"},"foldLevel":"light","diffLayout":"unified","layerView":"all","readByPoints":false,"pointColors":"classic","startCollapsed":false,"backgroundOpen":"off","compactPoints":false,"fullWidthText":false,"hideInline":false,"hideInlineKinds":["points","comments","pending","annotations"],"hiddenItemClick":"reveal"}</script>'
+        '{"prNumber":42,"owner":"acme","repo":"widgets","base":"/r/acme/widgets/","project":"acme/widgets","version":"0.0.0-test","host":{"kind":"github","label":"GitHub","webBase":"https://github.com"},"foldLevel":"light","diffLayout":"unified","layerView":"all","readByPoints":false,"pointColors":"classic","startCollapsed":false,"backgroundOpen":"off","compactPoints":false,"fullWidthText":false,"hideInline":false,"hideInlineKinds":["points","comments","pending","annotations"],"hiddenItemClick":"reveal","showCoverage":true}</script>'
       )
       expect(html).toContain('<script type="importmap" nonce="')
       expect(html).toContain('/vendor/diff/index.js')
@@ -242,15 +242,16 @@ describe('createApp', () => {
       )
     })
 
-    it('carries the inline switch the settings file holds in the bootstrap', async () => {
+    it('carries the inline switch and the coverage switch the settings file holds in the bootstrap', async () => {
       await t.ctx.settings.write({
         hideInline: true,
         hideInlineKinds: ['points'],
         hiddenItemClick: 'show-all',
+        showCoverage: false,
       })
       const html = await (await createApp(t.ctx).request('/review/42', { headers: LOCAL })).text()
       expect(html).toContain(
-        '"hideInline":true,"hideInlineKinds":["points"],"hiddenItemClick":"show-all"}</script>'
+        '"hideInline":true,"hideInlineKinds":["points"],"hiddenItemClick":"show-all","showCoverage":false}</script>'
       )
     })
 

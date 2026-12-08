@@ -13,7 +13,7 @@ import {
 } from '../../src/testing/synthetic.js'
 import { setChatEnabled } from './ask.js'
 import { wireFoldReveal } from './code-folds.js'
-import { applyCoverageMarks } from './coverage-marks.js'
+import { applyCoverageMarks, applyShowCoverage, coveragePillHtml } from './coverage-marks.js'
 import { chosenDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { renderHeader } from './header.js'
@@ -2857,6 +2857,50 @@ describe('a coverage square', () => {
     click(root, '#L-src_app_ts-new-2 .cov')
     expect(showPopover).toHaveBeenCalledTimes(1)
     expect(document.querySelector('#coverage-popover .cov-pop-tests')?.textContent).toBe('test_b')
+  })
+})
+
+describe('the coverage pill', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    applyShowCoverage(document, true)
+  })
+
+  /** @param {(url: string, init: RequestInit) => Promise<Response>} answer */
+  function withPill(answer) {
+    const fetch = vi.fn(answer)
+    vi.stubGlobal('fetch', fetch)
+    const page = setup()
+    const coverage = { version: /** @type {const} */ (1), collectedAt: '', tools: [], reports: [], files: {} }
+    page.root.querySelector('main')?.insertAdjacentHTML('afterbegin', coveragePillHtml(coverage))
+    return { ...page, fetch }
+  }
+
+  it('hides the squares and shows them again, saving each choice', async () => {
+    const { root, fetch } = withPill(async () => Response.json({ settings: {} }))
+    click(root, '.cov-pill')
+    expect(document.documentElement.getAttribute('data-coverage')).toBe('off')
+    expect(root.querySelector('.cov-pill')?.getAttribute('aria-pressed')).toBe('false')
+    expect(root.querySelector('.toast')?.textContent).toBe('coverage squares hidden')
+    click(root, '.cov-pill')
+    expect(document.documentElement.hasAttribute('data-coverage')).toBe(false)
+    expect(root.querySelector('.toast')?.textContent).toBe('coverage squares shown')
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(fetch.mock.calls.map(call => JSON.parse(String(call[1]?.body)))).toEqual([
+      { showCoverage: false },
+      { showCoverage: true },
+    ])
+  })
+
+  it('keeps the choice for the page when it cannot be saved', async () => {
+    const { root } = withPill(async () => new Response('no', { status: 500 }))
+    click(root, '.cov-pill')
+    await vi.waitFor(() =>
+      expect(root.querySelector('.toast')?.textContent).toBe(
+        'could not save the coverage switch; it holds for this page only'
+      )
+    )
+    expect(document.documentElement.getAttribute('data-coverage')).toBe('off')
   })
 })
 

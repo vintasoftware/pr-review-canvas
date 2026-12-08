@@ -149,6 +149,16 @@
   color: var(--fg);
   border-color: var(--ink);
 }
+/* The coverage pill is a switch for the squares. */
+.pill.cov-pill {
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pill.cov-pill.is-off {
+  color: var(--fg-muted);
+  border-style: dashed;
+}
 .pill.add,
 .pill.del {
   border-color: transparent;

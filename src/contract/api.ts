@@ -314,6 +314,8 @@ export interface ReviewBootstrap {
   hideInlineKinds: InlineKind[]
   /** What going to a hidden item does, from the settings file. */
   hiddenItemClick: HiddenItemClick
+  /** Whether added lines show the coverage squares, from the settings file. */
+  showCoverage: boolean
   /**
    * Set by the hosted static viewer (viewer/), never by the local server. No local app stands behind
    * the page, so it draws no command that generates, imports, or exports a canvas, or opens the

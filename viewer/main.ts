@@ -24,10 +24,17 @@ const API_BASE = '/__viewer/'
 const CHOICES_KEY = 'pr-review-viewer:appearance'
 
 /**
- * What the header's commands save: the skin and theme, the diff layout, and the inline switch. The
- * local app keeps them in its settings file; the viewer keeps them in this browser.
+ * What the header's commands save: the skin and theme, the diff layout, the inline switch, and the
+ * coverage squares. The local app keeps them in its settings file; the viewer keeps them in this
+ * browser.
  */
-const ChoicesSchema = SettingsSchema.pick({ skin: true, theme: true, diffLayout: true, hideInline: true })
+const ChoicesSchema = SettingsSchema.pick({
+  skin: true,
+  theme: true,
+  diffLayout: true,
+  hideInline: true,
+  showCoverage: true,
+})
 type Choices = z.infer<typeof ChoicesSchema>
 
 function readChoices(): Choices {
@@ -74,6 +81,7 @@ function bootstrapFor(target: ViewerTarget, choices: Choices): ReviewBootstrap {
     hideInline: choices.hideInline,
     hideInlineKinds: s.hideInlineKinds,
     hiddenItemClick: s.hiddenItemClick,
+    showCoverage: choices.showCoverage,
     viewer: true,
   }
 }

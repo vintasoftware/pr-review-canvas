@@ -121,6 +121,7 @@ export function pageRoutes(ctx: AppContext, project: ProjectLink): Hono<AppEnv> 
           hideInline: settings.hideInline,
           hideInlineKinds: settings.hideInlineKinds,
           hiddenItemClick: settings.hiddenItemClick,
+          showCoverage: settings.showCoverage,
         },
         c.get('cspNonce'),
         appearanceForRequest(settings, appearanceQuery(c))

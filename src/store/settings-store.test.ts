@@ -56,6 +56,7 @@ describe('createSettingsStore', () => {
       hideInline: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      showCoverage: true,
       chatAgent: 'codex',
       chatModel: 'gpt-5.2',
       chatTimeoutSec: 900,
@@ -94,6 +95,7 @@ describe('createSettingsStore', () => {
       hideInline: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      showCoverage: true,
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 120,
@@ -315,6 +317,7 @@ describe('two saves that arrive together', () => {
       hideInline: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      showCoverage: true,
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 900,
@@ -372,6 +375,21 @@ describe('the inline switch settings', () => {
     expect(text).toContain('hideInline: true')
     expect(text).toContain('# What the switch hides')
     expect(await store.read()).toEqual(saved)
+  })
+
+  it('saves the coverage switch with its comment, reads it back, and shows the squares by default', async () => {
+    expect(DEFAULT_SETTINGS.showCoverage).toBe(true)
+    const store = createSettingsStore(dataDir)
+    await store.ensureFile()
+    expect(await readFile(store.file, 'utf8')).toContain('# Whether added lines show the coverage squares')
+    expect(await store.write({ showCoverage: false })).toMatchObject({ showCoverage: false })
+    expect(await readFile(store.file, 'utf8')).toContain('showCoverage: false')
+    expect((await store.read()).showCoverage).toBe(false)
+    const { text, settings } = applySettings('version: 1\nskin: github\n', { showCoverage: false })
+    expect(settings.showCoverage).toBe(false)
+    expect(text).toContain('# Whether added lines show the coverage squares')
+    expect(parseSettings('showCoverage: maybe\n')).toEqual(DEFAULT_SETTINGS)
+    expect(SettingsInputSchema.safeParse({ showCoverage: 'no' }).success).toBe(false)
   })
 
   it('gives a file written before the switch existed its keys, with their comments', () => {

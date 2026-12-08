@@ -79,6 +79,11 @@
 .cov[data-act='coverage-tests'] {
   cursor: pointer;
 }
+/* The showCoverage setting off: the squares go, and their spoken phrases with them. */
+:root[data-coverage='off'] .cov,
+:root[data-coverage='off'] .cov-sr {
+  display: none;
+}
 /* The tests that ran a line, opened from its square and placed under it by coverage-popover.js. */
 .cov-pop {
   position: fixed;
