@@ -165,6 +165,19 @@ export function markSelection(root, selection) {
 }
 
 /**
+ * The line number a number cell shows: its own text, without the coverage phrase drawn after it.
+ * @param {Element | undefined} cell
+ */
+function numberText(cell) {
+  if (cell === undefined) {
+    return ''
+  }
+  return Array.from(cell.childNodes, node => (node.nodeType === Node.TEXT_NODE ? node.textContent : ''))
+    .join('')
+    .trim()
+}
+
+/**
  * The line a pointer event landed on, read from the row it came from. Null when the event did
  * not start on a line number cell of a diff row.
  * @param {Event} event
@@ -173,7 +186,8 @@ export function markSelection(root, selection) {
  */
 export function lineRefFromEvent(event, pathForKey) {
   const target = event.target instanceof Element ? event.target.closest('td.ln') : null
-  if (target === null) {
+  // A coverage square with test names opens their list instead.
+  if (target === null || (event.target instanceof Element && event.target.closest('[data-act]') !== null)) {
     return null
   }
   const row = target.closest('tr')
@@ -185,8 +199,8 @@ export function lineRefFromEvent(event, pathForKey) {
   // The column decides the side: the left one is the old file, the right one the new file.
   // A deleted line exists only on the left, so it is always the old side.
   const cells = Array.from(row.querySelectorAll('td.ln'))
-  const oldText = cells[0]?.textContent?.trim() ?? ''
-  const newText = cells[1]?.textContent?.trim() ?? ''
+  const oldText = numberText(cells[0])
+  const newText = numberText(cells[1])
   const clickedOld = cells.indexOf(target) === 0 && oldText !== ''
   // A split row's cells name their side, and a blank one has no line to select.
   const named = target.getAttribute('data-side')

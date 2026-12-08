@@ -52,6 +52,33 @@
   width: 1%;
   padding: 0 2px;
 }
+/* A coverage square sits in the right padding of the new line number, beside its first line. */
+.diff td.ln {
+  position: relative;
+}
+.cov {
+  position: absolute;
+  top: 5px;
+  right: 1px;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 2px solid;
+}
+.cov-c {
+  border-color: var(--cov-c);
+  background: var(--cov-c);
+}
+.cov-p {
+  border-color: var(--cov-p);
+  background: linear-gradient(to right, var(--cov-p) 50%, transparent 50%);
+}
+.cov-u {
+  border-color: var(--cov-u);
+}
+.cov[data-act='coverage-tests'] {
+  cursor: pointer;
+}
 .diff .code {
   width: 100%;
 }

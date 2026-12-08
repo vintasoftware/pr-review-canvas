@@ -81,6 +81,11 @@
   --del-bg: light-dark(#ffebe9, rgb(255 101 122 / 14%));
   --del-w: light-dark(#ffd5d4, rgb(255 101 122 / 18%));
   --mv-bg: light-dark(rgb(139 77 255 / 7%), rgb(195 154 201 / 10%));
+  /* The coverage squares: covered, partly covered, not covered. Each is at least 3:1 against the
+     added-line background, and its line-number background, of every skin in both themes. */
+  --cov-c: light-dark(#1a7f37, #56d364);
+  --cov-p: light-dark(#9a6700, #e3b341);
+  --cov-u: light-dark(#cf222e, #ff7b72);
   --hunk-bg: var(--accent-bg);
   --focus: var(--accent);
   --progress: light-dark(#0f8a15, #bad761);

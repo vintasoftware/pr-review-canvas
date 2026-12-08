@@ -15,6 +15,7 @@ import { askButtonHtml } from './ask.js'
 import { applyCodeFolds, holdFolds, setCodeFoldLevel, wireFoldReveal } from './code-folds.js'
 import { runCommand } from './commands.js'
 import { diagramPlaceholderHtml } from './diagram.js'
+import { applyCoverageMarks } from './coverage-marks.js'
 import { applyDecorations, holdDecorations, refreshPendingRows, insertThreadRow } from './diff-decorations.js'
 import { renderDiff } from './diff-renderer.js'
 import { chevronHtml, detailsSummaryHtml, esc, scrollIntoViewSafe } from './dom.js'
@@ -43,6 +44,7 @@ import { anchorKey, buildThreads } from './threads.js'
  *   state: PrState,
  *   now: Date,
  *   readFile?: import('./rich-diff.js').ReadFile,
+ *   coverage?: ReadonlyMap<string, ReadonlyMap<number, import('./coverage.js').CoverageLine>> | null,
  * }} RenderContext
  */
 
@@ -701,14 +703,16 @@ function layerFileOf(ctx, layerId, path) {
 }
 
 /**
- * Puts every decoration on one drawn card: the annotations of its layer, the attention points and
- * comment threads of the hunks it shows, and the pending comments anchored in it. The call is
+ * Puts every decoration on one drawn card: the coverage squares of its lines, the annotations of
+ * its layer, the attention points and comment threads of the hunks it shows, and the pending
+ * comments anchored in it. The call is
  * idempotent, so it is also how a card is brought up to date after the state changed.
  * @param {HTMLElement} card
  * @param {RenderContext} ctx
  * @param {{ key: string, layerId: string, entry: FileEntry, hunkIds: ReadonlySet<string> }} at
  */
 function decorateCard(card, ctx, at) {
+  applyCoverageMarks(card, at.key, at.entry.path, ctx.coverage?.get(at.entry.path))
   return applyDecorations(card, at.key, {
     annotations: layerFileOf(ctx, at.layerId, at.entry.path)?.annotations ?? [],
     points: ctx.artifact.points.filter(

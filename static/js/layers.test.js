@@ -567,6 +567,30 @@ describe('hydration', () => {
     expect(card.querySelectorAll('tr.annot').length).toBe(1)
   })
 
+  it('draws the coverage squares of the lines a card shows', () => {
+    const card = document.querySelector('article.file#file-src_app_ts')
+    if (!(card instanceof HTMLElement)) {
+      throw new Error('no card')
+    }
+    const covered = { state: /** @type {const} */ ('c'), hits: 1, more: 0, carried: false }
+    const coverage = new Map([
+      [
+        'src/app.ts',
+        new Map([
+          [2, covered],
+          [12, covered],
+        ]),
+      ],
+    ])
+    hydrateFileCard(card, { ...ctx(), coverage })
+    // Line 12 is in the second hunk, which this layer's card does not show.
+    expect(Array.from(card.querySelectorAll('.cov'), mark => mark.closest('tr')?.id)).toEqual([
+      'L-src_app_ts-new-2',
+    ])
+    hydrateFileCard(card, ctx())
+    expect(card.querySelectorAll('.cov')).toHaveLength(0)
+  })
+
   it('hydrates the Other card with the second hunk and its tests-kind point', () => {
     const card = document.querySelector('article.file#file-src_app_ts-other')
     if (!(card instanceof HTMLElement)) {

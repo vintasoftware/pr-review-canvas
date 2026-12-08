@@ -1,0 +1,135 @@
+// @ts-check
+// The coverage squares: one beside the new-side line number of each added line the canvas's
+// coverage counts, with its state in a title and, for screen readers, in a phrase after the
+// number. applyCoverageMarks is idempotent, like the other decorations of a drawn diff.
+/** @typedef {import('./coverage.js').CoverageLine} CoverageLine */
+import { findRow } from './anchors.js'
+import { esc } from './dom.js'
+
+/** How many test names the hidden phrase reads out before `and N more`. */
+const SPOKEN_NAMES = 3
+
+/**
+ * @param {number} n
+ * @param {string} one
+ * @param {string} many
+ */
+function count(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+/**
+ * What the square says on hover.
+ * @param {CoverageLine} line
+ * @returns {string}
+ */
+export function coverageTitle(line) {
+  const carried = line.carried ? " (from an earlier commit's test run)" : ''
+  return `${stateText(line)}${carried}`
+}
+
+/** @param {CoverageLine} line */
+function stateText(line) {
+  if (line.state === 'u') {
+    return 'Not covered by any test'
+  }
+  if (line.state === 'c') {
+    return line.hits === null
+      ? 'Covered by tests'
+      : `Covered by tests: ran ${count(line.hits, 'time', 'times')}`
+  }
+  const match = /^([bf])(\d+)\/(\d+)$/.exec(line.partial ?? '')
+  if (match === null) {
+    return 'Partly covered'
+  }
+  const [, kind, ran, of] = match
+  const what =
+    kind === 'b'
+      ? count(Number(of), 'branch', 'branches')
+      : `${count(Number(of), 'line', 'lines')} in this function`
+  return `Partly covered: ${ran} of ${what} ran`
+}
+
+/**
+ * Names joined as a sentence reads them: `a`, `a and b`, `a, b, and c`, `a, b, c, and 2 more`.
+ * @param {ReadonlyArray<string>} names
+ * @param {number} more
+ */
+function nameList(names, more) {
+  const items = more > 0 ? [...names, `${more} more`] : [...names]
+  if (items.length <= 2) {
+    return items.join(' and ')
+  }
+  return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
+}
+
+/**
+ * What a screen reader hears after the line number: the title's words, then up to three of the
+ * tests that ran the line.
+ * @param {CoverageLine} line
+ * @returns {string}
+ */
+export function coverageSpoken(line) {
+  const title = coverageTitle(line)
+  const said = `, ${title.charAt(0).toLowerCase()}${title.slice(1).replace(': ', ', ')}`
+  const tests = line.tests ?? []
+  if (tests.length === 0) {
+    return said
+  }
+  const total = tests.length + line.more
+  const shown = tests.slice(0, SPOKEN_NAMES)
+  return `${said}; ${count(total, 'test', 'tests')}: ${nameList(shown, total - shown.length)}`
+}
+
+/**
+ * The square and the spoken phrase of one line. A square of a line with test names opens the
+ * list of them.
+ * @param {string} path
+ * @param {number} lineNumber
+ * @param {CoverageLine} line
+ */
+export function coverageMarkHtml(path, lineNumber, line) {
+  const opens =
+    (line.tests ?? []).length > 0
+      ? ` data-act="coverage-tests" data-path="${esc(path)}" data-line="${lineNumber}"`
+      : ''
+  return (
+    `<span class="cov cov-${line.state}" aria-hidden="true" title="${esc(coverageTitle(line))}"${opens}></span>` +
+    `<span class="sr cov-sr">${esc(coverageSpoken(line))}</span>`
+  )
+}
+
+/**
+ * The new-side line number cell of a row: the second one, in a unified row as in a split one,
+ * whose blank old side keeps its cell.
+ * @param {HTMLTableRowElement} row
+ * @returns {Element | null}
+ */
+function newNumberCell(row) {
+  return row.querySelectorAll('td.ln')[1] ?? null
+}
+
+/**
+ * Removes the card's squares, then draws one for each line of `lines` the diff shows.
+ * @param {ParentNode} card
+ * @param {string} key
+ * @param {string} path
+ * @param {ReadonlyMap<number, CoverageLine> | undefined} lines
+ * @returns {number} how many squares were drawn
+ */
+export function applyCoverageMarks(card, key, path, lines) {
+  for (const mark of Array.from(card.querySelectorAll('.cov, .cov-sr'))) {
+    mark.remove()
+  }
+  let drawn = 0
+  for (const [lineNumber, line] of lines ?? []) {
+    const row = findRow(card, key, 'new', lineNumber)
+    const cell = row === null ? null : newNumberCell(row)
+    if (cell === null) {
+      continue
+    }
+    cell.insertAdjacentHTML('beforeend', coverageMarkHtml(path, lineNumber, line))
+    drawn++
+  }
+  return drawn
+}

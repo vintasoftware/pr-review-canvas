@@ -24,6 +24,7 @@ import { getInlineHide, setInlineHide } from './inline-hide.js'
 import { readChatMinimized, readChatWidth, renderChatShell, wireChat } from './chat.js'
 import { reviewPaneHtml, wireReviewPane } from './side-pane.js'
 import { runCommand, toast, wireCopyCommands } from './commands.js'
+import { decodeCoverage } from './coverage.js'
 import { initDeepLinks } from './deep-link.js'
 import { initDiagrams } from './diagram.js'
 import { setChosenDiffLayout } from './diff-layouts.js'
@@ -376,6 +377,7 @@ export class PrAppElement extends HTMLElement {
         comments: bundle.comments.reviewComments,
         state: bundle.state,
         now,
+        coverage: bundle.coverage ? decodeCoverage(bundle.coverage) : null,
         // From the same commit as the patches, so the rendered view of a file matches its diff.
         readFile: (path, side) =>
           fetchFile(boot.prNumber, path, side, staleSha === undefined ? {} : { headSha: staleSha }).then(
