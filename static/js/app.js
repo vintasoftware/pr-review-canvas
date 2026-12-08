@@ -378,6 +378,7 @@ export class PrAppElement extends HTMLElement {
         state: bundle.state,
         now,
         coverage: bundle.coverage ? decodeCoverage(bundle.coverage) : null,
+        coverageReports: bundle.coverage?.reports ?? [],
         // From the same commit as the patches, so the rendered view of a file matches its diff.
         readFile: (path, side) =>
           fetchFile(boot.prNumber, path, side, staleSha === undefined ? {} : { headSha: staleSha }).then(

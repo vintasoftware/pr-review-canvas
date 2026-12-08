@@ -13,6 +13,7 @@ import {
 } from '../../src/testing/synthetic.js'
 import { setChatEnabled } from './ask.js'
 import { wireFoldReveal } from './code-folds.js'
+import { applyCoverageMarks } from './coverage-marks.js'
 import { chosenDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { renderHeader } from './header.js'
@@ -2833,6 +2834,29 @@ describe('moved code', () => {
     const landed = root.querySelector('#L-moved_ts-new-18')
     expect(landed?.classList.contains('is-target')).toBe(true)
     expect([...root.querySelectorAll('tr.move-to')].every(r => r.classList.contains('shown'))).toBe(true)
+  })
+})
+
+describe('a coverage square', () => {
+  afterEach(() => {
+    const proto = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (HTMLElement.prototype))
+    delete proto['showPopover']
+  })
+
+  it('opens the list of the tests that ran its line', () => {
+    const showPopover = vi.fn()
+    Object.assign(HTMLElement.prototype, { showPopover })
+    const { root } = setup()
+    const covered = { state: /** @type {const} */ ('c'), hits: 2, more: 0, carried: false, tests: ['test_b'] }
+    const ctx = getRenderContext()
+    if (ctx === null) throw new Error('no context')
+    setRenderContext({ ...ctx, coverage: new Map([['src/app.ts', new Map([[2, covered]])]]) })
+    const card = root.querySelector('article.file#file-src_app_ts')
+    if (!(card instanceof HTMLElement)) throw new Error('no card')
+    applyCoverageMarks(card, 'src_app_ts', 'src/app.ts', getRenderContext()?.coverage?.get('src/app.ts'))
+    click(root, '#L-src_app_ts-new-2 .cov')
+    expect(showPopover).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('#coverage-popover .cov-pop-tests')?.textContent).toBe('test_b')
   })
 })
 

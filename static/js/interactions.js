@@ -13,6 +13,7 @@ import { fetchReviewBody, saveSettings } from './api.js'
 import { chatContextFromElement, WHOLE_PR } from './chat-context.js'
 import { setFoldShown } from './code-folds.js'
 import { errorText, runCommand, runControl, showCommandError, toast } from './commands.js'
+import { openCoveragePopover } from './coverage-popover.js'
 import {
   applyCapabilityGating,
   closeComposers,
@@ -1374,6 +1375,12 @@ export function wireReview(root, session, opts = {}) {
       const summary = el.closest('tr.more.fold')
       if (summary instanceof HTMLTableRowElement) {
         setFoldShown(summary, el.getAttribute('aria-expanded') !== 'true')
+      }
+    },
+    'coverage-tests': el => {
+      const ctx = getRenderContext()
+      if (ctx !== null) {
+        openCoveragePopover(el, { ...ctx, paths: paths() })
       }
     },
     'jump-line': el => {

@@ -45,6 +45,7 @@ import { anchorKey, buildThreads } from './threads.js'
  *   now: Date,
  *   readFile?: import('./rich-diff.js').ReadFile,
  *   coverage?: ReadonlyMap<string, ReadonlyMap<number, import('./coverage.js').CoverageLine>> | null,
+ *   coverageReports?: ReadonlyArray<string>,
  * }} RenderContext
  */
 
