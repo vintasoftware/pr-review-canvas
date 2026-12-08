@@ -42,3 +42,11 @@ export interface ParsedReport {
   /** Folders a Cobertura report says its file names are relative to, in its order. */
   sources: string[]
 }
+
+/**
+ * Why a report that was read is not used: `unsafe-xml` for XML that declares entities or a document
+ * type of its own, `malformed` for content its parser cannot read.
+ */
+export type ParseSkipReason = 'unsafe-xml' | 'malformed'
+
+export type ParseResult = ParsedReport | { skip: ParseSkipReason }

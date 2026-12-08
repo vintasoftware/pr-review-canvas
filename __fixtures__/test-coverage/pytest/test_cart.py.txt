@@ -1,0 +1,22 @@
+import pytest
+
+from shop.cart import Cart, describe
+
+
+@pytest.fixture
+def cart():
+    c = Cart()
+    c.add("apple", 3, 2)
+    return c
+
+
+def test_total(cart):
+    assert cart.total() == 6
+
+
+def test_half(cart):
+    assert cart.total("HALF") == 3
+
+
+def test_describe_empty():
+    assert describe(Cart()) == "empty"
