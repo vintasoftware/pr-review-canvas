@@ -138,6 +138,19 @@ describe('encodeCoverage', () => {
     ])
   })
 
+  it('adds the tests a line knows only by count to its set', () => {
+    const coverage = encoded(
+      input({
+        'a.py': ok([
+          { line: 1, state: 'c', hits: 1, tests: new Set(['t']), more: 3 },
+          { line: 2, state: 'c', hits: 1, more: 2 },
+        ]),
+      })
+    )
+    expect(coverage.testSets).toStrictEqual([{ ids: [0], more: 3 }])
+    expect(coverage.files['a.py']).toMatchObject({ sets: [0, -1] })
+  })
+
   it('names no set for a line whose every name is too long to store', () => {
     const coverage = encoded(
       input({ 'a.py': ok([{ line: 1, state: 'c', hits: 1, tests: new Set(['x'.repeat(1001)]) }]) })

@@ -15,6 +15,8 @@ export interface ClassifiedLine {
   /** Why a line is partly covered: `bX/Y` branches ran, or `fX/Y` lines of the region it heads. */
   partial?: string
   tests?: Set<string>
+  /** Tests known to have run the line only by count: a carried line's `+N more`. */
+  more?: number
 }
 
 /** The new-side line numbers a patch adds, in order. */

@@ -54,10 +54,10 @@ class TestDictionary {
   }
 
   /** The index of the set for a line's tests, or -1 when the line names none it can store. */
-  setFor(tests: ReadonlySet<string> = new Set()): number {
+  setFor(tests: ReadonlySet<string> = new Set(), unnamed = 0): number {
     const { names, tooLong } = storableNames(tests)
     const ids = names.slice(0, COVERAGE_MAX_TESTS_PER_SET).map(name => this.testIds.get(name)!)
-    const more = names.length - ids.length + tooLong
+    const more = names.length - ids.length + tooLong + unnamed
     if (ids.length === 0) {
       return -1
     }
@@ -85,7 +85,7 @@ function encodeLines(
       partial[i] = entry.partial
     }
   })
-  const sets = sorted.map(entry => dictionary.setFor(entry.tests))
+  const sets = sorted.map(entry => dictionary.setFor(entry.tests, entry.more))
   return {
     source,
     status: 'ok',
