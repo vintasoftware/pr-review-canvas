@@ -750,11 +750,15 @@ export function rowHtml(row, key) {
     : `<td class="ln">${row.old?.oldLine ?? ''}</td>` +
       `<td class="ln">${row.new?.newLine ?? ''}</td>` +
       `<td class="gut">${plusHtml(key, side, line)}</td>` +
-      `<td class="code">${markerOf(e)}${codeHtml(e)}</td>`
+      `<td class="code" data-marker="${markerOf(e)}">${codeHtml(e)}</td>`
   return `<tr${classes.length === 0 ? '' : ` class="${classes.join(' ')}"`}${id}${dataOld}>${cells}</tr>`
 }
 
-/** @param {Entry} e */
+/**
+ * The +, - or space before a line's code. The stylesheet draws it from the cell's `data-marker`, so
+ * a copy of the code leaves it out, as on GitHub.
+ * @param {Entry} e
+ */
 function markerOf(e) {
   return e.type === 'add' ? '+' : e.type === 'del' ? '-' : ' '
 }
@@ -837,7 +841,7 @@ function splitCellsHtml(e, side, key) {
   return (
     `<td class="ln${cls}" data-side="${side}">${line}</td>` +
     `<td class="gut${cls}" data-side="${side}">${plusHtml(key, side, line)}</td>` +
-    `<td class="code${cls}" data-side="${side}">${markerOf(e)}${codeHtml(e)}</td>`
+    `<td class="code${cls}" data-side="${side}" data-marker="${markerOf(e)}">${codeHtml(e)}</td>`
   )
 }
 

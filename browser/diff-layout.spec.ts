@@ -91,3 +91,41 @@ test('under a long line, a point in a short hunk stays at the card width and in 
   expect(Math.abs(card!.x - box!.x)).toBeLessThanOrEqual(1)
   await expect(file.locator('tr.ifind [data-act="point-dismiss"]').first()).toBeInViewport()
 })
+
+for (const diffLayout of ['unified', 'split'] as const) {
+  test.describe(`a copy of ${diffLayout} diff lines`, () => {
+    test.use({ settings: { diffLayout } })
+
+    test('carries the code alone: no +/- markers, line numbers, or comment buttons', async ({
+      page,
+      context,
+      reviewUrl,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'one window is enough')
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      await page.setViewportSize({ width: 1920, height: 1000 })
+      await page.goto(reviewUrl)
+      const file = page.locator('article.file[data-path="src/app.ts"]').first()
+      await file.scrollIntoViewIfNeeded()
+      // From a context line over the changed line after it: deleted and added, or its new side.
+      const cell = (id: string) => file.locator(`${id} td.code`).last()
+      const from = (await cell('#L-src_app_ts-new-3').boundingBox())!
+      const to = (await cell('#L-src_app_ts-new-4').boundingBox())!
+      await page.mouse.move(from.x + 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(to.x + to.width - 4, to.y + to.height / 2, { steps: 5 })
+      await page.mouse.up()
+      await page.keyboard.press('ControlOrMeta+C')
+      const copied = await page.evaluate(() => navigator.clipboard.readText())
+      // The markers are still on screen, drawn before the code.
+      const drawn = (id: string) => cell(id).evaluate(c => getComputedStyle(c, '::before').content)
+      expect(await drawn('#L-src_app_ts-new-3')).toBe('" "')
+      expect(await drawn('#L-src_app_ts-new-4')).toBe('"+"')
+      expect(copied).toBe(
+        diffLayout === 'unified'
+          ? 'export function run() {\n  return a()\n  return a() + b()'
+          : 'export function run() {\n  return a() + b()'
+      )
+    })
+  })
+}

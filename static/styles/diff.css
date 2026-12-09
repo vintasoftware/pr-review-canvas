@@ -51,9 +51,14 @@
 .diff .gut {
   width: 1%;
   padding: 0 2px;
+  user-select: none;
 }
 .diff .code {
   width: 100%;
+}
+/* The +/- marker is drawn rather than written, so a copy of the code leaves it out, as on GitHub. */
+.diff td.code[data-marker]::before {
+  content: attr(data-marker);
 }
 .diff + .diff {
   border-top: 1px solid var(--ink);

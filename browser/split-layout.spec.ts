@@ -46,8 +46,8 @@ test.describe('split layout', () => {
 
     // The changed line sits beside the line it became, each side with its own number.
     const row = file.locator('#L-src_app_ts-new-4')
-    await expect(row.locator('td.code.del')).toHaveText('-  return a()')
-    await expect(row.locator('td.code.add')).toHaveText('+  return a() + b()')
+    await expect(row.locator('td.code.del')).toHaveText('  return a()')
+    await expect(row.locator('td.code.add')).toHaveText('  return a() + b()')
     await expect(row.locator('td.ln[data-side="old"]')).toHaveText('3')
     const [left, right] = await Promise.all([
       row.locator('td.code.del').boundingBox(),
@@ -204,7 +204,7 @@ test.describe('split layout, each behavior', () => {
     const gone = page.locator('article.file[data-path="src/gone.ts"]')
     await gone.scrollIntoViewIfNeeded()
     const deleted = gone.locator('#L-src_gone_ts-old-1')
-    await expect(deleted.locator('td.code.del')).toHaveText('-export const old = 1')
+    await expect(deleted.locator('td.code.del')).toHaveText('export const old = 1')
     await expect(deleted.locator('td.blank[data-side="new"]')).toHaveCount(3)
     // The point on the deleted line spans both sides under it.
     await expect(gone.locator('tr.ifind[data-fingerprint="fp-3"] > td')).toHaveAttribute('colspan', '6')
@@ -212,7 +212,7 @@ test.describe('split layout, each behavior', () => {
     const fresh = page.locator('article.file[data-path="src/new.ts"]')
     await fresh.scrollIntoViewIfNeeded()
     const added = fresh.locator('#L-src_new_ts-new-1')
-    await expect(added.locator('td.code.add')).toHaveText('+export const fresh = true')
+    await expect(added.locator('td.code.add')).toHaveText('export const fresh = true')
     await expect(added.locator('td.blank[data-side="old"]')).toHaveCount(3)
     // A blank side has no line to select or comment on.
     await added.locator('td.ln.blank').click()
@@ -322,13 +322,18 @@ test.describe('split layout, each behavior', () => {
         const top = Math.round(rect.top)
         lefts.set(top, Math.min(lefts.get(top) ?? Infinity, rect.left))
       }
-      const ch = parseFloat(getComputedStyle(cell).fontSize) * 0.6
-      return { lefts: [...lefts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), ch }
+      const style = getComputedStyle(cell)
+      const ch = parseFloat(style.fontSize) * 0.6
+      // The drawn marker starts the first line, one character left of the code.
+      const marker =
+        cell.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.textIndent)
+      return { lefts: [...lefts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), ch, marker }
     })
     expect(lines.lefts.length).toBeGreaterThan(1)
-    // One character in: the column of the code, after the marker.
-    expect(lines.lefts[1]! - lines.lefts[0]!).toBeGreaterThan(lines.ch * 0.9)
-    expect(lines.lefts[1]! - lines.lefts[0]!).toBeLessThan(lines.ch * 1.1)
+    // The code starts one character in, after the marker, and its wrapped part continues under it.
+    expect(lines.lefts[0]! - lines.marker).toBeGreaterThan(lines.ch * 0.9)
+    expect(lines.lefts[0]! - lines.marker).toBeLessThan(lines.ch * 1.1)
+    expect(Math.abs(lines.lefts[1]! - lines.lefts[0]!)).toBeLessThan(1)
     await page.addStyleTag({ content: '.diff { font-size: 12px !important; line-height: 20px !important }' })
 
     const drag = async (side: 'old' | 'new') => {
@@ -341,11 +346,12 @@ test.describe('split layout, each behavior', () => {
       return page.evaluate(() => String(getSelection()))
     }
     const right = await drag('new')
-    expect(right).toContain('+  return a() + b()')
-    expect(right).not.toContain('-  return a()')
+    expect(right).toContain('  return a() + b()')
+    expect(right).not.toMatch(/^[+-]/m)
     const left = await drag('old')
-    expect(left).toContain('-  return a()')
-    expect(left).not.toContain('+ b()')
+    expect(left).toContain('  return a()\n')
+    expect(left).not.toContain('b()')
+    expect(left).not.toMatch(/^[+-]/m)
     // A press outside the code frees both sides again.
     await page.locator('.hdr-title').click()
     await expect(page.locator('[data-select-side]')).toHaveCount(0)
