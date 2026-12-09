@@ -128,6 +128,33 @@ describe('the review tab', () => {
     expect(document.querySelector('.review-draft.earlier')).toBeNull()
   })
 
+  it('moves an earlier draft to its point while the canvas has it, else into the summary', () => {
+    const earlier = { headSha: 'b'.repeat(40) }
+    const state = {
+      ...BASE,
+      pending: [
+        draft({ id: 'onPoint', pointFingerprint: 'fp-1', ...earlier }),
+        draft({ id: 'pointGone', pointFingerprint: 'fp-gone', ...earlier }),
+        draft({ id: 'own', ...earlier }),
+        draft({ id: 'moved', inSummary: true, ...earlier }),
+      ],
+    }
+    document.body.innerHTML = reviewPanelHtml(state, { on: ON, points: artifact.points, now: NOW })
+    /** @param {string} id */
+    const moves = id =>
+      Array.from(document.querySelectorAll(`li[data-pending-id="${id}"] [data-act^="pending-to-"]`)).map(b =>
+        b.getAttribute('data-act')
+      )
+    expect(moves('onPoint')).toEqual(['pending-to-point'])
+    expect(moves('pointGone')).toEqual(['pending-to-summary'])
+    expect(moves('own')).toEqual(['pending-to-summary'])
+    // A draft in the summary is listed under its own heading, with no move left to make.
+    const heads = Array.from(document.querySelectorAll('h3')).map(h => h.textContent)
+    expect(heads).toEqual(['Written on an earlier diff', 'In the review summary'])
+    expect(document.querySelectorAll('ol')[1]?.querySelector('[data-pending-id="moved"]')).not.toBeNull()
+    expect(moves('moved')).toEqual([])
+  })
+
   it('redraws only when the drafts change, and keeps the counts up to date', () => {
     document.body.innerHTML =
       '<span class="review-count" data-empty>0</span><button class="review-launcher"></button>' +

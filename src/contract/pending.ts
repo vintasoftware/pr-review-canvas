@@ -28,6 +28,11 @@ export const PendingCommentSchema = z.object({
    * read as written on the pull request's current base.
    */
   mergeBaseSha: z.string().optional(),
+  /**
+   * Set when the reviewer moved a draft of an earlier diff into the review's summary: its file
+   * changed, so its line may name other code. It goes out as text in the review body instead.
+   */
+  inSummary: z.literal(true).optional(),
   /** Receipt scope after submission, for recovering comment links on refresh. */
   reviewId: z.number().int().optional(),
   createdAt: z.string(),
@@ -49,8 +54,9 @@ export const AddPendingInputSchema = z.object({
 })
 export type AddPendingInput = z.infer<typeof AddPendingInputSchema>
 
-/** What the page sends to `PATCH /api/prs/:n/pending/:id`. */
+/** What the page sends to `PATCH /api/prs/:n/pending/:id`. `inSummary` moves the draft there. */
 export const EditPendingInputSchema = z.object({
   body: z.string().min(1).max(COMMENT_BODY_MAX),
+  inSummary: z.literal(true).optional(),
 })
 export type EditPendingInput = z.infer<typeof EditPendingInputSchema>

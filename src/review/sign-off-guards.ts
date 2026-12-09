@@ -5,10 +5,10 @@ import type { ReviewEvent } from '../contract/reviews.js'
 import type { Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import type { PrState } from '../contract/state.js'
 import { AppError } from '../server/app-error.js'
-import type { Derived, DiffedCommit } from '../store/derived-store.js'
+import type { DiffedCommit } from '../store/derived-store.js'
 import { unreviewedLayers } from './review-body.js'
 import { authorSignOffReason } from './self-review.js'
-import { draftDiff, sameDiff, samePatches } from '../../static/js/diff-identity.js'
+import { writtenOn } from '../../static/js/diff-identity.js'
 
 /** Refuses a write from a page drawn on another head or base than the pull request has now. */
 export function requireSameDiff(
@@ -27,27 +27,18 @@ export function requireSameDiff(
 }
 
 /**
- * Refuses a review that carries a draft written on another diff, of an earlier commit or of
- * another base, unless that diff is identical to the one the review lands on: only then do the
- * draft's lines name the same code. `changeOf` reads what a diff changes, or null when it cannot.
+ * Refuses a review that carries a draft still written on another diff, of an earlier commit or of
+ * another base, once `carryDrafts` moved every draft whose file did not change. Its line may name
+ * other code now. A draft moved into the review's summary goes out as text, so it passes.
  */
-export async function requireDraftsOnDiff(
-  pending: readonly PendingComment[],
-  pr: DiffedCommit,
-  changeOf: (diff: DiffedCommit) => Promise<Pick<Derived, 'files' | 'patches'> | null>
-): Promise<void> {
-  const written = new Map(pending.map(p => draftDiff(p, pr)).map(d => [`${d.headSha}..${d.mergeBaseSha}`, d]))
-  for (const other of written.values()) {
-    if (sameDiff(other, pr)) continue
-    const [original, current] = await Promise.all([changeOf(other), changeOf(pr)])
-    if (original === null || current === null || !samePatches(original, current)) {
-      throw new AppError(
-        'CANVAS_STALE',
-        'pending comments were written on a different diff',
-        409,
-        'copy or delete the drafts written on an earlier diff in the pending review, then comment on the current code'
-      )
-    }
+export function requireDraftsOnDiff(pending: readonly PendingComment[], pr: DiffedCommit): void {
+  if (pending.some(p => p.inSummary !== true && !writtenOn(p, pr))) {
+    throw new AppError(
+      'CANVAS_STALE',
+      'pending comments were written on a different diff',
+      409,
+      'in your review, move or delete the drafts written on an earlier diff'
+    )
   }
 }
 

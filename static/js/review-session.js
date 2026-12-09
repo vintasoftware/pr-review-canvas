@@ -399,6 +399,15 @@ export function createReviewSession(options) {
       return (await run(() => api.editPending(options.prNumber, id, body))).state
     },
     /**
+     * Moves a draft into the review's summary, where it goes out as text in the body.
+     * @param {import('./contract-types.js').PendingComment} draft
+     * @returns {Promise<PrState>}
+     */
+    async movePendingToSummary(draft) {
+      return (await run(() => api.editPending(options.prNumber, draft.id, draft.body, { inSummary: true })))
+        .state
+    },
+    /**
      * @param {string} id
      * @returns {Promise<PrState>}
      */

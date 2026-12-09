@@ -179,6 +179,12 @@ describe('refreshPendingBar', () => {
     expect(split.current.map(d => d.id)).toEqual([draft().id])
     expect(split.earlier.map(d => d.id)).toEqual(['p2', 'p3'])
     expect(draftsByCommit(state).earlier).toEqual([])
+    // A draft moved into the summary is neither, on any diff.
+    const moved = { ...state, pending: [...state.pending, draft({ id: 'p4', inSummary: true })] }
+    for (const byDiff of [draftsByCommit(moved, on(draft().headSha)), draftsByCommit(moved)]) {
+      expect(byDiff.summary.map(d => d.id)).toEqual(['p4'])
+      expect([...byDiff.current, ...byDiff.earlier].map(d => d.id)).not.toContain('p4')
+    }
   })
 
   it('does nothing when the page has no place for the bar', () => {

@@ -70,7 +70,8 @@ _Avoid_: Test coverage, approval
 **Pending review**:
 A review the reviewer is still writing: comments anchored to lines, kept in the local review state
 and posted to nobody, until one submission sends them together with a verdict. Discarding it
-withdraws nothing, because nothing was ever sent.
+withdraws nothing, because nothing was ever sent. A draft follows a new head when its file's patch
+did not change.
 _Avoid_: Draft pull request, unsaved comment, queued request
 
 **Local review app**:

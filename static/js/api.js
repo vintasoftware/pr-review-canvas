@@ -321,13 +321,13 @@ export function addPending(prNumber, input, opts = {}) {
  * @param {ReviewKey} prNumber
  * @param {string} id
  * @param {string} body
- * @param {{ fetchImpl?: typeof fetch }} [opts]
+ * @param {{ fetchImpl?: typeof fetch, inSummary?: true }} [opts] `inSummary` moves the draft into the review's summary
  * @returns {Promise<import('./contract-types.js').StateResponse>}
  */
 export function editPending(prNumber, id, body, opts = {}) {
   return fetchJson(`/api/prs/${prNumber}/pending/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body: { body },
+    body: opts.inSummary === true ? { body, inSummary: true } : { body },
     fetchImpl: opts.fetchImpl,
   })
 }

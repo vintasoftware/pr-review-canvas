@@ -628,9 +628,11 @@ it('keeps the pending review in the browser and submits it with the review', asy
   expect(state.posted).toMatchObject([{ commentId: 5001 }])
 })
 
-it('submits a draft of an earlier diff when the new diff is identical, and refuses it otherwise', async () => {
+it('submits a draft of an earlier diff when its file is unchanged, and refuses it otherwise', async () => {
   const pushed = 'f'.repeat(40)
   const changed = '1'.repeat(40)
+  const other = '2'.repeat(40)
+  const changedDiff = SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3')
   const { call, posts, routes } = signedInViewer(
     {
       'repos/acme/widgets/pulls/42/reviews': {
@@ -642,7 +644,11 @@ it('submits a draft of an earlier diff when the new diff is identical, and refus
     {
       diffs: {
         [`${BASE_SHA}...${pushed}`]: SYNTHETIC_DIFF,
-        [`${BASE_SHA}...${changed}`]: SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3'),
+        [`${BASE_SHA}...${changed}`]: changedDiff,
+        [`${BASE_SHA}...${other}`]: changedDiff.replace(
+          '+export const fresh = true',
+          '+export const fresh = false'
+        ),
       },
       routes: { 'repos/acme/widgets/pulls/42/reviews/7003/comments': [GH_POSTED_INLINE] },
     }
@@ -691,6 +697,14 @@ it('submits a draft of an earlier diff when the new diff is identical, and refus
   await call('DELETE', `/api/prs/42/pending/${state.pending[0]!.id}`)
   expect((await call('POST', '/api/prs/42/review', review)).status).toBe(201)
   expect(posts).toHaveLength(2)
+
+  // A head that changes only another file leaves the draft's lines naming the same code.
+  await call('POST', '/api/prs/42/pending', { ...draft, headSha: changed })
+  expect((await call('POST', '/api/prs/42/review', await push(other))).status).toBe(201)
+  expect(posts.at(-1)?.body).toMatchObject({
+    commit_id: other,
+    comments: [{ path: 'src/app.ts', body: 'Why b?', line: 2 }],
+  })
 })
 
 it("refuses the author's own approval, and clears the pending review on request", async () => {

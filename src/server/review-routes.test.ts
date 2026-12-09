@@ -856,42 +856,71 @@ describe('the pending review', () => {
     ])
   })
 
-  it.each([true, false])(
-    'checks draft identity after two head transitions (identical diff: %s)',
-    async identical => {
-      const gh = reviewGh()
-      const git = gitFor42()
-      t = await makeTestContext({ gh, git })
-      const artifact = syntheticArtifact()
-      await t.ctx.canvases.write(HEAD_SHA, artifact, MANIFEST, 42)
-      await t.ctx.derived.ensure({ headSha: HEAD_SHA, mergeBaseSha: BASE_SHA })
-      const app = createApp(t.ctx)
-      await app.request(...post('/api/prs/42/pending', { ...DRAFT, headSha: HEAD_SHA }))
-      for (const headSha of ['c'.repeat(40), 'd'.repeat(40)]) {
-        const diff = identical ? SYNTHETIC_DIFF : SYNTHETIC_DIFF.replace('a() + b()', `a() * ${headSha[0]}()`)
-        moveFakeHead(git, {
-          headSha,
-          mergeBaseSha: BASE_SHA,
-          diff,
-        })
-        await t.ctx.canvases.write(
-          headSha,
-          { ...artifact, pr: { ...artifact.pr, headSha } },
-          { ...MANIFEST, headSha },
-          42
-        )
-        await t.ctx.derived.ensure({ headSha: headSha, mergeBaseSha: BASE_SHA })
-        await app.request('/api/prs/42?refresh=1', { headers: LOCAL })
-        expect((await t.ctx.state.read(42)).pending[0]?.headSha).toBe(HEAD_SHA)
-      }
-      const response = await app.request(
-        ...post('/api/prs/42/review', { event: 'COMMENT', headSha: 'd'.repeat(40), body: 'a look' })
+  // The draft is on src/app.ts. A head that changes only src/new.ts leaves its lines naming the same
+  // code, so the page load moves it onto the head's diff, and the review takes it.
+  it.each([
+    ['nothing', SYNTHETIC_DIFF, true],
+    [
+      'another file',
+      SYNTHETIC_DIFF.replace('+export const fresh = true', '+export const fresh = false'),
+      true,
+    ],
+    ['the drafted file', SYNTHETIC_DIFF.replace('a() + b()', 'a() * b()'), false],
+  ] as const)('checks a draft after two head transitions that change %s', async (_changed, diff, follows) => {
+    const gh = reviewGh()
+    const git = gitFor42()
+    t = await makeTestContext({ gh, git })
+    const artifact = syntheticArtifact()
+    await t.ctx.canvases.write(HEAD_SHA, artifact, MANIFEST, 42)
+    await t.ctx.derived.ensure({ headSha: HEAD_SHA, mergeBaseSha: BASE_SHA })
+    const app = createApp(t.ctx)
+    await app.request(...post('/api/prs/42/pending', { ...DRAFT, headSha: HEAD_SHA }))
+    for (const headSha of ['c'.repeat(40), 'd'.repeat(40)]) {
+      moveFakeHead(git, {
+        headSha,
+        mergeBaseSha: BASE_SHA,
+        diff,
+      })
+      await t.ctx.canvases.write(
+        headSha,
+        { ...artifact, pr: { ...artifact.pr, headSha } },
+        { ...MANIFEST, headSha },
+        42
       )
-      expect(response.status).toBe(identical ? 201 : 409)
-      expect(gh.calls.filter(c => c.kind === 'post')).toHaveLength(identical ? 1 : 0)
-      expect((await t.ctx.state.read(42)).pending).toHaveLength(identical ? 0 : 1)
+      await t.ctx.derived.ensure({ headSha: headSha, mergeBaseSha: BASE_SHA })
+      await app.request('/api/prs/42?refresh=1', { headers: LOCAL })
+      expect((await t.ctx.state.read(42)).pending[0]?.headSha).toBe(follows ? headSha : HEAD_SHA)
     }
-  )
+    const response = await app.request(
+      ...post('/api/prs/42/review', { event: 'COMMENT', headSha: 'd'.repeat(40), body: 'a look' })
+    )
+    expect(response.status).toBe(follows ? 201 : 409)
+    expect(gh.calls.filter(c => c.kind === 'post')).toHaveLength(follows ? 1 : 0)
+    expect((await t.ctx.state.read(42)).pending).toHaveLength(follows ? 0 : 1)
+  })
+
+  it('posts a draft moved into the summary as text at the top of the body, not on a line', async () => {
+    const gh = reviewGh()
+    t = await contextWithCanvas(gh)
+    const app = createApp(t.ctx)
+    const added = await json<StateResponse>(await app.request(...post('/api/prs/42/pending', DRAFT)))
+    const id = added.state.pending[0]!.id
+    const moved = await app.request(
+      ...patch(`/api/prs/42/pending/${id}`, { body: DRAFT.body, inSummary: true })
+    )
+    expect(moved.status).toBe(200)
+    const note = `On \`src/app.ts:4\` at \`${HEAD_SHA.slice(0, 7)}\`:\n\nneeds a guard\n\nReviewed `
+    const preview = await json<{ body: string }>(
+      await app.request('/api/prs/42/review/body', { headers: LOCAL })
+    )
+    expect(preview.body.startsWith(note)).toBe(true)
+    const res = await app.request(...post('/api/prs/42/review', { event: 'COMMENT' }))
+    expect(res.status).toBe(201)
+    const sent = gh.calls.find(c => c.kind === 'post')?.body as { body: string; comments?: unknown }
+    expect(sent.body.startsWith(note)).toBe(true)
+    expect(sent.comments).toBeUndefined()
+    expect((await t.ctx.state.read(42)).pending).toEqual([])
+  })
 
   it.each(['disabled', 'missing'] as const)('refuses old drafts when diff reuse is %s', async condition => {
     const gh = reviewGh()
@@ -915,12 +944,13 @@ describe('the pending review', () => {
       42
     )
     await t.ctx.derived.ensure({ headSha: headSha, mergeBaseSha: BASE_SHA })
-    await app.request('/api/prs/42?refresh=1', { headers: LOCAL })
     if (condition === 'disabled') t.ctx.projectConfig.config.canvas.keepForIdenticalDiff = false
     else
       await removeDirectory(t.ctx.derived.derivedDir({ headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }), {
         recursive: true,
       })
+    await app.request('/api/prs/42?refresh=1', { headers: LOCAL })
+    expect((await t.ctx.state.read(42)).pending[0]?.headSha).toBe(HEAD_SHA)
     const response = await app.request(
       ...post('/api/prs/42/review', { event: 'COMMENT', headSha, body: 'a look' })
     )

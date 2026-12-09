@@ -725,8 +725,9 @@ function decorateCard(card, ctx, at) {
 }
 
 /**
- * Drafts only belong to the diff and hunk they were written on. Earlier-commit drafts are
- * available in the pending bar, and the server checks diff equality before submitting them.
+ * Drafts only belong to the diff and hunk they were written on. The server moves a draft of an
+ * earlier diff onto the head's diff when its file did not change; the rest are listed in the review
+ * tab, to be moved or deleted.
  * @param {CountContext} ctx
  * @param {FileEntry} entry
  * @param {ReadonlySet<string>} hunkIds

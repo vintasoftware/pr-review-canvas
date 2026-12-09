@@ -78,6 +78,21 @@ export function samePatches(a, b) {
 }
 
 /**
+ * Whether one file has the same patch in both diffs: then a line of it names the same code in each.
+ * @param {Change} a
+ * @param {Change} b
+ * @param {string} path
+ */
+export function samePatchAt(a, b, path) {
+  const patchOf = (/** @type {Change} */ c) => {
+    const file = c.files.find(f => f.path === path)
+    return file === undefined ? undefined : c.patches[file.key]
+  }
+  const before = patchOf(a)
+  return before !== undefined && before === patchOf(b)
+}
+
+/**
  * Whether a canvas of the diff `canvas` explains the head's diff `head` by being identical to it.
  * Two empty diffs are equal by having nothing to compare, which is no evidence that the canvas
  * explains the head; an empty change set has nothing to review either way, so the strict reading

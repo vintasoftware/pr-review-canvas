@@ -22,11 +22,12 @@ function draftLink(p) {
 }
 
 /**
- * What keys a draft's row, and what it shows that can change: its text and its commit.
+ * What keys a draft's row, and what it shows that can change: its text, its commit, and whether
+ * it is in the summary.
  * @param {PendingComment} p
  */
 function draftAttrs(p) {
-  return `data-pending-id="${esc(p.id)}" data-sig="${esc(JSON.stringify([p.body, p.headSha, p.mergeBaseSha]))}"`
+  return `data-pending-id="${esc(p.id)}" data-sig="${esc(JSON.stringify([p.body, p.headSha, p.mergeBaseSha, p.inSummary]))}"`
 }
 
 /**
@@ -51,7 +52,7 @@ function draftOrigin(p, points) {
  */
 export function reviewPanelHtml(state, ctx) {
   const all = pendingComments(state)
-  const { current, earlier } = draftsByCommit(state, ctx.on)
+  const { current, earlier, summary } = draftsByCommit(state, ctx.on)
   if (all.length === 0) {
     return (
       '<p class="muted review-empty">Nothing waits in your review. Use <b>add to review</b> on an attention ' +
@@ -80,24 +81,39 @@ export function reviewPanelHtml(state, ctx) {
         '</ol>'
     )
     .join('')
+  /**
+   * A draft listed away from its line, with what can still be done with it.
+   * @param {PendingComment} p
+   * @param {string} moves the commands that move it, before copy and delete
+   */
+  const detached = (p, moves) =>
+    `<li class="review-draft earlier" ${draftAttrs(p)}>` +
+    `<p class="review-where">${esc(pendingRange(p))} <span class="muted">· commit ${esc(p.headSha.slice(0, 7))}${p.mergeBaseSha === undefined ? '' : ` from ${esc(p.mergeBaseSha.slice(0, 7))}`} · ${draftOrigin(p, ctx.points)}</span></p>` +
+    `<div class="prose">${renderMarkdown(p.body, { github: true })}</div>` +
+    `<span class="tbtns">${moves}` +
+    `<button class="cmd" type="button" data-copy="${esc(p.body)}" title="Copy">copy</button>` +
+    `<button class="cmd" type="button" data-act="pending-delete" data-pending-id="${esc(p.id)}">delete</button></span></li>`
+  /**
+   * Where an earlier draft can go: to its attention point's line on this diff when the point is
+   * still in the canvas, otherwise into the review's summary as text.
+   * @param {PendingComment} p
+   */
+  const moves = p =>
+    ctx.points.some(q => q.fingerprint === p.pointFingerprint)
+      ? `<button class="cmd" type="button" data-act="pending-to-point" data-pending-id="${esc(p.id)}">move to the point</button>`
+      : `<button class="cmd" type="button" data-act="pending-to-summary" data-pending-id="${esc(p.id)}">move to the summary</button>`
   const old =
     earlier.length === 0
       ? ''
       : '<h3 class="lbl review-path">Written on an earlier diff</h3>' +
-        '<p class="muted small">These can be submitted only if the diff is unchanged. Otherwise copy the text, delete the draft, and comment on the current code.</p>' +
-        '<ol class="review-drafts">' +
-        earlier
-          .map(
-            p =>
-              `<li class="review-draft earlier" ${draftAttrs(p)}>` +
-              `<p class="review-where">${esc(pendingRange(p))} <span class="muted">· commit ${esc(p.headSha.slice(0, 7))}${p.mergeBaseSha === undefined ? '' : ` from ${esc(p.mergeBaseSha.slice(0, 7))}`} · ${draftOrigin(p, ctx.points)}</span></p>` +
-              `<div class="prose">${renderMarkdown(p.body, { github: true })}</div>` +
-              '<span class="tbtns">' +
-              `<button class="cmd" type="button" data-copy="${esc(p.body)}" title="Copy">copy</button>` +
-              `<button class="cmd" type="button" data-act="pending-delete" data-pending-id="${esc(p.id)}">delete</button></span></li>`
-          )
-          .join('') +
-        '</ol>'
+        '<p class="muted small">The code these name has changed since. Move each to its point or into the review summary, or delete it.</p>' +
+        `<ol class="review-drafts">${earlier.map(p => detached(p, moves(p))).join('')}</ol>`
+  const inSummary =
+    summary.length === 0
+      ? ''
+      : '<h3 class="lbl review-path">In the review summary</h3>' +
+        '<p class="muted small">These go out as text at the top of the review body, each under the line it was written on.</p>' +
+        `<ol class="review-drafts">${summary.map(p => detached(p, '')).join('')}</ol>`
   // The hosted viewer keeps the drafts in the tab's own storage, so they end with the tab.
   const kept = isViewer() ? ' The drafts last until you close this tab.' : ''
   return (
@@ -106,7 +122,8 @@ export function reviewPanelHtml(state, ctx) {
     '<button class="cmd fill" type="button" data-act="pending-finish" data-needs-post>finish your review</button>' +
     '<button class="cmd" type="button" data-act="pending-discard">discard</button></span></div>' +
     files +
-    old
+    old +
+    inSummary
   )
 }
 
@@ -136,7 +153,7 @@ export function refreshReviewPanel(root, state, ctx) {
   }
   const signature = JSON.stringify([
     [ctx.on.headSha, ctx.on.mergeBaseSha],
-    drafts.map(d => [d.id, d.body, d.headSha, d.mergeBaseSha]),
+    drafts.map(d => [d.id, d.body, d.headSha, d.mergeBaseSha, d.inSummary]),
   ])
   if (panel.getAttribute('data-drafts') === signature) {
     return

@@ -158,17 +158,21 @@ export function pendingBarHtml(count, earlier = 0) {
 }
 
 /**
- * The drafts of the diff on screen and the ones written on an earlier diff, of another commit or
- * another base. Without a diff to compare with, every draft is current.
+ * The drafts of the diff on screen, the ones written on an earlier diff, of another commit or
+ * another base, and the ones moved into the review's summary. Without a diff to compare with, every
+ * draft not in the summary is current.
  * @param {PrState | null | undefined} state
  * @param {DiffOnScreen} [on]
- * @returns {{ current: ReadonlyArray<PendingComment>, earlier: ReadonlyArray<PendingComment> }}
+ * @returns {{ current: ReadonlyArray<PendingComment>, earlier: ReadonlyArray<PendingComment>, summary: ReadonlyArray<PendingComment> }}
  */
 export function draftsByCommit(state, on) {
   const all = pendingComments(state)
-  return on === undefined
-    ? { current: all, earlier: [] }
-    : { current: all.filter(p => writtenOn(p, on)), earlier: all.filter(p => !writtenOn(p, on)) }
+  const inline = all.filter(p => p.inSummary !== true)
+  return {
+    current: on === undefined ? inline : inline.filter(p => writtenOn(p, on)),
+    earlier: on === undefined ? [] : inline.filter(p => !writtenOn(p, on)),
+    summary: all.filter(p => p.inSummary === true),
+  }
 }
 
 /**

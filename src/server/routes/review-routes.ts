@@ -18,6 +18,7 @@ import { checkInlineTarget } from '../../git/patch-lines.js'
 import { PostReviewInputSchema } from '../../contract/reviews.js'
 import { lookupCanvas } from '../../review/carry-over.js'
 import { marksForCanvas } from '../../review/carry-marks.js'
+import { carryDrafts, draftChange } from '../../review/carry-drafts.js'
 import { buildReviewBody, reviewedDiff, stateForCanvas, unreviewedLayers } from '../../review/review-body.js'
 import { isLocalKey, keyLabel, type ReviewKey } from '../../contract/review-key.js'
 import {
@@ -28,7 +29,7 @@ import {
   signOffOnStaleCanvas,
 } from '../../review/sign-off-guards.js'
 import { isReviewedId } from '../../store/state-store.js'
-import { marksOn, sameDiff } from '../../../static/js/diff-identity.js'
+import { marksOn } from '../../../static/js/diff-identity.js'
 import type { Derived, DiffedCommit } from '../../store/derived-store.js'
 import { LOCAL_CAPABILITIES, type PrLoader } from '../bundle.js'
 import type { AppContext } from '../context.js'
@@ -324,12 +325,12 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
   api.patch('/prs/:n/pending/:id', async c => {
     const number = requirePrNumber(parseTargetKey(c.req.param('n')), 'a pending review comment')
     const id = c.req.param('id')
-    const { body } = await readBody(c.req.raw, EditPendingInputSchema, '{ "body": "…" }')
+    const input = await readBody(c.req.raw, EditPendingInputSchema, '{ "body": "…" }')
     const current = await ctx.state.read(number)
     if (!current.pending.some(p => p.id === id)) {
       throw new AppError('NOT_FOUND', `no pending comment ${id}`, 404, 'reload the page')
     }
-    return c.json(stateBody(number, await ctx.state.editPending(number, id, body)))
+    return c.json(stateBody(number, await ctx.state.editPending(number, id, input)))
   })
 
   api.delete('/prs/:n/pending/:id', async c => {
@@ -384,14 +385,14 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
       })
     // The drafts read here are the ones that go out. A draft written after this read stays in the
     // pending review instead of being dropped by the clear below.
-    const pending = input.includePending ? (await ctx.state.read(number)).pending : []
+    const pending = input.includePending
+      ? (await carryDrafts(ctx.state, number, pr, draftChange(ctx))).pending
+      : []
+    requireDraftsOnDiff(pending, pr)
+    // Drafts moved into the summary are in the body already.
+    const inline = pending.filter(p => p.inSummary !== true)
     // GitLab needs the diff to position its draft notes.
-    const diff = pending.length === 0 ? { files: [], patches: {} } : await requireDerived(ctx, pr)
-    // A project that marks the canvas outdated on any commit takes no draft from an earlier diff.
-    const keep = ctx.projectConfig.config.canvas.keepForIdenticalDiff
-    await requireDraftsOnDiff(pending, pr, async other =>
-      sameDiff(other, pr) ? diff : keep ? ctx.derived.readOrBuild(other) : null
-    )
+    const diff = inline.length === 0 ? { files: [], patches: {} } : await requireDerived(ctx, pr)
     const posted = await ctx.prs.postComments(number, async () => {
       const {
         comments: submittedComments,
@@ -402,7 +403,7 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
         ctx.config.repo,
         number,
         pr.headSha,
-        { event: input.event, body, comments: pending },
+        { event: input.event, body, comments: inline },
         diff
       )
       const next =
@@ -411,7 +412,7 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
           : await ctx.state.completePending(
               number,
               pending.map(p => ({ ...p, reviewId: review.id })),
-              postedFromPending(pending, submittedComments)
+              postedFromPending(inline, submittedComments)
             )
       return {
         result: { review, submitted: pending.length, state: next, comments: submittedComments, warnings },
