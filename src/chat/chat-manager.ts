@@ -133,17 +133,14 @@ async function modelForTurn(
   return latest === current ? undefined : latest
 }
 
-/**
- * The thread's earlier turns, for a session that did not take them: one another agent ran, or one
- * the agent lost. Empty when nothing was said yet.
- */
+/** The thread's earlier turns, for a new session of it. Empty when nothing was said yet. */
 function earlierTurnsMarkdown(turns: ReadonlyArray<ChatTurn>): string {
   const said = turns.filter(turn => turn.text !== '')
   if (said.length === 0) {
     return ''
   }
   const lines = said.map(turn => `**${turn.role === 'user' ? 'Reader' : 'Answer'}:** ${turn.text}`)
-  return `## Earlier in this thread\n\nThis session did not see these turns of the thread:\n\n${lines.join('\n\n')}\n\n`
+  return `## Earlier in this thread\n\n${lines.join('\n\n')}\n\n`
 }
 
 export function createChatManager(deps: ChatManagerDeps): ChatManager {
@@ -202,7 +199,7 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
   /**
    * The thread a message goes to: the one it names; else, when the reader keeps a thread per place,
    * the thread of the place it is about; else a new thread, named after that place when it has one.
-   * A thread another agent made passes to this one, which starts a session of its own for it.
+   * A thread another agent made passes to this one, in a session of its own, once a turn reaches it.
    */
   const resolveThread = async (
     key: ReviewKey,
@@ -237,11 +234,7 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
             }),
       })
     }
-    if (thread.agent !== agent) {
-      await forgetSession(key, thread.name, agent)
-      return { ...thread, agent, seededHeadSha: '' }
-    }
-    return thread
+    return thread.agent === agent ? thread : { ...thread, agent, seededHeadSha: '' }
   }
 
   /**
@@ -271,6 +264,7 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
             ? {
                 ...t,
                 rev: t.rev + 1,
+                agent: thread.agent,
                 seededHeadSha,
                 seededCwd,
                 seededReaderResolves,
@@ -286,18 +280,15 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
 
   /**
    * Clears the mark that says this thread has been seeded. The agent lost the acpx session behind
-   * it, or `agent` takes the thread over, so the next turn creates the session again and sends the
-   * seed with it. The revision keeps counting the turns the thread has taken, which is what its
-   * title is keyed on.
+   * it, so the next turn creates the session again and sends the seed with it. The revision keeps
+   * counting the turns the thread has taken, which is what its title is keyed on.
    */
-  const forgetSession = async (key: ReviewKey, name: string, agent?: string): Promise<void> => {
+  const forgetSession = async (key: ReviewKey, name: string): Promise<void> => {
     await deps.state.update(key, state => ({
       ...state,
       chat: {
         ...state.chat,
-        threads: state.chat.threads.map(t =>
-          t.name === name ? { ...t, seededHeadSha: '', ...(agent === undefined ? {} : { agent }) } : t
-        ),
+        threads: state.chat.threads.map(t => (t.name === name ? { ...t, seededHeadSha: '' } : t)),
       },
     }))
   }
@@ -528,11 +519,10 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
   return {
     effectiveSettings,
     async threads(key) {
-      const [state, settings] = await Promise.all([deps.state.read(key), effectiveSettings()])
+      const state = await deps.state.read(key)
       return {
         threads: state.chat.threads.map(t => ({
           name: t.name,
-          agent: t.agent,
           title: t.title,
           createdAt: t.createdAt,
           turns: t.rev,
@@ -540,7 +530,6 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
           ...(t.unseen === undefined || t.unseen === 0 ? {} : { unseen: t.unseen }),
         })),
         activeThread: state.chat.activeThread ?? null,
-        agent: settings.chatAgent,
       }
     },
     async createThread(key) {

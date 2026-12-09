@@ -1982,7 +1982,6 @@ export function wireChat(options) {
         drawContext()
       }
       drawMarks()
-      void refreshThreads().catch(() => undefined)
     },
     /**
      * Draws each card again where the state changed it: a comment just posted, joined the review,

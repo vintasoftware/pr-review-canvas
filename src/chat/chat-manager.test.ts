@@ -131,7 +131,6 @@ describe('a thread per place', () => {
     expect(threads).toEqual([
       {
         name: T1,
-        agent: 'claude',
         title: 'point · Sum instead of product',
         createdAt: '2026-09-11T10:00:00.000Z',
         turns: 2,
@@ -177,7 +176,7 @@ describe('a thread per place', () => {
     await ask(POINT, 'retry', T1)
     await ask(POINT, 'and now?')
     const { threads } = await manager.threads(42)
-    expect(threads.map(thread => [thread.name, thread.agent, thread.turns])).toEqual([[T1, 'codex', 3]])
+    expect(threads.map(thread => [thread.name, thread.turns])).toEqual([[T1, 3]])
     // The new agent starts a session of its own, seeded once, and hears what was said before.
     expect(runner.runs.map(run => [run.agent, run.session, run.prompt.startsWith('SEED')])).toEqual([
       ['claude', T1, true],
@@ -185,7 +184,7 @@ describe('a thread per place', () => {
       ['codex', T1, false],
     ])
     expect(runner.runs[1]?.prompt).toContain(
-      '## Earlier in this thread\n\nThis session did not see these turns of the thread:\n\n**Reader:** is the sum intended?\n\n**Answer:** Yes. The behavior is covered at `src/a.ts:10`.\n\n'
+      '## Earlier in this thread\n\n**Reader:** is the sum intended?\n\n**Answer:** Yes. The behavior is covered at `src/a.ts:10`.\n\n'
     )
     expect(runner.runs[0]?.prompt).not.toContain('Earlier in this thread')
     expect(runner.runs[2]?.prompt).not.toContain('Earlier in this thread')
@@ -369,7 +368,6 @@ describe('createChatManager().send', () => {
     expect(threads.threads).toEqual([
       {
         name: T1,
-        agent: 'claude',
         title: 'is this covered?',
         createdAt: '2026-09-11T10:00:00.000Z',
         turns: 1,

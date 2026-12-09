@@ -66,7 +66,6 @@ export type ChatTurn = z.infer<typeof ChatTurnSchema>
 export interface ChatThreadsResponse {
   threads: Array<{
     name: string
-    agent: string
     title: string
     createdAt: string
     /** The turns the thread has taken. */
@@ -76,8 +75,6 @@ export interface ChatThreadsResponse {
     unseen?: number
   }>
   activeThread: string | null
-  /** The agent the next thread would use, from the settings plus any flag override. */
-  agent: string
 }
 
 export interface ChatHistoryResponse {

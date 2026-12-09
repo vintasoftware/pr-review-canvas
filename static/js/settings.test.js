@@ -131,10 +131,6 @@ describe('settingsDialogHtml', () => {
     expect(html).toContain('<option value="claude" selected>claude</option>')
   })
 
-  it('says that changing the agent starts a new thread', () => {
-    expect(settingsDialogHtml(SETTINGS, AGENTS)).toContain('starts a new chat thread')
-  })
-
   it('offers the three reading levels with the saved one selected', () => {
     const html = settingsDialogHtml(
       { ...SETTINGS, settings: { ...SETTINGS.settings, foldLevel: 'moderate' } },
