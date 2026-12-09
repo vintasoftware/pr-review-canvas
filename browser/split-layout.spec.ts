@@ -322,17 +322,12 @@ test.describe('split layout, each behavior', () => {
         const top = Math.round(rect.top)
         lefts.set(top, Math.min(lefts.get(top) ?? Infinity, rect.left))
       }
-      const style = getComputedStyle(cell)
-      const ch = parseFloat(style.fontSize) * 0.6
-      // The drawn marker starts the first line, one character left of the code.
-      const marker =
-        cell.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.textIndent)
-      return { lefts: [...lefts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), ch, marker }
+      const code = cell.getBoundingClientRect().left + parseFloat(getComputedStyle(cell).paddingLeft)
+      return { lefts: [...lefts.entries()].sort((a, b) => a[0] - b[0]).map(([, left]) => left), code }
     })
     expect(lines.lefts.length).toBeGreaterThan(1)
-    // The code starts one character in, after the marker, and its wrapped part continues under it.
-    expect(lines.lefts[0]! - lines.marker).toBeGreaterThan(lines.ch * 0.9)
-    expect(lines.lefts[0]! - lines.marker).toBeLessThan(lines.ch * 1.1)
+    // The code starts at the cell's content edge, past the marker, and its wrapped part continues under it.
+    expect(Math.abs(lines.lefts[0]! - lines.code)).toBeLessThan(1)
     expect(Math.abs(lines.lefts[1]! - lines.lefts[0]!)).toBeLessThan(1)
     await page.addStyleTag({ content: '.diff { font-size: 12px !important; line-height: 20px !important }' })
 

@@ -121,6 +121,13 @@ for (const diffLayout of ['unified', 'split'] as const) {
       const drawn = (id: string) => cell(id).evaluate(c => getComputedStyle(c, '::before').content)
       expect(await drawn('#L-src_app_ts-new-3')).toBe('" "')
       expect(await drawn('#L-src_app_ts-new-4')).toBe('"+"')
+      // As on GitHub, a gap of most of a character follows the marker before the code.
+      const gap = await cell('#L-src_app_ts-new-4').evaluate(c => {
+        const marker = getComputedStyle(c, '::before')
+        const code = parseFloat(getComputedStyle(c).paddingLeft)
+        return code - parseFloat(marker.left) - parseFloat(marker.width)
+      })
+      expect(gap).toBeGreaterThan(6)
       expect(copied).toBe(
         diffLayout === 'unified'
           ? 'export function run() {\n  return a()\n  return a() + b()'
