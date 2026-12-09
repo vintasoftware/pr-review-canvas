@@ -2559,18 +2559,18 @@ describe('with a thread per place off', () => {
     expect(el(root, '#chat-thread-marks').textContent).toBe('')
   })
 
-  it('continues the new agent’s threads once the reader switches agents', async () => {
+  it('keeps a place’s thread once the reader switches agents', async () => {
     let agent = 'claude'
     const { root, chat } = mount({ fetchThreads: async () => ({ ...PLACED, agent }) })
     await flush()
     agent = 'codex'
     chat.followSettings({ ...DEFAULT_SETTINGS, chatAgent: 'codex' })
     await flush()
-    // The point's thread is claude's: its badge goes, and an ask starts codex's thread.
-    expect(el(root, '#chat-thread-marks').textContent).toBe('')
+    // The point's thread is claude's, and codex continues it: its badge stays, and an ask opens it.
+    expect(el(root, '#chat-thread-marks').textContent).toContain('data-ask-point="fp-1"')
     chat.ask(POINT)
     await flush()
-    expect(el(root, '#chat-log').textContent).toContain('A new thread about point · Sum instead of product')
+    expect(el(root, '#thread-title').textContent).toBe('Sum instead of product')
   })
 })
 

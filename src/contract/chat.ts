@@ -38,7 +38,7 @@ export const ChatSendSchema = z.object({
   message: z.string().min(1).max(CHAT_MESSAGE_MAX),
   context: ChatContextSchema,
   /**
-   * The thread to answer in, while it is the chat agent's. Absent, the question goes to its
+   * The thread to answer in, by the agent the settings name now. Absent, the question goes to its
    * place's thread when the reader keeps a thread per place, or starts a new thread.
    */
   thread: z.string().min(1).max(200).optional(),

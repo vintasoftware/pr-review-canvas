@@ -1345,9 +1345,9 @@ width and leaves a launcher at the bottom right; the browser remembers which way
 review opens with the chat minimized.
 
 Leave **Chat model** blank to use the agent's default, or enter a model ID. See
-[model families](#model-families) for version selection. Switching agents starts a new thread
-and keeps earlier threads. `--chat-agent` and `--chat-model` override saved preferences for
-that server run. Canvas generation models are configured separately in
+[model families](#model-families) for version selection. After you switch agents, the next question
+in a thread goes to the new agent in the same thread. Its new session gets the thread's earlier
+turns. `--chat-agent` and `--chat-model` override saved preferences for that server run. Canvas generation models are configured separately in
 [`generation.models`](#project-config).
 
 **Ask** on a layer, file, attention point, or line selection opens the thread of that place. The
@@ -1355,10 +1355,8 @@ first ask about a place starts one, titled after it; a later ask about the same 
 it, history and all. A thread is made by its first question, so an ask you do not follow up leaves
 nothing behind. Lines match on their exact range: a different selection starts another thread. Each
 thread is a session of its own with the agent. The canvas goes with a thread's first question, and
-again when the PR's head, the folder the agent reads, or your right to resolve points changes. A
-place's thread belongs to the chat agent it was made with: after you switch agents, an ask about the
-place starts a new thread. The ask command of a place with a thread carries a dot, which fills with
-the accent when an answer arrived there while you were not reading it: you were reading another
+again when the PR's head, the folder the agent reads, or your right to resolve points changes. The
+ask command of a place with a thread carries a dot, which fills with the accent when an answer arrived there while you were not reading it: you were reading another
 thread, the pane was minimized, or it showed another tab. The thread's name at the top of the pane
 counts the threads with such an answer, as in **2 new**, and the **AI Chat** tab and its launcher
 count the answers, up to 9, until you see each thread. The marks are kept with the review, so a

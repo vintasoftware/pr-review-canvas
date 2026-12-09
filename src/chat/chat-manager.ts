@@ -133,6 +133,19 @@ async function modelForTurn(
   return latest === current ? undefined : latest
 }
 
+/**
+ * The thread's earlier turns, for a session that did not take them: one another agent ran, or one
+ * the agent lost. Empty when nothing was said yet.
+ */
+function earlierTurnsMarkdown(turns: ReadonlyArray<ChatTurn>): string {
+  const said = turns.filter(turn => turn.text !== '')
+  if (said.length === 0) {
+    return ''
+  }
+  const lines = said.map(turn => `**${turn.role === 'user' ? 'Reader' : 'Answer'}:** ${turn.text}`)
+  return `## Earlier in this thread\n\nThis session did not see these turns of the thread:\n\n${lines.join('\n\n')}\n\n`
+}
+
 export function createChatManager(deps: ChatManagerDeps): ChatManager {
   const turns: RunningTurns = deps.turns ?? new Map()
   const worktree = deps.worktree ?? null
@@ -187,10 +200,9 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
   }
 
   /**
-   * The thread a message goes to: the one it names, while it is this agent's; else, when the
-   * reader keeps a thread per place, the thread of the place it is about; else a new thread, named
-   * after that place when it has one. A thread of another agent is not continued: its session
-   * belongs to that agent.
+   * The thread a message goes to: the one it names; else, when the reader keeps a thread per place,
+   * the thread of the place it is about; else a new thread, named after that place when it has one.
+   * A thread another agent made passes to this one, which starts a session of its own for it.
    */
   const resolveThread = async (
     key: ReviewKey,
@@ -204,8 +216,8 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
     // A question about the whole PR that names no thread comes from new thread, so it starts one.
     const place = settings.chatThreadPerPlace && context.kind !== 'pr' ? context : undefined
     const thread =
-      state.chat.threads.find(t => t.name === wanted && t.agent === agent) ??
-      (place === undefined ? undefined : threadOfPlace(state.chat.threads, agent, place))
+      state.chat.threads.find(t => t.name === wanted) ??
+      (place === undefined ? undefined : threadOfPlace(state.chat.threads, place))
     if (thread === undefined) {
       return newThread(key, agent, {
         opens: false,
@@ -224,6 +236,10 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
               },
             }),
       })
+    }
+    if (thread.agent !== agent) {
+      await forgetSession(key, thread.name, agent)
+      return { ...thread, agent, seededHeadSha: '' }
     }
     return thread
   }
@@ -270,15 +286,18 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
 
   /**
    * Clears the mark that says this thread has been seeded. The agent lost the acpx session behind
-   * it, so the next turn creates the session again and sends the seed with it. The revision keeps
-   * counting the turns the thread has taken, which is what its title is keyed on.
+   * it, or `agent` takes the thread over, so the next turn creates the session again and sends the
+   * seed with it. The revision keeps counting the turns the thread has taken, which is what its
+   * title is keyed on.
    */
-  const forgetSession = async (key: ReviewKey, name: string): Promise<void> => {
+  const forgetSession = async (key: ReviewKey, name: string, agent?: string): Promise<void> => {
     await deps.state.update(key, state => ({
       ...state,
       chat: {
         ...state.chat,
-        threads: state.chat.threads.map(t => (t.name === name ? { ...t, seededHeadSha: '' } : t)),
+        threads: state.chat.threads.map(t =>
+          t.name === name ? { ...t, seededHeadSha: '', ...(agent === undefined ? {} : { agent }) } : t
+        ),
       },
     }))
   }
@@ -363,7 +382,8 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
           readerResolves: target.readerResolves,
         })}\n\n`
       : ''
-    const prompt = `${seed}${contextBlock}\n\n## Question\n\n${input.message}\n`
+    const earlier = sameSession ? [] : await deps.transcripts.read(target.key, thread.name)
+    const prompt = `${seed}${earlierTurnsMarkdown(earlier)}${contextBlock}\n\n## Question\n\n${input.message}\n`
 
     if (!sameSession) {
       await deps.runner.ensureSession({

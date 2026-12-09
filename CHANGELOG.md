@@ -25,6 +25,9 @@
 
 ### Fixes
 
+- After you switch the AI Chat agent, a question in a thread made with the other agent stays in
+  that thread, and the new agent gets the thread's earlier turns. Before, it started a new thread
+  that knew nothing of them, so a **retry** after a wrong model had nothing to retry.
 - After `Enter` on a bar link of **One point at a time**, the focus stays on the bar, so `Enter`
   again moves on. Before, it went to the top of the page.
 - In **One point at a time**, `]` after a rail click on a point in the layer whose opening had the
