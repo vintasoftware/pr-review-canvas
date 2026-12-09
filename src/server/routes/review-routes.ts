@@ -29,7 +29,7 @@ import {
   signOffOnStaleCanvas,
 } from '../../review/sign-off-guards.js'
 import { isReviewedId } from '../../store/state-store.js'
-import { marksOn } from '../../../static/js/diff-identity.js'
+import { draftsByCommit, marksOn } from '../../../static/js/diff-identity.js'
 import type { Derived, DiffedCommit } from '../../store/derived-store.js'
 import { LOCAL_CAPABILITIES, type PrLoader } from '../bundle.js'
 import type { AppContext } from '../context.js'
@@ -359,7 +359,7 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
         mentionCanvas: await mentionsCanvas(ctx),
       }),
       unreviewed: unreviewedLayers(artifact, state).map(l => l.title),
-      pending: state.pending.length,
+      pending: draftsByCommit(state.pending, pr).current.length,
     }
     return c.json(body)
   })
@@ -388,9 +388,8 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     const pending = input.includePending
       ? (await carryDrafts(ctx.state, number, pr, draftChange(ctx))).pending
       : []
-    requireDraftsOnDiff(pending, pr)
     // Drafts moved into the summary are in the body already.
-    const inline = pending.filter(p => p.inSummary !== true)
+    const inline = requireDraftsOnDiff(pending, pr)
     // GitLab needs the diff to position its draft notes.
     const diff = inline.length === 0 ? { files: [], patches: {} } : await requireDerived(ctx, pr)
     const posted = await ctx.prs.postComments(number, async () => {
@@ -415,7 +414,7 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
               postedFromPending(inline, submittedComments)
             )
       return {
-        result: { review, submitted: pending.length, state: next, comments: submittedComments, warnings },
+        result: { review, submitted: inline.length, state: next, comments: submittedComments, warnings },
         comments: submittedComments.map(comment => ({ kind: 'review', comment })),
       }
     })

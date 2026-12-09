@@ -45,7 +45,7 @@ import { readCanvasComment } from '../src/canvas/comment.js'
 import { parseCanvasZipName, rankCandidates, sameRepo } from '../src/canvas/name.js'
 import { isLargePr } from '../src/contract/generation-context.js'
 import { buildSkillCommand } from '../src/review/skill-command.js'
-import { explainsHead, sameDiff } from '../static/js/diff-identity.js'
+import { draftsByCommit, explainsHead, sameDiff } from '../static/js/diff-identity.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
 import type { CommentsPayload, IssueComment } from '../src/contract/comments.js'
 import type { Pr, ReviewArtifact } from '../src/contract/review-artifact.js'
@@ -519,7 +519,7 @@ export function createViewerApi(
       headSha: pr.headSha,
       body: viewerReviewBody({ artifact, state: marks, comments, headSha: pr.headSha }),
       unreviewed: unreviewedLayers(artifact, marks).map(l => l.title),
-      pending: marks.pending.length,
+      pending: draftsByCommit(marks.pending, pr).current.length,
     }
   }
 
@@ -533,9 +533,8 @@ export function createViewerApi(
     const text = input.body ?? viewerReviewBody({ artifact, state: marks, comments, headSha: pr.headSha })
     const key = keyOf(reader)
     const pending = input.includePending ? (await carryDrafts(store, key, pr, changeOf)).pending : []
-    requireDraftsOnDiff(pending, pr)
     // Drafts moved into the summary are in the body already.
-    const inline = pending.filter(p => p.inSummary !== true)
+    const inline = requireDraftsOnDiff(pending, pr)
     let posted: Awaited<ReturnType<typeof postReview>>
     try {
       posted = await postReview(gh, pr.repo, target.number, pr.headSha, {
@@ -557,7 +556,7 @@ export function createViewerApi(
           )
     return new Answer(201, {
       review,
-      submitted: pending.length,
+      submitted: inline.length,
       state: next,
       comments: submittedComments,
       warnings,

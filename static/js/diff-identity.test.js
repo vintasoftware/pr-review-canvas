@@ -1,6 +1,6 @@
 // @ts-check
 import { emptyState } from '../../src/contract/state.js'
-import { draftDiff, marksOn, sameDiff, writtenOn } from './diff-identity.js'
+import { draftDiff, draftsByCommit, marksOn, sameDiff, writtenOn } from './diff-identity.js'
 
 const HEAD = 'a'.repeat(40)
 const BASE = 'b'.repeat(40)
@@ -35,6 +35,29 @@ it('reads a draft without a merge base as written on the current one', () => {
   expect(writtenOn(draft({ mergeBaseSha: BASE }), ON)).toBe(true)
   expect(writtenOn(draft({ mergeBaseSha: OTHER }), ON)).toBe(false)
   expect(writtenOn(draft({ headSha: OTHER }), ON)).toBe(false)
+})
+
+it('splits the drafts by the diff they were written on, and keeps the summary apart on any diff', () => {
+  const pending = [
+    draft(),
+    draft({ id: 'later', headSha: OTHER }),
+    draft({ id: 'rebased', mergeBaseSha: OTHER }),
+    draft({ id: 'moved', headSha: OTHER, inSummary: true }),
+  ]
+  /** @param {ReadonlyArray<{ id: string }>} drafts */
+  const ids = drafts => drafts.map(d => d.id)
+  const split = draftsByCommit(pending, ON)
+  expect([ids(split.current), ids(split.earlier), ids(split.summary)]).toEqual([
+    ['d1'],
+    ['later', 'rebased'],
+    ['moved'],
+  ])
+  const anyDiff = draftsByCommit(pending)
+  expect([ids(anyDiff.current), ids(anyDiff.earlier), ids(anyDiff.summary)]).toEqual([
+    ['d1', 'later', 'rebased'],
+    [],
+    ['moved'],
+  ])
 })
 
 it('reads marks without a merge base as made on the canvas diff, and none as made on nothing', () => {

@@ -1202,7 +1202,8 @@ A pending review holds comments on your machine until you submit them together.
   original location, commit, and origin; the bar counts them. A review is refused while one waits.
   Each has **copy** and **delete**, and one of two moves:
   - **move to the point**, when its attention point is in the canvas: a draft with the same text
-    takes its place on the point's current line.
+    takes its place on the point's current line. Like posting, it is off while the canvas on screen
+    is outdated, since the point's line is then the older commit's.
   - **move to the summary** otherwise: it goes out as text at the top of the review body, under the
     line and commit it was written on. The tab lists it under **In the review summary**, and the
     sign-off dialog shows it in the body, where you can still edit it.

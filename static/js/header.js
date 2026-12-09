@@ -7,7 +7,8 @@ import { esc, fullDate, timeAgo } from './dom.js'
 import { generationMode } from './generate.js'
 import { authorProfileUrl, currentHost, hostLabel, isViewer } from './host.js'
 import { canvasHiddenLines, drawnCanvas, getFoldLevel } from './layers.js'
-import { draftsByCommit, pendingBarHtml, pendingCount } from './pending.js'
+import { draftsByCommit } from './diff-identity.js'
+import { pendingBarHtml, pendingComments, pendingCount } from './pending.js'
 import { progressSummary } from './progress.js'
 import { refreshRail } from './rail.js'
 import { getInlineHide, inlineHideHintHtml, inlineHideSwitchHtml } from './inline-hide.js'
@@ -212,7 +213,7 @@ export function progressHtml(artifact, state, on = artifact.pr) {
     `<span class="ptext">${p.done} of ${p.total} layers reviewed</span></div>` +
     `<div class="pending-bar-host${pendingCount(state) > 0 ? ' has-pending' : ''}">${pendingBarHtml(
       pendingCount(state),
-      draftsByCommit(state, on).earlier.length
+      draftsByCommit(pendingComments(state), on).earlier.length
     )}</div>` +
     `<div class="signoff">${approve}${requestChanges}` +
     `<button class="cmd" type="button" id="comment-review" data-tooltip="${commentTitle}" title="${commentTitle}" data-act="signoff" data-event="COMMENT" data-needs-post>comment</button>` +

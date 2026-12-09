@@ -8,7 +8,7 @@ import { AppError } from '../server/app-error.js'
 import type { DiffedCommit } from '../store/derived-store.js'
 import { unreviewedLayers } from './review-body.js'
 import { authorSignOffReason } from './self-review.js'
-import { writtenOn } from '../../static/js/diff-identity.js'
+import { draftsByCommit } from '../../static/js/diff-identity.js'
 
 /** Refuses a write from a page drawn on another head or base than the pull request has now. */
 export function requireSameDiff(
@@ -27,12 +27,16 @@ export function requireSameDiff(
 }
 
 /**
- * Refuses a review that carries a draft still written on another diff, of an earlier commit or of
- * another base, once `carryDrafts` moved every draft whose file did not change. Its line may name
- * other code now. A draft moved into the review's summary goes out as text, so it passes.
+ * The drafts a review posts on lines of `pr`'s diff. Refuses the review while a draft is still
+ * written on another diff, of an earlier commit or of another base, once `carryDrafts` moved every
+ * draft whose file did not change: its line may name other code now.
  */
-export function requireDraftsOnDiff(pending: readonly PendingComment[], pr: DiffedCommit): void {
-  if (pending.some(p => p.inSummary !== true && !writtenOn(p, pr))) {
+export function requireDraftsOnDiff(
+  pending: readonly PendingComment[],
+  pr: DiffedCommit
+): readonly PendingComment[] {
+  const { current, earlier } = draftsByCommit(pending, pr)
+  if (earlier.length > 0) {
     throw new AppError(
       'CANVAS_STALE',
       'pending comments were written on a different diff',
@@ -40,6 +44,7 @@ export function requireDraftsOnDiff(pending: readonly PendingComment[], pr: Diff
       'in your review, move or delete the drafts written on an earlier diff'
     )
   }
+  return current
 }
 
 /** A review signs off on a canvas that describes the head; any other is refused with this. */

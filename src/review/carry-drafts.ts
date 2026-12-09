@@ -8,7 +8,7 @@ import type { PrState } from '../contract/state.js'
 import type { AppContext } from '../server/context.js'
 import type { Derived, DiffedCommit } from '../store/derived-store.js'
 import type { StateStore } from '../store/state-store.js'
-import { draftDiff, samePatchAt, writtenOn } from '../../static/js/diff-identity.js'
+import { draftDiff, draftsByCommit, samePatchAt } from '../../static/js/diff-identity.js'
 
 /** Reads what a diff changes, or null when it cannot. */
 export type ChangeOf = (diff: DiffedCommit) => Promise<Pick<Derived, 'files' | 'patches'> | null>
@@ -36,8 +36,7 @@ async function followingIds(
     return read
   }
   const ids = new Set<string>()
-  for (const draft of pending) {
-    if (draft.inSummary === true || writtenOn(draft, current)) continue
+  for (const draft of draftsByCommit(pending, current).earlier) {
     const [before, now] = await Promise.all([changeAt(draftDiff(draft, current)), changeAt(current)])
     if (before !== null && now !== null && samePatchAt(before, now, draft.path)) ids.add(draft.id)
   }

@@ -1,7 +1,12 @@
 import { readFile, rm as removeDirectory, writeFile } from 'node:fs/promises'
 // @vitest-environment node
 // The routes that change something: local review state, comments, and the sign-off review.
-import type { PostCommentResponse, PostReviewResponse, StateResponse } from '../contract/api.js'
+import type {
+  PostCommentResponse,
+  PostReviewResponse,
+  ReviewBodyResponse,
+  StateResponse,
+} from '../contract/api.js'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
 import { HostCliError } from '../host/client.js'
 import { REVIEW_BODY_FOOTER } from '../review/review-body.js'
@@ -910,12 +915,15 @@ describe('the pending review', () => {
     )
     expect(moved.status).toBe(200)
     const note = `On \`src/app.ts:4\` at \`${HEAD_SHA.slice(0, 7)}\`:\n\nneeds a guard\n\nReviewed `
-    const preview = await json<{ body: string }>(
+    const preview = await json<ReviewBodyResponse>(
       await app.request('/api/prs/42/review/body', { headers: LOCAL })
     )
     expect(preview.body.startsWith(note)).toBe(true)
+    // The dialog and the receipt count the comments posted on lines, which this review has none of.
+    expect(preview.pending).toBe(0)
     const res = await app.request(...post('/api/prs/42/review', { event: 'COMMENT' }))
     expect(res.status).toBe(201)
+    expect((await json<PostReviewResponse>(res)).submitted).toBe(0)
     const sent = gh.calls.find(c => c.kind === 'post')?.body as { body: string; comments?: unknown }
     expect(sent.body.startsWith(note)).toBe(true)
     expect(sent.comments).toBeUndefined()

@@ -6,7 +6,7 @@ import type { CanvasManifest } from '../contract/canvas-manifest.js'
 import type { PrState } from '../contract/state.js'
 import type { CanvasLookup } from '../store/canvas-store.js'
 import type { DiffedCommit } from '../store/derived-store.js'
-import { marksOn } from '../../static/js/diff-identity.js'
+import { draftsByCommit, marksOn } from '../../static/js/diff-identity.js'
 
 export const REVIEW_BODY_FOOTER = 'Reviewed with the pr-review canvas (localhost).'
 /** The hosted viewer's footer: the review came from the browser, with no local app behind it. */
@@ -84,9 +84,8 @@ export interface ReviewBodyInput {
  * on, since that code has changed since.
  */
 function summaryDrafts(state: PrState): string {
-  return state.pending
-    .filter(p => p.inSummary === true)
-    .map(p => {
+  return draftsByCommit(state.pending)
+    .summary.map(p => {
       const range =
         p.startLine !== undefined && p.startLine !== p.line ? `${p.startLine}-${p.line}` : `${p.line}`
       const where = `${p.path}:${range}${p.side === 'old' ? ' (old)' : ''}`

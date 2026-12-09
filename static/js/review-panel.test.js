@@ -146,6 +146,10 @@ describe('the review tab', () => {
         b.getAttribute('data-act')
       )
     expect(moves('onPoint')).toEqual(['pending-to-point'])
+    // The point's line belongs to the canvas on screen, so the move waits for one of the head, as posting does.
+    expect(document.querySelector('[data-act="pending-to-point"]')?.hasAttribute('data-needs-post')).toBe(
+      true
+    )
     expect(moves('pointGone')).toEqual(['pending-to-summary'])
     expect(moves('own')).toEqual(['pending-to-summary'])
     // A draft in the summary is listed under its own heading, with no move left to make.

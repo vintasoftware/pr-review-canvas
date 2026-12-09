@@ -7,7 +7,8 @@
 /** @typedef {import('./contract-types.js').PrState} PrState */
 import { esc } from './dom.js'
 import { hostLabel, isViewer } from './host.js'
-import { draftsByCommit, pendingCommentHtml, pendingComments, pendingLabel, pendingRange } from './pending.js'
+import { draftsByCommit } from './diff-identity.js'
+import { pendingCommentHtml, pendingComments, pendingLabel, pendingRange } from './pending.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
 
 export const REVIEW_PANEL_ID = 'review-panel'
@@ -52,7 +53,7 @@ function draftOrigin(p, points) {
  */
 export function reviewPanelHtml(state, ctx) {
   const all = pendingComments(state)
-  const { current, earlier, summary } = draftsByCommit(state, ctx.on)
+  const { current, earlier, summary } = draftsByCommit(all, ctx.on)
   if (all.length === 0) {
     return (
       '<p class="muted review-empty">Nothing waits in your review. Use <b>add to review</b> on an attention ' +
@@ -100,13 +101,13 @@ export function reviewPanelHtml(state, ctx) {
    */
   const moves = p =>
     ctx.points.some(q => q.fingerprint === p.pointFingerprint)
-      ? `<button class="cmd" type="button" data-act="pending-to-point" data-pending-id="${esc(p.id)}">move to the point</button>`
+      ? `<button class="cmd" type="button" data-act="pending-to-point" data-pending-id="${esc(p.id)}" data-needs-post>move to the point</button>`
       : `<button class="cmd" type="button" data-act="pending-to-summary" data-pending-id="${esc(p.id)}">move to the summary</button>`
   const old =
     earlier.length === 0
       ? ''
       : '<h3 class="lbl review-path">Written on an earlier diff</h3>' +
-        '<p class="muted small">The code these name has changed since. Move each to its point or into the review summary, or delete it.</p>' +
+        '<p class="muted small">Their lines may name other code now. Move each to its point or into the review summary, or delete it.</p>' +
         `<ol class="review-drafts">${earlier.map(p => detached(p, moves(p))).join('')}</ol>`
   const inSummary =
     summary.length === 0
