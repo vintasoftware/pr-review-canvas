@@ -96,7 +96,7 @@ test('renders avatars, safe GitHub Markdown, and comments missing from current f
   await expect(page.getByText('A comment on a removed file', { exact: true })).toBeVisible()
 })
 
-test('leaves the copy command of a code block out of a text selection', async ({ page, reviewUrl }) => {
+test('leaves the commands of a code block out of a text selection', async ({ page, reviewUrl }) => {
   await page.route('**/api/prs/42', async route => {
     const response = await route.fetch()
     const bundle = await response.json()
@@ -106,7 +106,8 @@ test('leaves the copy command of a code block out of a text selection', async ({
   await page.goto(reviewUrl)
   await page.locator('.pr-desc > summary').click()
   const body = page.locator('.pr-desc .body')
-  await expect(body.locator('.codeblock > button[data-copy]')).toHaveText('copy')
+  await expect(body.locator('.codeblock > .cmds > button[data-copy]')).toHaveText('copy')
+  await expect(body.locator('.codeblock > .cmds > button[data-wrap]')).toHaveText('wrap')
   const selected = await body.evaluate(el => {
     const selection = window.getSelection()
     selection?.selectAllChildren(el)
@@ -114,4 +115,123 @@ test('leaves the copy command of a code block out of a text selection', async ({
   })
   expect(selected).toContain('const x = 1')
   expect(selected).not.toContain('copy')
+  expect(selected).not.toContain('wrap')
+})
+
+const LONG_LINE = `route=${'segment/'.repeat(40)}`
+
+for (const skin of ['terminal', 'github', 'olive']) {
+  for (const theme of ['light', 'dark']) {
+    test(`in the ${skin} skin and ${theme} theme, a code block's wrap toggle wraps only its block`, async ({
+      page,
+      reviewUrl,
+    }) => {
+      await page.route('**/api/prs/42', async route => {
+        const response = await route.fetch()
+        const bundle = await response.json()
+        bundle.pr.body = `\`\`\`\n${LONG_LINE}\n\`\`\`\n\nBetween.\n\n\`\`\`\n${LONG_LINE}\n\`\`\``
+        await route.fulfill({ response, json: bundle })
+      })
+      await page.goto(`${reviewUrl}?skin=${skin}&theme=${theme}`)
+      await page.locator('.pr-desc > summary').click()
+      const blocks = page.locator('.pr-desc .body .codeblock')
+      await expect(blocks).toHaveCount(2)
+      const [first, second] = [blocks.nth(0), blocks.nth(1)]
+      const wrap = first.getByRole('button', { name: 'Wrap lines' })
+      const copy = first.locator('button[data-copy]')
+      const pre = first.locator('pre')
+      const scrolls = () => pre.evaluate(el => el.scrollWidth > el.clientWidth)
+      expect(await scrolls()).toBe(true)
+      await expect(wrap).toHaveAttribute('aria-pressed', 'false')
+
+      // The two commands sit side by side in one corner, wrap first, and do not overlap.
+      const wrapBox = await wrap.boundingBox()
+      const copyBox = await copy.boundingBox()
+      expect(wrapBox && copyBox && wrapBox.x + wrapBox.width <= copyBox.x).toBe(true)
+
+      // Keyboard: wrap is reachable and shows on focus.
+      await copy.focus()
+      await page.keyboard.press('Shift+Tab')
+      await expect(wrap).toBeFocused()
+      await expect(wrap).toHaveCSS('opacity', '1')
+      await page.keyboard.press('Enter')
+      await expect(wrap).toHaveAttribute('aria-pressed', 'true')
+      await expect(first).toHaveClass(/\bwrapped\b/)
+      expect(await scrolls()).toBe(false)
+      expect(await second.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+      await expect(second.locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'false')
+      const accent = await page.evaluate(() => {
+        const probe = document.createElement('i')
+        probe.style.color = 'var(--accent)'
+        document.body.append(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      })
+      await expect(wrap).toHaveCSS('color', accent)
+      // The wrapped lines beside the commands stay clear of them, as both show on hover.
+      await first.hover()
+      const overlap = await first.evaluate(block => {
+        const code = block.querySelector('pre > code')
+        const cmds = block.querySelector('.cmds')?.getBoundingClientRect()
+        if (!code || !cmds) return null
+        const range = document.createRange()
+        range.selectNodeContents(code)
+        const beside = [...range.getClientRects()].filter(r => r.width > 0 && r.top < cmds.bottom)
+        return Math.max(0, ...beside.map(r => r.right - cmds.left))
+      })
+      expect(overlap).toBe(0)
+      await page.screenshot({ path: test.info().outputPath(`wrapped-${skin}-${theme}.png`) })
+
+      // Away from the block, wrap stays in sight while it is on, and copy hides again.
+      await wrap.blur()
+      await page.mouse.move(0, 0)
+      await expect(wrap).toHaveCSS('opacity', '1')
+      await expect(copy).toHaveCSS('opacity', '0')
+
+      // Copy still copies the source text as written.
+      await page.evaluate(() => {
+        const w = window as unknown as { copied: string[] }
+        w.copied = []
+        Object.defineProperty(navigator, 'clipboard', {
+          value: { writeText: async (text: string) => void w.copied.push(text) },
+          configurable: true,
+        })
+      })
+      await first.hover()
+      await copy.click()
+      await expect(copy).toHaveAttribute('data-copied', 'copied')
+      expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([
+        `${LONG_LINE}\n`,
+      ])
+
+      await wrap.click()
+      await expect(wrap).toHaveAttribute('aria-pressed', 'false')
+      expect(await scrolls()).toBe(true)
+    })
+  }
+}
+
+test('at phone width, a wrapped code block fits the screen with its commands in view', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/prs/42', async route => {
+    const response = await route.fetch()
+    const bundle = await response.json()
+    bundle.pr.body = `\`\`\`\n${LONG_LINE}\n\`\`\``
+    await route.fulfill({ response, json: bundle })
+  })
+  await page.goto(reviewUrl)
+  await page.locator('.pr-desc > summary').click()
+  const block = page.locator('.pr-desc .body .codeblock')
+  const wrap = block.getByRole('button', { name: 'Wrap lines' })
+  await wrap.focus()
+  await page.keyboard.press('Enter')
+  await expect(block).toHaveClass(/\bwrapped\b/)
+  expect(await block.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
+  const box = await wrap.boundingBox()
+  expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
