@@ -1,0 +1,21 @@
+export function login(user: string, password: string): boolean {
+  if (user === '' || password === '') {
+    return false
+  }
+  return password.length > 3 ? true : false
+}
+
+export function logout(session: { open: boolean }): void {
+  session.open = false
+}
+
+export class Session {
+  constructor(public user: string) {}
+
+  expired(now: number, at: number): boolean {
+    if (now > at) {
+      return true
+    }
+    return false
+  }
+}

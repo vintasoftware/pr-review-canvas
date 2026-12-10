@@ -51,3 +51,22 @@ it("links the viewer's page for the pull request first, and keeps the local app 
   expect(readCanvasComment(body)).toEqual({ name: zip.name, bytes: new Uint8Array(zip.bytes) })
   expect(buildCanvasComment(zip, tally, 65_536)).not.toContain('in the viewer')
 })
+
+it('adds a line after the zip block when the comment carries less coverage, and still reads it', () => {
+  const plain = buildCanvasComment(zip, tally, 65_536)
+  expect(buildCanvasComment(zip, tally, 65_536, undefined, 'full')).toBe(plain)
+  const notes = {
+    trimmed:
+      "Test names were left out of this canvas's coverage because they didn't fit the comment size limit.",
+    dropped: "Test coverage was left out of this canvas because it didn't fit the comment size limit.",
+  }
+  for (const [shared, note] of Object.entries(notes)) {
+    const body = buildCanvasComment(zip, tally, 65_536, undefined, shared as 'trimmed' | 'dropped')
+    expect(body).toBe(`${plain}\n\n${note}`)
+    expect(readCanvasComment(body)).toEqual({ name: zip.name, bytes: new Uint8Array(zip.bytes) })
+    // The line counts toward the limit.
+    expect(() => buildCanvasComment(zip, tally, body.length - 1, undefined, shared as 'dropped')).toThrow(
+      /host limit/
+    )
+  }
+})

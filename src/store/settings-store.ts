@@ -67,6 +67,10 @@ hideInlineKinds: [${DEFAULT_SETTINGS.hideInlineKinds.join(', ')}]
 # review panel, or the ] key: reveal shows only that item; show-all turns the switch off.
 hiddenItemClick: ${DEFAULT_SETTINGS.hiddenItemClick}
 
+# Whether added lines show the coverage squares of a canvas whose publish found a coverage report:
+# covered, partly covered, or not covered by the tests. false hides them; the coverage stays.
+showCoverage: true
+
 # Which agent answers in the AI Chat pane: claude or codex. Canvas generation does not read
 # this; generation.models in pr-review.config.yml sets the canvas generation models.
 chatAgent: claude
@@ -305,6 +309,9 @@ function stripUndefined(input: SettingsInput): Partial<Settings> {
   }
   if (input.hideInline !== undefined) {
     out.hideInline = input.hideInline
+  }
+  if (input.showCoverage !== undefined) {
+    out.showCoverage = input.showCoverage
   }
   if (input.hideInlineKinds !== undefined) {
     out.hideInlineKinds = input.hideInlineKinds

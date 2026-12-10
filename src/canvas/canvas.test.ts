@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { strToU8, zipSync } from 'fflate'
+import { strToU8, unzipSync, zipSync } from 'fflate'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
+import { type CanvasCoverage, COVERAGE_MAX_BYTES } from '../contract/coverage.js'
 import { LIMITS, type ReviewArtifact } from '../contract/review-artifact.js'
 import { AppError } from '../server/errors.js'
 import { createFakeGit, makeTempDir, makeTestContext, TEST_REPO, type TestContext } from '../testing/fakes.js'
@@ -16,7 +17,15 @@ import {
 import { defaultExportDir, exportCanvas, resolveOutPath } from './export.js'
 import { importCanvas } from './import.js'
 import { buildCanvasZipName, parseCanvasZipName, repoSlug } from './name.js'
-import { buildCanvasZip, CANVAS_ZIP_MAX_BYTES, CanvasZipError, readCanvasZip } from './zip.js'
+import {
+  buildCanvasZip,
+  CANVAS_ZIP_MAX_BYTES,
+  CanvasZipError,
+  COVERAGE_ENTRY,
+  MANIFEST_ENTRY,
+  REVIEW_ENTRY,
+  readCanvasZip,
+} from './zip.js'
 
 const OTHER_SHA = 'c'.repeat(40)
 const CARRIED_SHA = 'e'.repeat(40)
@@ -47,6 +56,29 @@ function artifact(over: Partial<ReviewArtifact> = {}): ReviewArtifact {
 function beforeThePr(over: Partial<CanvasManifest> = {}): CanvasManifest {
   const { prNumber: _none, ...rest } = manifest(over)
   return rest
+}
+
+function coverage(): CanvasCoverage {
+  return {
+    version: 1,
+    collectedAt: '2026-09-10T11:00:00.000Z',
+    tools: ['lcov'],
+    reports: ['lcov.info'],
+    tests: ['adds two numbers'],
+    testSets: [{ ids: [0] }],
+    files: {
+      'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1], sets: [0] },
+    },
+  }
+}
+
+/** A canvas zip whose coverage.json holds these bytes. */
+function zipWithCoverage(entry: Uint8Array): Uint8Array {
+  return zipSync({
+    [MANIFEST_ENTRY]: strToU8(JSON.stringify(manifest())),
+    [REVIEW_ENTRY]: strToU8(JSON.stringify(artifact())),
+    [COVERAGE_ENTRY]: entry,
+  })
 }
 
 function prWithoutNumber(): ReviewArtifact['pr'] {
@@ -118,6 +150,53 @@ describe('canvas zip codec', () => {
     const bytes = buildCanvasZip(manifest(), artifact())
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04])
     expect(readCanvasZip(bytes)).toEqual({ manifest: manifest(), artifact: artifact(), prNumber: 42 })
+  })
+
+  it('round-trips coverage.json, written compact', () => {
+    const bytes = buildCanvasZip(manifest(), artifact(), coverage())
+    expect(readCanvasZip(bytes)).toEqual({
+      manifest: manifest(),
+      artifact: artifact(),
+      prNumber: 42,
+      coverage: coverage(),
+    })
+    expect(new TextDecoder().decode(unzipSync(bytes)[COVERAGE_ENTRY])).toBe(JSON.stringify(coverage()))
+    expect(Object.keys(unzipSync(buildCanvasZip(manifest(), artifact(), null)))).toEqual([
+      MANIFEST_ENTRY,
+      REVIEW_ENTRY,
+    ])
+  })
+
+  it('reads a zip carrying coverage with the filter of a reader that predates it', () => {
+    const entries = unzipSync(buildCanvasZip(manifest(), artifact(), coverage()), {
+      filter: file => file.name === MANIFEST_ENTRY || file.name === REVIEW_ENTRY,
+    })
+    expect(Object.keys(entries).sort()).toEqual([MANIFEST_ENTRY, REVIEW_ENTRY])
+    const read = (name: string) => JSON.parse(new TextDecoder().decode(entries[name])) as unknown
+    expect([read(MANIFEST_ENTRY), read(REVIEW_ENTRY)]).toEqual([manifest(), artifact()])
+  })
+
+  it('leaves out a coverage.json it cannot use, naming none of its content, and reads the canvas', () => {
+    const secret = 'patient 12345'
+    const cases = [
+      strToU8(`{"${secret}"`),
+      strToU8(JSON.stringify({ ...coverage(), version: 2, tests: [secret] })),
+    ]
+    for (const entry of cases) {
+      const read = readCanvasZip(zipWithCoverage(entry))
+      expect(read.artifact).toEqual(artifact())
+      expect(read.coverage).toBeUndefined()
+      expect(read.coverageWarning).toBe('coverage.json was left out because it is not valid coverage')
+    }
+    const big = strToU8(JSON.stringify({ ...coverage(), reports: ['x'.repeat(COVERAGE_MAX_BYTES)] }))
+    const read = readCanvasZip(zipWithCoverage(big))
+    expect([read.coverage, read.coverageWarning]).toEqual([
+      undefined,
+      `coverage.json was left out because it is over ${COVERAGE_MAX_BYTES} bytes`,
+    ])
+    const exact = JSON.stringify(coverage())
+    const padded = `${exact}${' '.repeat(COVERAGE_MAX_BYTES - exact.length)}`
+    expect(readCanvasZip(zipWithCoverage(strToU8(padded))).coverage).toEqual(coverage())
   })
 
   it('accepts ten background topics in a canvas zip and refuses an eleventh', () => {
@@ -572,6 +651,31 @@ describe('importCanvas', () => {
     expect(anyPr.status).toBe('ready')
   })
 
+  it('stores the coverage of the canvas it takes, and replaces or removes the stored one', async () => {
+    t = await contextWithCommits()
+    const bytes = (generatedAt: string, cov: CanvasCoverage | null) =>
+      buildCanvasZip(manifest({ generatedAt }), artifact({ generatedAt }), cov)
+    await importCanvas(t.ctx, { bytes: bytes('2026-09-10T11:00:00.000Z', coverage()), prNumber: 42 })
+    expect(await t.ctx.canvases.readCoverage(HEAD_SHA)).toEqual(coverage())
+    // An older copy is not taken, so the stored coverage stays.
+    await importCanvas(t.ctx, { bytes: bytes('2026-09-10T10:00:00.000Z', null), prNumber: 42 })
+    expect(await t.ctx.canvases.readCoverage(HEAD_SHA)).toEqual(coverage())
+    const newer = { ...coverage(), tools: ['cobertura' as const] }
+    await importCanvas(t.ctx, { bytes: bytes('2026-09-10T11:10:00.000Z', newer), prNumber: 42 })
+    expect(await t.ctx.canvases.readCoverage(HEAD_SHA)).toEqual(newer)
+    await importCanvas(t.ctx, { bytes: bytes('2026-09-10T11:20:00.000Z', null), prNumber: 42 })
+    expect(await t.ctx.canvases.readCoverage(HEAD_SHA)).toBeNull()
+  })
+
+  it('imports a canvas whose coverage.json is invalid without it, with a warning', async () => {
+    t = await contextWithCommits()
+    const result = await importCanvas(t.ctx, { bytes: zipWithCoverage(strToU8('{')), prNumber: 42 })
+    expect(result.status).toBe('ready')
+    expect(result.warnings).toEqual(['coverage.json was left out because it is not valid coverage'])
+    expect(await t.ctx.canvases.readArtifact(HEAD_SHA)).not.toBeNull()
+    expect(await t.ctx.canvases.readCoverage(HEAD_SHA)).toBeNull()
+  })
+
   it('reports the zip errors as the HTTP envelope', async () => {
     t = await makeTestContext()
     const invalid = await catchApp(() =>
@@ -646,6 +750,18 @@ describe('exportCanvas', () => {
     const read = readCanvasZip(new Uint8Array(await readFile(result.path)))
     expect(read.manifest.prNumber).toBe(42)
     expect(read.artifact).toEqual(artifact())
+  })
+
+  it('carries the stored coverage, whole, in the zip', async () => {
+    t = await makeTestContext()
+    await t.ctx.canvases.write(HEAD_SHA, artifact(), manifest())
+    expect(
+      readCanvasZip(new Uint8Array(await readFile((await exportCanvas(t.ctx, { headSha: HEAD_SHA })).path)))
+        .coverage
+    ).toBeUndefined()
+    await t.ctx.canvases.writeCoverage(HEAD_SHA, coverage())
+    const result = await exportCanvas(t.ctx, { headSha: HEAD_SHA })
+    expect(readCanvasZip(new Uint8Array(await readFile(result.path))).coverage).toEqual(coverage())
   })
 
   it('uses the ref prefix when there is no PR yet', async () => {

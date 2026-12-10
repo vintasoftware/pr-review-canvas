@@ -15,6 +15,7 @@ import { askButtonHtml } from './ask.js'
 import { applyCodeFolds, holdFolds, setCodeFoldLevel, wireFoldReveal } from './code-folds.js'
 import { runCommand } from './commands.js'
 import { diagramPlaceholderHtml } from './diagram.js'
+import { applyCoverageMarks } from './coverage-marks.js'
 import { applyDecorations, holdDecorations, refreshPendingRows, insertThreadRow } from './diff-decorations.js'
 import { renderDiff } from './diff-renderer.js'
 import { chevronHtml, detailsSummaryHtml, esc, scrollIntoViewSafe } from './dom.js'
@@ -43,6 +44,9 @@ import { anchorKey, buildThreads } from './threads.js'
  *   state: PrState,
  *   now: Date,
  *   readFile?: import('./rich-diff.js').ReadFile,
+ *   coverage?: ReadonlyMap<string, ReadonlyMap<number, import('./coverage.js').CoverageLine>> | null,
+ *   coverageReports?: ReadonlyArray<string>,
+ *   coverageStale?: ReadonlySet<string>,
  * }} RenderContext
  */
 
@@ -479,6 +483,10 @@ export function renderFileCard(lf, entry, layer, ctx) {
     : ''
   const status =
     entry && entry.status !== 'modified' ? `<span class="status">${esc(entry.status)}</span>` : ''
+  // A file the reports list, but whose code changed after the tests ran, has no squares.
+  const staleCoverage = renderContext?.coverageStale?.has(lf.path)
+    ? '<span class="status cov-stale" title="The tests ran before this file last changed, so its lines have no coverage squares">coverage is from different code</span>'
+    : ''
   const path =
     entry?.oldPath !== undefined
       ? `<span class="old">${esc(entry.oldPath)} &rarr; </span>${esc(lf.path)}`
@@ -492,7 +500,7 @@ export function renderFileCard(lf, entry, layer, ctx) {
   const views = entry !== undefined && hasRenderedView(entry) && !isViewer() ? viewSwitchHtml() : ''
   return (
     `<pr-file><article class="file${lf.isTest ? ' test' : ''}${cardReviewed ? ' is-reviewed' : ''}" id="${esc(id)}" data-key="${esc(key)}" data-path="${esc(lf.path)}" data-layer="${esc(layer.id)}" aria-labelledby="${esc(id)}-h">` +
-    `<div class="file-h">${chevronHtml(chevronLabel('file', collapsed), !collapsed, { act: 'toggle-card' })}<h3 id="${esc(id)}-h" class="path" data-act="toggle-card">${path}${testTag}</h3>${status}${pills}${views}` +
+    `<div class="file-h">${chevronHtml(chevronLabel('file', collapsed), !collapsed, { act: 'toggle-card' })}<h3 id="${esc(id)}-h" class="path" data-act="toggle-card">${path}${testTag}</h3>${status}${staleCoverage}${pills}${views}` +
     `<label class="chk"><input type="checkbox" data-reviewed-id="${esc(cardReviewedId)}"${cardReviewed ? ' checked' : ''}> reviewed</label>` +
     `<span class="tbtns">${askButtonHtml({ kind: 'file', path: lf.path }, { title: 'Ask AI Chat about this file' })}</span></div>` +
     `<div class="file-body"${collapsed ? ' hidden' : ''}>${note}<div class="diff-host" data-key="${esc(key)}" data-hunks="${esc(lf.hunks.join(','))}"><div class="loading">Loading diff…</div></div>${elsewhere}</div></article></pr-file>`
@@ -701,14 +709,16 @@ function layerFileOf(ctx, layerId, path) {
 }
 
 /**
- * Puts every decoration on one drawn card: the annotations of its layer, the attention points and
- * comment threads of the hunks it shows, and the pending comments anchored in it. The call is
+ * Puts every decoration on one drawn card: the coverage squares of its lines, the annotations of
+ * its layer, the attention points and comment threads of the hunks it shows, and the pending
+ * comments anchored in it. The call is
  * idempotent, so it is also how a card is brought up to date after the state changed.
  * @param {HTMLElement} card
  * @param {RenderContext} ctx
  * @param {{ key: string, layerId: string, entry: FileEntry, hunkIds: ReadonlySet<string> }} at
  */
 function decorateCard(card, ctx, at) {
+  applyCoverageMarks(card, at.key, at.entry.path, ctx.coverage?.get(at.entry.path))
   return applyDecorations(card, at.key, {
     annotations: layerFileOf(ctx, at.layerId, at.entry.path)?.annotations ?? [],
     points: ctx.artifact.points.filter(

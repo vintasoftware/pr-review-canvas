@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type { CanvasManifest } from './canvas-manifest.js'
 import type { CommentsPayload, IssueComment, ReviewComment } from './comments.js'
+import type { CanvasCoverage } from './coverage.js'
 import type { SharedCanvasInfoSchema } from './discovery.js'
 import type { FileEntry, FoldLevel, Pr, ReviewArtifact } from './review-artifact.js'
 import type { LocalKey, ReviewKey } from './review-key.js'
@@ -129,6 +130,8 @@ export interface PrBundle {
   derivable: boolean
   artifact?: ReviewArtifact
   canvas?: CanvasInfo
+  /** The coverage stored with the canvas on screen; null when it has none or there is no canvas. */
+  coverage: CanvasCoverage | null
   stale?: StaleInfo
   /** Set on a ready bundle whose canvas was generated for another commit with an identical diff. */
   carriedOver?: CarriedOverInfo
@@ -311,6 +314,8 @@ export interface ReviewBootstrap {
   hideInlineKinds: InlineKind[]
   /** What going to a hidden item does, from the settings file. */
   hiddenItemClick: HiddenItemClick
+  /** Whether added lines show the coverage squares, from the settings file. */
+  showCoverage: boolean
   /**
    * Set by the hosted static viewer (viewer/), never by the local server. No local app stands behind
    * the page, so it draws no command that generates, imports, or exports a canvas, or opens the

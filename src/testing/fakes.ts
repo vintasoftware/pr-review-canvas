@@ -1,5 +1,6 @@
 // In-memory fakes for the two process boundaries (git, gh) and a test AppContext over a temp
 // data dir. Tests build real stores on the real filesystem; only the processes are faked.
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -64,6 +65,11 @@ export interface FakeGitOptions {
 export interface FakeGit extends Git {
   calls: string[][]
   options: FakeGitOptions
+}
+
+/** The id git gives a blob: the SHA-1 of `blob <size>\0` and the content. */
+export function gitBlobId(content: Buffer): string {
+  return createHash('sha1').update(`blob ${content.length}\0`).update(content).digest('hex')
 }
 
 export function createFakeGit(options: FakeGitOptions = {}): FakeGit {
@@ -137,6 +143,16 @@ export function createFakeGit(options: FakeGitOptions = {}): FakeGit {
       calls.push(['cat-file', '-s', `${ref}:${p}`])
       const content = options.blobs?.[`${ref}:${p}`]
       return content === undefined ? null : Buffer.byteLength(content, 'utf8')
+    },
+    hashObject: async file => {
+      calls.push(['hash-object', file])
+      const content = await readFile(file).catch(() => null)
+      return content === null ? null : gitBlobId(content)
+    },
+    blobId: async (ref, p) => {
+      calls.push(['ls-tree', ref, p])
+      const content = options.blobs?.[`${ref}:${p}`]
+      return content === undefined ? null : gitBlobId(Buffer.from(content, 'utf8'))
     },
     commitAuthor: async ref => {
       calls.push(['log', '-1', '--format=%an', ref])

@@ -39,6 +39,7 @@ import { validateModelOutput } from './review/validate.js'
 import type { AppContext } from './server/context.js'
 import { AppError, CLI_SETUP_CODES, toAppError } from './server/errors.js'
 import { readText } from './store/atomic-json.js'
+import { describeCoverage } from './test-coverage/collect.js'
 
 export interface CliIo {
   stdout(line: string): void
@@ -346,6 +347,7 @@ const PUBLISH_OPTIONS = {
   model: { type: 'string' },
   harness: { type: 'string' },
   'allow-stale': { type: 'boolean' },
+  'keep-coverage': { type: 'boolean' },
 } as const
 
 /**
@@ -391,7 +393,9 @@ export async function runPublish(ctx: AppContext, argv: string[], io: CliIo): Pr
     model: values.model,
     harness: parseHarness(values.harness),
     allowStale: values['allow-stale'] === true,
+    keepCoverage: values['keep-coverage'] === true,
   })
+  io.stderr(describeCoverage(result.coverage))
   if (result.sharing.status === 'failed')
     io.stderr(`${result.sharing.warning} ZIP: ${result.sharing.zipPath}`)
   printJson(io, result)

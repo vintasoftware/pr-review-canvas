@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process'
 import { access, chmod, mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { execGitAsRepoConfig, makeTempDir } from '../testing/fakes.js'
+import { execGitAsRepoConfig, gitBlobId, makeTempDir } from '../testing/fakes.js'
 import { envWithoutRepo, REPO_ENV_VARS } from './environment.mjs'
 import {
   CANVAS_ANCHOR_PREFIX,
@@ -90,6 +90,38 @@ describe('createGit (real adapter)', () => {
     expect(await git.commitAuthor(repo.sha1)).toBe(await git.commitAuthor('HEAD'))
     expect((await git.commitAuthor(repo.sha1)).length).toBeGreaterThan(0)
     await expect(git.commitAuthor('nope-ref')).rejects.toThrow()
+  })
+
+  it('gives blob ids of files on disk and at a commit, as git stores them', async () => {
+    const git = createGit(repo.dir)
+    const head = await git.blobId(repo.sha2, 'src/a.ts')
+    expect(head).toMatch(/^[0-9a-f]{40}$/)
+    expect(await git.hashObject(path.join(repo.dir, 'src/a.ts'))).toBe(head)
+    expect(await git.blobId(repo.sha1, 'src/a.ts')).not.toBe(head)
+    // The test fake computes the same id.
+    expect(gitBlobId(Buffer.from('export const a = 2\n'))).toBe(head)
+    expect(await git.hashObject(path.join(repo.dir, 'src/missing.ts'))).toBeNull()
+    expect(await git.blobId(repo.sha2, 'src/missing.ts')).toBeNull()
+    // A folder is a tree, not a blob.
+    expect(await git.blobId(repo.sha2, 'src')).toBeNull()
+    expect(await git.blobId('f'.repeat(40), 'src/a.ts')).toBeNull()
+  })
+
+  it('reads the blob id of a path with spaces and tabs, from any folder of the checkout', async () => {
+    const dir = await makeTempDir('pr-review-git-')
+    try {
+      await g(dir, 'init', '-q', '-b', 'main')
+      await mkdir(path.join(dir, 'sub dir'))
+      await writeFile(path.join(dir, 'sub dir', 'a\tb.ts'), 'x\n')
+      await g(dir, 'add', '.')
+      await g(dir, '-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '-m', 'one')
+      const git = createGit(path.join(dir, 'sub dir'))
+      const id = gitBlobId(Buffer.from('x\n'))
+      expect(await git.blobId('HEAD', 'sub dir/a\tb.ts')).toBe(id)
+      expect(await git.hashObject(path.join(dir, 'sub dir', 'a\tb.ts'))).toBe(id)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('reports the top level, the common dir, and the origin url', async () => {

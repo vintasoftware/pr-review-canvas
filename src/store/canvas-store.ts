@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { mkdir, realpath } from 'node:fs/promises'
+import { mkdir, realpath, rm } from 'node:fs/promises'
 import { lock } from 'proper-lockfile'
 import type { CarriedOverInfo, StaleRelation } from '../contract/api.js'
 import {
@@ -8,10 +8,11 @@ import {
   type CanvasManifest,
   CanvasManifestSchema,
 } from '../contract/canvas-manifest.js'
+import { type CanvasCoverage, CanvasCoverageSchema } from '../contract/coverage.js'
 import { type ReviewArtifact, ReviewArtifactSchema } from '../contract/review-artifact.js'
 import { isLocalKey, type LocalKey, type ReviewKey } from '../contract/review-key.js'
 import type { Git } from '../git/git.js'
-import { readJson, readText, writeJsonAtomic } from './atomic-json.js'
+import { readJson, readJsonOrDefault, readText, writeJsonAtomic, writeTextAtomic } from './atomic-json.js'
 
 export type CanvasLookup =
   /** `headSha` is the canvas's own commit: the head, or another commit with an identical diff. */
@@ -85,6 +86,13 @@ export interface CanvasStore {
   exists(headSha: string): Promise<boolean>
   readArtifact(headSha: string): Promise<ReviewArtifact | null>
   readManifest(headSha: string): Promise<CanvasManifest | null>
+  /** The canvas's coverage.json; null when it has none, or one this version cannot read. */
+  readCoverage(headSha: string): Promise<CanvasCoverage | null>
+  /**
+   * Writes coverage.json next to review.json, compact, as coverageJsonBytes measures it; null
+   * removes the one an earlier publish of the commit left. A revision of review.json keeps it.
+   */
+  writeCoverage(headSha: string, coverage: CanvasCoverage | null): Promise<void>
   /** Writes review.json + manifest.json atomically and records the canvas in index.json. */
   write(
     headSha: string,
@@ -114,6 +122,7 @@ export interface CanvasStore {
 }
 
 const SHA_RE = /^[0-9a-f]{40}$/
+const COVERAGE_FILE = 'coverage.json'
 
 /** `worktree` is the label of the linked worktree the store serves; null for the main checkout. */
 export function createCanvasStore(repoRoot: string, git: Git, worktree: string | null): CanvasStore {
@@ -187,6 +196,12 @@ export function createCanvasStore(repoRoot: string, git: Git, worktree: string |
     exists: async headSha => (await readText(path.join(canvasDir(headSha), 'review.json'))) !== null,
     readArtifact: headSha => readJson(path.join(canvasDir(headSha), 'review.json'), ReviewArtifactSchema),
     readManifest: headSha => readJson(path.join(canvasDir(headSha), 'manifest.json'), CanvasManifestSchema),
+    readCoverage: headSha =>
+      readJsonOrDefault(path.join(canvasDir(headSha), COVERAGE_FILE), CanvasCoverageSchema, () => null),
+    writeCoverage: async (headSha, coverage) => {
+      const file = path.join(canvasDir(headSha), COVERAGE_FILE)
+      await (coverage === null ? rm(file, { force: true }) : writeTextAtomic(file, JSON.stringify(coverage)))
+    },
     write: (headSha, artifact, manifest, prNumber, flags) =>
       updateIndex(async index => {
         const dir = canvasDir(headSha)

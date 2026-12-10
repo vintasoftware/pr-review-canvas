@@ -3,6 +3,7 @@ import { buildCanvasZipName } from '../src/canvas/name.js'
 import { buildCanvasZip } from '../src/canvas/zip.js'
 import type { PrBundle, StateResponse } from '../src/contract/api.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
+import type { CanvasCoverage } from '../src/contract/coverage.js'
 import { VIEWER_REVIEW_BODY_FOOTER } from '../src/review/review-body.js'
 import { tallyCanvas } from '../src/review/self-review.js'
 import { createStateStore } from '../src/store/state-store.js'
@@ -40,12 +41,12 @@ function manifest(over: Partial<CanvasManifest> = {}): CanvasManifest {
 }
 
 /** The canvas comment `pr-review publish` posts for a canvas of `m`. */
-function canvasComment(m: CanvasManifest, id = 3001) {
+function canvasComment(m: CanvasManifest, id = 3001, coverage: CanvasCoverage | null = null) {
   const artifact = {
     ...publishedSyntheticArtifact(),
     pr: { ...publishedSyntheticArtifact().pr, headSha: m.headSha, number: m.prNumber ?? 42 },
   }
-  const bytes = buildCanvasZip(m, artifact)
+  const bytes = buildCanvasZip(m, artifact, coverage)
   // Named for acme/widgets, as discovery requires, whatever repository the manifest names.
   const name = buildCanvasZipName({
     repo: { owner: 'acme', name: 'widgets' },
@@ -160,6 +161,7 @@ it('shows the canvas comment of the head as a ready canvas over the diff GitHub 
   expect(bundle.capabilities.canComment).toBe(false)
   expect(bundle.chat.enabled).toBe(false)
   expect(bundle.skillCommand).toBe('/pr-review-canvas 42 --force')
+  expect(bundle.coverage).toBeNull()
   expect(bundle.warnings).toEqual([])
 
   const patches = (await call('GET', '/api/prs/42/patches')).body as { patches: Record<string, string> }
@@ -748,6 +750,28 @@ it("keeps each reader's drafts and marks apart, so one never submits another's",
 
   reader = 'alice'
   expect(((await call('GET', '/api/prs/42')).body as PrBundle).state.pending).toHaveLength(1)
+})
+
+it('serves the coverage a canvas comment carries, and leaves out one it cannot use', async () => {
+  const coverage: CanvasCoverage = {
+    version: 1,
+    collectedAt: '2026-11-18T09:00:00.000Z',
+    tools: ['lcov'],
+    reports: ['lcov.info'],
+    files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1] } },
+  }
+  const shared = viewer({ comments: [canvasComment(manifest(), 3001, coverage)] })
+  const bundle = (await shared.call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.coverage).toEqual(coverage)
+  expect(bundle.warnings).toEqual([])
+
+  const invalid = { ...coverage, version: 2 } as unknown as CanvasCoverage
+  const broken = viewer({ comments: [canvasComment(manifest(), 3002, invalid)] })
+  const without = (await broken.call('GET', '/api/prs/42')).body as PrBundle
+  expect([without.status, without.coverage]).toEqual(['ready', null])
+  expect(without.warnings).toEqual([
+    'the canvas comment at https://github.com/acme/widgets/pull/42#issuecomment-3002: coverage.json was left out because it is not valid coverage',
+  ])
 })
 
 it('skips a canvas comment it cannot read, and says why', async () => {

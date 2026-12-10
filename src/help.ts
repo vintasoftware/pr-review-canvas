@@ -100,11 +100,13 @@ const COMMANDS: CommandHelp[] = [
       { form: '--model <id>', detail: 'the model that generated it' },
       { form: '--harness claude-code|codex|other' },
       { form: '--allow-stale', detail: 'the prepared commit, after the head has moved' },
+      { form: '--keep-coverage', detail: 'share all the coverage, even past the comment size limit' },
       { form: '--data-dir <dir>', detail: 'default: the data dir that holds <canvasDir>' },
     ],
     notes: [
       '--agent and --model record who generated the canvas. generation.models in pr-review.config.yml sets the default generation model for the project.',
       'publish writes into the data dir <canvasDir> sits in. A --data-dir or PR_REVIEW_DATA_DIR that names another one fails with CANVAS_ELSEWHERE.',
+      'publish reads the coverage reports the checkout already has and never runs tests. When the coverage would make the pull request comment too large, the comment leaves out the test names, then the coverage; with --keep-coverage it keeps all of it, and a comment over the limit becomes a zip to upload by hand.',
     ],
   },
   {

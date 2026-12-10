@@ -13,6 +13,8 @@ import { fetchReviewBody, saveSettings } from './api.js'
 import { chatContextFromElement, WHOLE_PR } from './chat-context.js'
 import { setFoldShown } from './code-folds.js'
 import { errorText, runCommand, runControl, showCommandError, toast } from './commands.js'
+import { applyShowCoverage, isShowingCoverage } from './coverage-marks.js'
+import { openCoveragePopover } from './coverage-popover.js'
 import {
   applyCapabilityGating,
   closeComposers,
@@ -1376,6 +1378,20 @@ export function wireReview(root, session, opts = {}) {
         setFoldShown(summary, el.getAttribute('aria-expanded') !== 'true')
       }
     },
+    'toggle-coverage': () => {
+      const on = !isShowingCoverage()
+      applyShowCoverage(doc, on)
+      toast(root, `coverage squares ${on ? 'shown' : 'hidden'}`)
+      saveSettings({ showCoverage: on }).catch(() => {
+        toast(root, 'could not save the coverage switch; it holds for this page only')
+      })
+    },
+    'coverage-tests': el => {
+      const ctx = getRenderContext()
+      if (ctx !== null) {
+        openCoveragePopover(el, { ...ctx, paths: paths() })
+      }
+    },
     'jump-line': el => {
       const line = Number(el.getAttribute('data-line'))
       if (!Number.isInteger(line) || line <= 0) {
@@ -1482,9 +1498,9 @@ export function wireReview(root, session, opts = {}) {
     if (decided.action === null) {
       return
     }
-    // While a dialog is open it owns the keyboard, Esc included: the browser closes it, and the
-    // page behind it keeps its selection and its open composer.
-    if (doc.querySelector('dialog[open]') !== null) {
+    // While a dialog or a popover is open it owns the keyboard, Esc included: the browser closes
+    // it, and the page behind it keeps its selection and its open composer.
+    if (doc.querySelector('dialog[open], [popover]:popover-open') !== null) {
       return
     }
     event.preventDefault()

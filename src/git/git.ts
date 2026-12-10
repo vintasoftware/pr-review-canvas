@@ -28,6 +28,13 @@ export interface Git {
   show(ref: string, path: string): Promise<Buffer | null>
   /** Byte size of `<ref>:<path>`; null when missing. */
   blobSize(ref: string, path: string): Promise<number | null>
+  /**
+   * The blob id git would give the file on disk now (`git hash-object`, with the clean filters its
+   * attributes name); null when it cannot be read.
+   */
+  hashObject(file: string): Promise<string | null>
+  /** The id of the blob at `<ref>:<path>` (`git ls-tree`); null when the path is missing or not a file. */
+  blobId(ref: string, path: string): Promise<string | null>
   /** Author name of one commit (`git log -1 --format=%an`). */
   commitAuthor(ref: string): Promise<string>
   topLevel(): Promise<string>
@@ -217,6 +224,16 @@ export function createGit(cwd: string, exec: GitExec = execGit): Git {
     blobSize: async (ref, file) => {
       const r = await exec(cwd, ['cat-file', '-s', `${ref}:${file}`])
       return r.code === 0 ? Number(r.stdout.toString('utf8').trim()) : null
+    },
+    hashObject: async file => {
+      const r = await exec(cwd, ['hash-object', '--', file])
+      return r.code === 0 ? r.stdout.toString('utf8').trim() : null
+    },
+    blobId: async (ref, file) => {
+      // `<mode> <type> <id>\t<path>`: whatever quoting the path gets, the fields come before the tab.
+      const r = await exec(cwd, ['ls-tree', '--full-tree', ref, '--', file])
+      const [, type, id] = r.code === 0 ? (r.stdout.toString('utf8').split('\t')[0] ?? '').split(' ') : []
+      return type === 'blob' && id !== undefined ? id : null
     },
     commitAuthor: ref => run(['log', '-1', '--format=%an', ref]),
     topLevel: () => run(['rev-parse', '--show-toplevel']),

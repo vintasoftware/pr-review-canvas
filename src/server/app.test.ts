@@ -2,6 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { PrBundle } from '../contract/api.js'
+import { CanvasCoverageSchema } from '../contract/coverage.js'
 import { emptyState } from '../contract/state.js'
 import { HostCliError } from '../host/client.js'
 import { createFakeRunner } from '../testing/fake-runner.js'
@@ -209,7 +210,7 @@ describe('createApp', () => {
       const html = await res.text()
       expect(html).toContain('<pr-app class="page" data-pr="42">')
       expect(html).toContain(
-        '{"prNumber":42,"owner":"acme","repo":"widgets","base":"/r/acme/widgets/","project":"acme/widgets","version":"0.0.0-test","host":{"kind":"github","label":"GitHub","webBase":"https://github.com"},"foldLevel":"light","diffLayout":"unified","layerView":"all","readByPoints":false,"pointColors":"classic","startCollapsed":false,"backgroundOpen":"off","compactPoints":false,"fullWidthText":false,"hideInline":false,"hideInlineKinds":["points","comments","pending","annotations"],"hiddenItemClick":"reveal"}</script>'
+        '{"prNumber":42,"owner":"acme","repo":"widgets","base":"/r/acme/widgets/","project":"acme/widgets","version":"0.0.0-test","host":{"kind":"github","label":"GitHub","webBase":"https://github.com"},"foldLevel":"light","diffLayout":"unified","layerView":"all","readByPoints":false,"pointColors":"classic","startCollapsed":false,"backgroundOpen":"off","compactPoints":false,"fullWidthText":false,"hideInline":false,"hideInlineKinds":["points","comments","pending","annotations"],"hiddenItemClick":"reveal","showCoverage":true}</script>'
       )
       expect(html).toContain('<script type="importmap" nonce="')
       expect(html).toContain('/vendor/diff/index.js')
@@ -241,15 +242,16 @@ describe('createApp', () => {
       )
     })
 
-    it('carries the inline switch the settings file holds in the bootstrap', async () => {
+    it('carries the inline switch and the coverage switch the settings file holds in the bootstrap', async () => {
       await t.ctx.settings.write({
         hideInline: true,
         hideInlineKinds: ['points'],
         hiddenItemClick: 'show-all',
+        showCoverage: false,
       })
       const html = await (await createApp(t.ctx).request('/review/42', { headers: LOCAL })).text()
       expect(html).toContain(
-        '"hideInline":true,"hideInlineKinds":["points"],"hiddenItemClick":"show-all"}</script>'
+        '"hideInline":true,"hideInlineKinds":["points"],"hiddenItemClick":"show-all","showCoverage":false}</script>'
       )
     })
 
@@ -477,6 +479,7 @@ describe('createApp', () => {
       ])
       expect(bundle.derivable).toBe(true)
       expect(bundle.artifact).toBeUndefined()
+      expect(bundle.coverage).toBeNull()
       expect(bundle.comments.reviewComments.map(c => [c.id, c.resolved])).toEqual([
         [1001, true],
         [1002, true],
@@ -569,6 +572,27 @@ describe('createApp', () => {
         importedAt: '2026-09-10T11:30:00.000Z',
       })
       expect(bundle.skillCommand).toBe('/pr-review-canvas 42 --force')
+      expect(bundle.coverage).toBeNull()
+
+      const coverage = CanvasCoverageSchema.parse({
+        version: 1,
+        collectedAt: '2026-09-10T11:00:00.000Z',
+        tools: ['lcov'],
+        reports: ['lcov.info'],
+        files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1] } },
+      })
+      await t.ctx.canvases.writeCoverage(HEAD_SHA, coverage)
+      const withCoverage = await json<PrBundle>(
+        await createApp(t.ctx).request('/api/prs/42', { headers: LOCAL })
+      )
+      expect(withCoverage.coverage).toEqual(coverage)
+      // A coverage.json that cannot be read shows no squares, and the canvas still loads.
+      await t.ctx.canvases.writeCoverage(HEAD_SHA, null)
+      await mkdir(path.join(t.ctx.canvases.canvasDir(HEAD_SHA), 'coverage.json'))
+      const unreadable = await json<PrBundle>(
+        await createApp(t.ctx).request('/api/prs/42', { headers: LOCAL })
+      )
+      expect([unreadable.status, unreadable.coverage]).toEqual(['ready', null])
     })
 
     it('reports missing with a warning when the indexed canvas has an old format', async () => {

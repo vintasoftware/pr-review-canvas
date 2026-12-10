@@ -2,6 +2,7 @@
 /** @typedef {import('./contract-types.js').PrBundle} PrBundle */
 /** @typedef {import('./contract-types.js').RiskTag} RiskTag */
 import { setDisabledReason } from './composer.js'
+import { coveragePillHtml } from './coverage-marks.js'
 import { diffstatHtml, testChanges } from './diffstat.js'
 import { esc, fullDate, timeAgo } from './dom.js'
 import { generationMode } from './generate.js'
@@ -123,6 +124,8 @@ export function renderHeader(bundle, opts) {
         (when === ''
           ? ''
           : `<span title="${esc(when)}">generated ${esc(timeAgo(shown.generatedAt, opts.now))}</span>`)
+  // The squares belong to the canvas on screen, so the pill shows with it.
+  const coverage = drawn !== null && bundle.coverage ? coveragePillHtml(bundle.coverage) : ''
   const number = pr.number === null ? '' : `<span class="mono num">#${pr.number}</span>`
   // Work that is not pushed has no page on the forge, and nothing to refresh from it either.
   const local = bundle.local !== undefined
@@ -181,7 +184,7 @@ export function renderHeader(bundle, opts) {
     `<div class="title"><h1>${number}${esc(pr.title)}</h1>${forgeLink}</div>` +
     `<p class="meta"><span>by ${authorHtml(pr.author, local)}</span>` +
     `<span class="mono">${esc(pr.headRef)} &rarr; ${esc(pr.baseRef)}</span>${statePill(pr)}` +
-    `${diffstatHtml(pr, ready ? testChanges(artifact, bundle.files) : undefined)}${agent}</p>` +
+    `${diffstatHtml(pr, ready ? testChanges(artifact, bundle.files) : undefined)}${agent}${coverage}</p>` +
     `${largePrNoticeHtml(bundle)}${risk}${reading}${progress}</div></header>`
   )
 }

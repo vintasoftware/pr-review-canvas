@@ -59,6 +59,8 @@ export const test = base.extend<{
   markdownUrl: string
   reviewerUrl: string
   selfReviewUrl: string
+  /** PR #42 with a stored canvas and its test coverage. */
+  coverageUrl: string
   noChatUrl: string
   chatServer: (options?: ChatServerOptions) => Promise<ChatServer>
 }>({
@@ -168,18 +170,36 @@ export const test = base.extend<{
       settings
     )
     try {
-      const artifact = syntheticArtifact()
-      await server.t.ctx.canvases.write(artifact.pr.headSha, artifact, {
-        formatVersion: 1,
-        tool: { name: 'pr-review', version: '0.0.0-test' },
-        repo: artifact.pr.repo,
-        prNumber: 42,
-        headSha: artifact.pr.headSha,
-        mergeBaseSha: artifact.pr.mergeBaseSha,
-        baseRef: 'main',
-        headRef: 'feat/b',
-        generatedAt: artifact.generatedAt,
-        generator: artifact.generator,
+      await storeCanvas(server.t)
+      await use(server.url)
+    } finally {
+      await server.stop()
+    }
+  },
+  /** PR #42 with a stored canvas whose coverage.json marks the added lines of src/app.ts. */
+  coverageUrl: async ({ page, settings }, use) => {
+    const server = await startServer(page, { fixtureArtifact: null }, settings)
+    try {
+      const headSha = await storeCanvas(server.t)
+      await server.t.ctx.canvases.writeCoverage(headSha, {
+        version: 1,
+        collectedAt: '2026-12-08T14:02:11.000Z',
+        tools: ['lcov'],
+        reports: ['coverage/lcov.info'],
+        tests: ['tests/app.test.ts::runs b', 'tests/app.test.ts::adds a and b'],
+        testSets: [{ ids: [0, 1] }],
+        files: {
+          'src/app.ts': {
+            source: 'report',
+            status: 'ok',
+            // Lines 2, 4 and 12, written as steps.
+            lines: [2, 2, 8],
+            states: 'cpu',
+            hits: [3, 1, 0],
+            partial: { '1': 'b1/2' },
+            sets: [0, 0, -1],
+          },
+        },
       })
       await use(server.url)
     } finally {
@@ -187,6 +207,24 @@ export const test = base.extend<{
     }
   },
 })
+
+/** Stores the synthetic canvas of PR #42 as `generate` would, and returns its head. */
+async function storeCanvas(t: TestContext): Promise<string> {
+  const artifact = syntheticArtifact()
+  await t.ctx.canvases.write(artifact.pr.headSha, artifact, {
+    formatVersion: 1,
+    tool: { name: 'pr-review', version: '0.0.0-test' },
+    repo: artifact.pr.repo,
+    prNumber: 42,
+    headSha: artifact.pr.headSha,
+    mergeBaseSha: artifact.pr.mergeBaseSha,
+    baseRef: 'main',
+    headRef: 'feat/b',
+    generatedAt: artifact.generatedAt,
+    generator: artifact.generator,
+  })
+  return artifact.pr.headSha
+}
 
 /**
  * Serves PR 42 on a free port, with `settings` saved first; `stop` fails the test if the page

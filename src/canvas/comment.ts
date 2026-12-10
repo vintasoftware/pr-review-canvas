@@ -1,4 +1,5 @@
 import type { Repo } from '../contract/review-artifact.js'
+import type { SharedCoverage } from '../contract/self-review.js'
 import { type CanvasTally, tallyMarkdown } from '../review/self-review.js'
 import type { CanvasZip } from './export.js'
 
@@ -20,18 +21,29 @@ function openLine(zip: CanvasZip, viewerUrl: string | undefined): string {
     : `[Open the canvas in the viewer](${viewerUrl}), nothing to install. Or run ${local}`
 }
 
+/** The line after the zip block when the comment carries less coverage than the canvas has. */
+const COVERAGE_NOTES: Record<SharedCoverage, string> = {
+  full: '',
+  trimmed:
+    "\n\nTest names were left out of this canvas's coverage because they didn't fit the comment size limit.",
+  dropped: "\n\nTest coverage was left out of this canvas because it didn't fit the comment size limit.",
+}
+
 /**
  * The ZIP stays in the raw comment body; the rendered comment says what the canvas leaves open for
  * the reviewer, what the author settled, and how to open it. `viewerUrl` is the static viewer's page
- * for this pull request, when the project links one (`sharing.viewerLink`).
+ * for this pull request, when the project links one (`sharing.viewerLink`). `coverage` adds a line
+ * after the zip block when the zip carries less coverage than the canvas has.
  */
 export function buildCanvasComment(
   zip: CanvasZip,
   tally: CanvasTally,
   limit: number,
-  viewerUrl?: string
+  viewerUrl?: string,
+  coverage?: SharedCoverage
 ): string {
-  const body = `PR Review Canvas for commit ${zip.headSha}.\n\n${tallyMarkdown(tally)}\n\n${openLine(zip, viewerUrl)}\n\n${CANVAS_COMMENT_MARKER}${zip.name}\n${Buffer.from(zip.bytes).toString('base64')}\n-->`
+  const note = coverage === undefined ? '' : COVERAGE_NOTES[coverage]
+  const body = `PR Review Canvas for commit ${zip.headSha}.\n\n${tallyMarkdown(tally)}\n\n${openLine(zip, viewerUrl)}\n\n${CANVAS_COMMENT_MARKER}${zip.name}\n${Buffer.from(zip.bytes).toString('base64')}\n-->${note}`
   if (body.length > limit) {
     throw new Error(
       `the compressed canvas comment needs ${body.length} characters; the host limit is ${limit}`

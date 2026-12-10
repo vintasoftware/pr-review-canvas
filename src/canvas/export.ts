@@ -3,6 +3,7 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
+import type { CanvasCoverage } from '../contract/coverage.js'
 import type { ReviewArtifact } from '../contract/review-artifact.js'
 import type { AppContext } from '../server/context.js'
 import { AppError } from '../server/errors.js'
@@ -28,14 +29,28 @@ export async function buildCanvasZipFor(
   return (await zipStoredCanvas(ctx, headSha, prNumber)).zip
 }
 
+/** A stored canvas's zip, with what it was built from, so the zip can be built again. */
+export interface StoredCanvasZip {
+  zip: CanvasZip
+  artifact: ReviewArtifact
+  manifest: CanvasManifest
+  coverage: CanvasCoverage | null
+}
+
+/** The same canvas's zip carrying other coverage, or none. */
+export function rezipWithCoverage(stored: StoredCanvasZip, coverage: CanvasCoverage | null): CanvasZip {
+  return { ...stored.zip, bytes: buildCanvasZip(stored.manifest, stored.artifact, coverage) }
+}
+
 /** The zip for one stored canvas, with the canvas it was built from. */
 export async function zipStoredCanvas(
   ctx: AppContext,
   headSha: string,
   prNumber?: number | undefined
-): Promise<{ zip: CanvasZip; artifact: ReviewArtifact }> {
+): Promise<StoredCanvasZip> {
   const artifact = await ctx.canvases.readArtifact(headSha)
   const stored = await ctx.canvases.readManifest(headSha)
+  const coverage = await ctx.canvases.readCoverage(headSha)
   if (artifact === null || stored === null) {
     throw new AppError(
       'CANVAS_NOT_FOUND',
@@ -55,13 +70,13 @@ export async function zipStoredCanvas(
       prNumber: number,
       generatedAt: artifact.generatedAt,
     }),
-    bytes: buildCanvasZip(manifest, artifact),
+    bytes: buildCanvasZip(manifest, artifact, coverage),
     headSha,
   }
   if (number !== undefined) {
     zip.prNumber = number
   }
-  return { zip, artifact }
+  return { zip, artifact, manifest, coverage }
 }
 
 export interface ExportResult {
