@@ -212,33 +212,55 @@
   border: 1px solid var(--line);
   background: var(--panel-2);
 }
-/* The copy command sits on the block's top-right corner. It does not scroll with a wide line, and a
-   text selection across the block leaves its label out. */
+/* The wrap and copy commands sit together on the block's top-right corner. They do not scroll with
+   a wide line, and a text selection across the block leaves their labels out. */
 .codeblock {
   position: relative;
   margin: 0 0 0.6em;
 }
-.codeblock > .cmd {
+.codeblock > .cmds {
   position: absolute;
   top: 4px;
   right: 4px;
+  display: flex;
+  gap: 4px;
+  user-select: none;
+}
+.codeblock > .cmds > .cmd {
   padding: 0 8px;
   font-size: 12px;
   line-height: 28px;
   background: var(--panel-2);
-  user-select: none;
 }
-/* With a pointer, it shows on hover or focus only, so it does not cover the first line. It stays
-   while it shows how a copy went. */
+/* Wrap on: the command has the accent color. The tint sits on the solid panel color, so the code
+   under the command does not show through. */
+.codeblock > .cmds > .cmd[aria-pressed='true'] {
+  background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--panel-2);
+  color: var(--accent);
+}
+/* With a pointer, they show on hover or focus only, so they do not cover the first line. Copy
+   stays while it shows how a copy went. Wrap stays while it is on, so the reader sees the state. */
 @media (hover: hover) {
-  .codeblock > .cmd {
+  .codeblock > .cmds > .cmd {
     opacity: 0;
   }
-  .codeblock:hover > .cmd,
-  .codeblock > .cmd:focus-visible,
-  .codeblock > .cmd:is([aria-busy='true'], [data-copied]) {
+  .codeblock:hover > .cmds > .cmd,
+  .codeblock > .cmds > .cmd:focus-visible,
+  .codeblock > .cmds > .cmd:is([aria-busy='true'], [data-copied], [aria-pressed='true']) {
     opacity: 1;
   }
+}
+/* Wrap on: long lines break inside the block. An empty float keeps the first lines clear of the
+   commands, and the lines below use the full width. */
+.codeblock.wrapped > pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.codeblock.wrapped > pre > code::before {
+  content: '';
+  float: right;
+  width: var(--codeblock-cmds-w, 136px);
+  height: 24px;
 }
 .prose pre code {
   background: none;
