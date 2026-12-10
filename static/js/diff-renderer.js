@@ -697,8 +697,15 @@ export function prepareHunks(patch) {
   return hunks
 }
 
-/** @param {Entry} e */
+/**
+ * An empty code cell carries `<br>` so copying across a blank diff line keeps its newline instead
+ * of dropping the empty cell, as GitHub does.
+ * @param {Entry} e
+ */
 export function codeHtml(e) {
+  if (e.code === '') {
+    return '<br>'
+  }
   const base = e.html ?? esc(e.code)
   if (e.marks && e.marks.length > 0) {
     return wrapRanges(base, e.marks, e.type === 'del' ? 'wd' : 'wa')

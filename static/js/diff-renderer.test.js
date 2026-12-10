@@ -314,6 +314,20 @@ describe('highlightHunk and codeHtml', () => {
         marks: [[0, 1]],
       })
     ).toBe('<span class="wa">a</span> &lt; b')
+    // Empty diff lines emit `<br>` even when highlighted inside a multi-line token, so copying keeps the blank line.
+    const empty = {
+      type: /** @type {const} */ ('ctx'),
+      code: '',
+      oldLine: 2,
+      newLine: 2,
+      consecutive: false,
+      noise: false,
+      move: null,
+      html: null,
+      marks: null,
+    }
+    expect(codeHtml(empty)).toBe('<br>')
+    expect(codeHtml({ ...empty, html: '<span class="hljs-comment"></span>' })).toBe('<br>')
   })
 })
 
