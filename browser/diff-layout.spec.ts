@@ -144,7 +144,7 @@ for (const diffLayout of ['unified', 'split'] as const) {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'])
       await page.setViewportSize({ width: 1920, height: 1000 })
       const patch = [
-        '@@ -1,6 +1,5 @@',
+        '@@ -1,7 +1,6 @@',
         ' export function run() {',
         ' ',
         '-  const old = 1',
@@ -153,6 +153,7 @@ for (const diffLayout of ['unified', 'split'] as const) {
         '+  const next = 2',
         '+',
         ' }',
+        ' export const keep = 1',
       ].join('\n')
       await page.route('**/api/prs/42/patches', async route => {
         const response = await route.fetch()
@@ -165,7 +166,7 @@ for (const diffLayout of ['unified', 'split'] as const) {
       await file.scrollIntoViewIfNeeded()
       const cell = (id: string) => file.locator(`${id} td.code`).last()
       await cell('#L-src_new_name_ts-new-5').waitFor()
-      await cell('#L-src_new_name_ts-new-5').scrollIntoViewIfNeeded()
+      await file.evaluate(el => el.scrollIntoView({ block: 'center' }))
       const from = (await cell('#L-src_new_name_ts-new-1').boundingBox())!
       const to = (await cell('#L-src_new_name_ts-new-5').boundingBox())!
       await page.mouse.move(from.x + 2, from.y + from.height / 2)
