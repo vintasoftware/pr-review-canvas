@@ -219,6 +219,32 @@ export function wireCopyCommands(root, copy = copyToClipboard) {
   return true
 }
 
+const WRAP_WIRED = new WeakSet()
+
+/**
+ * One delegated click handler per root for every `button[data-wrap]` under it, present now or
+ * rendered later, as wireCopyCommands does for copy. A click wraps the long lines of its own code
+ * block, or puts them back on one line, and `aria-pressed` says which.
+ * @param {HTMLElement} root
+ * @returns {boolean} true when the handler was added by this call
+ */
+export function wireWrapCommands(root) {
+  if (WRAP_WIRED.has(root)) {
+    return false
+  }
+  WRAP_WIRED.add(root)
+  root.addEventListener('click', event => {
+    const el = event.target instanceof Element ? event.target.closest('button[data-wrap]') : null
+    const block = el?.closest('.codeblock')
+    if (el && block) {
+      const on = el.getAttribute('aria-pressed') !== 'true'
+      el.setAttribute('aria-pressed', String(on))
+      block.classList.toggle('wrapped', on)
+    }
+  })
+  return true
+}
+
 /**
  * @param {HTMLElement} root
  * @param {HTMLElement} el

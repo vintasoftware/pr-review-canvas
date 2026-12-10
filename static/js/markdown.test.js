@@ -30,13 +30,13 @@ describe('renderMarkdown', () => {
     const src =
       '```ts\nconst a = "<b>" // src/run.ts:12\n```\n\n    indented block\n\nInline `code` has none.'
     document.body.innerHTML = renderMarkdown(src, { paths: new Set(['src/run.ts']) })
-    const copies = [...document.querySelectorAll('.codeblock > pre + button.cmd[data-copy]')]
+    const copies = [...document.querySelectorAll('.codeblock > pre + .cmds > button.cmd[data-copy]')]
     expect(copies.map(b => b.textContent)).toEqual(['copy', 'copy'])
     expect(copies.map(b => b.getAttribute('data-copy'))).toEqual([
       'const a = "<b>" // src/run.ts:12\n',
       'indented block\n',
     ])
-    expect(document.querySelectorAll('button')).toHaveLength(2)
+    expect(document.querySelectorAll('button')).toHaveLength(4)
   })
 
   it('cannot forge a copy command from the text', () => {

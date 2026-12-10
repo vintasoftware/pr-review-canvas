@@ -148,23 +148,35 @@ function decorateLinks(root) {
 }
 
 /**
- * Every code block gets a copy command, added after the sanitizer so the button is the page's
- * markup and never the text's. The command copies the block as written: linkifyPaths skips `pre`,
- * so the text in the DOM is the source text.
+ * Every code block gets a wrap command and a copy command, added after the sanitizer so the buttons
+ * are the page's markup and never the text's. The copy command copies the block as written:
+ * linkifyPaths skips `pre`, so the text in the DOM is the source text. The wrap command changes
+ * only how the block shows; wireWrapCommands toggles it.
  * @param {HTMLElement} root
  */
-function addCopyCommands(root) {
+function addCodeBlockCommands(root) {
   for (const pre of Array.from(root.querySelectorAll('pre'))) {
     const block = document.createElement('div')
     block.className = 'codeblock'
+    const cmds = document.createElement('div')
+    cmds.className = 'cmds'
+    const wrap = document.createElement('button')
+    wrap.className = 'cmd'
+    wrap.type = 'button'
+    wrap.title = 'Wrap lines'
+    wrap.setAttribute('aria-label', 'Wrap lines')
+    wrap.setAttribute('aria-pressed', 'false')
+    wrap.setAttribute('data-wrap', '')
+    wrap.textContent = 'wrap'
     const copy = document.createElement('button')
     copy.className = 'cmd'
     copy.type = 'button'
     copy.title = 'Copy'
     copy.setAttribute('data-copy', pre.textContent ?? '')
     copy.textContent = 'copy'
+    cmds.append(wrap, copy)
     pre.replaceWith(block)
-    block.append(pre, copy)
+    block.append(pre, cmds)
   }
 }
 
@@ -237,7 +249,7 @@ function renderProse(src, opts) {
   demoteHeadings(root)
   linkifyPaths(root, opts.paths ?? new Set())
   decorateLinks(root)
-  addCopyCommands(root)
+  addCodeBlockCommands(root)
   return root.innerHTML
 }
 
