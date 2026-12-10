@@ -13,6 +13,7 @@ import {
   showCommandError,
   toast,
   wireCopyCommands,
+  wireWrapCommands,
 } from './commands.js'
 
 describe('runCommand', () => {
@@ -187,6 +188,48 @@ describe('wireCopyCommands', () => {
       vi.advanceTimersByTime(1)
       expect(button.textContent).toBe('copy')
     })
+  })
+})
+
+describe('wireWrapCommands', () => {
+  const BLOCK =
+    '<div class="codeblock"><pre><code>a long line</code></pre>' +
+    '<div class="cmds"><button class="cmd" data-wrap aria-pressed="false">wrap</button>' +
+    '<button class="cmd" data-copy="a long line">copy</button></div></div>'
+
+  it('toggles the wrap of its own block only, once per click after any number of renders', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    expect(wireWrapCommands(root)).toBe(true)
+    for (let i = 0; i < 3; i++) {
+      root.innerHTML = BLOCK + BLOCK
+      expect(wireWrapCommands(root)).toBe(false)
+    }
+    const [first, second] = root.querySelectorAll('.codeblock')
+    if (!first || !second) throw new Error('no code blocks')
+    const wrap = first.querySelector('button[data-wrap]')
+    if (!(wrap instanceof HTMLButtonElement)) throw new Error('no wrap button')
+    wrap.click()
+    expect(wrap.getAttribute('aria-pressed')).toBe('true')
+    expect(first.classList.contains('wrapped')).toBe(true)
+    expect(second.classList.contains('wrapped')).toBe(false)
+    expect(second.querySelector('[data-wrap]')?.getAttribute('aria-pressed')).toBe('false')
+    wrap.click()
+    expect(wrap.getAttribute('aria-pressed')).toBe('false')
+    expect(first.classList.contains('wrapped')).toBe(false)
+  })
+
+  it('does nothing for a click elsewhere or a wrap button outside a code block', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    wireWrapCommands(root)
+    root.innerHTML = `${BLOCK}<button data-wrap aria-pressed="false">wrap</button>`
+    root.querySelector('pre')?.click()
+    const loose = root.querySelector(':scope > button[data-wrap]')
+    if (!(loose instanceof HTMLButtonElement)) throw new Error('no loose button')
+    loose.click()
+    expect(loose.getAttribute('aria-pressed')).toBe('false')
+    expect(root.querySelector('.wrapped, [aria-pressed="true"]')).toBeNull()
   })
 })
 
