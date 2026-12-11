@@ -9,9 +9,14 @@ export const GITHUB_API = 'https://api.github.com'
 /** The raw diff media type: `git diff` output between the two commits of a compare. */
 const DIFF_MEDIA_TYPE = 'application/vnd.github.diff'
 
+/** The raw media type: a file's own text, where the default answer is JSON holding it in base64. */
+const RAW_MEDIA_TYPE = 'application/vnd.github.raw+json'
+
 export interface BrowserGithub extends HostClient {
   /** The `git diff` text from `base` to `head`, three-dot: from their merge base. */
   diff(owner: string, repo: string, base: string, head: string): Promise<string>
+  /** The text of the file at `path` in commit `sha`. */
+  file(owner: string, repo: string, path: string, sha: string): Promise<string>
   /** Asks GitHub again on the next read of anything kept so far, as the page's refresh does. */
   refresh(): void
   /** Like `api`, but asks GitHub now, however recent the answer kept for `path` is. */
@@ -225,6 +230,11 @@ export function createBrowserGithub(opts: BrowserGithubOptions = {}) {
     authToken: () => tokenOf(),
     async diff(owner, repo, base, head) {
       const { body } = await get(`repos/${owner}/${repo}/compare/${base}...${head}`, DIFF_MEDIA_TYPE)
+      return body
+    },
+    async file(owner, repo, path, sha) {
+      const encoded = path.split('/').map(encodeURIComponent).join('/')
+      const { body } = await get(`repos/${owner}/${repo}/contents/${encoded}?ref=${sha}`, RAW_MEDIA_TYPE)
       return body
     },
     refresh() {

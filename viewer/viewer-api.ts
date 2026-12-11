@@ -7,6 +7,7 @@ import type { z } from 'zod'
 import type {
   Capabilities,
   CarriedOverInfo,
+  FileResponse,
   PrBundle,
   ReviewBodyResponse,
   StaleInfo,
@@ -71,6 +72,9 @@ const LOCAL_APP_HINT = 'install the CLI and run pr-review serve for this'
 
 const notInViewer = (what: string) =>
   new AppError('NOT_IMPLEMENTED', `${what} is not available in the viewer`, 501, LOCAL_APP_HINT)
+
+/** The largest file the rendered view reads: the local app's cap, `MATERIALIZE_MAX_BYTES`. */
+const FILE_MAX_BYTES = 1024 * 1024
 
 /**
  * Whether a comment's author may supply the canvas, by the local app's rule
@@ -458,17 +462,45 @@ export function createViewerApi(
     }
   }
 
+  /** The diff on screen: the canvas's own commits when `headSha` names the canvas, else the head's. */
+  const onScreen = (pr: Pr, canvas: SharedCanvas, headSha: string): DiffedCommit =>
+    headSha === canvas.manifest.headSha ? canvas.manifest : pr
+
   async function patches(
     headSha: string | null
   ): Promise<{ headSha: string; patches: Record<string, string> }> {
     const { pr, canvas } = await loaded(false)
     const named = headSha ?? pr.headSha
     if (canvas === null) return { headSha: named, patches: {} }
-    const diff =
-      named === canvas.manifest.headSha
-        ? await diffOf(canvas.manifest.mergeBaseSha, canvas.manifest.headSha)
-        : await diffOf(pr.mergeBaseSha, pr.headSha)
-    return { headSha: named, patches: diff.patches }
+    const { mergeBaseSha, headSha: head } = onScreen(pr, canvas, named)
+    return { headSha: named, patches: (await diffOf(mergeBaseSha, head)).patches }
+  }
+
+  /**
+   * One side of a changed file, whole, for the rendered Markdown view: read at the head of the diff
+   * on screen, or at its merge base for the old side.
+   */
+  async function file(query: URLSearchParams): Promise<FileResponse> {
+    const path = query.get('path')
+    const side = query.get('side')
+    if (!path || (side !== 'new' && side !== 'old')) {
+      throw new AppError('BAD_REQUEST', 'file needs path and side (new|old)', 400)
+    }
+    const { pr, canvas } = await loaded(false)
+    const diff = canvas === null ? pr : onScreen(pr, canvas, query.get('headSha') ?? pr.headSha)
+    const sha = side === 'new' ? diff.headSha : diff.mergeBaseSha
+    let text: string
+    try {
+      text = await gh.file(target.owner, target.repo, path, sha)
+    } catch (err) {
+      // `handle` reports any other 404 as a GitHub error, where this one names the missing file.
+      if (!isNotFound(err)) throw err
+      throw new AppError('NOT_FOUND', `GitHub does not have ${path} at commit ${sha.slice(0, 7)}`, 404)
+    }
+    if (new Blob([text]).size > FILE_MAX_BYTES) {
+      throw new AppError('NOT_FOUND', `${path} is over 1 MB, which is too large to render here`, 404)
+    }
+    return { path, side, headSha: diff.headSha, text }
   }
 
   const stateBody = (s: PrState): StateResponse => ({ prNumber: target.number, state: s })
@@ -619,6 +651,7 @@ export function createViewerApi(
     const sub = rest.join('/')
     if (method === 'GET' && sub === '') return bundle(url.searchParams.get('refresh') === '1', reader)
     if (method === 'GET' && sub === 'patches') return patches(url.searchParams.get('headSha'))
+    if (method === 'GET' && sub === 'file') return file(url.searchParams)
     const input = (body ?? {}) as Record<string, unknown>
     if (method === 'PUT' && rest[0] === 'reviewed' && rest.length > 1) {
       const id = decodeURIComponent(rest.slice(1).join('/'))
