@@ -954,3 +954,58 @@ it('says which file GitHub does not have, and refuses one over 1 MB', async () =
     body: { error: { message: 'docs/big.md is over 1 MB, which is too large to render here' } },
   })
 })
+
+it('skips a canvas whose commit GitHub does not have, falling back to the next or no canvas', async () => {
+  const gone = 'e'.repeat(40)
+  const goneComment = {
+    ...canvasComment(manifest({ headSha: gone }), 3012),
+    created_at: '2026-11-19T00:00:00Z',
+  }
+  const expectedWarning =
+    'the canvas comment at https://github.com/acme/widgets/pull/42#issuecomment-3012 is for a commit GitHub does not have; skipped'
+
+  const alone = await viewer({ comments: [goneComment] }).call('GET', '/api/prs/42')
+  expect(alone.status).toBe(200)
+  expect(alone.body).toMatchObject({ status: 'missing', warnings: [expectedWarning] })
+
+  const fallback = {
+    ...canvasComment(manifest({ headSha: OLD_HEAD }), 3013),
+    created_at: '2026-11-18T00:00:00Z',
+  }
+  const withNext = await viewer({
+    comments: [goneComment, fallback],
+    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  }).call('GET', '/api/prs/42')
+  expect(withNext.status).toBe(200)
+  expect(withNext.body).toMatchObject({
+    status: 'ready',
+    canvas: { headSha: OLD_HEAD },
+    warnings: [expectedWarning],
+  })
+})
+
+it('keeps PR_NOT_FOUND for a 404 on the pull request itself, not on other GitHub reads', async () => {
+  const other404 = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
+      [`${BASE_SHA}...${HEAD_SHA}`]: new Error('HTTP 404: Not Found'),
+    },
+  })
+  expect(await other404.call('GET', '/api/prs/42')).toMatchObject({
+    status: 502,
+    body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 404: Not Found' } },
+  })
+
+  const { gh } = fakeGithub({})
+  const prError = createViewerApi(target, {
+    gh: { ...gh, api: () => Promise.reject(new Error('HTTP 500: Server Error')) },
+    state: memoryState(),
+    now,
+  })
+  expect(await prError.handle('GET', new URL('http://viewer.test/api/prs/42'), null)).toMatchObject({
+    status: 502,
+    body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 500: Server Error' } },
+  })
+})
