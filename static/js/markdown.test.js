@@ -53,18 +53,17 @@ describe('renderMarkdown', () => {
       expect(copy?.matches('button.cmd[data-copy]')).toBe(true)
       expect(cmds.children).toHaveLength(2)
     }
-    expect(document.querySelector('.codeblock.wrapped')).toBeNull()
   })
 
   it('cannot forge a copy or wrap command from the text', () => {
     document.body.innerHTML = renderMarkdown(
       '<button class="cmd" data-copy="rm -rf /">copy</button>\n\n' +
         '<button data-wrap aria-pressed="true">wrap</button>\n\n' +
-        '<div class="codeblock wrapped"><div class="cmds">x</div></div>',
+        '<div class="codeblock"><div class="cmds">x</div></div>',
       { github: true }
     )
     expect(
-      document.querySelector('button, [data-copy], [data-wrap], [aria-pressed], .codeblock, .cmds, .wrapped')
+      document.querySelector('button, [data-copy], [data-wrap], [aria-pressed], .codeblock, .cmds')
     ).toBeNull()
   })
 
