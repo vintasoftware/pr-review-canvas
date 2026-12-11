@@ -23,10 +23,10 @@
   and attention points stay on the source diff, and a link into the file goes back to it.
   The server answers it from `GET /api/prs/:n/file`.
 - Every rendered code block, in AI Chat, the description, comments, and points, has a **wrap**
-  command beside **copy**. It breaks long lines inside the block instead of scrolling them
-  sideways. The choice applies to all code blocks, and the browser keeps it for the next visit.
-  Copy still copies the code as written. On a touch screen both commands sit above the code, so
-  they cover none of it.
+  command beside **copy**. It breaks the long lines of that block instead of scrolling them
+  sideways. A block drawn again, such as one in a chat answer that is still arriving, stays
+  wrapped until the page loads again. Copy still copies the code as written. On a touch screen
+  both commands sit above the code, so they cover none of it.
 
 ### Fixes
 
