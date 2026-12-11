@@ -314,6 +314,20 @@ describe('highlightHunk and codeHtml', () => {
         marks: [[0, 1]],
       })
     ).toBe('<span class="wa">a</span> &lt; b')
+    // Empty diff lines emit `<br>` even when highlighted inside a multi-line token, so copying keeps the blank line.
+    const empty = {
+      type: /** @type {const} */ ('ctx'),
+      code: '',
+      oldLine: 2,
+      newLine: 2,
+      consecutive: false,
+      noise: false,
+      move: null,
+      html: null,
+      marks: null,
+    }
+    expect(codeHtml(empty)).toBe('<br>')
+    expect(codeHtml({ ...empty, html: '<span class="hljs-comment"></span>' })).toBe('<br>')
   })
 })
 
@@ -328,7 +342,7 @@ describe('rowHtml and buildRows', () => {
       throw new Error('no entries')
     }
     expect(rowHtml(ctx, 'k')).toBe(
-      '<tr class="ctx" id="L-k-new-1" data-old="1"><td class="ln">1</td><td class="ln">1</td><td class="gut"><button class="plus" type="button" data-act="comment-line" data-needs-post data-key="k" data-side="new" data-line="1" aria-label="Comment on line 1">+</button></td><td class="code"> import { a } from &#39;./a&#39;</td></tr>'
+      '<tr class="ctx" id="L-k-new-1" data-old="1"><td class="ln">1</td><td class="ln">1</td><td class="gut"><button class="plus" type="button" data-act="comment-line" data-needs-post data-key="k" data-side="new" data-line="1" aria-label="Comment on line 1">+</button></td><td class="code" data-marker=" ">import { a } from &#39;./a&#39;</td></tr>'
     )
     expect(rowHtml(add, 'k')).toContain('<tr class="add" id="L-k-new-2">')
     // A line with no number has no id and nothing to comment on.
@@ -613,9 +627,9 @@ describe('split layout', () => {
     )
     const html = rowHtml(pair, 'k')
     expect(html).toContain('<tr id="L-k-new-4" data-old="3">')
-    expect(html).toContain('<td class="code del" data-side="old">-b</td>')
+    expect(html).toContain('<td class="code del" data-side="old" data-marker="-">b</td>')
     expect(html).toContain('data-side="old" data-line="3" aria-label="Comment on line 3"')
-    expect(html).toContain('<td class="code add" data-side="new">+B</td>')
+    expect(html).toContain('<td class="code add" data-side="new" data-marker="+">B</td>')
     expect(rowHtml(del, 'k')).toContain('<tr id="L-k-old-4"><td class="ln del" data-side="old">4</td>')
     expect(rowHtml(del, 'k')).toContain('<td class="code blank" data-side="new"></td>')
   })

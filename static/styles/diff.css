@@ -51,9 +51,23 @@
 .diff .gut {
   width: 1%;
   padding: 0 2px;
+  user-select: none;
 }
 .diff .code {
   width: 100%;
+}
+/* The +/- marker is drawn rather than written, so a copy of the code leaves it out. As on GitHub,
+   it sits 8px into the cell and 1px low, and the code starts at 22px, so a gap follows the marker
+   and a wrapped line continues under the code. */
+.diff td.code[data-marker] {
+  position: relative;
+  padding-left: 22px;
+}
+.diff td.code[data-marker]::before {
+  content: attr(data-marker);
+  position: absolute;
+  top: 1px;
+  left: 8px;
 }
 .diff + .diff {
   border-top: 1px solid var(--ink);
@@ -108,11 +122,6 @@ tr.del td {
 .diff.split td.code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-/* A wrapped line continues under its code, clear of the +/- marker in the first column. */
-.diff.split td.code[data-side] {
-  padding-left: calc(10px + 1ch);
-  text-indent: -1ch;
 }
 /* A drag selects the text of the side it starts on: the other side is another file's lines. */
 [data-select-side='old'] .diff.split td[data-side='new'],
