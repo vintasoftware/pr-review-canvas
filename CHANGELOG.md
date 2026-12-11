@@ -25,7 +25,8 @@
 - Every rendered code block, in AI Chat, the description, comments, and points, has a **wrap**
   command beside **copy**. It breaks long lines inside the block instead of scrolling them
   sideways. The choice applies to all code blocks, and the browser keeps it for the next visit.
-  Copy still copies the code as written.
+  Copy still copies the code as written. On a touch screen both commands sit above the code, so
+  they cover none of it.
 
 ### Fixes
 
