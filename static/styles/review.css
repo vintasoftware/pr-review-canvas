@@ -256,15 +256,15 @@
     padding-top: calc(var(--codeblock-cmds-h, 28px) + 8px);
   }
 }
-/* Wrap on: long lines break inside each block. */
-:root[data-wrap-code] .codeblock > pre {
+/* Wrap on: long lines break inside the block. */
+.codeblock:has(> .cmds > [data-wrap][aria-pressed='true']) > pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 /* With a pointer, an empty float keeps the first lines clear of the commands, and the lines below
    use the full width. */
 @media (hover: hover) {
-  :root[data-wrap-code] .codeblock > pre > code::before {
+  .codeblock:has(> .cmds > [data-wrap][aria-pressed='true']) > pre > code::before {
     content: '';
     float: right;
     width: var(--codeblock-cmds-w, 136px);
