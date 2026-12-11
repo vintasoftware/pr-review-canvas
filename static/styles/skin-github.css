@@ -770,6 +770,9 @@
   code {
     border: 0;
     background: var(--code-bg);
+  }
+  /* Code in a line of text only. A code block keeps the padding of the base style. */
+  code:not(pre code) {
     padding: 0.2em 0.4em;
   }
   .cmdbox code,
