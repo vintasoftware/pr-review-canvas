@@ -76,7 +76,6 @@ function chatFieldsHtml(settings, agents) {
     '<div class="field field-check"><label for="set-chat-start-minimized">Start minimized</label>' +
     `<input id="set-chat-start-minimized" type="checkbox"${settings.chatStartMinimized ? ' checked' : ''}></div>` +
     '<p class="muted small">On a wide screen, AI Chat waits behind its launcher each time a review opens, and the canvas keeps the full width. Off, it opens the way you last left it.</p>' +
-    '<p class="muted small">Changing the chat agent starts a new chat thread; the old ones stay in the list.</p>' +
     '<button class="cmd" type="button" data-act="settings-probe">test agent</button>'
   )
 }

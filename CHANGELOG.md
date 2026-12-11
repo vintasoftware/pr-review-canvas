@@ -25,6 +25,9 @@
 
 ### Fixes
 
+- After you switch the AI Chat agent, a question in a thread made with the other agent stays in
+  that thread, and the new agent gets the thread's earlier turns. Before, it started a new thread
+  that knew nothing of them, so a **retry** after a wrong model had nothing to retry.
 - A copy of diff lines holds only the code, as on GitHub: the `+`, `-`, and space markers before
   each line and the comment buttons beside it stay out of it. Indentation is kept. The marker sits
   where GitHub draws it, with a gap before the code, so `-export` reads `- export`.

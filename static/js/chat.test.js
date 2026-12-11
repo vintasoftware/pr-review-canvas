@@ -66,7 +66,7 @@ function mount(api = {}, extra = {}) {
     minimized: false,
     reducedMotion: true,
     api: {
-      fetchThreads: async () => ({ threads: [], activeThread: null, agent: 'claude' }),
+      fetchThreads: async () => ({ threads: [], activeThread: null }),
       fetchThreadHistory: async () => ({ name: 't', turns: [] }),
       selectThread: async (_pr, name) => ({ activeThread: name }),
       markThreadUnseen: async (_pr, name, unseen) => ({ name, unseen }),
@@ -315,7 +315,6 @@ describe('the context chip', () => {
           threads: [
             {
               name: 't1',
-              agent: 'claude',
               title: 'point · `gone()` **left**',
               createdAt: '',
               turns: 1,
@@ -323,7 +322,6 @@ describe('the context chip', () => {
             },
             {
               name: 't2',
-              agent: 'claude',
               title: 'src/__tests__/gone.test.ts',
               createdAt: '',
               turns: 1,
@@ -331,7 +329,6 @@ describe('the context chip', () => {
             },
           ],
           activeThread: 't1',
-          agent: 'claude',
         }),
         streamChat: async (_pr, _input, opts) => {
           opts.onEvent({ event: 'turn', data: { thread: 't1', agent: 'claude', seeded: true } })
@@ -442,9 +439,8 @@ describe('sending a message', () => {
     const thread = 'pr-review-a-b-42-claude-t1'
     const { root } = mount({
       fetchThreads: async () => ({
-        threads: [{ name: thread, agent: 'claude', title: 't1', createdAt: '', turns: 2 }],
+        threads: [{ name: thread, title: 't1', createdAt: '', turns: 2 }],
         activeThread: thread,
-        agent: 'claude',
       }),
       fetchThreadHistory: async (_pr, name) => ({
         name,
@@ -593,11 +589,10 @@ describe('threads', () => {
     const { root } = mount({
       fetchThreads: async () => ({
         threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-          { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'second', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t2', title: 'second', createdAt: '', turns: 1 },
         ],
         activeThread: 'pr-review-a-b-42-claude-t2',
-        agent: 'claude',
       }),
     })
     await flush()
@@ -730,11 +725,8 @@ describe('threads', () => {
     const sent = []
     const { root } = mount({
       fetchThreads: async () => ({
-        threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-        ],
+        threads: [{ name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 }],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
       fetchThreadHistory: async (_pr, name) => ({
         name,
@@ -770,11 +762,10 @@ describe('threads', () => {
     const { root } = mount({
       fetchThreads: async () => ({
         threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-          { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'second', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t2', title: 'second', createdAt: '', turns: 1 },
         ],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
       fetchThreadHistory: async (_pr, name) => {
         asked.push(name)
@@ -802,11 +793,10 @@ describe('threads', () => {
     const { root } = mount({
       fetchThreads: async () => ({
         threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-          { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'second', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t2', title: 'second', createdAt: '', turns: 1 },
         ],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
     })
     await flush()
@@ -821,16 +811,14 @@ const PLACED = {
   threads: [
     {
       name: 'pr-review-a-b-42-claude-t1',
-      agent: 'claude',
       title: 'point · Sum instead of product',
       createdAt: '',
       turns: 2,
       anchor: /** @type {const} */ ({ kind: 'point', fingerprint: 'fp-1' }),
     },
-    { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'overall', createdAt: '', turns: 1 },
+    { name: 'pr-review-a-b-42-claude-t2', title: 'overall', createdAt: '', turns: 1 },
   ],
   activeThread: 'pr-review-a-b-42-claude-t2',
-  agent: 'claude',
 }
 const POINT = /** @type {const} */ ({ kind: 'point', fingerprint: 'fp-1' })
 const LAYER = /** @type {const} */ ({ kind: 'layer', layerId: 'run-path' })
@@ -966,16 +954,23 @@ describe('a thread per place', () => {
 
   it('renames the way back once the thread it leads to gets its title', async () => {
     let list = PLACED
-    const { root, chat } = mount({ fetchThreads: async () => list })
+    /** @type {() => void} */
+    let end = () => undefined
+    const { root, chat } = mount({
+      fetchThreads: async () => list,
+      streamChat: () => new Promise(resolve => (end = () => resolve(undefined))),
+    })
     await flush()
+    await sendMessage(root, 'why sum?')
     chat.ask(LAYER)
     await flush()
     expect(el(root, '#chat-log [data-thread-open]').textContent).toBe('back to “overall”')
+    // The answer ends, and the list it brings has the thread titled after its question.
     list = {
       ...PLACED,
       threads: PLACED.threads.map(t => (t.anchor === undefined ? { ...t, title: 'why sum?' } : t)),
     }
-    chat.followSettings({ ...DEFAULT_SETTINGS, chatThreadPerPlace: true })
+    end()
     await flush()
     expect(el(root, '#chat-log [data-thread-open]').textContent).toBe('back to “why sum?”')
   })
@@ -1013,7 +1008,6 @@ describe('a thread per place', () => {
     // with no place.
     const general = {
       name: 'pr-review-a-b-42-claude-t3',
-      agent: 'claude',
       title: 'why this order?',
       createdAt: '',
       turns: 1,
@@ -1307,7 +1301,6 @@ describe('a place’s thread, in its corners', () => {
    */
   const placed = (name, anchor, turns) => ({
     name,
-    agent: 'claude',
     title: `saved ${name}`,
     createdAt: '',
     turns,
@@ -1324,7 +1317,6 @@ describe('a place’s thread, in its corners', () => {
           placed('t4', POINT, 0),
         ],
         activeThread: null,
-        agent: 'claude',
       }),
     })
     await flush()
@@ -1343,7 +1335,6 @@ describe('a place’s thread, in its corners', () => {
       fetchThreads: async () => ({
         threads: [placed('t1', POINT, 1), placed('t2', { kind: 'point', fingerprint: 'gone' }, 1)],
         activeThread: 't2',
-        agent: 'claude',
       }),
       streamChat: async (_pr, input) => {
         sent.push(input)
@@ -1365,7 +1356,6 @@ describe('a place’s thread, in its corners', () => {
       fetchThreads: async () => ({
         threads: [placed('t1', POINT, 1), placed('t2', LAYER, 3)],
         activeThread: 't2',
-        agent: 'claude',
       }),
       streamChat: (_pr, _input, opts) =>
         new Promise(resolve => {
@@ -2278,10 +2268,7 @@ describe('the question queue', () => {
         named
           ? {
               ...PLACED,
-              threads: [
-                ...PLACED.threads,
-                { name: T3, agent: 'claude', title: 'one?', createdAt: '', turns: 1 },
-              ],
+              threads: [...PLACED.threads, { name: T3, title: 'one?', createdAt: '', turns: 1 }],
             }
           : PLACED,
     })
@@ -2557,20 +2544,6 @@ describe('with a thread per place off', () => {
     chat.followSettings({ ...DEFAULT_SETTINGS, chatThreadPerPlace: false })
     expect(el(root, '#chat-ctx-line').hidden).toBe(false)
     expect(el(root, '#chat-thread-marks').textContent).toBe('')
-  })
-
-  it('continues the new agent’s threads once the reader switches agents', async () => {
-    let agent = 'claude'
-    const { root, chat } = mount({ fetchThreads: async () => ({ ...PLACED, agent }) })
-    await flush()
-    agent = 'codex'
-    chat.followSettings({ ...DEFAULT_SETTINGS, chatAgent: 'codex' })
-    await flush()
-    // The point's thread is claude's: its badge goes, and an ask starts codex's thread.
-    expect(el(root, '#chat-thread-marks').textContent).toBe('')
-    chat.ask(POINT)
-    await flush()
-    expect(el(root, '#chat-log').textContent).toContain('A new thread about point · Sum instead of product')
   })
 })
 
@@ -3239,11 +3212,10 @@ describe('the transcript position', () => {
   it('keeps where each thread was left when the reader switches back and forth', async () => {
     const threads = {
       threads: [
-        { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-        { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'second', createdAt: '', turns: 1 },
+        { name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 },
+        { name: 'pr-review-a-b-42-claude-t2', title: 'second', createdAt: '', turns: 1 },
       ],
       activeThread: 'pr-review-a-b-42-claude-t1',
-      agent: 'claude',
     }
     const { root } = mount({
       fetchThreads: async () => threads,
@@ -3270,11 +3242,8 @@ describe('the transcript position', () => {
     const asked = []
     const { root } = mount({
       fetchThreads: async () => ({
-        threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-        ],
+        threads: [{ name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 }],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
       fetchThreadHistory: async (_pr, name) => {
         asked.push(name)
@@ -3508,11 +3477,8 @@ describe('the pane in the last few corners', () => {
     const sent = []
     const { root } = mount({
       fetchThreads: async () => ({
-        threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-        ],
+        threads: [{ name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 }],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
       streamChat: async (_pr, input) => {
         sent.push(input)
@@ -3630,11 +3596,10 @@ describe('what the review round found', () => {
     const { root } = mount({
       fetchThreads: async () => ({
         threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-          { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'second', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t2', title: 'second', createdAt: '', turns: 1 },
         ],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
       fetchThreadHistory: async (_pr, name) => {
         asked.push(name)
@@ -3761,11 +3726,8 @@ describe('what the second review round found', () => {
     const history = { release: null }
     const { root } = mount({
       fetchThreads: async () => ({
-        threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-        ],
+        threads: [{ name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 }],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
       fetchThreadHistory: (_pr, name) =>
         new Promise(resolve => {
@@ -3837,11 +3799,10 @@ describe('what the third review round found', () => {
     const pending = { release: null }
     const threads = {
       threads: [
-        { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-        { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'second', createdAt: '', turns: 1 },
+        { name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 },
+        { name: 'pr-review-a-b-42-claude-t2', title: 'second', createdAt: '', turns: 1 },
       ],
       activeThread: 'pr-review-a-b-42-claude-t1',
-      agent: 'claude',
     }
     let held = false
     const { root } = mount({
@@ -3892,14 +3853,12 @@ describe('what the third review round found', () => {
               threads: [
                 {
                   name: 'pr-review-a-b-42-claude-t1',
-                  agent: 'claude',
                   title: 'first',
                   createdAt: '',
                   turns: 1,
                 },
               ],
               activeThread: 'pr-review-a-b-42-claude-t1',
-              agent: 'claude',
             })
         }),
       fetchThreadHistory: async (_pr, name) => ({
@@ -3933,11 +3892,10 @@ describe('what the fourth review round found', () => {
     const { root } = mount({
       fetchThreads: async () => ({
         threads: [
-          { name: 'pr-review-a-b-42-claude-t1', agent: 'claude', title: 'first', createdAt: '', turns: 1 },
-          { name: 'pr-review-a-b-42-claude-t2', agent: 'claude', title: 'second', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t1', title: 'first', createdAt: '', turns: 1 },
+          { name: 'pr-review-a-b-42-claude-t2', title: 'second', createdAt: '', turns: 1 },
         ],
         activeThread: 'pr-review-a-b-42-claude-t1',
-        agent: 'claude',
       }),
       fetchThreadHistory: async (_pr, name) => {
         held += 1
@@ -4055,9 +4013,8 @@ it('warns when the review checkout failed and the answer read the reader checkou
 it('shows a saved fallback warning again when the thread is reopened', async () => {
   const { root, chat } = mount({
     fetchThreads: async () => ({
-      threads: [{ name: 't1', agent: 'claude', title: 'x', createdAt: '', turns: 1 }],
+      threads: [{ name: 't1', title: 'x', createdAt: '', turns: 1 }],
       activeThread: 't1',
-      agent: 'claude',
     }),
     fetchThreadHistory: async () => ({
       name: 't1',
