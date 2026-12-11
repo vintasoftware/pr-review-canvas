@@ -4,12 +4,12 @@
 import { randomBytes } from 'node:crypto'
 import { rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { ORIGIN_HINT, readEnv } from '../config.js'
+import { ConfigError, ORIGIN_HINT, readEnv } from '../config.js'
 import { type Git, redactCredentials } from '../git/git.js'
 import { CLI_INFO, type HostCli, type HostClient } from '../host/client.js'
 import { GITHUB_HOST, type Host } from '../host/host.js'
 import { parseOriginRemote } from '../host/remote.js'
-import { loadProjectConfig } from '../project-config.js'
+import { loadProjectConfig, type ProjectConfig } from '../project-config.js'
 import { templateNotices } from '../prompt-bases.js'
 import { ADDED_TOKENS, type AddedToken, describeGap, promptGaps } from '../prompt-tokens.js'
 import { ensureDataDir, resolveDataDir } from '../store/data-dir.js'
@@ -120,7 +120,14 @@ export async function checkPrompts(
   if (repoRoot === null) {
     return { ok: true, detail: 'no repository, so no project templates' }
   }
-  const { config } = await loadProjectConfig(repoRoot)
+  let config: ProjectConfig
+  try {
+    config = (await loadProjectConfig(repoRoot)).config
+  } catch (err) {
+    // An invalid file fails every other command, so this one says what is wrong with it.
+    if (!(err instanceof ConfigError)) throw err
+    return { ok: false, detail: err.message, hint: 'fix the file' }
+  }
   const own = Object.keys(config.prompts ?? {})
   if (own.length === 0) {
     return { ok: true, detail: 'bundled templates' }
