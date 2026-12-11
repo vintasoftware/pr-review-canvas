@@ -200,7 +200,8 @@ export function createGit(cwd: string, exec: GitExec = execGit): Git {
       return r.code === 0
     },
     countCommitsBetween: async (a, b) => Number(await run(['rev-list', '--count', `${a}..${b}`])),
-    diff: (base, head) => run(['diff', '--no-color', '--no-ext-diff', '-M', '-U3', base, head]),
+    diff: (base, head) =>
+      run(['diff', '--no-color', '--no-ext-diff', '--full-index', '-M', '-U3', base, head]),
     fetch: (remote, refspecs) => {
       // An empty --refmap stops git from also moving refs/remotes/origin/<branch> when a refspec
       // names a branch. That update raced any other fetch of the same branch, the person's or ours.

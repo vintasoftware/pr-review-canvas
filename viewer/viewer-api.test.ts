@@ -274,6 +274,23 @@ it('marks a canvas outdated when a commit only renames a file to a name with the
   expect(bundle.carriedOver).toBeUndefined()
 })
 
+it('marks a canvas outdated when a commit only replaces a binary file', async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
+      [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replace(
+        'index 7777777..8888888',
+        'index 7777777..9999999'
+      ),
+    },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  })
+  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.status).toBe('stale')
+  expect(bundle.carriedOver).toBeUndefined()
+})
+
 it('does not carry an older canvas over when both diffs are empty, as the local app does not', async () => {
   const { call } = viewer({
     comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
