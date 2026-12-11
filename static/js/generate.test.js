@@ -326,9 +326,9 @@ describe('generationStatusHtml', () => {
       generationStatusHtml({ ...done, sharing: { status: 'shared', url: 'https://x/c' } }, NOW)
     ).toContain('href="https://x/c"')
     expect(generationStatusHtml({ ...done, sharing: { status: 'off' } }, NOW)).toContain(
-      'Sharing is off, so nothing was posted.'
+      'The canvas is ready and stays on this machine; nothing was posted.'
     )
-    expect(generationStatusHtml(done, NOW)).toContain('The canvas is published.')
+    expect(generationStatusHtml(done, NOW)).toContain('The canvas is ready.')
     expect(generationStatusHtml(done, NOW)).not.toContain('data-gen="again"')
   })
 
@@ -342,7 +342,7 @@ describe('generationStatusHtml', () => {
       }),
       NOW
     )
-    expect(document.body.textContent).toContain('The canvas is published.')
+    expect(document.body.textContent).toContain('The canvas is ready.')
     expect(document.querySelector('.gen-problems')).toBeNull()
     expect(document.body.textContent).not.toContain('SCHEMA')
     expect(document.querySelector('[role="status"]')).toBeNull()

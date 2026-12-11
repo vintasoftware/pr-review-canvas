@@ -76,7 +76,7 @@ test("keeps a reviewer's canvas off the pull request unless they tick sharing", 
   await expect(dialog.locator('input[name="share"]')).not.toBeChecked()
   await dialog.locator('[data-gen="start"]').click()
   // Publish never tried the forge, which would have refused the comment.
-  await expect(dialog).toContainText('Sharing is off, so nothing was posted.', { timeout: 15_000 })
+  await expect(dialog).toContainText('stays on this machine; nothing was posted.', { timeout: 15_000 })
   await expect(dialog.locator('h2')).toHaveText('Done')
 })
 

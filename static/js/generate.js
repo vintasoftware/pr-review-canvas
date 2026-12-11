@@ -187,22 +187,23 @@ export function generationStartHtml(bundle, refused = null, skill = null) {
 }
 
 /**
- * What publish did with the canvas of a done job, in a sentence. A failed share keeps the warning
- * publish wrote, which already says to upload the ZIP, and adds where the ZIP is.
+ * Where the canvas of a done job went, in a sentence: "published" is the CLI's word, and reads as
+ * posted. A failed share keeps the warning publish wrote, which already says to upload the ZIP, and
+ * adds where the ZIP is.
  * @param {GenerationJob} job
  */
 function outcomeHtml(job) {
   const sharing = job.sharing
   if (sharing?.status === 'shared') {
-    return `<p class="hint">The canvas is published and <a href="${esc(sharing.url)}" target="_blank" rel="noopener noreferrer">shared on ${esc(hostLabel())}</a>.</p>`
+    return `<p class="hint">The canvas is ready and <a href="${esc(sharing.url)}" target="_blank" rel="noopener noreferrer">shared on ${esc(hostLabel())}</a>.</p>`
   }
   if (sharing?.status === 'failed') {
     return `<div class="callout warn" role="status">${esc(sharing.warning)} The ZIP: <code>${esc(sharing.zipPath)}</code></div>`
   }
   if (sharing?.status === 'off') {
-    return '<p class="hint">The canvas is published. Sharing is off, so nothing was posted.</p>'
+    return '<p class="hint">The canvas is ready and stays on this machine; nothing was posted.</p>'
   }
-  return '<p class="hint">The canvas is published.</p>'
+  return '<p class="hint">The canvas is ready.</p>'
 }
 
 /**
