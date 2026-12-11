@@ -12,7 +12,7 @@
 import { ApiError, fetchJson } from './api.js'
 import { esc } from './dom.js'
 import { isRunning, PHASE_LABELS } from './generation-phases.js'
-import { hostLabel } from './host.js'
+import { hostLabel, isAuthor } from './host.js'
 
 export const GENERATE_DIALOG_ID = 'generate-dialog'
 export const GENERATION_POLL_MS = 2000
@@ -113,13 +113,15 @@ export function generationMode(bundle) {
 }
 
 /**
- * Where the canvas goes once it is published.
+ * Where the canvas goes once it is published. With sharing on, the reader picks: the box starts
+ * ticked only for the login that opened the pull request, since a canvas another reader shares
+ * sits beside the author's and can be the one other readers open.
  * @param {PrBundle} bundle
  */
-function sharingNote(bundle) {
+function sharingHtml(bundle) {
   return bundle.canvasComment
-    ? `Publishing shares the canvas as a comment on the ${bundle.local ? 'review' : 'pull request'}, with your ${esc(hostLabel())} login.`
-    : 'The canvas stays on this machine; nothing is posted.'
+    ? `<label class="gen-check"><input type="checkbox" name="share"${isAuthor(bundle.capabilities.login, bundle.pr) ? ' checked' : ''}> Share the canvas as a comment on the pull request, with your ${esc(hostLabel())} login</label>`
+    : '<p class="hint">The canvas stays on this machine; nothing is posted.</p>'
 }
 
 /**
@@ -164,7 +166,7 @@ export function generationStartHtml(bundle, refused = null, skill = null) {
   const mode = generationMode(bundle)
   const agent = bundle.chat.agent ? `<strong>${esc(bundle.chat.agent)}</strong>` : 'the chat agent'
   const choice = mode.choice
-    ? `<label class="gen-force"><input type="checkbox" name="force"${mode.blank ? ' checked' : ''}> Start from a blank page instead of updating the earlier canvas</label>`
+    ? `<label class="gen-check"><input type="checkbox" name="force"${mode.blank ? ' checked' : ''}> Start from a blank page instead of updating the earlier canvas</label>`
     : ''
   return (
     `<h2 id="gen-h">${mode.heading}</h2>` +
@@ -172,9 +174,10 @@ export function generationStartHtml(bundle, refused = null, skill = null) {
       ? ''
       : `<div class="callout warn" role="alert">${esc(refused.message)}${refused.hint ? ` — ${esc(refused.hint)}` : ''}</div>`) +
     `<p class="hint">${esc(mode.text)}</p>` +
-    `<p class="hint">It runs ${agent} through acpx with the chat's permissions, which deny writes, and the model the project config names for it. ${sharingNote(bundle)}</p>` +
+    `<p class="hint">It runs ${agent} through acpx with the chat's permissions, which deny writes, and the model the project config names for it.</p>` +
     (skill === null ? '' : skillHtml(skill)) +
     choice +
+    sharingHtml(bundle) +
     skillFallbackHtml(bundle.skillCommand) +
     '<div class="dialog-actions">' +
     '<button class="cmd" type="submit" value="close">cancel</button>' +
@@ -184,22 +187,23 @@ export function generationStartHtml(bundle, refused = null, skill = null) {
 }
 
 /**
- * What publish did with the canvas of a done job, in a sentence. A failed share keeps the warning
- * publish wrote, which already says to upload the ZIP, and adds where the ZIP is.
+ * Where the canvas of a done job went, in a sentence: "published" is the CLI's word, and reads as
+ * posted. A failed share keeps the warning publish wrote, which already says to upload the ZIP, and
+ * adds where the ZIP is.
  * @param {GenerationJob} job
  */
 function outcomeHtml(job) {
   const sharing = job.sharing
   if (sharing?.status === 'shared') {
-    return `<p class="hint">The canvas is published and <a href="${esc(sharing.url)}" target="_blank" rel="noopener noreferrer">shared on ${esc(hostLabel())}</a>.</p>`
+    return `<p class="hint">The canvas is ready and <a href="${esc(sharing.url)}" target="_blank" rel="noopener noreferrer">shared on ${esc(hostLabel())}</a>.</p>`
   }
   if (sharing?.status === 'failed') {
     return `<div class="callout warn" role="status">${esc(sharing.warning)} The ZIP: <code>${esc(sharing.zipPath)}</code></div>`
   }
   if (sharing?.status === 'off') {
-    return '<p class="hint">The canvas is published. Sharing is off, so nothing was posted.</p>'
+    return '<p class="hint">The canvas is ready and stays on this machine; nothing was posted.</p>'
   }
-  return '<p class="hint">The canvas is published.</p>'
+  return '<p class="hint">The canvas is ready.</p>'
 }
 
 /**
@@ -280,14 +284,14 @@ export function fetchGenerationSkill(opts = {}) {
 
 /**
  * @param {ReviewKey} prNumber
- * @param {boolean} force
+ * @param {{ force: boolean, share: boolean }} input
  * @param {{ fetchImpl?: typeof fetch | undefined }} [opts]
  * @returns {Promise<GenerationResponse>}
  */
-export function startGeneration(prNumber, force, opts = {}) {
+export function startGeneration(prNumber, input, opts = {}) {
   return fetchJson(`/api/prs/${prNumber}/generate`, {
     method: 'POST',
-    body: { force },
+    body: input,
     fetchImpl: opts.fetchImpl,
   })
 }
@@ -449,10 +453,10 @@ export function createGeneration(root, opts) {
     }
   }
 
-  /** @param {boolean} force */
-  const start = async force => {
+  /** @param {{ force: boolean, share: boolean }} input */
+  const start = async input => {
     try {
-      const res = await startGeneration(opts.prNumber, force, api)
+      const res = await startGeneration(opts.prNumber, input, api)
       startError = null
       starting = false
       update(res.job)
@@ -478,12 +482,12 @@ export function createGeneration(root, opts) {
     }
     const kind = action.dataset['gen']
     if (kind === 'start') {
-      // Only the blank-page box is the reader's to decide; with none on screen there is no earlier
-      // canvas to update, and a head that has its own canvas the server writes again anyway.
-      const box = root.querySelector(`#${GENERATE_DIALOG_ID} input[name="force"]`)
-      const force = box instanceof HTMLInputElement && box.checked
+      // The start command is in the dialog's form. An unticked or absent box is off: with no
+      // blank-page box there is no earlier canvas to update, and a head that has its own canvas
+      // the server writes again anyway.
+      const form = new FormData(/** @type {HTMLFormElement} */ (action.form))
       action.disabled = true
-      void start(force)
+      void start({ force: form.has('force'), share: form.has('share') })
     } else if (kind === 'stop') {
       action.disabled = true
       void stopGeneration(opts.prNumber, api).then(

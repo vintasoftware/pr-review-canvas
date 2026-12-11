@@ -260,7 +260,7 @@ default.
 A scratch `--data-dir` or `PR_REVIEW_DATA_DIR` changes storage, not sharing. Disable
 `sharing.canvasComment` or personal `canvasComment` to keep a PR test run local. For one run only,
 [`pr-review generate <n> --out <file|dir>`](#generating-from-the-terminal) posts nothing and writes
-the canvas zip.
+the canvas zip; in the [review app](#generating-from-the-review-app), untick **Share the canvas**.
 
 The entire comment must fit the host limit: 65,536 characters on GitHub and 1,000,000 on GitLab.
 Base64 uses roughly four characters per three compressed bytes, leaving slightly under 48 KiB
@@ -1482,12 +1482,16 @@ do not have to run the skill in Claude Code or Codex:
   there is no canvas, **update** on an outdated canvas, and **regenerate** on a current one, which
   writes it again from a blank page.
 
-The dialog names the agent and says whether publishing shares the canvas on the PR or MR. Click
-**start**. When publishing would share it, the server first checks that `gh` or `glab` is logged
-in with an account that can comment, and refuses with what to do, so no agent time goes into a
-canvas that could not be shared. A token whose rights cannot be read, such as a fine-grained or
-app token, is let through, and the host decides at publish time. Local reviews, and sharing
-turned off, need no login.
+The dialog names the agent. When sharing is on, its **Share the canvas** box decides whether
+publishing posts the canvas on the PR or MR as a comment with your login. The box starts ticked
+only when your login opened the PR or MR: a canvas another reader shares sits beside the author's,
+and readers open the newest canvas of the head. Unticking it holds for this run only:
+[resolving](#self-review) a point later shares the canvas, unless sharing is off. Click **start**.
+When publishing would share it, the server first checks that `gh` or `glab` is logged in with an
+account that can comment, and refuses with what to do, so no agent time goes into a canvas that
+could not be shared. A token whose rights cannot be read, such as a fine-grained or app token, is
+let through, and the host decides at publish time. Local reviews, and sharing turned off, need no
+login.
 
 One generation runs at a time across the worktrees of a clone; projects of other clones run their
 own. The job runs in the server, so you can close the dialog
