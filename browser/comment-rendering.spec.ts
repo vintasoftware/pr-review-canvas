@@ -119,17 +119,18 @@ test('leaves the commands of a code block out of a text selection', async ({ pag
 })
 
 const LONG_LINE = `route=${'segment/'.repeat(40)}`
+const OTHER_LINE = `path=${'folder/'.repeat(40)}`
 
 for (const skin of ['terminal', 'github', 'olive']) {
   for (const theme of ['light', 'dark']) {
-    test(`in the ${skin} skin and ${theme} theme, one wrap toggle wraps every code block and the choice stays`, async ({
+    test(`in the ${skin} skin and ${theme} theme, a code block's wrap toggle wraps only its block`, async ({
       page,
       reviewUrl,
     }) => {
       await page.route('**/api/prs/42', async route => {
         const response = await route.fetch()
         const bundle = await response.json()
-        bundle.pr.body = `\`\`\`\n${LONG_LINE}\n\`\`\`\n\nBetween.\n\n\`\`\`\n${LONG_LINE}\n\`\`\``
+        bundle.pr.body = `\`\`\`\n${LONG_LINE}\n\`\`\`\n\nBetween.\n\n\`\`\`\n${OTHER_LINE}\n\`\`\``
         await route.fulfill({ response, json: bundle })
       })
       await page.goto(`${reviewUrl}?skin=${skin}&theme=${theme}`)
@@ -159,10 +160,10 @@ for (const skin of ['terminal', 'github', 'olive']) {
       await expect(wrap).toHaveCSS('opacity', '1')
       await page.keyboard.press('Enter')
       await expect(wrap).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.locator('html')).toHaveAttribute('data-wrap-code', '')
       expect(await scrolls()).toBe(false)
-      expect(await second.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
-      await expect(second.locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'true')
+      // The other block does not change.
+      expect(await second.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+      await expect(second.locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'false')
       const accent = await page.evaluate(() => {
         const probe = document.createElement('i')
         probe.style.color = 'var(--accent)'
@@ -207,12 +208,6 @@ for (const skin of ['terminal', 'github', 'olive']) {
       expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([
         `${LONG_LINE}\n`,
       ])
-
-      // The browser keeps the choice for the next load.
-      await page.reload()
-      await page.locator('.pr-desc > summary').click()
-      await expect(wrap).toHaveAttribute('aria-pressed', 'true')
-      expect(await scrolls()).toBe(false)
 
       await wrap.click()
       await expect(wrap).toHaveAttribute('aria-pressed', 'false')
@@ -276,6 +271,52 @@ test.describe('on a touch phone', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     })
   }
+})
+
+test('a wrapped code block in a chat answer stays wrapped while the rest of the answer streams in', async ({
+  page,
+  chatServer,
+}) => {
+  const first = `Run this:\n\n\`\`\`\n${LONG_LINE}\n\`\`\`\n\n`
+  const { url } = await chatServer({
+    runner: {
+      // A pause before each event, so the reader can wrap the first block before the answer ends.
+      delayMs: 700,
+      script: [
+        { type: 'chunk', text: first },
+        { type: 'chunk', text: 'Then this:\n\n```\n' },
+        { type: 'chunk', text: `${OTHER_LINE}\n\`\`\`\n` },
+        { type: 'done', stopReason: 'end_turn' },
+      ],
+    },
+  })
+  await page.goto(url)
+  const msg = page.locator('#msg')
+  await page.locator('.pr-desc').waitFor()
+  if (!(await msg.isVisible()))
+    await page
+      .getByRole('button', { name: /AI Chat/ })
+      .first()
+      .click()
+  await msg.fill('How do I run it?')
+  await msg.press('Enter')
+  const blocks = page.locator('#chat-log .codeblock')
+  await blocks.first().waitFor()
+  await blocks.first().hover()
+  await blocks.first().getByRole('button', { name: 'Wrap lines' }).click()
+  // Mark the drawn block: a redraw of the answer replaces it with a new one.
+  await blocks.first().evaluate(el => el.setAttribute('data-test-drawn', ''))
+  await expect(blocks).toHaveCount(2)
+  await expect(blocks.nth(1)).toContainText(OTHER_LINE)
+  await expect(page.locator('#chat-log [data-test-drawn]')).toHaveCount(0)
+  await expect(blocks.first().locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'true')
+  expect(
+    await blocks
+      .first()
+      .locator('pre')
+      .evaluate(el => el.scrollWidth > el.clientWidth)
+  ).toBe(false)
+  await expect(blocks.nth(1).locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('a failed code block copy gives its reason below the block, clear of the code', async ({
