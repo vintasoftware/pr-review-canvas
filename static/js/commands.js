@@ -74,6 +74,16 @@ export function errorText(err) {
 }
 
 /**
+ * The reason goes after the command, or after its group of commands (a code block's wrap and copy),
+ * so it shows below the block and not on top of the code.
+ * @param {HTMLElement} el
+ * @returns {Element}
+ */
+function errorAnchor(el) {
+  return el.closest('.cmds') ?? el
+}
+
+/**
  * @param {HTMLElement} el
  * @param {string} message
  */
@@ -83,12 +93,12 @@ export function showCommandError(el, message) {
   err.className = 'cmd-err'
   err.setAttribute('role', 'alert')
   err.textContent = message
-  el.insertAdjacentElement('afterend', err)
+  errorAnchor(el).insertAdjacentElement('afterend', err)
 }
 
 /** @param {HTMLElement} el */
 export function clearCommandError(el) {
-  const next = el.nextElementSibling
+  const next = errorAnchor(el).nextElementSibling
   if (next?.classList.contains('cmd-err')) {
     next.remove()
   }
@@ -214,6 +224,56 @@ export function wireCopyCommands(root, copy = copyToClipboard) {
     const el = event.target instanceof Element ? event.target.closest('button[data-copy]') : null
     if (el instanceof HTMLElement) {
       void copyFrom(root, el, copy)
+    }
+  })
+  return true
+}
+
+/**
+ * The code of the blocks the reader wrapped in this visit. A block is known by its code, so a block
+ * drawn again, such as one in a chat answer drawn again for each new part, keeps its wrap. Blocks
+ * with the same code wrap together.
+ * @type {Set<string>}
+ */
+const WRAPPED_CODE = new Set()
+
+/**
+ * @param {string} code the text of a code block
+ * @returns {boolean} true when the reader wrapped a block with this code
+ */
+export function codeWrapped(code) {
+  return WRAPPED_CODE.has(code)
+}
+
+const WRAP_WIRED = new WeakSet()
+
+/**
+ * One delegated click handler per root for every `button[data-wrap]` in a code block under it,
+ * present now or rendered later, as wireCopyCommands does for copy. A click wraps the long lines of
+ * its own block, or puts them back on one line. `aria-pressed` says which, and the CSS reads it.
+ * @param {HTMLElement} root
+ * @returns {boolean} true when the handler was added by this call
+ */
+export function wireWrapCommands(root) {
+  if (WRAP_WIRED.has(root)) {
+    return false
+  }
+  WRAP_WIRED.add(root)
+  root.addEventListener('click', event => {
+    const el = event.target instanceof Element ? event.target.closest('.codeblock button[data-wrap]') : null
+    const code = el?.closest('.codeblock')?.querySelector(':scope > pre')?.textContent
+    if (code !== undefined && code !== null) {
+      const on = !WRAPPED_CODE.has(code)
+      if (on) {
+        WRAPPED_CODE.add(code)
+      } else {
+        WRAPPED_CODE.delete(code)
+      }
+      for (const block of Array.from(document.querySelectorAll('.codeblock'))) {
+        if (block.querySelector(':scope > pre')?.textContent === code) {
+          block.querySelector(':scope > .cmds > button[data-wrap]')?.setAttribute('aria-pressed', String(on))
+        }
+      }
     }
   })
   return true

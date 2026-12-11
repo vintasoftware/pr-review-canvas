@@ -22,6 +22,11 @@
   and the code icon (`<>`) goes back to the source diff. Mermaid blocks draw as diagrams. Comments
   and attention points stay on the source diff, and a link into the file goes back to it.
   The server answers it from `GET /api/prs/:n/file`.
+- Every rendered code block, in AI Chat, the description, comments, and points, has a **wrap**
+  command beside **copy**. It breaks the long lines of that block instead of scrolling them
+  sideways. A block drawn again, such as one in a chat answer that is still arriving, stays
+  wrapped until the page loads again. Copy still copies the code as written. On a touch screen
+  both commands sit above the code, so they cover none of it.
 
 ### Fixes
 
@@ -31,6 +36,8 @@
 - A copy of diff lines holds only the code, as on GitHub: the `+`, `-`, and space markers before
   each line and the comment buttons beside it stay out of it. Indentation is kept. The marker sits
   where GitHub draws it, with a gap before the code, so `-export` reads `- export`.
+- In the GitHub and olive skins, a code block has the same padding as in the terminal skin, and its
+  commands fit inside a block of one line. Before, the text sat about 2px from the block's edge.
 - After `Enter` on a bar link of **One point at a time**, the focus stays on the bar, so `Enter`
   again moves on. Before, it went to the top of the page.
 - In **One point at a time**, `]` after a rail click on a point in the layer whose opening had the

@@ -23,7 +23,7 @@ import { wireBarDismissal } from './bar-dismissal.js'
 import { getInlineHide, setInlineHide } from './inline-hide.js'
 import { readChatMinimized, readChatWidth, renderChatShell, wireChat } from './chat.js'
 import { reviewPaneHtml, wireReviewPane } from './side-pane.js'
-import { runCommand, toast, wireCopyCommands } from './commands.js'
+import { runCommand, toast, wireCopyCommands, wireWrapCommands } from './commands.js'
 import { initDeepLinks } from './deep-link.js'
 import { initDiagrams } from './diagram.js'
 import { setChosenDiffLayout } from './diff-layouts.js'
@@ -203,6 +203,7 @@ export class PrAppElement extends HTMLElement {
   connectedCallback() {
     // Once per element: the content is re-rendered on every flip, the element itself is not.
     wireCopyCommands(this)
+    wireWrapCommands(this)
     wireEnvBadge(this)
     void this.boot()
   }
