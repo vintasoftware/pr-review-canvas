@@ -292,7 +292,7 @@ export interface ReviewBootstrap {
   foldLevel: FoldLevel
   /** Whether diffs read as one column or side by side, from the settings file. */
   diffLayout: DiffLayout
-  /** Whether the canvas shows every layer, or one at a time, from the settings file. */
+  /** Whether the canvas shows every layer, one at a time, or on a board, from the settings file. */
   layerView: LayerView
   /** Whether the canvas opens on its attention points, one at a time, from the settings file. */
   readByPoints: boolean

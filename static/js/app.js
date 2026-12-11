@@ -63,6 +63,7 @@ import { setSelfReview } from './self-review.js'
 import { setAuthorSignOffReason } from './signoff.js'
 import { openSettingsDialog } from './settings.js'
 import { wireAppearanceCommands } from './appearance-commands.js'
+import { initBoard } from './board.js'
 import { readSkin } from './skin.js'
 import { readTheme } from './theme.js'
 import { currentHost, hostLabel, isViewer, setHost, setViewer } from './host.js'
@@ -172,6 +173,11 @@ export class PrAppElement extends HTMLElement {
    */
   layerView = null
   /**
+   * The board, for `layerView: board`. Made and kept like `layerView`, and redrawn with it.
+   * @type {ReturnType<typeof initBoard> | null}
+   */
+  board = null
+  /**
    * The reader's `readByPoints`: the page opens on the attention points, one at a time, and the
    * rail's switch moves between them and the layers. Off, the page reads the layers alone.
    */
@@ -221,6 +227,8 @@ export class PrAppElement extends HTMLElement {
     this.scrollSpy = null
     this.layerView?.stop()
     this.layerView = null
+    this.board?.stop()
+    this.board = null
     this.interactions?.stop()
     this.interactions = null
     this.stopChat()
@@ -264,6 +272,8 @@ export class PrAppElement extends HTMLElement {
       layersView: this.bootstrap.layerView,
       onView: view => this.viewShown(view),
     })
+    this.board?.stop()
+    this.board = initBoard(this, { view: this.layerView.view })
     const patchesPromise = fetchPatches(this.bootstrap.prNumber).then(
       r => r.patches,
       () => null
@@ -514,6 +524,8 @@ export class PrAppElement extends HTMLElement {
     // One layer or one point at a time hides the rest before the URL is followed, so a link into a
     // layer lands on a layer that is showing.
     this.layerView?.redraw()
+    // The board moves the sections onto its plane before the URL is followed, for the same reason.
+    this.board?.redraw()
     // The cards are in the page now, so a link in the URL has something to land on.
     this.deepLinks = initDeepLinks(this)
     // The one-point view marks its stop in the rail itself.
@@ -619,6 +631,10 @@ export class PrAppElement extends HTMLElement {
    * @param {import('./layer-views.js').PageView} view
    */
   viewShown(view) {
+    // This runs before the new view draws. The board gives the cards back before another view
+    // takes them, and takes them only once the view before it has put them back.
+    if (view === 'board') queueMicrotask(() => this.board?.setView(view))
+    else this.board?.setView(view)
     qs('nav.rail', this)?.toggleAttribute('data-points', view === 'points')
     this.redrawRail()
     this.scrollSpy?.stop()

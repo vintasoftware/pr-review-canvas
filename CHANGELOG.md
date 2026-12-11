@@ -4,6 +4,12 @@
 
 ### Reading
 
+- **Show layers** has a third choice, **on a board**: the review as a tree you pan, zoom, and
+  rearrange. The pull request is the root, its layers hang under it with their descriptions, and
+  an open layer's attention points under it. You review a layer through its points: its title bar
+  counts the ones you dismissed or acted on, and once you act on one the board opens the next. An opened point shows the code it is about, and a link
+  to a file opens it in a side panel. The board has no rail, and AI Chat floats over it. See
+  [On a board](docs/reference.md#on-a-board).
 - **Background** in the overview lists the topics a change builds on, for a reader new to the
   project or its stack: project concepts, languages, frameworks, libraries, and tools, each with a
   short explanation, a link to the code, and optional links to official documentation. It starts closed.

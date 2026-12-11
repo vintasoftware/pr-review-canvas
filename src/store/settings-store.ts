@@ -26,8 +26,8 @@ foldLevel: light
 # s key change it here too.
 diffLayout: ${DEFAULT_SETTINGS.diffLayout}
 
-# How a review shows its layers: all on one page, or one at a time with the rail to move between
-# them.
+# How a review shows its layers: all on one page, one at a time with the rail to move between
+# them, or side by side on a board you pan and zoom.
 layerView: all
 
 # Whether a review opens on its attention points, one at a time, each layer opening with its

@@ -7,7 +7,7 @@
 // reader is sent to stays hidden. A review mark is the exception: it moves on to the next card
 // only inside the layer on screen. With `points` the page shows one stop of the one-point view
 // (`point-view.js`) the same way, under a page at its top, and a target no stop shows takes the
-// page to its layers, with a note that says so. With `all` this module does nothing.
+// page to its layers, with a note that says so. With `all` and `board` this module does nothing.
 import { cssEscape } from './anchors.js'
 import { toast } from './commands.js'
 import { decodeHash, plainClick } from './deep-link.js'
@@ -321,8 +321,10 @@ export function initOneLayer(root, opts) {
     clearStop(root)
     // The other views show no bar. One layer at a time replaces the bars when it shows the section.
     if (view !== 'one') removeStepBars(root)
-    revealFragment(win.location.hash)
-    if (view === 'all') {
+    // The board brings a linked target into view itself.
+    if (view !== 'board') revealFragment(win.location.hash)
+    // The board lays every section out side by side, so it hides none, as `all` does.
+    if (view === 'all' || view === 'board') {
       for (const section of pageSections(root)) {
         section.hidden = false
       }
