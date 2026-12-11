@@ -19,7 +19,6 @@ import { applyDecorations, holdDecorations, refreshPendingRows, insertThreadRow 
 import { renderDiff } from './diff-renderer.js'
 import { chevronHtml, detailsSummaryHtml, esc, scrollIntoViewSafe } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
-import { isViewer } from './host.js'
 import { hunkForLine } from './hunks.js'
 import { fileAnchorId, layerAnchorId, pointAnchorId, reviewedId, sanitizeKey } from './keys.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
@@ -488,8 +487,7 @@ export function renderFileCard(lf, entry, layer, ctx) {
     ? `<div class="note"><span class="lbl">Reviewer note</span><div class="prose">${renderMarkdown(lf.note, { paths: ctx.paths })}</div></div>`
     : ''
   const elsewhere = elsewhereHtml(lf, entry, layer, ctx.hunkIndex)
-  // The rendered view reads the whole file, and the hosted viewer has no route that serves one.
-  const views = entry !== undefined && hasRenderedView(entry) && !isViewer() ? viewSwitchHtml() : ''
+  const views = entry !== undefined && hasRenderedView(entry) ? viewSwitchHtml() : ''
   return (
     `<pr-file><article class="file${lf.isTest ? ' test' : ''}${cardReviewed ? ' is-reviewed' : ''}" id="${esc(id)}" data-key="${esc(key)}" data-path="${esc(lf.path)}" data-layer="${esc(layer.id)}" aria-labelledby="${esc(id)}-h">` +
     `<div class="file-h">${chevronHtml(chevronLabel('file', collapsed), !collapsed, { act: 'toggle-card' })}<h3 id="${esc(id)}-h" class="path" data-act="toggle-card">${path}${testTag}</h3>${status}${pills}${views}` +

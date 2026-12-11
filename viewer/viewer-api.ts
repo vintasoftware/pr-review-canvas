@@ -7,7 +7,7 @@ import type { z } from 'zod'
 import type {
   Capabilities,
   CarriedOverInfo,
-  ErrorEnvelope,
+  FileResponse,
   PrBundle,
   ReviewBodyResponse,
   StaleInfo,
@@ -73,6 +73,9 @@ const LOCAL_APP_HINT = 'install the CLI and run pr-review serve for this'
 
 const notInViewer = (what: string) =>
   new AppError('NOT_IMPLEMENTED', `${what} is not available in the viewer`, 501, LOCAL_APP_HINT)
+
+/** The largest file the rendered view reads: the local app's cap, `MATERIALIZE_MAX_BYTES`. */
+const FILE_MAX_BYTES = 1024 * 1024
 
 /**
  * Whether a comment's author may supply the canvas, by the local app's rule
@@ -155,6 +158,8 @@ function githubMessage(err: unknown): string {
   return err instanceof HostCliError ? err.stderr.trim() : err instanceof Error ? err.message : String(err)
 }
 
+const isNotFound = (err: unknown): boolean => /HTTP 404/.test(githubMessage(err))
+
 /** GitHub's refusal of a write, as the page's error envelope. */
 function writeError(err: unknown): AppError {
   if (err instanceof AppError) return err
@@ -233,10 +238,14 @@ export function createViewerApi(
    * The canvas the pull request carries, read like the local app reads a canvas comment
    * (src/host/attachments.ts): only from the pull request's author or someone with a role on the
    * repository, since anyone can comment on a public one, and ranked the same way, a canvas of the
-   * head first, then one exported for this pull request, then the newest. One that cannot be read
-   * gives way to the next.
+   * head first, then one exported for this pull request, then the newest. One that cannot be read,
+   * or whose commit GitHub no longer has, gives way to the next.
    */
-  function findCanvas(comments: CommentsPayload, pr: Pr, warnings: string[]): SharedCanvas | null {
+  async function findCanvas(
+    comments: CommentsPayload,
+    pr: Pr,
+    warnings: string[]
+  ): Promise<SharedCanvas | null> {
     const repo = { owner: target.owner, name: target.repo }
     const candidates = comments.issueComments.flatMap((comment, order) => {
       const embedded = readCanvasComment(comment.body)
@@ -254,23 +263,32 @@ export function createViewerApi(
       headSha: pr.headSha,
       prNumber: target.number,
     })) {
+      let contents: ReturnType<typeof readCanvasZip>
       try {
-        const contents = readCanvasZip(bytes)
-        const { repo: canvasRepo } = contents.manifest
-        if (!sameRepo(canvasRepo, repo)) {
-          warnings.push(
-            `the canvas comment at ${comment.url} is for ${canvasRepo.owner}/${canvasRepo.name}; skipped`
-          )
-          continue
-        }
-        if (contents.prNumber !== undefined && contents.prNumber !== target.number) {
-          warnings.push(`the canvas comment at ${comment.url} is for #${contents.prNumber}; skipped`)
-          continue
-        }
-        return { manifest: contents.manifest, artifact: contents.artifact, commentUrl: comment.url }
+        contents = readCanvasZip(bytes)
       } catch (err) {
         warnings.push(`the canvas comment at ${comment.url} could not be read: ${githubMessage(err)}`)
+        continue
       }
+      const { repo: canvasRepo } = contents.manifest
+      if (!sameRepo(canvasRepo, repo)) {
+        warnings.push(
+          `the canvas comment at ${comment.url} is for ${canvasRepo.owner}/${canvasRepo.name}; skipped`
+        )
+        continue
+      }
+      if (contents.prNumber !== undefined && contents.prNumber !== target.number) {
+        warnings.push(`the canvas comment at ${comment.url} is for #${contents.prNumber}; skipped`)
+        continue
+      }
+      try {
+        await diffOf(contents.manifest.mergeBaseSha, contents.manifest.headSha)
+      } catch (err) {
+        if (!isNotFound(err)) throw err
+        warnings.push(`the canvas comment at ${comment.url} is for a commit GitHub does not have; skipped`)
+        continue
+      }
+      return { manifest: contents.manifest, artifact: contents.artifact, commentUrl: comment.url }
     }
     return null
   }
@@ -294,12 +312,30 @@ export function createViewerApi(
     return ((await gh.api('user')) as { login: string }).login
   }
 
+  async function prNotFound(): Promise<AppError> {
+    const name = `${target.owner}/${target.repo}#${target.number}`
+    const signedIn = (await gh.authStatus()).authenticated
+    const message = signedIn
+      ? `${name} was not found, or the GitHub App is not installed where it can read ${target.owner}/${target.repo}`
+      : `${name} was not found, or is not public`
+    const hint = !signedIn
+      ? 'sign in with GitHub to open a private repository'
+      : deps.installUrl === undefined
+        ? undefined
+        : `ask an admin of ${target.owner} to install the app: ${deps.installUrl}`
+    return new AppError('PR_NOT_FOUND', message, 404, hint)
+  }
+
   /**
    * The pull request and the merge base its diff runs from. `read` is the client's cached read, or
    * its fresh one when a write must see the head as GitHub has it now.
    */
   async function readPr(read: (path: string) => Promise<unknown>): Promise<Pr> {
-    const meta = mapPull(await read(`${repoPath}/pulls/${target.number}`))
+    const raw = await read(`${repoPath}/pulls/${target.number}`).catch(async (err: unknown) => {
+      if (isNotFound(err)) throw await prNotFound()
+      throw err
+    })
+    const meta = mapPull(raw)
     const compare = (await read(
       `${repoPath}/compare/${await diffBase(meta.baseRef, meta.mergeCommitSha)}...${meta.headSha}`
     )) as { merge_base_commit: { sha: string } }
@@ -312,7 +348,7 @@ export function createViewerApi(
     const fetched = await fetchComments(gh, pr.repo, target.number, pr.headSha, now)
     // GraphQL needs a token, so resolved threads read as open; that is expected here, not news.
     const warnings = fetched.warnings.filter(w => !w.startsWith('resolved state unavailable'))
-    const canvas = findCanvas(fetched.payload, pr, warnings)
+    const canvas = await findCanvas(fetched.payload, pr, warnings)
     return { pr, comments: fetched.payload, canvas, warnings }
   }
 
@@ -430,17 +466,45 @@ export function createViewerApi(
     }
   }
 
+  /** The diff on screen: the canvas's own commits when `headSha` names the canvas, else the head's. */
+  const onScreen = (pr: Pr, canvas: SharedCanvas, headSha: string): DiffedCommit =>
+    headSha === canvas.manifest.headSha ? canvas.manifest : pr
+
   async function patches(
     headSha: string | null
   ): Promise<{ headSha: string; patches: Record<string, string> }> {
     const { pr, canvas } = await loaded(false)
     const named = headSha ?? pr.headSha
     if (canvas === null) return { headSha: named, patches: {} }
-    const diff =
-      named === canvas.manifest.headSha
-        ? await diffOf(canvas.manifest.mergeBaseSha, canvas.manifest.headSha)
-        : await diffOf(pr.mergeBaseSha, pr.headSha)
-    return { headSha: named, patches: diff.patches }
+    const { mergeBaseSha, headSha: head } = onScreen(pr, canvas, named)
+    return { headSha: named, patches: (await diffOf(mergeBaseSha, head)).patches }
+  }
+
+  /**
+   * One side of a changed file, whole, for the rendered Markdown view: read at the head of the diff
+   * on screen, or at its merge base for the old side.
+   */
+  async function file(query: URLSearchParams): Promise<FileResponse> {
+    const path = query.get('path')
+    const side = query.get('side')
+    if (!path || (side !== 'new' && side !== 'old')) {
+      throw new AppError('BAD_REQUEST', 'file needs path and side (new|old)', 400)
+    }
+    const { pr, canvas } = await loaded(false)
+    const diff = canvas === null ? pr : onScreen(pr, canvas, query.get('headSha') ?? pr.headSha)
+    const sha = side === 'new' ? diff.headSha : diff.mergeBaseSha
+    let text: string
+    try {
+      text = await gh.file(target.owner, target.repo, path, sha)
+    } catch (err) {
+      // `handle` reports any other 404 as a GitHub error, where this one names the missing file.
+      if (!isNotFound(err)) throw err
+      throw new AppError('NOT_FOUND', `GitHub does not have ${path} at commit ${sha.slice(0, 7)}`, 404)
+    }
+    if (new Blob([text]).size > FILE_MAX_BYTES) {
+      throw new AppError('NOT_FOUND', `${path} is over 1 MB, which is too large to render here`, 404)
+    }
+    return { path, side, headSha: diff.headSha, text }
   }
 
   const stateBody = (s: PrState): StateResponse => ({ prNumber: target.number, state: s })
@@ -592,6 +656,7 @@ export function createViewerApi(
     const sub = rest.join('/')
     if (method === 'GET' && sub === '') return bundle(url.searchParams.get('refresh') === '1', reader)
     if (method === 'GET' && sub === 'patches') return patches(url.searchParams.get('headSha'))
+    if (method === 'GET' && sub === 'file') return file(url.searchParams)
     const input = (body ?? {}) as Record<string, unknown>
     if (method === 'PUT' && rest[0] === 'reviewed' && rest.length > 1) {
       const id = decodeURIComponent(rest.slice(1).join('/'))
@@ -632,24 +697,7 @@ export function createViewerApi(
         : { status: 200, body: answer }
     } catch (err) {
       if (err instanceof AppError) return { status: err.status, body: err.toEnvelope() }
-      const message = err instanceof Error ? err.message : String(err)
-      if (!/HTTP 404/.test(message)) {
-        return { status: 502, body: { error: { code: 'GITHUB_API_ERROR', message: githubMessage(err) } } }
-      }
-      const name = `${target.owner}/${target.repo}#${target.number}`
-      const signedIn = (await gh.authStatus()).authenticated
-      const error: ErrorEnvelope['error'] = {
-        code: 'PR_NOT_FOUND',
-        message: signedIn
-          ? `${name} was not found, or the GitHub App is not installed where it can read ${target.owner}/${target.repo}`
-          : `${name} was not found, or is not public`,
-      }
-      if (signedIn && deps.installUrl !== undefined) {
-        error.hint = `ask an admin of ${target.owner} to install the app: ${deps.installUrl}`
-      } else if (!signedIn) {
-        error.hint = 'sign in with GitHub to open a private repository'
-      }
-      return { status: 404, body: { error } }
+      return { status: 502, body: { error: { code: 'GITHUB_API_ERROR', message: githubMessage(err) } } }
     }
   }
 

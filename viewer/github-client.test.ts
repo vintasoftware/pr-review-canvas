@@ -50,6 +50,16 @@ it('asks for the raw diff of a three-dot compare', async () => {
   })
 })
 
+it("asks for a file's raw text at a commit, with its path escaped", async () => {
+  const { fetchImpl, requests } = scripted([() => new Response('# Guide\n', { status: 200 })])
+  const gh = createBrowserGithub({ fetchImpl, storage: null })
+  expect(await gh.file('a', 'b', 'docs/a b#1.md', 'abc123')).toBe('# Guide\n')
+  expect(requests[0]).toMatchObject({
+    url: 'https://api.github.com/repos/a/b/contents/docs/a%20b%231.md?ref=abc123',
+    headers: { accept: 'application/vnd.github.raw+json' },
+  })
+})
+
 it('names the anonymous rate limit when GitHub refuses for it, and a missing pull as not found', async () => {
   const { fetchImpl } = scripted([
     () =>

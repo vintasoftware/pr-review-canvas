@@ -131,7 +131,6 @@ describe('a thread per place', () => {
     expect(threads).toEqual([
       {
         name: T1,
-        agent: 'claude',
         title: 'point · Sum instead of product',
         createdAt: '2026-09-11T10:00:00.000Z',
         turns: 2,
@@ -170,17 +169,25 @@ describe('a thread per place', () => {
     expect((await manager.threads(42)).threads.map(thread => thread.turns)).toEqual([2, 1])
   })
 
-  it('takes a question about a place to this agent’s thread of it, even one that names the other agent’s', async () => {
-    await ask(POINT)
+  it('passes a thread to the agent the reader switched to, with the turns its new session did not see', async () => {
+    await ask(POINT, 'is the sum intended?')
     await settings.write({ chatAgent: 'codex' })
-    // A follow-up in the thread made with the agent the reader just left.
-    await ask(POINT, 'and now?', T1)
-    await ask(POINT, 'again?')
+    // A retry in the thread made with the agent the reader just left, then an ask about its place.
+    await ask(POINT, 'retry', T1)
+    await ask(POINT, 'and now?')
     const { threads } = await manager.threads(42)
-    expect(threads.map(thread => [thread.agent, thread.anchor, thread.title, thread.turns])).toEqual([
-      ['claude', POINT, 'point · Sum instead of product', 1],
-      ['codex', POINT, 'point · Sum instead of product', 2],
+    expect(threads.map(thread => [thread.name, thread.turns])).toEqual([[T1, 3]])
+    // The new agent starts a session of its own, seeded once, and hears what was said before.
+    expect(runner.runs.map(run => [run.agent, run.session, run.prompt.startsWith('SEED')])).toEqual([
+      ['claude', T1, true],
+      ['codex', T1, true],
+      ['codex', T1, false],
     ])
+    expect(runner.runs[1]?.prompt).toContain(
+      '## Earlier in this thread\n\n**Reader:** is the sum intended?\n\n**Answer:** Yes. The behavior is covered at `src/a.ts:10`.\n\n'
+    )
+    expect(runner.runs[0]?.prompt).not.toContain('Earlier in this thread')
+    expect(runner.runs[2]?.prompt).not.toContain('Earlier in this thread')
   })
 
   it('continues the thread a question names, and starts one for a question about the whole PR that names none', async () => {
@@ -361,7 +368,6 @@ describe('createChatManager().send', () => {
     expect(threads.threads).toEqual([
       {
         name: T1,
-        agent: 'claude',
         title: 'is this covered?',
         createdAt: '2026-09-11T10:00:00.000Z',
         turns: 1,
@@ -544,15 +550,6 @@ describe('createChatManager() threads and settings', () => {
     const second = await manager.createThread(42)
     expect([first.name, second.name]).toEqual([T1, 'pr-review-acme-widgets-42-claude-t2'])
     expect((await manager.threads(42)).activeThread).toBe(second.name)
-  })
-
-  it('starts a new thread when the agent changes', async () => {
-    await collect(manager.send(target(), { message: 'one', context: { kind: 'pr' } }))
-    await settings.write({ chatAgent: 'codex' })
-    await collect(manager.send(target(), { message: 'two', context: { kind: 'pr' }, thread: T1 }))
-    const { threads } = await manager.threads(42)
-    expect(threads.map(t => t.agent)).toEqual(['claude', 'codex'])
-    expect(threads[1]?.name).toBe('pr-review-acme-widgets-42-codex-t2')
   })
 
   it('answers in the thread the message names, and leaves the open thread to the pane', async () => {

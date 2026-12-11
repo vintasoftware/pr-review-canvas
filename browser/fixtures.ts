@@ -36,6 +36,8 @@ export interface ChatServerOptions {
   setup?: (t: TestContext) => Promise<void>
   /** Serve PR 42 with no canvas, so the page starts on the empty screen. */
   noCanvas?: boolean
+  /** The reader's login; octocat, who opened PR 42, when unset. */
+  login?: string
 }
 
 /** A review server with AI Chat on, driven by a fake agent and fake review checkouts. */
@@ -78,7 +80,8 @@ export const test = base.extend<{
           checkoutGit: createFakeCheckoutGit(options.checkout),
           ...(options.noCanvas ? { fixtureArtifact: null } : {}),
         },
-        settings
+        settings,
+        options
       )
       stops.push(server.stop)
       await options.setup?.(server.t)

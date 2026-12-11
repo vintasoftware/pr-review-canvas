@@ -16,6 +16,7 @@ export interface CollectedFile {
   additions: number
   deletions: number
   lang?: string
+  blobIds?: string
   patch: string
 }
 
@@ -56,13 +57,26 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
   let oldRaw: string | null = null
   let newRaw: string | null = null
   let renameFrom: string | null = null
+  let indexBlobs: string | null = null
+  let isBinary = false
   for (const l of header) {
-    if (l.startsWith('--- ')) {
+    if (l === 'GIT binary patch') {
+      isBinary = true
+      break
+    }
+    if (l.startsWith('Binary files ')) {
+      isBinary = true
+    } else if (l.startsWith('--- ')) {
       oldRaw = l.slice(4).trim()
     } else if (l.startsWith('+++ ')) {
       newRaw = l.slice(4).trim()
     } else if (l.startsWith('rename from ')) {
       renameFrom = l.slice('rename from '.length)
+    } else if (indexBlobs === null) {
+      const m = /^index ([0-9a-f]+\.\.[0-9a-f]+)(?: \d+)?$/.exec(l)
+      if (m?.[1] !== undefined) {
+        indexBlobs = m[1]
+      }
     }
   }
   const oldPath = stripPrefix(oldRaw)
@@ -79,8 +93,6 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
     return null
   }
 
-  const isBinary =
-    header.some(l => l.startsWith('Binary files ')) || header.some(l => l === 'GIT binary patch')
   let status: FileStatus
   if (renameFrom !== null) {
     status = 'renamed'
@@ -106,6 +118,9 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
   }
   if (renameFrom !== null) {
     file.oldPath = renameFrom
+  }
+  if (isBinary && indexBlobs !== null) {
+    file.blobIds = indexBlobs
   }
   return file
 }
@@ -143,6 +158,9 @@ export function toFileEntry(file: CollectedFile): FileEntry {
   }
   if (file.lang !== undefined) {
     entry.lang = file.lang
+  }
+  if (file.blobIds !== undefined) {
+    entry.blobIds = file.blobIds
   }
   return entry
 }

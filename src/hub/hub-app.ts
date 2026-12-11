@@ -136,11 +136,13 @@ export function createHubApp(opts: HubAppOptions): Hono<AppEnv> {
     }
     // The URL's own path, not `c.req.path`, which Hono has decoded: the hub compares by name.
     const resolved = await opts.hub.resolve(new URL(c.req.url).pathname).catch((err: unknown) => {
+      // What the folder holds is wrong, such as its config file, so `open` would fail the same way.
+      const own = err instanceof ConfigError && err.code === 'BAD_REQUEST' ? err.hint : undefined
       throw new AppError(
         'NOT_FOUND',
         `could not open this project: ${err instanceof Error ? err.message : String(err)}`,
         404,
-        "run `pr-review open` in the project's folder"
+        own ?? "run `pr-review open` in the project's folder"
       )
     })
     if (resolved === null) {

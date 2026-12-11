@@ -13,6 +13,7 @@ import { buildCanvasComment } from '../../src/canvas/comment.js'
 import { buildCanvasZipName } from '../../src/canvas/name.js'
 import { buildCanvasZip } from '../../src/canvas/zip.js'
 import type { CanvasManifest } from '../../src/contract/canvas-manifest.js'
+import type { ReviewArtifact } from '../../src/contract/review-artifact.js'
 import { tallyCanvas } from '../../src/review/self-review.js'
 import {
   BASE_SHA,
@@ -116,9 +117,11 @@ export function manifest(over: Partial<CanvasManifest> = {}): CanvasManifest {
 }
 
 /** The canvas comment `pr-review publish` posts, by `login` with GitHub's `association`. */
-export function canvasComment(opts: { login?: string; association?: string; id?: number } = {}) {
+export function canvasComment(
+  opts: { login?: string; association?: string; id?: number; artifact?: ReviewArtifact } = {}
+) {
   const m = manifest()
-  const artifact = publishedSyntheticArtifact()
+  const artifact = opts.artifact ?? publishedSyntheticArtifact()
   const zip = {
     name: buildCanvasZipName({ repo: m.repo, headSha: m.headSha, generatedAt: m.generatedAt, prNumber: 42 }),
     headSha: m.headSha,
@@ -145,7 +148,8 @@ export interface GhRequest {
 
 /**
  * GitHub's API for acme/widgets#42 at HEAD_SHA, with no canvas comment. `routes` replaces answers
- * by path, without the query; `diff:<base>...<head>` names a raw diff.
+ * by path, without the query; `diff:<base>...<head>` names a raw diff, and `file:<sha>:<path>` a
+ * file's text at a commit.
  */
 export class FakeGithub {
   readonly requests: GhRequest[] = []
@@ -184,7 +188,13 @@ export class FakeGithub {
     this.requests.push({ method: request.method(), path, authorization })
     const wantsDiff = (await request.headerValue('accept'))?.includes('diff') === true
     const compare = /^repos\/acme\/widgets\/compare\/(.+)$/.exec(path)
-    const key = wantsDiff && compare !== null ? `diff:${decodeURIComponent(compare[1]!)}` : path
+    const contents = /^repos\/acme\/widgets\/contents\/(.+)$/.exec(path)
+    const key =
+      wantsDiff && compare !== null
+        ? `diff:${decodeURIComponent(compare[1]!)}`
+        : contents !== null
+          ? `file:${url.searchParams.get('ref')}:${decodeURIComponent(contents[1]!)}`
+          : path
     let found: GhAnswer = path === 'user' && authorization !== null ? { login: this.login } : this.routes[key]
     // A list asked for page by page: one page holds everything.
     if (Array.isArray(found) && Number(url.searchParams.get('page') ?? '1') > 1) found = []

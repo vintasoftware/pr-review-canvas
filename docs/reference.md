@@ -260,7 +260,7 @@ default.
 A scratch `--data-dir` or `PR_REVIEW_DATA_DIR` changes storage, not sharing. Disable
 `sharing.canvasComment` or personal `canvasComment` to keep a PR test run local. For one run only,
 [`pr-review generate <n> --out <file|dir>`](#generating-from-the-terminal) posts nothing and writes
-the canvas zip.
+the canvas zip; in the [review app](#generating-from-the-review-app), untick **Share the canvas**.
 
 The entire comment must fit the host limit: 65,536 characters on GitHub and 1,000,000 on GitLab.
 Base64 uses roughly four characters per three compressed bytes, leaving slightly under 48 KiB
@@ -338,7 +338,8 @@ any custom directory flags used during installation). Automatic discovery checks
 
 `doctor`'s `prompts` check fails when one of the project's own prompt templates lacks a token any
 release up to the running one added to the bundled template, or its [base line](#prompt-templates)
-names another version of the bundled template. Its hint says what to add or merge.
+names another version of the bundled template. Its hint says what to add or merge. It also fails
+when `pr-review.config.yml` is invalid, since it cannot read which templates the project names.
 
 `serve` runs the skill and `prompts` checks automatically and prints failures with a repair hint
 to stderr.
@@ -424,9 +425,17 @@ Validation failures from `validate` use its report format instead.
 ## Project config
 
 All keys are optional. See the [example configuration](../pr-review.config.example.yml) for a
-starting file. Invalid YAML or invalid values produce a warning and fall back to the defaults. The
-warning shows on the review page and in the server log, and the one-shot commands (`prepare`,
-`validate`, `publish`, `export`, `import`, `clean`) print it on stderr.
+starting file. A file that is not YAML, or that has an invalid value, stops the command with an
+error naming each value: no default stands in for a setting the project wrote. `serve` and `open`
+do not add the project. After a server restart, the project's page says why it could not be
+opened; reload the page once the file is fixed. `doctor` reports the file as a failed check,
+`upgrade` still runs and says it left your own prompt templates unchecked, and `install-skill`
+reads nothing from the file. A server that already has the project open keeps the config it read
+until the project is opened again.
+
+A valid file can still produce warnings, such as an empty `tests.patterns`. They show on the
+review page and in the server log, and the one-shot commands (`prepare`, `validate`, `publish`,
+`export`, `import`, `clean`) print them on stderr.
 Lists you supply replace their defaults.
 
 Path patterns match repository-relative paths. `**` crosses directories; `*` and `?` match
@@ -1353,21 +1362,20 @@ width and leaves a launcher at the bottom right; the browser remembers which way
 review opens with the chat minimized.
 
 Leave **Chat model** blank to use the agent's default, or enter a model ID. See
-[model families](#model-families) for version selection. Switching agents starts a new thread
-and keeps earlier threads. `--chat-agent` and `--chat-model` override saved preferences for
-that server run. Canvas generation models are configured separately in
-[`generation.models`](#project-config).
+[model families](#model-families) for version selection. After you switch agents, the next question
+in a thread goes to the new agent in the same thread. Its new session gets the thread's earlier
+turns. `--chat-agent` and `--chat-model` override saved preferences for that server run. Canvas
+generation models are configured separately in [`generation.models`](#project-config).
 
 **Ask** on a layer, file, attention point, or line selection opens the thread of that place. The
 first ask about a place starts one, titled after it; a later ask about the same place comes back to
 it, history and all. A thread is made by its first question, so an ask you do not follow up leaves
 nothing behind. Lines match on their exact range: a different selection starts another thread. Each
 thread is a session of its own with the agent. The canvas goes with a thread's first question, and
-again when the PR's head, the folder the agent reads, or your right to resolve points changes. A
-place's thread belongs to the chat agent it was made with: after you switch agents, an ask about the
-place starts a new thread. The ask command of a place with a thread carries a dot, which fills with
-the accent when an answer arrived there while you were not reading it: you were reading another
-thread, the pane was minimized, or it showed another tab. The thread's name at the top of the pane
+again when the PR's head, the folder the agent reads, or your right to resolve points changes. The
+ask command of a place with a thread carries a dot, which fills with the accent when an answer
+arrived there while you were not reading it: you were reading another thread, the pane was
+minimized, or it showed another tab. The thread's name at the top of the pane
 counts the threads with such an answer, as in **2 new**, and the **AI Chat** tab and its launcher
 count the answers, up to 9, until you see each thread. The marks are kept with the review, so a
 reload keeps them. The line above the message box names the thread's place, with **go to code** to
@@ -1481,12 +1489,16 @@ do not have to run the skill in Claude Code or Codex:
   there is no canvas, **update** on an outdated canvas, and **regenerate** on a current one, which
   writes it again from a blank page.
 
-The dialog names the agent and says whether publishing shares the canvas on the PR or MR. Click
-**start**. When publishing would share it, the server first checks that `gh` or `glab` is logged
-in with an account that can comment, and refuses with what to do, so no agent time goes into a
-canvas that could not be shared. A token whose rights cannot be read, such as a fine-grained or
-app token, is let through, and the host decides at publish time. Local reviews, and sharing
-turned off, need no login.
+The dialog names the agent. When sharing is on, its **Share the canvas** box decides whether
+publishing posts the canvas on the PR or MR as a comment with your login. The box starts ticked
+only when your login opened the PR or MR: a canvas another reader shares sits beside the author's,
+and readers open the newest canvas of the head. Unticking it holds for this run only:
+[resolving](#self-review) a point later shares the canvas, unless sharing is off. Click **start**.
+When publishing would share it, the server first checks that `gh` or `glab` is logged in with an
+account that can comment, and refuses with what to do, so no agent time goes into a canvas that
+could not be shared. A token whose rights cannot be read, such as a fine-grained or app token, is
+let through, and the host decides at publish time. Local reviews, and sharing turned off, need no
+login.
 
 One generation runs at a time across the worktrees of a clone; projects of other clones run their
 own. The job runs in the server, so you can close the dialog

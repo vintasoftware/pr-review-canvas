@@ -12,6 +12,7 @@ import {
   GH_PULL,
   GH_REVIEW_COMMENTS,
   HEAD_SHA,
+  MARKDOWN_BLOBS,
   publishedSyntheticArtifact,
   SYNTHETIC_DIFF,
 } from '../src/testing/synthetic.js'
@@ -71,6 +72,8 @@ function fakeGithub(opts: {
   /** The commit messages of each `base...head`, oldest first; one plain commit when not given. */
   messages?: Record<string, string[]>
   routes?: Record<string, unknown>
+  /** The text of each file GitHub has, keyed `sha:path`. */
+  files?: Record<string, string>
   signedIn?: boolean
   /** What GitHub answers to each write, by path; an Error is thrown as GitHub's refusal. */
   writes?: Record<string, unknown>
@@ -121,6 +124,10 @@ function fakeGithub(opts: {
       const text = diffs[`${base}...${head}`]
       if (text instanceof Error) return Promise.reject(text)
       return text === undefined ? Promise.reject(new Error('HTTP 404: no diff')) : Promise.resolve(text)
+    },
+    file(_owner, _repo, path, sha) {
+      const text = opts.files?.[`${sha}:${path}`]
+      return text === undefined ? Promise.reject(new Error('HTTP 404: Not Found')) : Promise.resolve(text)
     },
     refresh: () => calls.push('refresh'),
     apiFresh(path) {
@@ -266,6 +273,23 @@ it('marks a canvas outdated when a commit only renames a file to a name with the
       [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
       // The file the change adds, under another name: `src/new.ts` and `src/new-ts` share the key `src_new_ts`.
       [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replaceAll('src/new.ts', 'src/new-ts'),
+    },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  })
+  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.status).toBe('stale')
+  expect(bundle.carriedOver).toBeUndefined()
+})
+
+it('marks a canvas outdated when a commit only replaces a binary file', async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
+      [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replace(
+        'index 7777777..8888888',
+        'index 7777777..9999999'
+      ),
     },
     routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
   })
@@ -912,4 +936,107 @@ it("serves the head's patches beside an outdated canvas's own", async () => {
     patches: Record<string, string>
   }
   expect(Object.values(head.patches).join('\n')).toContain('const y = 2')
+})
+
+it('serves a file whole on either side of the diff on screen, for the rendered Markdown view', async () => {
+  const { call } = viewer({ comments: [canvasComment(manifest())], files: MARKDOWN_BLOBS })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=new')).body).toEqual({
+    path: 'docs/guide.md',
+    side: 'new',
+    headSha: HEAD_SHA,
+    text: MARKDOWN_BLOBS[`${HEAD_SHA}:docs/guide.md`],
+  })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=old')).body).toMatchObject({
+    text: MARKDOWN_BLOBS[`${BASE_SHA}:docs/guide.md`],
+  })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=both')).status).toBe(400)
+})
+
+it("serves an outdated canvas its own commit's file", async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF },
+    files: { ...MARKDOWN_BLOBS, [`${OLD_HEAD}:docs/guide.md`]: '# Older guide\n' },
+  })
+  const file = (headSha: string) => call('GET', `/api/prs/42/file?path=docs/guide.md&side=new${headSha}`)
+  expect((await file(`&headSha=${OLD_HEAD}`)).body).toMatchObject({
+    headSha: OLD_HEAD,
+    text: '# Older guide\n',
+  })
+  expect((await file('')).body).toMatchObject({ headSha: HEAD_SHA })
+})
+
+it('says which file GitHub does not have, and refuses one over 1 MB', async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest())],
+    files: { [`${HEAD_SHA}:docs/big.md`]: 'x'.repeat(1024 * 1024 + 1) },
+  })
+  expect(await call('GET', '/api/prs/42/file?path=docs/gone.md&side=old')).toEqual({
+    status: 404,
+    body: {
+      error: {
+        code: 'NOT_FOUND',
+        message: `GitHub does not have docs/gone.md at commit ${BASE_SHA.slice(0, 7)}`,
+      },
+    },
+  })
+  expect(await call('GET', '/api/prs/42/file?path=docs/big.md&side=new')).toMatchObject({
+    status: 404,
+    body: { error: { message: 'docs/big.md is over 1 MB, which is too large to render here' } },
+  })
+})
+
+it('skips a canvas whose commit GitHub does not have, falling back to the next or no canvas', async () => {
+  const gone = 'e'.repeat(40)
+  const goneComment = {
+    ...canvasComment(manifest({ headSha: gone }), 3012),
+    created_at: '2026-11-19T00:00:00Z',
+  }
+  const expectedWarning =
+    'the canvas comment at https://github.com/acme/widgets/pull/42#issuecomment-3012 is for a commit GitHub does not have; skipped'
+
+  const alone = await viewer({ comments: [goneComment] }).call('GET', '/api/prs/42')
+  expect(alone.status).toBe(200)
+  expect(alone.body).toMatchObject({ status: 'missing', warnings: [expectedWarning] })
+
+  const fallback = {
+    ...canvasComment(manifest({ headSha: OLD_HEAD }), 3013),
+    created_at: '2026-11-18T00:00:00Z',
+  }
+  const withNext = await viewer({
+    comments: [goneComment, fallback],
+    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  }).call('GET', '/api/prs/42')
+  expect(withNext.status).toBe(200)
+  expect(withNext.body).toMatchObject({
+    status: 'ready',
+    canvas: { headSha: OLD_HEAD },
+    warnings: [expectedWarning],
+  })
+})
+
+it('keeps PR_NOT_FOUND for a 404 on the pull request itself, not on other GitHub reads', async () => {
+  const other404 = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
+      [`${BASE_SHA}...${HEAD_SHA}`]: new Error('HTTP 404: Not Found'),
+    },
+  })
+  expect(await other404.call('GET', '/api/prs/42')).toMatchObject({
+    status: 502,
+    body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 404: Not Found' } },
+  })
+
+  const { gh } = fakeGithub({})
+  const prError = createViewerApi(target, {
+    gh: { ...gh, api: () => Promise.reject(new Error('HTTP 500: Server Error')) },
+    state: memoryState(),
+    now,
+  })
+  expect(await prError.handle('GET', new URL('http://viewer.test/api/prs/42'), null)).toMatchObject({
+    status: 502,
+    body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 500: Server Error' } },
+  })
 })

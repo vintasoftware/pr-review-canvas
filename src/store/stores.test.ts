@@ -229,6 +229,74 @@ describe('derived-store', () => {
     expect(await readdir(legacy)).toEqual([BASE_SHA])
   })
 
+  it('rebuilds a pre-format-2 cache once when a file has no hunks, and skips rebuild when every file has hunks', async () => {
+    // Seed a pre-upgrade cache: no `format` in meta.json and no `blobIds` on the binary entry.
+    const g1 = git()
+    const store1 = createDerivedStore(createCanvasStore(dir, createFakeGit(), null), g1, now)
+    const built = await store1.ensure(DIFF)
+    const derived = store1.derivedDir(DIFF)
+    await writeJsonAtomic(
+      path.join(derived, 'files.json'),
+      built.files.map(({ blobIds: _blobIds, ...rest }) => rest)
+    )
+    await writeJsonAtomic(path.join(derived, 'meta.json'), {
+      headSha: HEAD_SHA,
+      mergeBaseSha: BASE_SHA,
+      builtAt: now().toISOString(),
+    })
+
+    // First transition: ensure() sees the pre-format-2 zero-hunk file, rebuilds once, and populates blobIds.
+    const g2 = git()
+    const store2 = createDerivedStore(createCanvasStore(dir, createFakeGit(), null), g2, now)
+    const upgraded = await store2.ensure(DIFF)
+    expect(g2.calls.filter(c => c[0] === 'diff')).toHaveLength(1)
+    expect(upgraded.files.find(f => f.path === 'assets/logo.png')?.blobIds).toBe('7777777..8888888')
+
+    // Second transition: meta.json now carries format 2, so even though bin/run.sh has no hunks or
+    // blobIds, ensure() serves from disk with zero git calls.
+    expect(await store2.ensure(DIFF)).toEqual(upgraded)
+    expect(g2.calls.filter(c => c[0] === 'diff')).toHaveLength(1)
+
+    // A pre-format-2 cache whose files all have hunks is reused as-is without rebuilding.
+    const textOnly = { headSha: HEAD_SHA, mergeBaseSha: 'c'.repeat(40) }
+    const g3 = git()
+    g3.options.diffs = {
+      ...g3.options.diffs,
+      [`${textOnly.mergeBaseSha}..${HEAD_SHA}`]: SYNTHETIC_DIFF.split('diff --git a/src/new.ts')[0] ?? '',
+    }
+    const store3 = createDerivedStore(createCanvasStore(dir, createFakeGit(), null), g3, now)
+    const textBuilt = await store3.ensure(textOnly)
+    await writeJsonAtomic(path.join(store3.derivedDir(textOnly), 'meta.json'), {
+      headSha: HEAD_SHA,
+      mergeBaseSha: textOnly.mergeBaseSha,
+      builtAt: now().toISOString(),
+    })
+    const diffCallsBefore = g3.calls.filter(c => c[0] === 'diff').length
+    expect(await store3.ensure(textOnly)).toEqual(textBuilt)
+    expect(g3.calls.filter(c => c[0] === 'diff')).toHaveLength(diffCallsBefore)
+
+    // A pre-format-2 cache with only a mode-change file (no hunks, no blobIds) rebuilds once, not repeatedly.
+    const modeOnly = { headSha: HEAD_SHA, mergeBaseSha: 'd'.repeat(40) }
+    const g4 = git()
+    g4.options.diffs = {
+      ...g4.options.diffs,
+      [`${modeOnly.mergeBaseSha}..${HEAD_SHA}`]:
+        'diff --git a/bin/run.sh b/bin/run.sh\nold mode 100644\nnew mode 100755\n',
+    }
+    const store4 = createDerivedStore(createCanvasStore(dir, createFakeGit(), null), g4, now)
+    await store4.ensure(modeOnly)
+    await writeJsonAtomic(path.join(store4.derivedDir(modeOnly), 'meta.json'), {
+      headSha: HEAD_SHA,
+      mergeBaseSha: modeOnly.mergeBaseSha,
+      builtAt: now().toISOString(),
+    })
+    const modeDiffsBefore = g4.calls.filter(c => c[0] === 'diff').length
+    await store4.ensure(modeOnly)
+    expect(g4.calls.filter(c => c[0] === 'diff')).toHaveLength(modeDiffsBefore + 1)
+    await store4.ensure(modeOnly)
+    expect(g4.calls.filter(c => c[0] === 'diff')).toHaveLength(modeDiffsBefore + 1)
+  })
+
   it('keeps the diff from each merge base apart, so building one never replaces the other', async () => {
     const g = git()
     const other = { headSha: HEAD_SHA, mergeBaseSha: 'c'.repeat(40) }

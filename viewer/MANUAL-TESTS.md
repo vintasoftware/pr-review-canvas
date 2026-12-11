@@ -117,6 +117,27 @@ Check each one on GitHub after posting.
 2. Open a pull request with more than 100 comments, such as `?pr=jig-harness/jig/1889` (177
    comments, 322 review comments). Every comment loads: compare the counts with GitHub's.
 
+## The rendered view of a Markdown file
+
+Signed out, each version of a file costs one request of the hourly limit, the first time its
+rendered view shows.
+
+1. Open a public pull request whose canvas matches its head and changes a Markdown file, such as
+   `?pr=vintasoftware/pr-review-canvas/110` (`docs/reference.md`). Press the document icon in that
+   file's header. The file renders whole, with a red bar beside each removed block and a green bar
+   beside each added one. In devtools, two requests went to `contents/docs/reference.md`: one whose
+   `ref` is the head commit, and one whose `ref` is the merge base.
+2. Press the code icon, then the document icon again. The views switch and no request is sent.
+3. Open an outdated canvas, such as `/123`, with "view stale canvas", and press the document icon.
+   The two `ref`s are the canvas's own commit and its merge base, not the pull request's head.
+4. Do the same on a pull request from a fork, such as `/107`. The canvas's commit is the fork's,
+   and GitHub serves the file through this repository.
+5. Signed in, press the document icon on a Markdown file of the private test pull request. It
+   renders.
+6. On the built page (see "The built page and its headers"), repeat step 1, and press the document
+   icon on a Markdown file with a mermaid block. The diagram draws, and the console shows no
+   Content-Security-Policy error from the rendered view.
+
 ## Large pull requests
 
 1. Open a pull request with several hundred files, such as `?pr=microsoft/TypeScript/65291` (964
@@ -140,7 +161,8 @@ On a public test repository of your own (not this one), with a pull request that
 http://127.0.0.1:4174`, and publish a canvas. The canvas comment on the pull request opens
    with "Open the canvas in the viewer", which opens that pull request in the viewer.
 2. Remove the setting and publish again. The comment says only to run `pr-review serve`.
-3. Set `viewerLink: true`. The CLI warns that the config is invalid and uses the defaults.
+3. Set `viewerLink: true`. `publish` fails with an error naming `sharing.viewerLink` and posts
+   nothing.
 
 ## The built page and its headers
 
@@ -160,10 +182,12 @@ no-referrer`, and the other headers in `viewer/headers.ts`.
 - A pull request large enough for GitHub to refuse its diff (see "Large pull requests"); a unit
   test covers the error the page shows.
 - A canvas comment past a pull request's first 100 comments.
+- A Markdown file over 1 MB; a unit test covers the refusal the page shows.
 - The hosted site on Cloudflare: nothing is deployed yet.
 
 ## Runs
 
-| Date       | Commit    | Who | Result                                                                |
-| ---------- | --------- | --- | --------------------------------------------------------------------- |
-| 2026-11-23 | `e53405a` |     | Sign-in, reading a private pull request, and one comment: all worked. |
+| Date       | Commit    | Who | Result                                                                                                                                              |
+| ---------- | --------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-23 | `e53405a` |     | Sign-in, reading a private pull request, and one comment: all worked.                                                                               |
+| 2026-12-07 | `79b6d27` |     | "The rendered view of a Markdown file" steps 1 to 4, signed out on the built page: all worked. Step 5 and the mermaid block of step 6 were not run. |
