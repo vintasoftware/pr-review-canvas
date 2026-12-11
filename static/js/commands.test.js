@@ -133,6 +133,25 @@ describe('wireCopyCommands', () => {
     expect(root.querySelector('.cmd-err')?.textContent).toBe('clipboard is not available')
   })
 
+  it('shows a code block copy failure after the block commands, not among them', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    root.innerHTML =
+      '<div class="codeblock"><pre><code>x</code></pre>' +
+      '<div class="cmds"><button class="cmd" data-copy="x">copy</button></div></div>'
+    wireCopyCommands(root, async () => {
+      throw new Error('clipboard is not available')
+    })
+    const button = root.querySelector('button')
+    button?.click()
+    await new Promise(r => setTimeout(r, 0))
+    button?.click()
+    await new Promise(r => setTimeout(r, 0))
+    expect(root.querySelectorAll('.cmd-err').length).toBe(1)
+    expect(root.querySelector('.cmds + .cmd-err')?.textContent).toBe('clipboard is not available')
+    expect(root.querySelector('.cmds .cmd-err')).toBeNull()
+  })
+
   describe('says how the copy went', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => {

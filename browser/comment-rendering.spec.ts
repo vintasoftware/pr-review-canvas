@@ -235,3 +235,28 @@ test('at phone width, a wrapped code block fits the screen with its commands in 
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('a failed code block copy gives its reason below the block, clear of the code', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.route('**/api/prs/42', async route => {
+    const response = await route.fetch()
+    const bundle = await response.json()
+    bundle.pr.body = `\`\`\`\n${LONG_LINE}\n\`\`\``
+    await route.fulfill({ response, json: bundle })
+  })
+  await page.goto(reviewUrl)
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+  )
+  await page.locator('.pr-desc > summary').click()
+  const block = page.locator('.pr-desc .body .codeblock')
+  await block.hover()
+  await block.locator('button[data-copy]').click()
+  const err = block.locator('.cmd-err')
+  await expect(err).toContainText('clipboard is not available')
+  const preBox = await block.locator('pre').boundingBox()
+  const errBox = await err.boundingBox()
+  expect(preBox && errBox && errBox.y >= preBox.y + preBox.height).toBe(true)
+})
