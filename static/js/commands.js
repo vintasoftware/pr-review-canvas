@@ -74,6 +74,16 @@ export function errorText(err) {
 }
 
 /**
+ * The reason goes after the command, or after its group of commands (a code block's wrap and copy),
+ * so it shows below the block and not on top of the code.
+ * @param {HTMLElement} el
+ * @returns {Element}
+ */
+function errorAnchor(el) {
+  return el.closest('.cmds') ?? el
+}
+
+/**
  * @param {HTMLElement} el
  * @param {string} message
  */
@@ -83,12 +93,12 @@ export function showCommandError(el, message) {
   err.className = 'cmd-err'
   err.setAttribute('role', 'alert')
   err.textContent = message
-  el.insertAdjacentElement('afterend', err)
+  errorAnchor(el).insertAdjacentElement('afterend', err)
 }
 
 /** @param {HTMLElement} el */
 export function clearCommandError(el) {
-  const next = el.nextElementSibling
+  const next = errorAnchor(el).nextElementSibling
   if (next?.classList.contains('cmd-err')) {
     next.remove()
   }
