@@ -6,7 +6,6 @@ import { PACKAGE_ROOT } from '../../src/server/context.js'
 import { ApiError } from './api.js'
 import {
   COPY_RESULT_MS,
-  WRAP_CODE_KEY,
   clearCommandError,
   codeWrapped,
   errorText,
@@ -214,37 +213,27 @@ describe('wireCopyCommands', () => {
 })
 
 describe('wireWrapCommands', () => {
-  const BLOCK =
-    '<div class="codeblock"><pre><code>a long line</code></pre>' +
+  // The wrapped blocks are kept for the visit, so each test uses its own code.
+  /** @param {string} code */
+  const block = code =>
+    `<div class="codeblock"><pre><code>${code}</code></pre>` +
     '<div class="cmds"><button class="cmd" data-wrap aria-pressed="false">wrap</button>' +
-    '<button class="cmd" data-copy="a long line">copy</button></div></div>'
+    `<button class="cmd" data-copy="${code}">copy</button></div></div>`
 
-  /** @returns {Storage} a browser store held in memory */
-  function memoryStorage() {
-    const items = new Map()
-    return /** @type {Storage} */ (
-      /** @type {unknown} */ ({
-        getItem: (/** @type {string} */ key) => items.get(key) ?? null,
-        setItem: (/** @type {string} */ key, /** @type {string} */ value) => void items.set(key, value),
-      })
-    )
-  }
-
-  /** @param {Storage | null} storage */
-  function wiredRoot(storage) {
+  function wiredRoot() {
     const root = document.createElement('div')
     document.body.appendChild(root)
-    expect(wireWrapCommands(root, storage)).toBe(true)
+    expect(wireWrapCommands(root)).toBe(true)
     return root
   }
 
   /**
    * @param {ParentNode} root
-   * @param {string} selector
+   * @param {number} index
    */
-  function click(root, selector) {
-    const el = root.querySelector(selector)
-    if (!(el instanceof HTMLElement)) throw new Error(`no ${selector}`)
+  function clickWrap(root, index) {
+    const el = root.querySelectorAll('.codeblock button[data-wrap]')[index]
+    if (!(el instanceof HTMLElement)) throw new Error(`no wrap button ${index}`)
     el.click()
   }
 
@@ -253,67 +242,56 @@ describe('wireWrapCommands', () => {
     Array.from(root.querySelectorAll('[data-wrap]'), b => b.getAttribute('aria-pressed'))
 
   afterEach(() => {
-    document.documentElement.removeAttribute('data-wrap-code')
     document.body.innerHTML = ''
   })
 
-  it('wraps every code block for one click, once per click after any number of renders', () => {
-    const storage = memoryStorage()
-    const root = wiredRoot(storage)
-    expect(codeWrapped()).toBe(false)
+  it('wraps only its own block, once per click after any number of renders', () => {
+    const root = wiredRoot()
     for (let i = 0; i < 3; i++) {
-      root.innerHTML = BLOCK + BLOCK
-      expect(wireWrapCommands(root, storage)).toBe(false)
+      root.innerHTML = block('first long line') + block('second long line')
+      expect(wireWrapCommands(root)).toBe(false)
     }
-    const [first, second] = root.querySelectorAll('.codeblock button[data-wrap]')
-    if (!(first instanceof HTMLButtonElement) || !(second instanceof HTMLButtonElement)) {
-      throw new Error('no wrap buttons')
-    }
-    first.click()
-    expect(codeWrapped()).toBe(true)
+    clickWrap(root, 0)
+    expect(pressed(root)).toEqual(['true', 'false'])
+    expect(codeWrapped('first long line')).toBe(true)
+    expect(codeWrapped('second long line')).toBe(false)
+    clickWrap(root, 1)
     expect(pressed(root)).toEqual(['true', 'true'])
-    expect(storage.getItem(WRAP_CODE_KEY)).toBe('on')
-    second.click()
-    expect(codeWrapped()).toBe(false)
-    expect(pressed(root)).toEqual(['false', 'false'])
-    expect(storage.getItem(WRAP_CODE_KEY)).toBe('off')
+    clickWrap(root, 0)
+    expect(pressed(root)).toEqual(['false', 'true'])
+    expect(codeWrapped('first long line')).toBe(false)
   })
 
-  it('keeps the choice for the next page load and for code blocks drawn again later', () => {
-    const storage = memoryStorage()
-    const root = wiredRoot(storage)
-    root.innerHTML = renderMarkdown('```\na long line\n```')
-    click(root, 'button[data-wrap]')
-    // A new page starts with no attribute and reads the kept choice.
-    document.documentElement.removeAttribute('data-wrap-code')
-    const next = wiredRoot(storage)
-    expect(codeWrapped()).toBe(true)
-    // As a streamed chat answer does, each part draws the whole answer again.
-    for (const text of ['```\na lo', '```\na long line\n```']) {
-      next.innerHTML = renderMarkdown(text)
-      expect(pressed(next)).toEqual(['true'])
+  it('keeps the wrap of a block drawn again, as a streamed chat answer is', () => {
+    const root = wiredRoot()
+    const first = '```\nnode build.mjs --out dist\n```\n\n'
+    root.innerHTML = renderMarkdown(first)
+    clickWrap(root, 0)
+    // Each new part draws the whole answer again. The block still arriving starts unwrapped.
+    for (const text of [
+      `${first}Then:\n\n\`\`\`\nnode te`,
+      `${first}Then:\n\n\`\`\`\nnode test.mjs\n\`\`\``,
+    ]) {
+      root.innerHTML = renderMarkdown(text)
+      expect(pressed(root)).toEqual(['true', 'false'])
     }
   })
 
-  it('works for the visit when the browser refuses to keep the choice', () => {
-    const refuse = () => {
-      throw new Error('SecurityError')
-    }
-    const storage = /** @type {Storage} */ (/** @type {unknown} */ ({ getItem: refuse, setItem: refuse }))
-    const root = wiredRoot(storage)
-    expect(codeWrapped()).toBe(false)
-    root.innerHTML = BLOCK
-    click(root, 'button[data-wrap]')
-    expect(codeWrapped()).toBe(true)
-    expect(pressed(root)).toEqual(['true'])
+  it('wraps every block with the same code together, so the state and the buttons agree', () => {
+    const root = wiredRoot()
+    root.innerHTML = block('same code') + block('other code') + block('same code')
+    clickWrap(root, 2)
+    expect(pressed(root)).toEqual(['true', 'false', 'true'])
   })
 
   it('does nothing for a click elsewhere or a wrap button outside a code block', () => {
-    const root = wiredRoot(null)
-    root.innerHTML = `${BLOCK}<button data-wrap aria-pressed="false">wrap</button>`
+    const root = wiredRoot()
+    root.innerHTML = `${block('lone code')}<button data-wrap aria-pressed="false">wrap</button>`
     root.querySelector('pre')?.click()
-    click(root, ':scope > button[data-wrap]')
-    expect(codeWrapped()).toBe(false)
+    const loose = root.querySelector(':scope > button')
+    if (!(loose instanceof HTMLElement)) throw new Error('no loose button')
+    loose.click()
+    expect(codeWrapped('lone code')).toBe(false)
     expect(root.querySelector('[aria-pressed="true"]')).toBeNull()
   })
 })
