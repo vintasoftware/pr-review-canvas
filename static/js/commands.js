@@ -230,58 +230,49 @@ export function wireCopyCommands(root, copy = copyToClipboard) {
 }
 
 /**
- * Wrap is one choice of the reader for all code blocks, kept in this browser. The page carries it
- * as `data-wrap-code` on the document element, where the CSS reads it. A code block drawn later,
- * such as a chat answer drawn again for each new part, reads it too, so the choice stays.
+ * The code of the blocks the reader wrapped in this visit. A block is known by its code, so a block
+ * drawn again, such as one in a chat answer drawn again for each new part, keeps its wrap. Blocks
+ * with the same code wrap together.
+ * @type {Set<string>}
  */
-export const WRAP_CODE_KEY = 'pr-review.wrap-code'
-
-/** @returns {boolean} true when the page wraps the long lines of code blocks */
-export function codeWrapped() {
-  return document.documentElement.hasAttribute('data-wrap-code')
-}
+const WRAPPED_CODE = new Set()
 
 /**
- * @param {Storage | null} storage
- * @returns {boolean}
+ * @param {string} code the text of a code block
+ * @returns {boolean} true when the reader wrapped a block with this code
  */
-function readCodeWrap(storage) {
-  try {
-    return storage?.getItem(WRAP_CODE_KEY) === 'on'
-  } catch {
-    return false
-  }
+export function codeWrapped(code) {
+  return WRAPPED_CODE.has(code)
 }
 
 const WRAP_WIRED = new WeakSet()
 
 /**
- * Gives the page the wrap choice this browser keeps, and adds one delegated click handler per root
- * for every `button[data-wrap]` in a code block under it, as wireCopyCommands does for copy. A
- * click changes the choice for all code blocks and keeps it. `aria-pressed` on each wrap command
- * says the choice.
+ * One delegated click handler per root for every `button[data-wrap]` in a code block under it,
+ * present now or rendered later, as wireCopyCommands does for copy. A click wraps the long lines of
+ * its own block, or puts them back on one line. `aria-pressed` says which, and the CSS reads it.
  * @param {HTMLElement} root
- * @param {Storage | null} storage
  * @returns {boolean} true when the handler was added by this call
  */
-export function wireWrapCommands(root, storage) {
+export function wireWrapCommands(root) {
   if (WRAP_WIRED.has(root)) {
     return false
   }
   WRAP_WIRED.add(root)
-  const page = document.documentElement
-  page.toggleAttribute('data-wrap-code', readCodeWrap(storage))
   root.addEventListener('click', event => {
     const el = event.target instanceof Element ? event.target.closest('.codeblock button[data-wrap]') : null
-    if (el) {
-      const on = page.toggleAttribute('data-wrap-code')
-      for (const button of Array.from(document.querySelectorAll('.codeblock button[data-wrap]'))) {
-        button.setAttribute('aria-pressed', String(on))
+    const code = el?.closest('.codeblock')?.querySelector(':scope > pre')?.textContent
+    if (code !== undefined && code !== null) {
+      const on = !WRAPPED_CODE.has(code)
+      if (on) {
+        WRAPPED_CODE.add(code)
+      } else {
+        WRAPPED_CODE.delete(code)
       }
-      try {
-        storage?.setItem(WRAP_CODE_KEY, on ? 'on' : 'off')
-      } catch {
-        // The browser does not keep it. The choice holds until the page loads again.
+      for (const block of Array.from(document.querySelectorAll('.codeblock'))) {
+        if (block.querySelector(':scope > pre')?.textContent === code) {
+          block.querySelector(':scope > .cmds > button[data-wrap]')?.setAttribute('aria-pressed', String(on))
+        }
       }
     }
   })

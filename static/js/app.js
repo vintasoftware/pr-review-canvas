@@ -203,7 +203,7 @@ export class PrAppElement extends HTMLElement {
   connectedCallback() {
     // Once per element: the content is re-rendered on every flip, the element itself is not.
     wireCopyCommands(this)
-    wireWrapCommands(this, typeof localStorage === 'undefined' ? null : localStorage)
+    wireWrapCommands(this)
     wireEnvBadge(this)
     void this.boot()
   }

@@ -152,12 +152,11 @@ function decorateLinks(root) {
  * Every code block gets a wrap command and a copy command, added after the sanitizer so the buttons
  * are the page's markup and never the text's. The copy command copies the block as written:
  * linkifyPaths skips `pre`, so the text in the DOM is the source text. The wrap command changes
- * only how the blocks show; it is drawn pressed when the page wraps code, and wireWrapCommands
- * toggles it.
+ * only how its block shows; it is drawn pressed when the reader wrapped a block with this code, and
+ * wireWrapCommands toggles it.
  * @param {HTMLElement} root
  */
 function addCodeBlockCommands(root) {
-  const wrapped = String(codeWrapped())
   for (const pre of Array.from(root.querySelectorAll('pre'))) {
     const block = document.createElement('div')
     block.className = 'codeblock'
@@ -168,7 +167,7 @@ function addCodeBlockCommands(root) {
     wrap.type = 'button'
     wrap.title = 'Wrap lines'
     wrap.setAttribute('aria-label', 'Wrap lines')
-    wrap.setAttribute('aria-pressed', wrapped)
+    wrap.setAttribute('aria-pressed', String(codeWrapped(pre.textContent ?? '')))
     wrap.setAttribute('data-wrap', '')
     wrap.textContent = 'wrap'
     const copy = document.createElement('button')
