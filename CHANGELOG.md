@@ -22,6 +22,10 @@
   and the code icon (`<>`) goes back to the source diff. Mermaid blocks draw as diagrams. Comments
   and attention points stay on the source diff, and a link into the file goes back to it.
   The server answers it from `GET /api/prs/:n/file`.
+- Every rendered code block, in AI Chat, the description, comments, and points, has a **wrap**
+  command beside **copy**. It breaks long lines inside the block instead of scrolling them
+  sideways. The choice applies to all code blocks, and the browser keeps it for the next visit.
+  Copy still copies the code as written.
 
 ### Fixes
 
