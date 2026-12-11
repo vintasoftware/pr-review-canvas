@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, realpath, rm } from 'node:fs/promises'
+import { mkdir, realpath, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Hono } from 'hono'
 import { execGit, GitError } from '../git/git.js'
@@ -240,6 +240,18 @@ describe('createHubApp', () => {
       expect(html).toContain('no project is served at /r/acme/nope/')
       expect(html).toContain('to add it')
       expect(registrations).toEqual([])
+    })
+
+    it('says to fix an invalid config file, which `open` would fail on too', async () => {
+      await writeFile(at('/src/widgets/pr-review.config.yml'), 'sharing:\n  viewerLink: true\n')
+      const res = await app.request('/r/acme/widgets/', { headers: LOCAL })
+      expect(res.status).toBe(404)
+      const html = await res.text()
+      expect(html).toContain(
+        'could not open this project: pr-review.config.yml is invalid: sharing.viewerLink'
+      )
+      expect(html).toContain('fix the file, then try again')
+      expect(html).not.toContain('pr-review open')
     })
 
     it('answers 404 with a hint when the project cannot be built', async () => {

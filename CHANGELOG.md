@@ -28,6 +28,9 @@
 - After you switch the AI Chat agent, a question in a thread made with the other agent stays in
   that thread, and the new agent gets the thread's earlier turns. Before, it started a new thread
   that knew nothing of them, so a **retry** after a wrong model had nothing to retry.
+- A copy of diff lines holds only the code, as on GitHub: the `+`, `-`, and space markers before
+  each line and the comment buttons beside it stay out of it. Indentation is kept. The marker sits
+  where GitHub draws it, with a gap before the code, so `-export` reads `- export`.
 - After `Enter` on a bar link of **One point at a time**, the focus stays on the bar, so `Enter`
   again moves on. Before, it went to the top of the page.
 - In **One point at a time**, `]` after a rail click on a point in the layer whose opening had the
@@ -37,6 +40,12 @@
   was carried over, and the decision never appeared.
 - A clone with `fetch.prune` set keeps the PR head across fetches. Before, every other fetch
   deleted `refs/pr/<n>/head`, so `prepare` or the page failed with `GIT_ERROR` from `rev-parse`.
+- A `pr-review.config.yml` with an invalid value, or one that is not YAML, stops every command
+  that reads it with an error naming the value. `serve` and `open` do not add the project, and
+  after a server restart its page says why it could not be opened. `doctor` reports the file as a
+  failed check, `upgrade` still runs, and `install-skill` reads nothing from the file. Before, the
+  whole file fell back to the defaults with a warning, so one mistake anywhere in it turned sharing
+  and chat back on and posted the canvas on the pull request of a project that had turned sharing off.
 
 ### Sign-off
 
