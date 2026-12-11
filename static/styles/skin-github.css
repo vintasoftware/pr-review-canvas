@@ -417,9 +417,10 @@
     background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--btn-bg);
     color: var(--accent);
   }
-  /* The width of the two square code block commands and the gaps around them. */
+  /* The size of the two square code block commands, with the gaps around them for the width. */
   .codeblock {
     --codeblock-cmds-w: calc(2 * var(--btn-h, 26px) + 12px);
+    --codeblock-cmds-h: var(--btn-h, 26px);
   }
   /* For a moment after the click, the copy icon says how it went. */
   .cmd[data-copy][data-copied='copied'] {
