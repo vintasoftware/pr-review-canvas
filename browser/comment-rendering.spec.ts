@@ -219,28 +219,60 @@ for (const skin of ['terminal', 'github', 'olive']) {
   }
 }
 
-test('at phone width, a wrapped code block fits the screen with its commands in view', async ({
-  page,
-  reviewUrl,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/api/prs/42', async route => {
-    const response = await route.fetch()
-    const bundle = await response.json()
-    bundle.pr.body = `\`\`\`\n${LONG_LINE}\n\`\`\``
-    await route.fulfill({ response, json: bundle })
-  })
-  await page.goto(reviewUrl)
-  await page.locator('.pr-desc > summary').click()
-  const block = page.locator('.pr-desc .body .codeblock')
-  const wrap = block.getByRole('button', { name: 'Wrap lines' })
-  await wrap.focus()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('html')).toHaveAttribute('data-wrap-code', '')
-  expect(await block.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
-  const box = await wrap.boundingBox()
-  expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+test.describe('on a touch phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  for (const skin of ['terminal', 'github', 'olive']) {
+    test(`in the ${skin} skin, the code starts below the commands, wrapped or not`, async ({
+      page,
+      reviewUrl,
+    }) => {
+      await page.route('**/api/prs/42', async route => {
+        const response = await route.fetch()
+        const bundle = await response.json()
+        bundle.pr.body = `\`\`\`\n${LONG_LINE}\n\`\`\``
+        await route.fulfill({ response, json: bundle })
+      })
+      await page.goto(`${reviewUrl}?skin=${skin}`)
+      await page.locator('.pr-desc > summary').tap()
+      const block = page.locator('.pr-desc .body .codeblock')
+      const wrap = block.getByRole('button', { name: 'Wrap lines' })
+      const pre = block.locator('pre')
+      // Code lines next to the commands, and how far the first line reaches across the block.
+      const layout = () =>
+        block.evaluate(el => {
+          const code = el.querySelector('pre > code')
+          const cmds = el.querySelector('.cmds')?.getBoundingClientRect()
+          const box = el.querySelector('pre')?.getBoundingClientRect()
+          if (!code || !cmds || !box) return null
+          const range = document.createRange()
+          range.selectNodeContents(code)
+          const lines = [...range.getClientRects()].filter(r => r.width > 0)
+          return {
+            beside: lines.filter(r => r.top < cmds.bottom && r.bottom > cmds.top).length,
+            firstRight: Math.min(lines[0]?.right ?? 0, box.right),
+            cmdsLeft: cmds.left,
+          }
+        })
+
+      // No hover on touch: both commands show, and the long line scrolls below them.
+      await expect(wrap).toHaveCSS('opacity', '1')
+      await expect(block.locator('button[data-copy]')).toHaveCSS('opacity', '1')
+      expect(await pre.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+      expect((await layout())?.beside).toBe(0)
+
+      await wrap.tap()
+      await expect(wrap).toHaveAttribute('aria-pressed', 'true')
+      expect(await pre.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
+      const wrapped = await layout()
+      expect(wrapped?.beside).toBe(0)
+      // The first wrapped line uses the full width, past the left edge of the commands.
+      expect(wrapped && wrapped.firstRight > wrapped.cmdsLeft).toBe(true)
+      const box = await wrap.boundingBox()
+      expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    })
+  }
 })
 
 test('a failed code block copy gives its reason below the block, clear of the code', async ({
