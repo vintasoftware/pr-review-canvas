@@ -122,7 +122,7 @@ const LONG_LINE = `route=${'segment/'.repeat(40)}`
 
 for (const skin of ['terminal', 'github', 'olive']) {
   for (const theme of ['light', 'dark']) {
-    test(`in the ${skin} skin and ${theme} theme, a code block's wrap toggle wraps only its block`, async ({
+    test(`in the ${skin} skin and ${theme} theme, one wrap toggle wraps every code block and the choice stays`, async ({
       page,
       reviewUrl,
     }) => {
@@ -156,10 +156,10 @@ for (const skin of ['terminal', 'github', 'olive']) {
       await expect(wrap).toHaveCSS('opacity', '1')
       await page.keyboard.press('Enter')
       await expect(wrap).toHaveAttribute('aria-pressed', 'true')
-      await expect(first).toHaveClass(/\bwrapped\b/)
+      await expect(page.locator('html')).toHaveAttribute('data-wrap-code', '')
       expect(await scrolls()).toBe(false)
-      expect(await second.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
-      await expect(second.locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'false')
+      expect(await second.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
+      await expect(second.locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'true')
       const accent = await page.evaluate(() => {
         const probe = document.createElement('i')
         probe.style.color = 'var(--accent)'
@@ -205,8 +205,15 @@ for (const skin of ['terminal', 'github', 'olive']) {
         `${LONG_LINE}\n`,
       ])
 
+      // The browser keeps the choice for the next load.
+      await page.reload()
+      await page.locator('.pr-desc > summary').click()
+      await expect(wrap).toHaveAttribute('aria-pressed', 'true')
+      expect(await scrolls()).toBe(false)
+
       await wrap.click()
       await expect(wrap).toHaveAttribute('aria-pressed', 'false')
+      await expect(second.locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'false')
       expect(await scrolls()).toBe(true)
     })
   }
@@ -229,7 +236,7 @@ test('at phone width, a wrapped code block fits the screen with its commands in 
   const wrap = block.getByRole('button', { name: 'Wrap lines' })
   await wrap.focus()
   await page.keyboard.press('Enter')
-  await expect(block).toHaveClass(/\bwrapped\b/)
+  await expect(page.locator('html')).toHaveAttribute('data-wrap-code', '')
   expect(await block.locator('pre').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
   const box = await wrap.boundingBox()
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
