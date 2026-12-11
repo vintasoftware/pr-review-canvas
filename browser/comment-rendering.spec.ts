@@ -148,6 +148,9 @@ for (const skin of ['terminal', 'github', 'olive']) {
       const wrapBox = await wrap.boundingBox()
       const copyBox = await copy.boundingBox()
       expect(wrapBox && copyBox && wrapBox.x + wrapBox.width <= copyBox.x).toBe(true)
+      // A block of one line is tall enough for the commands.
+      const blockBox = await first.boundingBox()
+      expect(blockBox && wrapBox && wrapBox.y + wrapBox.height <= blockBox.y + blockBox.height).toBe(true)
 
       // Keyboard: wrap is reachable and shows on focus.
       await copy.focus()
