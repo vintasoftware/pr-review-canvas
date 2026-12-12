@@ -39,8 +39,9 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   local app does (`rankCandidates`): a canvas of the head first, then one exported for this pull
   request, then the newest. It shows as ready, carried over, or outdated by the same rules as the
   local app.
-- Review marks, dismissals, hidden threads, and the choices the header saves (skin, theme, diff
-  layout, and the inline switch) stay in `localStorage`. No name a reader could read is written
+- Review marks, dismissals, hidden threads, the choices the header saves (skin, theme, diff
+  layout, and the inline switch), and every field of the settings dialog's Reading tab stay in
+  `localStorage`. The dialog draws only that tab: the viewer reads no project config. No name a reader could read is written
   there: the storage key holds the SHA-256 of the repository, the pull request number, and the
   login, and a mark holds the SHA-256 of its layer key and file. The viewer reads marks back
   through the canvas on screen. Commit SHAs, point fingerprints, and comment ids are opaque and
@@ -206,7 +207,7 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
 - On an outdated canvas, posting is off until the author publishes a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.
-- The page leaves out the local app's commands: regenerate, export zip, settings, generating a
-  canvas for the head, and dropping a canvas zip. The bootstrap's `viewer: true` tells the shared
+- The page leaves out the local app's commands: regenerate, export zip, generating a canvas for
+  the head, and dropping a canvas zip. Its settings dialog has the Reading tab only. The bootstrap's `viewer: true` tells the shared
   page code to draw none of them (`isViewer` in `static/js/host.js`). With no canvas, the page shows the author the `/pr-review-canvas`
   command to run in their clone.

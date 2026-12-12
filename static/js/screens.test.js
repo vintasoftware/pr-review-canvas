@@ -869,7 +869,7 @@ describe('the hosted viewer', () => {
   beforeEach(() => setViewer(true))
   afterEach(() => setViewer(false))
 
-  it('keeps refresh and help in the header, and drops generate, export, and settings', () => {
+  it('keeps refresh, settings, and help in the header, and drops generate and export', () => {
     document.body.innerHTML = renderHeader(bundle({ chat: { enabled: false, acpx: false } }), {
       host: 'viewer',
       theme: 'auto',
@@ -878,7 +878,7 @@ describe('the hosted viewer', () => {
     })
     expect(document.querySelector('#regenerate')).toBeNull()
     expect(document.querySelector('#export-zip')).toBeNull()
-    expect(document.querySelector('#settings')).toBeNull()
+    expect(document.querySelector('#settings')?.getAttribute('title')).not.toContain('AI Chat')
     expect(document.querySelector('#refresh')).not.toBeNull()
     expect(document.querySelector('[data-act="help"]')).not.toBeNull()
   })

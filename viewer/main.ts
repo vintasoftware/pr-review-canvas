@@ -6,9 +6,9 @@
 // oxlint-disable-next-line import/no-unassigned-import -- must run before any module builds a zod schema.
 import './zod-config.js'
 import { version } from '../package.json'
-import type { z } from 'zod'
+
 import type { ReviewBootstrap } from '../src/contract/api.js'
-import { DEFAULT_SETTINGS, SettingsSchema } from '../src/contract/settings.js'
+import { type Choices, readChoices, saveChoices, settingsResponse } from './choices.js'
 import { authConfigFrom, renderAccount, safeReturnTo, signInRequired } from './account.js'
 import { type Auth, createAuth } from './auth.js'
 import { type BrowserGithub, createBrowserGithub } from './github-client.js'
@@ -26,38 +26,17 @@ const SIGN_IN_FIRST = 'Sign in with GitHub to open a pull request.'
 
 /** The page's API base. Nothing is served here: the fetch below answers it. */
 const API_BASE = '/__viewer/'
-const CHOICES_KEY = 'pr-review-viewer:appearance'
 
-/**
- * What the header's commands save: the skin and theme, the diff layout, and the inline switch. The
- * local app keeps them in its settings file; the viewer keeps them in this browser.
- */
-const ChoicesSchema = SettingsSchema.pick({ skin: true, theme: true, diffLayout: true, hideInline: true })
-type Choices = z.infer<typeof ChoicesSchema>
-
-function readChoices(): Choices {
-  const fallback = ChoicesSchema.parse(DEFAULT_SETTINGS)
+/** This browser's localStorage, or null where it is blocked. */
+function localStore(): Storage | null {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(CHOICES_KEY) ?? '{}')
-    const parsed = ChoicesSchema.safeParse({ ...fallback, ...(stored as object) })
-    return parsed.success ? parsed.data : fallback
+    return globalThis.localStorage ?? null
   } catch {
-    return fallback
+    return null
   }
-}
-
-function saveChoices(input: Partial<Choices>): Choices {
-  const next = { ...readChoices(), ...input }
-  try {
-    localStorage.setItem(CHOICES_KEY, JSON.stringify(next))
-  } catch {
-    // Kept for this page only.
-  }
-  return next
 }
 
 function bootstrapFor(target: ViewerTarget, choices: Choices): ReviewBootstrap {
-  const s = DEFAULT_SETTINGS
   return {
     prNumber: target.number,
     owner: target.owner,
@@ -67,18 +46,18 @@ function bootstrapFor(target: ViewerTarget, choices: Choices): ReviewBootstrap {
     // The footer names the exact build, so a reader or an auditor can match it to a commit.
     version: `${version}+${import.meta.env.VITE_VIEWER_COMMIT ?? 'dev'}`,
     host: { kind: 'github', label: 'GitHub', webBase: 'https://github.com' },
-    foldLevel: s.foldLevel,
+    foldLevel: choices.foldLevel,
     diffLayout: choices.diffLayout,
-    layerView: s.layerView,
-    readByPoints: s.readByPoints,
-    pointColors: s.pointColors,
-    startCollapsed: s.startCollapsed,
-    backgroundOpen: s.backgroundOpen,
-    compactPoints: s.compactPoints,
-    fullWidthText: s.fullWidthText,
+    layerView: choices.layerView,
+    readByPoints: choices.readByPoints,
+    pointColors: choices.pointColors,
+    startCollapsed: choices.startCollapsed,
+    backgroundOpen: choices.backgroundOpen,
+    compactPoints: choices.compactPoints,
+    fullWidthText: choices.fullWidthText,
     hideInline: choices.hideInline,
-    hideInlineKinds: s.hideInlineKinds,
-    hiddenItemClick: s.hiddenItemClick,
+    hideInlineKinds: choices.hideInlineKinds,
+    hiddenItemClick: choices.hiddenItemClick,
     viewer: true,
   }
 }
@@ -101,11 +80,19 @@ function installApi(handle: ReturnType<typeof createViewerApi>['handle'], realFe
       }
     }
     const apiUrl = new URL(`/${url.pathname.slice(API_BASE.length)}${url.search}`, location.origin)
-    // The header's commands save here what they save to the local app's settings file.
+    // The header's commands and the settings dialog save here what they save to the local app's
+    // settings file.
     const answer =
-      method === 'PUT' && (apiUrl.pathname === '/api/appearance' || apiUrl.pathname === '/api/settings')
-        ? { status: 200, body: saveChoices((body ?? {}) as Partial<Choices>) }
-        : await handle(method, apiUrl, body)
+      method === 'PUT' && apiUrl.pathname === '/api/appearance'
+        ? { status: 200, body: saveChoices(localStore(), body) }
+        : apiUrl.pathname === '/api/settings' && (method === 'GET' || method === 'PUT')
+          ? {
+              status: 200,
+              body: settingsResponse(
+                method === 'PUT' ? saveChoices(localStore(), body) : readChoices(localStore())
+              ),
+            }
+          : await handle(method, apiUrl, body)
     return new Response(JSON.stringify(answer.body), {
       status: answer.status,
       headers: { 'content-type': 'application/json' },
@@ -180,7 +167,7 @@ function mountAccount(
 }
 
 async function main(): Promise<void> {
-  const choices = readChoices()
+  const choices = readChoices(localStore())
   document.documentElement.dataset['skin'] = choices.skin
   document.documentElement.dataset['theme'] = choices.theme
 

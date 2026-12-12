@@ -54,9 +54,18 @@ out.
 6. Open a private pull request. The page says it was not found, or is not public, and suggests
    signing in.
 7. On every screen (ready, outdated, no canvas, and an outdated canvas opened with "view stale
-   canvas"), the header has refresh and help but no regenerate, export zip, or settings; nothing
+   canvas"), the header has refresh, settings, and help but no regenerate or export zip; nothing
    offers to generate a canvas or to drop a zip; and the footer says "hosted viewer". With no
    canvas, the page shows the author `/pr-review-canvas <number>` to run.
+
+## Reading settings
+
+1. Open a pull request with a canvas and press settings. The dialog has one tab, Reading.
+2. Change every field: Hide code by default, Background, Diff layout, Show layers, Read by
+   attention points, Start collapsed, Compact attention points, Full-width text, Point colors, the
+   kinds Hide comments hides, and Going to a hidden item. Save. The page follows each one.
+3. Reload. Each field holds its value and the page opens by it.
+4. Sign out and sign in again. The fields still hold their values.
 
 ## Nothing readable in localStorage
 

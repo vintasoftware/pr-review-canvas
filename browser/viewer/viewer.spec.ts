@@ -226,6 +226,45 @@ test('keeps the diff layout the reader chose in this browser, where no settings 
   await expect(page.locator('#diff-layout-toggle')).toHaveAttribute('data-layout', 'split')
 })
 
+test('keeps the Reading settings in this browser, across a reload and a new sign-in', async ({
+  page,
+  open,
+  github,
+  signIn: _signIn,
+}) => {
+  github.comment(canvasComment())
+  await open('acme/widgets/42')
+  await page.getByRole('button', { name: 'sign in with GitHub' }).click()
+  await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
+
+  await page.locator('#settings').click()
+  const dialog = page.locator('#settings-dialog')
+  // The viewer reads no project config: the Reading tab is the dialog.
+  await expect(dialog.getByRole('tab')).toHaveText(['Reading'])
+  await dialog.getByLabel('Hide code by default').selectOption('aggressive')
+  await dialog.getByLabel('Show layers').selectOption('one')
+  await dialog.getByLabel('Start collapsed').check()
+  await dialog.getByLabel('Point colors').selectOption('action')
+  await dialog.getByRole('button', { name: 'save' }).click()
+  await expect(dialog).toBeHidden()
+
+  const saved = async () => {
+    await expect(page.locator('#fold-level')).toHaveValue('aggressive')
+    await page.locator('#settings').click()
+    await expect(dialog.getByLabel('Show layers')).toHaveValue('one')
+    await expect(dialog.getByLabel('Start collapsed')).toBeChecked()
+    await expect(dialog.getByLabel('Point colors')).toHaveValue('action')
+    await dialog.getByRole('button', { name: 'close' }).click()
+  }
+  await page.reload()
+  await saved()
+
+  await page.getByRole('button', { name: 'sign out' }).click()
+  await page.getByRole('button', { name: 'sign in with GitHub' }).click()
+  await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
+  await saved()
+})
+
 /** Every localStorage key and value the page wrote, as one text. */
 const localStorageText = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }))
 

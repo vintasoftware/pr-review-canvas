@@ -1,6 +1,7 @@
 // @ts-check
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
+import { setViewer } from './host.js'
 import {
   checkoutListHtml,
   formatBytes,
@@ -222,6 +223,18 @@ describe('settingsDialogHtml', () => {
   it('says that a missing acpx turns the pane off', () => {
     const html = settingsDialogHtml(SETTINGS, { acpx: { installed: false, version: null }, agents: [] })
     expect(html).toContain('acpx is not on PATH')
+  })
+
+  it('draws the Reading tab alone on the hosted viewer, which reads no project config', () => {
+    setViewer(true)
+    try {
+      document.body.innerHTML = settingsDialogHtml(SETTINGS, null, 'project')
+      expect([...document.querySelectorAll('[role="tab"]')].map(t => t.textContent)).toEqual(['Reading'])
+      expect(document.querySelector('#settings-panel-reading')?.hasAttribute('hidden')).toBe(false)
+      expect(document.body.textContent).not.toContain('Project config')
+    } finally {
+      setViewer(false)
+    }
   })
 })
 
