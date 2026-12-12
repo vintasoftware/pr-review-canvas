@@ -53,6 +53,8 @@
   failed check, labeled `config` instead of `prompts`, `upgrade` still runs, and `install-skill` reads nothing from the file. Before, the
   whole file fell back to the defaults with a warning, so one mistake anywhere in it turned sharing
   and chat back on and posted the canvas on the pull request of a project that had turned sharing off.
+- The page of an outdated canvas no longer says the canvas attached to the pull request is
+  importing, when that canvas is the outdated one it shows.
 
 ### Sign-off
 

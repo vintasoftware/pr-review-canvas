@@ -93,18 +93,17 @@ const SHARED_CANVAS_REFUSALS = {
 }
 
 /**
+ * Why the canvas attached to the PR did not load. The server imports it while it builds the bundle,
+ * so one it could import is already the canvas this screen describes, and needs no callout.
  * @param {PrBundle} bundle
  * @returns {string}
  */
 export function sharedCanvasCalloutHtml(bundle) {
   const shared = bundle.sharedCanvas
-  if (!shared) {
+  if (!shared || shared.downloadable) {
     return ''
   }
   const name = `<span class="path">${esc(shared.name)}</span>`
-  if (shared.downloadable) {
-    return `<div class="callout" role="status">A canvas is attached to this PR (${name}) &mdash; importing&hellip;</div>`
-  }
   const [problem, next] = SHARED_CANVAS_REFUSALS[shared.reason ?? ''] ?? [
     `could not be downloaded (${esc(shared.reason ?? 'unknown')})`,
     `<a href="${esc(shared.url)}" target="_blank" rel="noopener noreferrer">Download it</a> and drop it here. `,
