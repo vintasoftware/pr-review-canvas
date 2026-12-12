@@ -1,13 +1,18 @@
 # Static viewer (proof of concept)
 
 A static page that opens the canvas published on a GitHub pull request, with nothing to install.
-It is the first step of [ADR 0005](../docs/adr/0005-static-read-only-viewer.md). Public pull
-requests open without signing in. With a GitHub App configured, a reader can sign in to open the
-private repositories the app is installed on.
+It is the first step of [ADR 0005](../docs/adr/0005-static-read-only-viewer.md). A reader signs in
+with a GitHub App before any pull request opens, so each reads on their own rate limit and can open
+the private repositories the app is installed on. A build with `VITE_REQUIRE_SIGN_IN=false` lets
+anyone open public pull requests without signing in, as ADR 0005 first had it.
 
 ```bash
 pnpm viewer:dev
 ```
+
+The dev server, like the build, refuses to start while sign-in is required and no GitHub App is
+configured: fill in `viewer/.env.local` (see [Run it locally](#run-it-locally)), or run
+`VITE_REQUIRE_SIGN_IN=false pnpm viewer:dev` to read public pull requests anonymously.
 
 Then open http://127.0.0.1:4174/?pr=vintasoftware/pr-review-canvas/110. The `pr` parameter takes
 `owner/repo/123`, `owner/repo#123`, or the pull request's URL. `pnpm viewer:build` writes the static
@@ -65,7 +70,11 @@ On the page:
   them; the app stays authorized on GitHub until the reader revokes it in their settings.
 - GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
   in `sessionStorage` between reloads.
-- When GitHub stops accepting the token, the page signs out, says so, and carries on anonymously.
+- While sign-in is required, the page sends GitHub nothing without a token: the landing page asks
+  the reader to sign in, and comes back to the pull request they asked for. When GitHub stops
+  accepting the token, the page goes back to that sign-in page and says so.
+- With sign-in off, when GitHub stops accepting the token, the page signs out, says so, and
+  carries on anonymously.
 - A private pull request the reader cannot see is reported as not found, with a link to install
   the app when the build names its slug.
 
@@ -151,7 +160,9 @@ One-time setup:
    tags, with the secret `CLOUDFLARE_API_TOKEN`. Add the repository variables
    `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_PROJECT`, `VIEWER_ORIGIN` (the Pages site, as
    `https://viewer.example.com`), `VIEWER_AUTH_WORKER_URL`, `VIEWER_GITHUB_CLIENT_ID`, and
-   `VIEWER_GITHUB_APP_SLUG`.
+   `VIEWER_GITHUB_APP_SLUG`. The build on every pull request reads them too, and fails without the
+   client ID and the Worker URL while sign-in is required. `VIEWER_REQUIRE_SIGN_IN` set to `false`
+   lets readers open public pull requests anonymously.
 4. Add `VIEWER_ORIGIN` followed by `/` to the GitHub App's callback URLs.
 
 Then a release is a tag:
@@ -164,11 +175,11 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
 
 - A canvas whose diff GitHub refuses to generate (422) does not open: the page shows GitHub's
   error. Read that pull request in the local app.
-- Anonymous reads are limited to 60 requests an hour per address, and GitHub counts a 304 against
-  that too. A cold load of a pull request costs about six requests, and the rendered view of a
-  Markdown file costs one more for each version of the file, the first time it shows. Answers are
-  reused for five minutes, and the page's refresh command asks again. Signed in, the limit is the
-  reader's own.
+- A signed-in reader has GitHub's 5,000 requests an hour of their own. A cold load of a pull
+  request costs about six requests, and the rendered view of a Markdown file costs one more for
+  each version of the file, the first time it shows. Answers are reused for five minutes, and the
+  page's refresh command asks again. With sign-in off, anonymous reads are limited to 60 requests an
+  hour per address, shared by everyone behind it, and GitHub counts a 304 against that too.
   The page never asks on a timer: a canvas published after the page loaded shows on refresh, and
   so do the author's resolutions.
 - A canvas names each hunk by its place in its file, as the author's `git diff` split it, and the
@@ -184,8 +195,8 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
   - `sharing.mentionCanvas: false`. What a reader posts from the viewer still names the canvas:
     the review body's "Reviewed with the pr-review canvas viewer.", and "from the pr-review
     canvas" on a posted attention point.
-- Anonymous readers see resolved review threads as open: GitHub's GraphQL API, which reports
-  them, needs a token.
+- With sign-in off, anonymous readers see resolved review threads as open: GitHub's GraphQL API,
+  which reports them, needs a token.
 - On an outdated canvas, posting is off until the author publishes a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.

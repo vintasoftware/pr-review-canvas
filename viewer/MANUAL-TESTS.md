@@ -15,15 +15,32 @@ deploy show. Add a section when a feature lands, and record the last run at the 
   account (a private app signs in only its owner, so the second account below gets a 404), and is
   installed on the test repository.
 - `pnpm viewer:dev`, then http://127.0.0.1:4174 (not `localhost`: the callback URL names
-  `127.0.0.1`).
+  `127.0.0.1`). This build requires sign-in. For "Reading without signing in", run
+  `VITE_REQUIRE_SIGN_IN=false pnpm viewer:dev` instead.
 - A private test repository with a pull request that has a canvas comment, generated with the
   CLI. For the sign-off tests, a second GitHub account that did not open that pull request.
 
+## Sign-in required
+
+With the default build (`pnpm viewer:dev` with `viewer/.env.local` filled in):
+
+1. Open http://127.0.0.1:4174. The landing page asks to sign in and shows no pull request field.
+2. Open `?pr=vintasoftware/pr-review-canvas/110` signed out. The page names that pull request and
+   asks to sign in. In devtools, no request has gone to `api.github.com`.
+3. Sign in. The page comes back to #110 and opens it. Every request to `api.github.com` carries an
+   `Authorization` header.
+4. Revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and refresh. The page
+   goes back to the sign-in page and says GitHub no longer accepts the sign-in; no request went
+   out without a token.
+5. Stop the dev server, move `viewer/.env.local` aside, and run `pnpm viewer:dev` and
+   `pnpm viewer:build`. Both stop with an error naming `VITE_GITHUB_CLIENT_ID`. Put the file back.
+
 ## Reading without signing in
 
-GitHub allows 60 anonymous requests an hour per address, and one page load takes about six. Run
-these first, and save the signed-out half of "Reading a private repository" step 3 for when the
-limit has room; the page says when it runs out.
+Run these on a build with `VITE_REQUIRE_SIGN_IN=false`. GitHub allows 60 anonymous requests an
+hour per address, and one page load takes about six. Run these first, and save the signed-out half
+of "Reading a private repository" step 3 for when the limit has room; the page says when it runs
+out.
 
 1. Open a public pull request whose canvas matches its head, such as
    `?pr=vintasoftware/pr-review-canvas/110`. The canvas opens ready, with layers, diffs, and points.
@@ -48,11 +65,13 @@ limit has room; the page says when it runs out.
 2. Cancel on GitHub's authorize page instead. The page comes back and says the sign-in was
    cancelled.
 3. Open the viewer in a new tab. It is signed out: the token ends with the tab.
-4. Sign out. The strip goes back to reading anonymously, and a reload stays signed out.
+4. Sign out. The page goes back to asking for sign-in (with sign-in off, the strip goes back to
+   reading anonymously), and a reload stays signed out.
 5. In devtools, set `expiresAt` of the `pr-review-viewer:auth` session storage entry to a past
    time, and reload. The page refreshes the token through the Worker and stays signed in.
-6. Revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and reload. The strip
-   says GitHub no longer accepts the sign-in, and the page carries on anonymously.
+6. With sign-in off, revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and
+   reload. The strip says GitHub no longer accepts the sign-in, and the page carries on
+   anonymously.
 
 ## Reading a private repository
 

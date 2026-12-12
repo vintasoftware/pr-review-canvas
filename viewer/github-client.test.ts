@@ -129,6 +129,16 @@ it('tells the page when GitHub refuses the token', async () => {
   expect(refused).toBe(1)
 })
 
+it('sends GitHub nothing without a token when the build requires sign-in', async () => {
+  const { fetchImpl, requests } = scripted([])
+  const gh = createBrowserGithub({ fetchImpl, storage: null, requireToken: true })
+  await expect(gh.api('repos/a/b/pulls/1')).rejects.toThrow(
+    'HTTP 401: sign in with GitHub to read pull requests'
+  )
+  await expect(gh.diff('a', 'b', 'base', 'head')).rejects.toThrow('HTTP 401')
+  expect(requests).toHaveLength(0)
+})
+
 it('fails a request while the sign-in is being renewed, instead of sending it anonymously', async () => {
   const { fetchImpl, requests } = scripted([])
   const gh = createBrowserGithub({

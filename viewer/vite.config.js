@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import { handleAuth } from '../worker/auth-worker.ts'
+import { authConfigFrom, signInRequired } from './account.ts'
 import { headersFile, viewerHeaders } from './headers.ts'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -105,6 +106,12 @@ function devAuthWorker(env) {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, here, '')
+  // A page that requires sign-in with no app to sign in to would open nothing.
+  if (signInRequired(env) && authConfigFrom(env) === null) {
+    throw new Error(
+      'the viewer requires sign-in, but VITE_GITHUB_CLIENT_ID or VITE_AUTH_WORKER_URL is not set: fill in viewer/.env.local (see viewer/.env.example), or set VITE_REQUIRE_SIGN_IN=false to read public pull requests anonymously'
+    )
+  }
   return {
     root: here,
     base: '/',

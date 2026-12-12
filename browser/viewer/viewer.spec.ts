@@ -8,9 +8,56 @@ import {
   markdownArtifact,
   SYNTHETIC_DIFF,
 } from '../../src/testing/synthetic.js'
-import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIR } from './fixtures.js'
+import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIRS } from './fixtures.js'
 
 const reviewed = (text: string) => `${text} layers reviewed`
+
+// Most cases read anonymously, with sign-in off; "with sign-in required" runs the default build.
+test.use({ build: 'anonymous' })
+
+test.describe('with sign-in required', () => {
+  test.use({ build: 'required' })
+
+  test('asks the reader to sign in, and sends GitHub nothing before they do', async ({
+    page,
+    open,
+    github,
+    signIn,
+  }) => {
+    github.comment(canvasComment())
+    await open('acme/widgets/42')
+    await expect(
+      page.getByText('Open the canvas published on acme/widgets#42 once you sign in with GitHub')
+    ).toBeVisible()
+    await expect(page.getByText('Sign in with GitHub to open a pull request.')).toBeVisible()
+    await expect(page.getByLabel('Pull request')).toHaveCount(0)
+    expect(github.requests).toEqual([])
+
+    await page.getByRole('button', { name: 'sign in with GitHub' }).click()
+    await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
+    await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
+    expect(github.requests.length).toBeGreaterThan(0)
+    expect(github.requests.every(r => r.authorization === `Bearer ${signIn.token}`)).toBe(true)
+
+    await page.getByRole('button', { name: 'sign out' }).click()
+    await expect(page.getByRole('button', { name: 'sign in with GitHub' })).toBeVisible()
+    await expect(page.getByText('Reading anonymously')).toHaveCount(0)
+  })
+
+  test('takes the reader back to sign-in when GitHub refuses the token, never reading anonymously', async ({
+    page,
+    open,
+    github,
+    signedIn,
+  }) => {
+    await signedIn()
+    github.routes['repos/acme/widgets/pulls/42'] = ghStatus(401, 'Bad credentials')
+    await open('acme/widgets/42')
+    await expect(page.getByRole('alert')).toHaveText('GitHub no longer accepts your sign-in. Sign in again.')
+    await expect(page.getByRole('button', { name: 'sign in with GitHub' })).toBeVisible()
+    expect(github.requests.every(r => r.authorization !== null)).toBe(true)
+  })
+})
 
 test('asks for a pull request and says which address it could not read', async ({ page, open }) => {
   await open()
@@ -186,9 +233,9 @@ test('says the sign-in was cancelled when the reader declines on GitHub', async 
 })
 
 test('the build carries its headers and no inline script', async () => {
-  const headers = await readFile(join(VIEWER_BUILD_DIR, '_headers'), 'utf8')
+  const headers = await readFile(join(VIEWER_BUILD_DIRS.required, '_headers'), 'utf8')
   expect(headers).toContain("Content-Security-Policy: default-src 'none'")
   expect(headers).toContain('https://auth.viewer.test')
-  const index = await readFile(join(VIEWER_BUILD_DIR, 'index.html'), 'utf8')
+  const index = await readFile(join(VIEWER_BUILD_DIRS.required, 'index.html'), 'utf8')
   expect(index).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/)
 })

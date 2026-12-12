@@ -1,5 +1,6 @@
 // The sign-in control the viewer adds to every page: a button that starts GitHub sign-in, or the
 // signed-in login with a sign-out command. Only drawn when the build has a GitHub App configured.
+// A build requires sign-in unless told otherwise, so each reader reads on their own rate limit.
 import type { Auth } from './auth.js'
 
 export interface ViewerAuthConfig {
@@ -22,6 +23,15 @@ export function authConfigFrom(env: Record<string, string | undefined>): ViewerA
   }
 }
 
+/**
+ * Whether a reader must sign in before any pull request opens: on unless the build sets
+ * `VITE_REQUIRE_SIGN_IN=false`. Signed in, each reader has GitHub's 5,000 requests an hour of their
+ * own; anonymous readers share 60 an hour per address.
+ */
+export function signInRequired(env: Record<string, string | undefined>): boolean {
+  return env['VITE_REQUIRE_SIGN_IN']?.trim() !== 'false'
+}
+
 /** Where to go back to after sign-in: a path on this site, never another origin. */
 export function safeReturnTo(raw: string): string {
   return raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : '/'
@@ -40,6 +50,8 @@ export function renderAccount(
     login: () => Promise<string | null>
     /** A sign-in that just failed, said once. */
     notice: string | null
+    /** Said next to the sign-in button; the anonymous strip when the build lets readers read without. */
+    signedOut?: string
   }
 ): (message: string) => void {
   const { auth } = opts
@@ -61,7 +73,7 @@ export function renderAccount(
     if (!auth.signedIn()) {
       const status = document.createElement('span')
       status.className = 'viewer-account-status'
-      status.textContent = 'Reading anonymously: public pull requests only.'
+      status.textContent = opts.signedOut ?? 'Reading anonymously: public pull requests only.'
       host.append(status)
       button.textContent = 'sign in with GitHub'
       button.title = 'Read private repositories the GitHub App is installed on, and resolved threads'

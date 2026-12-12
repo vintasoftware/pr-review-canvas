@@ -32,6 +32,8 @@ export interface BrowserGithubOptions {
   token?: () => Promise<string | null>
   /** GitHub refused the token: it expired early or was revoked. */
   onUnauthorized?: () => void
+  /** Sends GitHub nothing without a token, as when the build requires sign-in. */
+  requireToken?: boolean
 }
 
 interface Cached {
@@ -122,6 +124,9 @@ export function createBrowserGithub(opts: BrowserGithubOptions = {}) {
   /** The headers of one request, and the cache its answers belong to. */
   async function session(accept: string) {
     const token = await tokenOf()
+    if (token === null && opts.requireToken === true) {
+      throw new HostCliError('gh', 'api', 'HTTP 401: sign in with GitHub to read pull requests', 1)
+    }
     // Another reader, or the same one signed in again, must not see the last one's answers.
     if (token !== lastToken) {
       signedIn.clear()
