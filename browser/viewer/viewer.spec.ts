@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   BASE_SHA,
+  GH_PULL,
   HEAD_SHA,
   MARKDOWN_BLOBS,
   MARKDOWN_DIFF,
@@ -122,6 +123,38 @@ test('renders a Markdown file whole, read from GitHub at both commits of its dif
     'repos/acme/widgets/contents/docs/guide.md',
     'repos/acme/widgets/contents/docs/guide.md',
   ])
+})
+
+test("loads an image uploaded to the description from GitHub's upload bucket, under the CSP", async ({
+  page,
+  open,
+  github,
+}) => {
+  const asset = 'https://github.com/user-attachments/assets/2a6e5866-7fe3-432b-9f1e-ed72d811c596'
+  const bucket =
+    'https://github-production-user-asset-6210df.s3.amazonaws.com/1/2a6e5866.png?X-Amz-Expires=300'
+  github.routes['repos/acme/widgets/pulls/42'] = {
+    ...GH_PULL,
+    body: `Before and after:\n\n<img alt="Screenshot" src="${asset}" />`,
+  }
+  // GitHub answers an uploaded image with a redirect to a signed address on its S3 bucket.
+  await page.route(asset, route => route.fulfill({ status: 302, headers: { location: bucket } }))
+  await page.route(
+    url => url.href === bucket,
+    route => route.fulfill({ status: 200, contentType: 'image/png', body: '' })
+  )
+  github.comment(canvasComment())
+  // The CSP lets the redirect through: a refused address is never requested.
+  const followed = page.waitForRequest(request => request.url() === bucket)
+  await open('acme/widgets/42')
+  await followed
+
+  // The page links a GitHub image, as the local app does; the fixture fails the test on any CSP error.
+  await page.getByText('PR description').click()
+  await expect(page.getByRole('link', { name: 'View image on GitHub: Screenshot' })).toHaveAttribute(
+    'href',
+    asset
+  )
 })
 
 test('shows how to make a canvas when the pull request has none', async ({ page, open }) => {

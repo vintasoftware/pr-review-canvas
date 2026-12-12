@@ -119,6 +119,8 @@ The build writes `dist-viewer/_headers` (see `headers.ts`), which Pages sends wi
 
 - `Content-Security-Policy`: script only from the page's own origin, no inline script, network
   requests only to `api.github.com` and the auth Worker, images only from GitHub, and no framing.
+  GitHub's image hosts are `github.com`, `*.githubusercontent.com`, and, by its exact name, the S3
+  bucket an uploaded image's address redirects to (`github-production-user-asset-6210df`).
   Inline styles are allowed, as the local app allows them, for computed widths and colors and the
   style element mermaid draws with each diagram.
 - `Referrer-Policy: no-referrer`, since the address holds a pull request's name, and GitHub's

@@ -191,10 +191,15 @@ http://127.0.0.1:4174.
 1. Open a pull request with a canvas, sign in, and post a comment. Everything works as under
    `pnpm viewer:dev`, and the console shows no Content-Security-Policy errors.
 2. Open a canvas with a mermaid diagram. It draws.
-3. The footer reads `pr-review <version>+<commit>`, with the commit the build was made from.
-4. In devtools, the page's response carries `Content-Security-Policy`, `Referrer-Policy:
+3. Open `?pr=vintasoftware/pr-review-canvas/107`, whose description holds an uploaded screenshot,
+   and "view stale canvas". In devtools, the screenshot's request is redirected to
+   `github-production-user-asset-6210df.s3.amazonaws.com` and answered 200, and the console shows
+   no Content-Security-Policy error. The description links the image ("View image on GitHub"),
+   as the local app does.
+4. The footer reads `pr-review <version>+<commit>`, with the commit the build was made from.
+5. In devtools, the page's response carries `Content-Security-Policy`, `Referrer-Policy:
 no-referrer`, and the other headers in `viewer/headers.ts`.
-5. After a deploy, repeat 1 to 4 on the hosted site, where `Strict-Transport-Security` is sent too.
+6. After a deploy, repeat 1 to 5 on the hosted site, where `Strict-Transport-Security` is sent too.
 
 ## Not covered yet
 
