@@ -265,6 +265,55 @@ test('keeps the Reading settings in this browser, across a reload and a new sign
   await saved()
 })
 
+test('lets the author resolve a point from one tab at a time, which another tab can take over', async ({
+  page,
+  open,
+  github,
+  signIn,
+  signedIn,
+}) => {
+  github.login = 'octocat'
+  await signedIn()
+  github.comment(canvasComment())
+  github.routes['repos/acme/widgets/issues/comments/3001'] = canvasComment()
+  await open('acme/widgets/42')
+  const settle = page.locator('section.layer li.finding [data-act="point-settle"]').first()
+  const fingerprint = await settle.getAttribute('data-fingerprint')
+  await settle.click()
+  const card = page.locator(`section.layer li.finding[data-fingerprint="${fingerprint}"]`)
+  await card.locator('textarea').fill('Covered by the run() test.')
+  // The reason posted on the line is a unit case (viewer-api.test.ts).
+  await card.locator('input[name="settle-comment"]').uncheck()
+  const shared = page.waitForRequest(r => r.method() === 'PATCH' && r.url().endsWith('/issues/comments/3001'))
+  await card.locator('[data-act="settle-save"]').click()
+  await expect(page.locator('.toast')).toContainText('canvas comment is updated')
+  await expect(card).toHaveAttribute('data-status', 'resolved')
+  const text = (JSON.parse((await shared).postData() ?? '{}') as { body: string }).body
+  expect(text).toContain('PR Review Canvas for commit')
+
+  // A second tab of this browser reads the shared canvas, and leaves resolving to the first.
+  github.comment({ ...canvasComment(), body: text })
+  const second = await page.context().newPage()
+  await second.route('https://api.github.com/**', route => github.handle(route))
+  await second.addInitScript(
+    value => sessionStorage.setItem('pr-review-viewer:auth', value),
+    JSON.stringify({ accessToken: signIn.token, expiresAt: null, refreshToken: null, refreshExpiresAt: null })
+  )
+  await second.goto(page.url())
+  const elsewhere = 'Resolving points is open in another tab of this browser.'
+  await expect(second.getByText(elsewhere)).toBeVisible()
+  await expect(second.locator('.point-statuses')).toContainText('1 resolved by the author')
+  await expect(second.locator('[data-act="point-settle"]')).toHaveCount(0)
+
+  await second.getByRole('button', { name: 'resolve here' }).click()
+  await expect(second.getByText(elsewhere)).toBeHidden()
+  await expect(second.locator('section.layer li.finding [data-act="point-settle"]').first()).toBeVisible()
+  // The first tab hears of it, and stops offering resolve.
+  await expect(page.getByText(elsewhere)).toBeVisible()
+  await expect(page.locator('[data-act="point-settle"]')).toHaveCount(0)
+  await second.close()
+})
+
 /** Every localStorage key and value the page wrote, as one text. */
 const localStorageText = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }))
 

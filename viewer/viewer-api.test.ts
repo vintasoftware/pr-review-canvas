@@ -1,8 +1,9 @@
-import { buildCanvasComment } from '../src/canvas/comment.js'
+import { buildCanvasComment, readCanvasComment } from '../src/canvas/comment.js'
 import { buildCanvasZipName } from '../src/canvas/name.js'
-import { buildCanvasZip } from '../src/canvas/zip.js'
+import { buildCanvasZip, readCanvasZip } from '../src/canvas/zip.js'
 import type { PrBundle, StateResponse } from '../src/contract/api.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
+import type { SettleResponse } from '../src/contract/self-review.js'
 import { VIEWER_REVIEW_BODY_FOOTER } from '../src/review/review-body.js'
 import { tallyCanvas } from '../src/review/self-review.js'
 import { createStateStore } from '../src/store/state-store.js'
@@ -40,8 +41,8 @@ function manifest(over: Partial<CanvasManifest> = {}): CanvasManifest {
   }
 }
 
-/** The canvas comment `pr-review publish` posts for a canvas of `m`. */
-function canvasComment(m: CanvasManifest, id = 3001) {
+/** The canvas comment `pr-review publish` posts for a canvas of `m`, linking `viewerUrl` if given. */
+function canvasComment(m: CanvasManifest, id = 3001, viewerUrl?: string) {
   const artifact = {
     ...publishedSyntheticArtifact(),
     pr: { ...publishedSyntheticArtifact().pr, headSha: m.headSha, number: m.prNumber ?? 42 },
@@ -58,7 +59,7 @@ function canvasComment(m: CanvasManifest, id = 3001) {
   return {
     id,
     user: { login: 'octocat' },
-    body: buildCanvasComment(zip, tallyCanvas(artifact), 1_000_000),
+    body: buildCanvasComment(zip, tallyCanvas(artifact), 1_000_000, viewerUrl),
     created_at: '2026-11-18T11:00:00Z',
     html_url: `https://github.com/acme/widgets/pull/42#issuecomment-${id}`,
   }
@@ -143,9 +144,17 @@ function fakeGithub(opts: {
 /** The review state as the viewer keeps it when the browser refuses storage: in memory. */
 const memoryState = () => createStateStore(browserState(null, null), now)
 
-function viewer(opts: Parameters<typeof fakeGithub>[0] = {}) {
+function viewer(
+  opts: Parameters<typeof fakeGithub>[0] = {},
+  resolving?: (canvasSha: string) => Promise<boolean>
+) {
   const github = fakeGithub(opts)
-  const api = createViewerApi(target, { gh: github.gh, state: memoryState(), now })
+  const api = createViewerApi(target, {
+    gh: github.gh,
+    state: memoryState(),
+    now,
+    ...(resolving === undefined ? {} : { resolving }),
+  })
   const call = (method: string, path: string, body: unknown = null) =>
     api.handle(method, new URL(path, 'http://viewer.test'), body)
   return { ...github, call }
@@ -1038,5 +1047,134 @@ it('keeps PR_NOT_FOUND for a 404 on the pull request itself, not on other GitHub
   expect(await prError.handle('GET', new URL('http://viewer.test/api/prs/42'), null)).toMatchObject({
     status: 502,
     body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 500: Server Error' } },
+  })
+})
+
+describe('self-review', () => {
+  const VIEWER_URL = 'https://viewer.example/?pr=acme/widgets/42'
+  /** GitHub's answer to the canvas comment's update. */
+  const shared = canvasComment(manifest())
+  const PAGE = { headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }
+  /** "Sum instead of product" on src/app.ts:4, and "other() returns x". */
+  const [SUM = '', OTHER = ''] = publishedSyntheticArtifact().points.map(p => p.fingerprint)
+
+  /** The author of acme/widgets#42, signed in, with the canvas comment they shared. */
+  function authorViewer(writes: Record<string, unknown> = {}, extra: Parameters<typeof fakeGithub>[0] = {}) {
+    return viewer({
+      comments: [canvasComment(manifest(), 3001, VIEWER_URL)],
+      signedIn: true,
+      ...extra,
+      routes: { user: { login: 'octocat' }, ...extra.routes },
+      writes: { 'repos/acme/widgets/issues/comments/3001': shared, ...writes },
+    })
+  }
+
+  /** The text and the canvas of a shared comment. */
+  function sharedCanvas(post: { body: unknown } | undefined) {
+    const text = (post?.body as { body?: string } | undefined)?.body ?? ''
+    const embedded = readCanvasComment(text)
+    if (embedded === null) throw new Error('no canvas in the shared comment')
+    return { text, artifact: readCanvasZip(embedded.bytes).artifact }
+  }
+
+  it('lets the author resolve and reopen a point, sharing the canvas comment again with its viewer link', async () => {
+    const { call, posts } = authorViewer()
+    expect((await call('GET', '/api/prs/42')).body).toMatchObject({ selfReview: true, canvasComment: true })
+
+    const settlement = { reason: 'Covered by run()', at: now().toISOString() }
+    const resolved = await call('PUT', `/api/prs/42/points/${OTHER}/settled`, {
+      settled: true,
+      reason: settlement.reason,
+      ...PAGE,
+    })
+    expect(resolved).toMatchObject({
+      status: 200,
+      body: { settled: { [OTHER]: settlement }, sharing: { status: 'shared', url: shared.html_url } },
+    })
+    expect(posts.map(p => p.path)).toEqual(['repos/acme/widgets/issues/comments/3001'])
+    const first = sharedCanvas(posts[0])
+    expect(first.artifact.settled).toEqual({ [OTHER]: settlement })
+    expect(first.text).toContain(`[Open the canvas in the viewer](${VIEWER_URL})`)
+    // A reload reads the revised canvas.
+    expect(((await call('GET', '/api/prs/42')).body as PrBundle).artifact?.settled).toEqual({
+      [OTHER]: settlement,
+    })
+
+    const reopened = await call('PUT', `/api/prs/42/points/${OTHER}/settled`, { settled: false, ...PAGE })
+    expect(reopened).toMatchObject({ status: 200, body: { settled: {} } })
+    expect(sharedCanvas(posts[1]).artifact.settled).toEqual({})
+  })
+
+  it('runs revisions one at a time, so the comment shared last holds both', async () => {
+    const { call, posts } = authorViewer()
+    await call('GET', '/api/prs/42')
+    await Promise.all([
+      call('PUT', `/api/prs/42/points/${SUM}/settled`, { settled: true, reason: 'Spec says sum', ...PAGE }),
+      call('PUT', `/api/prs/42/points/${OTHER}/settled`, { settled: true, reason: 'Covered', ...PAGE }),
+    ])
+    expect(Object.keys(sharedCanvas(posts.at(-1)).artifact.settled ?? {}).toSorted()).toEqual(
+      [SUM, OTHER].toSorted()
+    )
+  })
+
+  it("posts the reason on the point's line when asked, and links it from the settlement", async () => {
+    const posted = { ...GH_POSTED_INLINE, line: 4 }
+    const { call, posts } = authorViewer({ 'repos/acme/widgets/pulls/42/comments': posted })
+    const answer = await call('PUT', `/api/prs/42/points/${SUM}/settled`, {
+      settled: true,
+      reason: 'The spec says sum',
+      comment: true,
+      ...PAGE,
+    })
+    expect(answer.status).toBe(200)
+    const body = answer.body as SettleResponse
+    expect(body.settled[SUM]?.commentUrl).toBe(posted.html_url)
+    expect(body.state.posted.map(p => p.commentId)).toEqual([5001])
+    expect(posts[0]).toMatchObject({
+      path: 'repos/acme/widgets/pulls/42/comments',
+      body: { path: 'src/app.ts', line: 4, side: 'RIGHT', commit_id: HEAD_SHA },
+    })
+    expect((posts[0]?.body as { body?: string } | undefined)?.body).toMatch(
+      /^\*\*Resolved by the author:\*\* Sum instead of product/
+    )
+  })
+
+  it('refuses a reader who did not open the pull request, an outdated canvas, and a second tab', async () => {
+    const settle = { settled: true, reason: 'x', ...PAGE }
+    const reviewer = signedInViewer()
+    expect(((await reviewer.call('GET', '/api/prs/42')).body as PrBundle).selfReview).toBe(false)
+    expect(await reviewer.call('PUT', `/api/prs/42/points/${OTHER}/settled`, settle)).toMatchObject({
+      status: 403,
+      body: { error: { code: 'NOT_AUTHOR' } },
+    })
+
+    const outdated = authorViewer(
+      {},
+      {
+        comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+        diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3') },
+      }
+    )
+    expect(((await outdated.call('GET', '/api/prs/42')).body as PrBundle).selfReview).toBe(false)
+    expect(await outdated.call('PUT', `/api/prs/42/points/${OTHER}/settled`, settle)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'CANVAS_STALE' } },
+    })
+
+    const asked: string[] = []
+    const secondTab = viewer(
+      { comments: [canvasComment(manifest())], signedIn: true, routes: { user: { login: 'octocat' } } },
+      canvasSha => {
+        asked.push(canvasSha)
+        return Promise.resolve(false)
+      }
+    )
+    expect(((await secondTab.call('GET', '/api/prs/42')).body as PrBundle).selfReview).toBe(false)
+    expect(asked).toEqual([HEAD_SHA])
+    expect(await secondTab.call('PUT', `/api/prs/42/points/${OTHER}/settled`, settle)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'RESOLVING_ELSEWHERE' } },
+    })
+    expect([...reviewer.posts, ...outdated.posts, ...secondTab.posts]).toEqual([])
   })
 })

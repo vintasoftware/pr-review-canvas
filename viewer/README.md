@@ -41,13 +41,13 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   local app.
 - Review marks, dismissals, hidden threads, the choices the header saves (skin, theme, diff
   layout, and the inline switch), and every field of the settings dialog's Reading tab stay in
-  `localStorage`. The dialog draws only that tab: the viewer reads no project config. No name a reader could read is written
-  there: the storage key holds the SHA-256 of the repository, the pull request number, and the
-  login, and a mark holds the SHA-256 of its layer key and file. The viewer reads marks back
-  through the canvas on screen. Commit SHAs, point fingerprints, and comment ids are opaque and
-  stay as they are. The pending review stays in
-  `sessionStorage`: its comments can quote private code, so they end with
-  the tab, as the sign-in does, and the review tab says so. The state follows the local app's own
+  `localStorage`. The dialog draws only that tab: the viewer reads no project config. No name a
+  reader could read is written there: the storage key holds the SHA-256 of the repository, the
+  pull request number, and the login, and a mark holds the SHA-256 of its layer key and file. The
+  viewer reads marks back through the canvas on screen. Commit SHAs, point fingerprints, and
+  comment ids are opaque and stay as they are. The pending review stays in `sessionStorage`: its
+  comments can quote private code, so they end with the tab, as the sign-in does, and the review
+  tab says so. The state follows the local app's own
   rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
 - A signed-in reader posts comments (on a line, as a reply, or on the pull request) and submits
   reviews with the server's own GitHub code (`src/github/post-comment.ts`,
@@ -58,6 +58,16 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   comment written on an earlier diff follows the head when its file is unchanged, by the local
   app's rule (`carryDrafts`); the viewer reads the earlier diff from GitHub to compare. A refused write shows the hint that says what to do. The review body the
   page offers ends "Reviewed with the pr-review canvas viewer."
+- The pull request's author, signed in, resolves and reopens attention points on a canvas of the
+  head, as in the local app's self-review. The viewer runs the local app's settle route
+  (`src/server/routes/self-review-routes.ts`) with the same checks (`NOT_AUTHOR`,
+  `CANVAS_STALE`), writes the settlement into the canvas (`withSettlement`), and shares the canvas
+  comment again with the server's code (`shareGithubCanvas`), keeping the viewer link the comment
+  already has. The reason can also go on the point's line as a comment. Revisions run one at a
+  time. One tab of the browser resolves at a time: it holds a Web Lock named for the pull request
+  and the canvas commit while it is open (`resolve-lock.ts`). Another tab says resolving is open
+  elsewhere and offers "resolve here", which takes the lock over and refreshes the page first; the
+  tab that loses the lock refreshes and says the same.
 - Errors show GitHub's status and message, such as `HTTP 403: …`, without the local app's CLI
   wording.
 - AI chat, generation, and import answer `NOT_IMPLEMENTED`.
@@ -200,14 +210,21 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
     the same `Settled-decision` lines in its commits, always stands for the head. In such a
     project the local app marks that canvas outdated and the viewer does not.
   - `sharing.mentionCanvas: false`. What a reader posts from the viewer still names the canvas:
-    the review body's "Reviewed with the pr-review canvas viewer.", and "from the pr-review
-    canvas" on a posted attention point.
+    the review body's "Reviewed with the pr-review canvas viewer.", "from the pr-review
+    canvas" on a posted attention point, and "from the pr-review canvas self-review" on the
+    reason of a resolved one.
+- The Web Lock reaches the tabs of one browser on one viewer address. The local app, another
+  browser, or the viewer on another address can revise the same canvas comment meanwhile, and the
+  revision shared last wins: the viewer does not read the comment again before it revises it. One
+  read of the comment by id took about 0.7 s and one request, or about 0.6 s and no request when
+  GitHub answers 304.
 - With sign-in off, anonymous readers see resolved review threads as open: GitHub's GraphQL API,
   which reports them, needs a token.
 - On an outdated canvas, posting is off until the author publishes a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.
 - The page leaves out the local app's commands: regenerate, export zip, generating a canvas for
-  the head, and dropping a canvas zip. Its settings dialog has the Reading tab only. The bootstrap's `viewer: true` tells the shared
-  page code to draw none of them (`isViewer` in `static/js/host.js`). With no canvas, the page shows the author the `/pr-review-canvas`
-  command to run in their clone.
+  the head, and dropping a canvas zip. Its settings dialog has the Reading tab only. The
+  bootstrap's `viewer: true` tells the shared page code to draw none of them (`isViewer` in
+  `static/js/host.js`). With no canvas, the page shows the author the `/pr-review-canvas` command
+  to run in their clone.

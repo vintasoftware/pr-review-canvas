@@ -13,6 +13,7 @@ import { authConfigFrom, renderAccount, safeReturnTo, signInRequired } from './a
 import { type Auth, createAuth } from './auth.js'
 import { type BrowserGithub, createBrowserGithub } from './github-client.js'
 import { createStateStore } from '../src/store/state-store.js'
+import { resolveLocks } from './resolve-lock.js'
 import { browserState } from './review-state.js'
 import { parseTarget } from './target.js'
 import { createViewerApi, type ViewerTarget } from './viewer-api.js'
@@ -166,6 +167,42 @@ function mountAccount(
   })
 }
 
+/**
+ * Whether this tab resolves the canvas's points. When another tab of this browser does, a line under
+ * the account bar says so, with a command that takes resolving over. The page refreshes after a
+ * take-over, reading the canvas again before its first revision, and after another tab took over.
+ */
+function resolvingIn(target: ViewerTarget): (canvasSha: string) => Promise<boolean> {
+  const line = document.createElement('div')
+  line.className = 'viewer-account'
+  line.setAttribute('role', 'status')
+  const refreshPage = () => document.querySelector<HTMLButtonElement>('#refresh')?.click()
+  const name = `${target.owner}/${target.repo}#${target.number}`.toLowerCase()
+  const locks = resolveLocks(globalThis.navigator?.locks, name, refreshPage)
+  return async canvasSha => {
+    const held = await locks.holds(canvasSha)
+    if (held) {
+      line.remove()
+      return true
+    }
+    const text = document.createElement('span')
+    text.className = 'viewer-account-status'
+    text.textContent = 'Resolving points is open in another tab of this browser.'
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'cmd'
+    button.textContent = 'resolve here'
+    button.title = 'Resolve and reopen points in this tab; the other tab stops'
+    button.addEventListener('click', () => {
+      button.disabled = true
+      void locks.takeOver(canvasSha).then(refreshPage)
+    })
+    line.replaceChildren(text, button)
+    document.querySelector('.viewer-account')?.after(line)
+    return false
+  }
+}
+
 async function main(): Promise<void> {
   const choices = readChoices(localStore())
   document.documentElement.dataset['skin'] = choices.skin
@@ -229,6 +266,7 @@ async function main(): Promise<void> {
     state: createStateStore(kept, () => new Date()),
     learn: artifact => kept.learn(artifact),
     ...(config?.installUrl === undefined ? {} : { installUrl: config.installUrl }),
+    resolving: resolvingIn(target),
   })
   installApi(api.handle, realFetch)
 

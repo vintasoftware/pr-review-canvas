@@ -116,6 +116,10 @@ export const ERROR_CARDS = {
     title: 'Only the author resolves points',
     action: 'Dismiss the point instead: a dismissal stays on your machine.',
   },
+  RESOLVING_ELSEWHERE: {
+    title: 'Resolving is open in another tab',
+    action: 'Resolve the points there, or use resolve here at the top of this page.',
+  },
   COMMENT_LINE_NOT_IN_DIFF: {
     title: 'Comments must sit on lines the diff shows',
     action: 'Pick a line inside a chunk of this pull request.',

@@ -113,6 +113,20 @@ Check each one on GitHub after posting.
 7. With the app's Pull requests permission set to read-only, posting fails and names the
    permission the app needs.
 
+## Self-review
+
+1. As the pull request's author, open a pull request whose canvas is of the head. The overview
+   says how many points are yours, and each point offers resolve.
+2. Resolve one with a reason, with "also post the reason as a comment on this line" ticked. The
+   reason arrives on the point's line on GitHub, and the canvas comment updates: its count of
+   resolved points goes up, and its viewer link is the one it had.
+3. Reload. The point shows as resolved. Open it and reopen it; the canvas comment follows.
+4. Open the pull request in a second tab of the same browser. It says resolving is open in
+   another tab, and offers no resolve. Press "resolve here": this tab offers resolve, and the
+   first tab says resolving is open in another tab.
+5. As the second account, the page offers no resolve.
+6. Push a commit that changes the diff. The outdated canvas offers no resolve.
+
 ## Pending review and sign-off
 
 1. Add two drafts, edit one, delete the other, and reload. The edited draft is still there. Open

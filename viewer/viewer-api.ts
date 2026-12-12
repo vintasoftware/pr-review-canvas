@@ -30,7 +30,12 @@ import {
   unreviewedLayers,
   VIEWER_REVIEW_BODY_FOOTER,
 } from '../src/review/review-body.js'
-import { authorSignOffReason } from '../src/review/self-review.js'
+import {
+  authorSignOffReason,
+  settlementCommentBody,
+  tallyCanvas,
+  withSettlement,
+} from '../src/review/self-review.js'
 import {
   refuseAuthorSignOff,
   requireDraftsOnDiff,
@@ -41,16 +46,20 @@ import {
 import { AppError } from '../src/server/app-error.js'
 import type { StateStore } from '../src/store/state-store.js'
 import type { Derived, DiffedCommit } from '../src/store/derived-store.js'
-import { readCanvasComment } from '../src/canvas/comment.js'
+import { buildCanvasComment, readCanvasComment, viewerUrlOf } from '../src/canvas/comment.js'
 import { parseCanvasZipName, rankCandidates, sameRepo } from '../src/canvas/name.js'
 import { isLargePr } from '../src/contract/generation-context.js'
 import { buildSkillCommand } from '../src/review/skill-command.js'
 import { draftsByCommit, explainsHead, sameDiff } from '../static/js/diff-identity.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
 import type { CommentsPayload, IssueComment } from '../src/contract/comments.js'
-import type { Pr, ReviewArtifact } from '../src/contract/review-artifact.js'
+import type { Pr, ReviewArtifact, Settlement } from '../src/contract/review-artifact.js'
+import { SettleInputSchema, type SettleResponse } from '../src/contract/self-review.js'
 import type { PrState } from '../src/contract/state.js'
-import { readCanvasZip } from '../src/canvas/zip.js'
+import { readCanvasZip, zipCanvas } from '../src/canvas/zip.js'
+import { GITHUB_COMMENT_LIMIT, shareGithubCanvas } from '../src/github/canvas-comment.js'
+import { oneAtATime } from '../src/server/one-at-a-time.js'
+import { isAuthor } from '../static/js/host.js'
 import { fetchComments } from '../src/github/comments.js'
 import { mapPull } from '../src/github/pr.js'
 import { commentAuthor, hasGithubRole, isReviewAuthor } from '../src/host/canvas-author.js'
@@ -187,6 +196,8 @@ interface SharedCanvas {
   manifest: CanvasManifest
   artifact: ReviewArtifact
   commentUrl: string
+  /** The viewer page the canvas comment links, kept when the author's revision replaces it. */
+  viewerUrl?: string
 }
 
 interface Loaded {
@@ -211,6 +222,8 @@ export function createViewerApi(
     now?: () => Date
     /** Where an owner installs the GitHub App, to name in a not-found answer to a signed-in reader. */
     installUrl?: string
+    /** Whether this tab resolves the canvas's points, rather than another tab (resolve-lock.ts). */
+    resolving?: (canvasSha: string) => Promise<boolean>
   }
 ) {
   const { gh, state: store } = deps
@@ -221,6 +234,8 @@ export function createViewerApi(
     reader === null ? prKey : `${prKey}@${reader.toLowerCase()}`
   const diffs = new Map<string, Promise<Derived>>()
   let loading: Promise<Loaded> | null = null
+  /** One revision of a canvas at a time, so the comment shared last holds every settlement. */
+  const reviseInTurn = oneAtATime<string>()
 
   function diffOf(mergeBaseSha: string, headSha: string): Promise<Derived> {
     const key = `${mergeBaseSha}...${headSha}`
@@ -290,7 +305,13 @@ export function createViewerApi(
         warnings.push(`the canvas comment at ${comment.url} is for a commit GitHub does not have; skipped`)
         continue
       }
-      return { manifest: contents.manifest, artifact: contents.artifact, commentUrl: comment.url }
+      const viewerUrl = viewerUrlOf(comment.body)
+      return {
+        manifest: contents.manifest,
+        artifact: contents.artifact,
+        commentUrl: comment.url,
+        ...(viewerUrl === undefined ? {} : { viewerUrl }),
+      }
     }
     return null
   }
@@ -413,7 +434,8 @@ export function createViewerApi(
       selfReview: false,
       authorSignOffReason: authorSignOffReason(reader, pr, 'pull request'),
       chat: { enabled: false, acpx: false },
-      canvasComment: false,
+      // The author's settlements update the canvas comment.
+      canvasComment: true,
       mentionCanvas: true,
       // The command the local app shows: a canvas of the head itself is written again with --force.
       skillCommand: buildSkillCommand(target.number, { force: canvas?.manifest.headSha === pr.headSha }),
@@ -455,8 +477,13 @@ export function createViewerApi(
         }
       }
     }
+    // The author resolves points on a canvas of the head, as the local app's settle route requires,
+    // from one tab of this browser at a time.
+    const selfReview =
+      status === 'ready' && isAuthor(reader, pr) && ((await deps.resolving?.(manifest.headSha)) ?? true)
     return {
       ...common,
+      selfReview,
       status,
       files: own.files,
       derivable: true,
@@ -646,6 +673,104 @@ export function createViewerApi(
     return stateBody(await store.editPending(key, id, edit))
   }
 
+  /**
+   * The local app's settle route (src/server/routes/self-review-routes.ts), for the canvas comment:
+   * the author resolves a point with a reason, or reopens it, and the canvas comment is shared again
+   * with the revised canvas.
+   */
+  async function settle(fingerprint: string, body: unknown, reader: string | null): Promise<SettleResponse> {
+    const input = parseBody(SettleInputSchema, body, '{ "settled": true, "reason": "…" }')
+    const who = requireLogin(reader)
+    const pr = await currentPr(input)
+    if (!isAuthor(who, pr)) {
+      throw new AppError(
+        'NOT_AUTHOR',
+        `only ${pr.author}, who wrote this pull request, resolves its attention points`,
+        403,
+        'dismiss the point instead; a dismissal stays in this browser'
+      )
+    }
+    const shown = await bundle(false, reader)
+    if (shown.status !== 'ready' || shown.canvas === undefined) {
+      throw new AppError(
+        'CANVAS_STALE',
+        'the canvas on screen was generated for another commit or another base',
+        409,
+        'ask for a canvas of the current head, then resolve its points'
+      )
+    }
+    const canvasSha = shown.canvas.headSha
+    if (!shown.selfReview) {
+      throw new AppError(
+        'RESOLVING_ELSEWHERE',
+        'resolving is open in another tab of this browser',
+        409,
+        'use resolve here at the top of the page'
+      )
+    }
+    const key = keyOf(reader)
+    return reviseInTurn(canvasSha, async () => {
+      // Each revision starts from the canvas the one before it shared.
+      const before = await loaded(false)
+      const canvas = before.canvas
+      const point = canvas?.artifact.points.find(p => p.fingerprint === fingerprint)
+      if (canvas === null || canvas.manifest.headSha !== canvasSha || point === undefined) {
+        throw new AppError(
+          'NOT_FOUND',
+          `no attention point ${fingerprint} on this canvas`,
+          404,
+          'reload the page'
+        )
+      }
+      let state = await store.read(key)
+      let settlement: Settlement | undefined
+      if (input.settled) {
+        settlement = { reason: input.reason, at: now().toISOString() }
+        if (input.comment) {
+          const line = {
+            kind: 'inline' as const,
+            path: point.path,
+            line: point.endLine ?? point.line,
+            ...(point.endLine !== undefined && point.endLine !== point.line ? { startLine: point.line } : {}),
+            side: point.side ?? 'new',
+            body: settlementCommentBody(point, input.reason, true),
+          }
+          await requireInlineTarget(pr, line)
+          const posted = await postComment(gh, pr.repo, target.number, pr.headSha, line).catch(
+            (err: unknown) => {
+              throw writeError(err)
+            }
+          )
+          settlement.commentUrl = posted.comment.url
+          state = await store.addPosted(key, [{ commentId: posted.comment.id }])
+        }
+      }
+      const revised = withSettlement(canvas.artifact, fingerprint, settlement, now().toISOString())
+      const text = buildCanvasComment(
+        zipCanvas(canvas.manifest, revised, target.number),
+        tallyCanvas(revised),
+        GITHUB_COMMENT_LIMIT,
+        canvas.viewerUrl
+      )
+      const shared = await shareGithubCanvas(gh, pr.repo, target.number, text).catch((err: unknown) => {
+        throw writeError(err)
+      })
+      const others = before.comments.issueComments.filter(c => c.id !== shared.id)
+      const issueComments = [...others, shared]
+      loading = Promise.resolve({
+        ...before,
+        comments: { ...before.comments, issueComments },
+        canvas: { ...canvas, artifact: revised, commentUrl: shared.url },
+      })
+      return {
+        settled: revised.settled,
+        issueComments,
+        state,
+        sharing: { status: 'shared', url: shared.url },
+      }
+    })
+  }
+
   async function route(method: string, url: URL, body: unknown, reader: string | null): Promise<unknown> {
     const parts = url.pathname.split('/').filter(Boolean)
     // ['api', 'prs', '<n>', ...rest] or ['api', '<name>']
@@ -674,6 +799,9 @@ export function createViewerApi(
       // The page sends no reason with a dismissal, so the browser keeps no text the reader typed.
       const fingerprint = decodeURIComponent(rest[1]!)
       return stateBody(await store.setDismissed(key, fingerprint, input['dismissed'] === true))
+    }
+    if (method === 'PUT' && rest[0] === 'points' && rest[2] === 'settled') {
+      return settle(decodeURIComponent(rest[1]!), body, reader)
     }
     if (method === 'PUT' && rest[0] === 'threads' && rest[2] === 'hidden') {
       return stateBody(await store.setThreadHidden(key, Number(rest[1]), input['hidden'] === true))
