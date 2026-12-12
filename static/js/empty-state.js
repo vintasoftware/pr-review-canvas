@@ -123,8 +123,8 @@ function skillCommandHtml(bundle) {
   const run = bundle.chat.enabled ? 'Or run this' : 'Run this'
   // The hosted viewer is read by reviewers, who generate nothing: the command is the author's.
   const where = isViewer()
-    ? 'The author generates one by running this in Claude Code or Codex in their clone of the repository. Refresh once it is published.'
-    : `${run} in Claude Code or Codex from this repo. The page updates when the canvas is published.`
+    ? 'The author generates one by running this in Claude Code or Codex in their clone of the repository. Refresh once it is shared on the pull request.'
+    : `${run} in Claude Code or Codex from this repo. The page updates when the canvas is ready.`
   return (
     `<p class="hint">${where}</p>` +
     `<div class="cmdbox"><code>${esc(bundle.skillCommand)}</code><button class="cmd${bundle.chat.enabled ? '' : ' fill'}" type="button" data-copy="${esc(bundle.skillCommand)}" title="Copy">copy</button></div>`

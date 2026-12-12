@@ -96,7 +96,7 @@ export function generationMode(bundle) {
       label: 'regenerate',
       title: `Generate the canvas of ${what} again from a blank page`,
       heading: 'Regenerate the canvas',
-      text: 'The agent writes the canvas for the current head again. The current canvas stays until the new one is published.',
+      text: 'The agent writes the canvas for the current head again. The current canvas stays until the new one is ready.',
       blank: true,
       // A carried-over canvas belongs to an earlier commit, so the head may still be updated from it.
       choice: bundle.carriedOver !== undefined,
@@ -237,7 +237,7 @@ export function generationStatusHtml(job, now) {
     `<h2 id="gen-h">${esc(label)}</h2>` +
     `<p class="gen-meta mono" aria-live="polite">${esc(job.agent)}${model} · ${elapsedText(job, now)}${attempt}</p>` +
     (running
-      ? '<p class="hint">You can close this dialog; the run goes on. The page loads the canvas when it is published.</p>'
+      ? '<p class="hint">You can close this dialog; the run goes on. The page loads the canvas when it is ready.</p>'
       : '') +
     skillHtml(job.skill) +
     error +
