@@ -46,13 +46,11 @@ export const securityMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => 
     throw new AppError('FORBIDDEN_HOST', 'this server only answers to localhost', 403)
   }
   const site = c.req.header('sec-fetch-site')
-  const safe = SAFE_METHODS.has(c.req.method)
-  if (site !== undefined && site !== 'same-origin' && site !== 'none') {
-    if (!safe || c.req.path.startsWith('/api/')) {
-      throw new AppError('CROSS_ORIGIN', 'cross-site request rejected', 403)
-    }
+  const guarded = !SAFE_METHODS.has(c.req.method) || c.req.path.startsWith('/api/')
+  if (guarded && site !== undefined && site !== 'same-origin' && site !== 'none') {
+    throw new AppError('CROSS_ORIGIN', 'cross-site request rejected', 403)
   }
-  if (!safe && !isSameOrigin(c.req.header('origin'), host)) {
+  if (guarded && !isSameOrigin(c.req.header('origin'), host)) {
     throw new AppError('CROSS_ORIGIN', 'cross-origin request rejected', 403)
   }
   await next()
