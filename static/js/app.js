@@ -693,7 +693,7 @@ export class PrAppElement extends HTMLElement {
   }
 
   /**
-   * A job this page watched has ended. A published canvas is loaded; the dialog comes back over
+   * A job this page watched has ended. A ready canvas is loaded; the dialog comes back over
    * it when the reader had it open, or when sharing failed and the reader has an upload to do.
    * @param {import('./contract-types.js').GenerationJob} job
    */
@@ -715,7 +715,7 @@ export class PrAppElement extends HTMLElement {
     if (wasOpen || job.sharing?.status === 'failed') {
       this.generation?.showLast()
     } else {
-      toast(this, 'canvas published')
+      toast(this, 'canvas ready')
     }
   }
 

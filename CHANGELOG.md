@@ -47,12 +47,13 @@
   was carried over, and the decision never appeared.
 - A clone with `fetch.prune` set keeps the PR head across fetches. Before, every other fetch
   deleted `refs/pr/<n>/head`, so `prepare` or the page failed with `GIT_ERROR` from `rev-parse`.
-- A `pr-review.config.yml` with an invalid value, or one that is not YAML, stops every command
-  that reads it with an error naming the value. `serve` and `open` do not add the project, and
-  after a server restart its page says why it could not be opened. `doctor` reports the file as a
-  failed check, labeled `config` instead of `prompts`, `upgrade` still runs, and `install-skill` reads nothing from the file. Before, the
+- A `pr-review.config.yml` with an invalid value, or one that is not YAML, stops every command that
+  reads it with an error naming the value. `serve` and `open` do not add the project, and after a
+  server restart its page says why it could not be opened. `doctor` reports the file as a failed
+  `config` check, `upgrade` still runs, and `install-skill` reads nothing from the file. Before, the
   whole file fell back to the defaults with a warning, so one mistake anywhere in it turned sharing
-  and chat back on and posted the canvas on the pull request of a project that had turned sharing off.
+  and chat back on and posted the canvas on the pull request of a project that had turned sharing
+  off.
 - The page of an outdated canvas no longer says the canvas attached to the pull request is
   importing, when that canvas is the outdated one it shows.
 
@@ -127,6 +128,10 @@
   "origin is not a GitHub or GitLab URL" error, or with a logged git error.
 - Values in forge API queries are sent as plain text. A value that starts with `@`, as a branch
   name may, was read as a file to send.
+- `doctor` labels its `prompts` row `config`, since that check reads `pr-review.config.yml`
+  before the templates it names; `doctor --json` keeps the `prompts` key. `pr-review generate`
+  and the generate dialog say **Checking and saving the canvas**, not **Validating and
+  publishing**, and a finished generation's notice says **canvas ready**.
 
 ## 0.11.1
 

@@ -276,7 +276,7 @@ describe('generationStatusHtml', () => {
       }),
       NOW
     )
-    expect(document.querySelector('h2')?.textContent).toBe('The agent is fixing what publish rejected')
+    expect(document.querySelector('h2')?.textContent).toBe('The agent is fixing what the check rejected')
     expect(document.querySelector('.gen-meta')?.textContent).toBe('claude (opus) · 3m 12s · attempt 2 of 4')
     expect([...document.querySelectorAll('.gen-activity li')].map(li => li.textContent)).toEqual([
       'Read a.ts',
