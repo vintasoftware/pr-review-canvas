@@ -1,7 +1,8 @@
 // The doctor checklist. The same text is what a person scans and what an agent reads back: each
 // row says `ok` or `failed` in words, and a failure keeps its hint. Color and the gutter mark the
 // same fact; they are not the only place it is said. The JSON keys stay `gh` and `ghAuth` for
-// either forge. The label names the CLI the report says those checks ran.
+// either forge. The label names the CLI the report says those checks ran. The `prompts` key reads
+// `pr-review.config.yml` before the templates it names, so its label is `config`.
 import type { Writable } from 'node:stream'
 import { styleText } from 'node:util'
 import { intro, log, outro } from '@clack/prompts'
@@ -22,9 +23,10 @@ function labelFor(name: CheckName, cli: HostCli): string {
     case 'git':
     case 'origin':
     case 'skill':
-    case 'prompts':
     case 'acpx':
       return name
+    case 'prompts':
+      return 'config'
     case 'dataDir':
       return 'data dir'
     case 'gh':
