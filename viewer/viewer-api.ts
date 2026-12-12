@@ -22,6 +22,7 @@ import { checkInlineTarget } from '../src/git/patch-lines.js'
 import { postComment } from '../src/github/post-comment.js'
 import { postReview } from '../src/github/post-review.js'
 import { carryDrafts, type ChangeOf } from '../src/review/carry-drafts.js'
+import { type MarkSources, marksFrom } from '../src/review/carry-marks.js'
 import { postedFromPending } from '../src/review/posted-comments.js'
 import {
   buildReviewBody,
@@ -219,6 +220,8 @@ export function createViewerApi(
     state: StateStore<string>
     /** Lets the marks the browser keeps on a canvas read back under its names (review-state.ts). */
     learn?: (artifact: ReviewArtifact) => Promise<void>
+    /** What the browser keeps of earlier canvases, for marks to follow a later one (review-state.ts). */
+    carry?: (key: string) => Pick<MarkSources, 'basisOf' | 'markedCanvas'>
     now?: () => Date
     /** Where an owner installs the GitHub App, to name in a not-found answer to a signed-in reader. */
     installUrl?: string
@@ -481,6 +484,19 @@ export function createViewerApi(
     // from one tab of this browser at a time.
     const selfReview =
       status === 'ready' && isAuthor(reader, pr) && ((await deps.resolving?.(manifest.headSha)) ?? true)
+    // Marks made on a canvas this one descends from follow it where the diff is untouched, by the
+    // local app's rules; the browser keeps the line of canvases and the one the marks were made on.
+    const marks = await marksFrom(
+      {
+        basisOf: () => Promise.resolve(undefined),
+        markedCanvas: () => Promise.resolve(null),
+        ...deps.carry?.(keyOf(reader)),
+        diffOf: commit => diffOf(commit.mergeBaseSha, commit.headSha).catch(() => null),
+      },
+      artifact,
+      manifest,
+      stored
+    )
     return {
       ...common,
       selfReview,
@@ -489,7 +505,8 @@ export function createViewerApi(
       derivable: true,
       artifact,
       canvas: info,
-      state: stateForCanvas(stored, manifest),
+      state: marks.state,
+      ...(marks.carriedFrom === undefined ? {} : { marksCarriedFrom: marks.carriedFrom }),
       largePr: largePr(own),
       ...(carriedOver === undefined ? {} : { carriedOver }),
       ...(stale === undefined ? {} : { stale }),

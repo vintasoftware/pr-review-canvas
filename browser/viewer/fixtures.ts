@@ -123,11 +123,17 @@ export function manifest(over: Partial<CanvasManifest> = {}): CanvasManifest {
   }
 }
 
-/** The canvas comment `pr-review publish` posts, by `login` with GitHub's `association`. */
+/** The canvas comment `pr-review publish` posts for `headSha`, by `login` with GitHub's `association`. */
 export function canvasComment(
-  opts: { login?: string; association?: string; id?: number; artifact?: ReviewArtifact } = {}
+  opts: {
+    login?: string
+    association?: string
+    id?: number
+    artifact?: ReviewArtifact
+    headSha?: string
+  } = {}
 ) {
-  const m = manifest()
+  const m = manifest(opts.headSha === undefined ? {} : { headSha: opts.headSha })
   const artifact = opts.artifact ?? publishedSyntheticArtifact()
   const zip = {
     name: buildCanvasZipName({ repo: m.repo, headSha: m.headSha, generatedAt: m.generatedAt, prNumber: 42 }),

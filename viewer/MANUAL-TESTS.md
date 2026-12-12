@@ -67,6 +67,15 @@ out.
 3. Reload. Each field holds its value and the page opens by it.
 4. Sign out and sign in again. The fields still hold their values.
 
+## Marks on a new canvas
+
+1. Mark a layer and a file in another layer reviewed. As the author, push a commit that changes
+   one file of the marked layer, and publish a canvas for it from the earlier one (an incremental
+   canvas).
+2. Refresh. The page says the review progress carried over from the earlier canvas: the file
+   mark whose diff did not change is still there, and the layer mark is gone.
+3. Reload. The carried marks are still there.
+
 ## Nothing readable in localStorage
 
 1. Signed in, open a pull request with a canvas. Mark a layer and a file reviewed, dismiss a point,

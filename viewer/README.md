@@ -47,7 +47,13 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   viewer reads marks back through the canvas on screen. Commit SHAs, point fingerprints, and
   comment ids are opaque and stay as they are. The pending review stays in `sessionStorage`: its
   comments can quote private code, so they end with the tab, as the sign-in does, and the review
-  tab says so. The state follows the local app's own
+  tab says so.
+- Marks made on a canvas follow a later canvas generated from it, by the local app's rules
+  (`marksFrom` in `src/review/carry-marks.ts`): a file mark where the file's diff is unchanged, a
+  layer mark where the layer holds the same files and none changed. The page says where the marks
+  came from. The browser keeps the commit of each canvas it opened with the commit of the canvas it
+  was generated from, and the layer keys and paths of the canvas the marks were made on, hashed;
+  the diff of that canvas comes from GitHub's compare. The state follows the local app's own
   rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
 - A signed-in reader posts comments (on a line, as a reply, or on the pull request) and submits
   reviews with the server's own GitHub code (`src/github/post-comment.ts`,
@@ -213,6 +219,9 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
     the review body's "Reviewed with the pr-review canvas viewer.", "from the pr-review
     canvas" on a posted attention point, and "from the pr-review canvas self-review" on the
     reason of a resolved one.
+- Marks follow a new canvas only along canvases this browser opened: a canvas published and
+  replaced before the reader opened it breaks the line, and the marks stay on the older canvas.
+  Following them costs one more request, the diff of the canvas the marks were made on, once.
 - The Web Lock reaches the tabs of one browser on one viewer address. The local app, another
   browser, or the viewer on another address can revise the same canvas comment meanwhile, and the
   revision shared last wins: the viewer does not read the comment again before it revises it. One

@@ -7,6 +7,7 @@ import {
   MARKDOWN_BLOBS,
   MARKDOWN_DIFF,
   markdownArtifact,
+  publishedSyntheticArtifact,
   SYNTHETIC_DIFF,
 } from '../../src/testing/synthetic.js'
 import type { Page } from '@playwright/test'
@@ -318,9 +319,20 @@ test('lets the author resolve a point from one tab at a time, which another tab 
 const localStorageText = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }))
 
 /** The names a review of acme/widgets#42 by @reviewer must not leave readable in localStorage. */
-const READABLE_NAMES = ['acme', 'widgets', '/42', '#42', 'reviewer', 'run-path', 'src/app.ts', 'src_app_ts']
+const READABLE_NAMES = [
+  'acme',
+  'widgets',
+  '/42',
+  '#42',
+  'reviewer',
+  'run-path',
+  'src/app.ts',
+  'src_app_ts',
+  'src/app.test.ts',
+  'src_app_test_ts',
+]
 
-test('keeps review marks in this browser across a reload, naming nothing in localStorage', async ({
+test('keeps review marks in this browser across a reload and a new canvas, naming nothing in localStorage', async ({
   page,
   open,
   github,
@@ -333,6 +345,8 @@ test('keeps review marks in this browser across a reload, naming nothing in loca
   await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
   await page.locator('[data-act="thread-hide"]').first().click()
   await expect(page.getByText('1 hidden thread')).toBeVisible()
+  const testFile = page.locator('input[data-reviewed-id="layer:run-path/file:src_app_test_ts"]')
+  await testFile.check()
   await page.locator('[data-act="mark-layer"][data-reviewed-id="layer:run-path"]').first().click()
   await expect(page.getByText(reviewed('1 of 1'))).toBeVisible()
 
@@ -344,6 +358,27 @@ test('keeps review marks in this browser across a reload, naming nothing in loca
   await expect(page.getByText(reviewed('1 of 1'))).toBeVisible()
   // The dismissal reads back too: one point fewer is open.
   await expect(page.getByText('2 open attention points')).toBeVisible()
+
+  // A push that changes src/app.ts only, and a canvas generated from the one the marks are on.
+  const pushed = 'd'.repeat(40)
+  github.routes['repos/acme/widgets/pulls/42'] = { ...GH_PULL, head: { ...GH_PULL.head, sha: pushed } }
+  github.routes[`repos/acme/widgets/compare/main...${pushed}`] = { merge_base_commit: { sha: BASE_SHA } }
+  github.routes[`diff:${BASE_SHA}...${pushed}`] = SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3')
+  const artifact = publishedSyntheticArtifact()
+  github.comment(
+    canvasComment({
+      id: 3002,
+      headSha: pushed,
+      artifact: { ...artifact, pr: { ...artifact.pr, headSha: pushed }, basisCanvasSha: HEAD_SHA },
+    })
+  )
+  await page.locator('#refresh').click()
+  await expect(page.getByText('Review progress carried over.')).toBeVisible()
+  // The test file's diff did not change, so its mark followed; the layer's src/app.ts did.
+  await expect(testFile).toBeChecked()
+  await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
+  const carried = await localStorageText(page)
+  for (const name of READABLE_NAMES) expect(carried).not.toContain(name)
 })
 
 test('signs in through GitHub with PKCE and reads as the reader', async ({ page, open, github, signIn }) => {
