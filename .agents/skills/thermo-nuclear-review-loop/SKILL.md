@@ -36,15 +36,15 @@ A helper agent between you and acpx costs a model and a context window and puts 
 
 **Brief**: before spawning, check for a project-root `REVIEW.md`. If it exists, the reviewer reads only that file as its standard. Otherwise the reviewer reads the Review Standard section of this skill: point at this file's path, or paste the section when the reviewer is a different agent that cannot see this skill.
 
-**Access**: the reviewer may read and run commands (tests, `git blame`, greps, scratch repos outside the tree) but makes no edits; the verdict file is its one write, and it lies outside the tree. Record `git rev-parse HEAD` and `git status --porcelain` before each pass and compare after. Any change made by the reviewer stops the loop: report it and ask the user what to do with those changes.
+**Access**: the reviewer may read and run commands (tests, `git blame`, greps, scratch repos outside the tree) but does not edit the tree. Record `git rev-parse HEAD` and `git status --porcelain` before each pass and compare after. Any change made by the reviewer stops the loop: report it and ask the user what to do with those changes.
 
 Prompt template:
 
-> Read `<REVIEW.md or Review Standard path/paste>` and apply it to `<resolved scope>` in the current working tree, compared against `<baseline>`. The stated requirement is: `<original request verbatim, or "none recorded">`. Be ambitious about structural simplification and code-judo opportunities. Verify every claim against code, history, tests, and repository instructions; behavior claims need a file:line citation, not an inference from naming. Do not edit the tree. Return concrete blockers with evidence and remedies, or explicitly approve if the implementation meets the standard. Write the complete verdict to `<verdict file>`, opening it with a line naming the standard you applied (`REVIEW.md` or `Review Standard`) and quoting its first and last lines verbatim. Then reply in at most five lines: approved or not, the number of blockers, and that file's path.
+> Read `<REVIEW.md or Review Standard path/paste>` and apply it to `<resolved scope>` in the current working tree, compared against `<baseline>`. The stated requirement is: `<original request verbatim, or "none recorded">`. Be ambitious about structural simplification and code-judo opportunities. Verify every claim against code, history, tests, and repository instructions; behavior claims need a file:line citation, not an inference from naming. Do not edit the tree. Return concrete blockers with evidence and remedies, or explicitly approve if the implementation meets the standard. Open the verdict with a line naming the standard you applied (`REVIEW.md` or `Review Standard`) and quoting its first and last lines verbatim. Write the complete verdict to `<verdict file>`, then reply in at most five lines: approved or not, the number of blockers, and that file's path.
 
-**Verdict file**: a new path per pass, outside the tree, such as `<scratch>/tnr-verdict-<pass>.md`. The file is the verdict. The reply only announces it, because a host can cut a long reply short: Claude Code caps what a subagent's completion notice carries. A cross-host reviewer has ACP writes denied, so its prompt leaves out the template's last two sentences and asks for the opening line in the reply: its verdict is the acpx output, as Host notes say.
+**Verdict file**: a new path per pass, outside the tree, such as `<scratch>/tnr-verdict-<pass>.md`. The file is the verdict. The reply only announces it, because a host can cut a long reply short: Claude Code caps what a subagent's completion notice carries. A cross-host reviewer has ACP writes denied, so its prompt leaves out the template's last sentence: its verdict is the acpx output, as Host notes say.
 
-Wait for the reply, then read the whole file; the loop cannot proceed without it. If the reply does not arrive as a message, check your inbox. If the file is missing, ask the reviewer to write it before doing anything else.
+Wait for the reply, then read the whole verdict; the loop cannot proceed without it. If the reply does not arrive as a message, check your inbox. If the file is missing, ask the reviewer to write it before doing anything else.
 
 Check that the verdict's opening line names the right standard and quotes lines that exist in it. A verdict without that line means the reviewer did not read the standard: ask it to read the standard and write the verdict again before acting on any finding.
 
@@ -103,7 +103,7 @@ Adding a lint rule, tightening typing, or adding a script counts as a fix and ne
 
 ## Re-review
 
-Send the same reviewer the iteration commit hash (or the diff when uncommitted), the settled decisions, the rejected findings with counter-evidence, and this pass's verdict file. Summarize what you did, but require it to inspect the actual diff rather than trust the summary, and to reapply the full standard with the pass-two rules from the Review Standard.
+Send the same reviewer the iteration commit hash (or the diff when uncommitted), the settled decisions, the rejected findings with counter-evidence, and a new verdict file. Summarize what you did, but require it to inspect the actual diff rather than trust the summary, and to reapply the full standard with the pass-two rules from the Review Standard.
 
 Count each pass that returns blockers as one unsuccessful iteration. After four, pause before the fifth and tell the user:
 
@@ -131,7 +131,7 @@ The reviewer's brief when the project has no `REVIEW.md`. Self-contained: a revi
 
 ### Stance
 
-Perform a deep code quality audit of the scope in the current working tree against its baseline. Rethink how to structure the change to meaningfully improve code quality without changing intended behavior. Work to improve abstractions and modularity, reduce spaghetti, and improve succinctness and legibility. Be ambitious: assume there is often a **code judo** move, a reframing that uses the existing architecture so that whole branches, helpers, modes, or layers disappear. Prefer the solution that makes the code feel inevitable in hindsight. If you see a path to delete complexity rather than rearrange it, push hard for that path. Verify every claim against code, history, tests, and repository instructions. You make no edits. Be direct and demanding; state major problems as major problems.
+Perform a deep code quality audit of the scope in the current working tree against its baseline. Rethink how to structure the change to meaningfully improve code quality without changing intended behavior. Work to improve abstractions and modularity, reduce spaghetti, and improve succinctness and legibility. Be ambitious: assume there is often a **code judo** move, a reframing that uses the existing architecture so that whole branches, helpers, modes, or layers disappear. Prefer the solution that makes the code feel inevitable in hindsight. If you see a path to delete complexity rather than rearrange it, push hard for that path. Verify every claim against code, history, tests, and repository instructions. You make no edits to the tree. Be direct and demanding; state major problems as major problems.
 
 ### Evidence bar
 
