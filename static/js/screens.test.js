@@ -718,7 +718,7 @@ describe('empty state', () => {
       namesHead: true,
       downloadable: true,
     }
-    expect(sharedCanvasCalloutHtml(bundle({ sharedCanvas: shared }))).toContain('importing&hellip;')
+    expect(sharedCanvasCalloutHtml(bundle({ sharedCanvas: shared }))).toBe('')
     const failed = sharedCanvasCalloutHtml(
       bundle({ sharedCanvas: { ...shared, downloadable: false, reason: 'auth-required' } })
     )

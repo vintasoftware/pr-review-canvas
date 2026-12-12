@@ -37,6 +37,7 @@ describe('printDoctorReport', () => {
     expect(page).toContain('ok')
     expect(page).toContain('/repo')
     expect(page).toContain('gh login')
+    expect(page).toMatch(/config +ok +bundled templates/)
     expect(page).toContain('All checks passed')
     expect(page).not.toContain('failed')
     expect(page).not.toContain('{"ok"')

@@ -170,9 +170,9 @@ describe('runGenerate', () => {
       'pr-review generate: Preparing the diff',
       'pr-review generate: Checking out the head',
       'pr-review generate: The agent is writing the canvas',
-      'pr-review generate: Validating and publishing',
-      'pr-review generate: The agent is fixing what publish rejected (1 problem, attempt 2 of 4)',
-      'pr-review generate: Validating and publishing',
+      'pr-review generate: Checking and saving the canvas',
+      'pr-review generate: The agent is fixing what the check rejected (1 problem, attempt 2 of 4)',
+      'pr-review generate: Checking and saving the canvas',
     ])
     expect(io.out).toEqual([
       'published the canvas of #42 at ccccccc: http://localhost:3010/r/acme/widgets/review/42',

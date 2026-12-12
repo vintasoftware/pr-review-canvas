@@ -336,12 +336,12 @@ outdated or modified copy in `.claude/skills` or `.agents/skills` fails the skil
 other copy is current. Refresh copies with `pr-review upgrade` or `pr-review install-skill` (repeat
 any custom directory flags used during installation). Automatic discovery checks the two default directories.
 
-`doctor`'s `prompts` check fails when one of the project's own prompt templates lacks a token any
-release up to the running one added to the bundled template, or its [base line](#prompt-templates)
-names another version of the bundled template. Its hint says what to add or merge. It also fails
-when `pr-review.config.yml` is invalid, since it cannot read which templates the project names.
+`doctor`'s `config` check (`prompts` in `--json`) fails when `pr-review.config.yml` is invalid, or
+when one of the project's own prompt templates lacks a token any release up to the running one
+added to the bundled template, or its [base line](#prompt-templates) names another version of the
+bundled template. Its hint says what to fix, add, or merge.
 
-`serve` runs the skill and `prompts` checks automatically and prints failures with a repair hint
+`serve` runs the skill and `config` checks automatically and prints failures with a repair hint
 to stderr.
 Warnings do not prevent the server from starting. Use `doctor --all-checks` for full diagnostics.
 The `.gitignore` update always applies to the selected repository root, even with custom skill
@@ -1505,12 +1505,12 @@ own. The job runs in the server, so you can close the dialog
 or reload the page; while it runs, the header command reads **generating** with the elapsed time
 and opens the dialog again.
 The dialog shows the phase, the latest tool calls of the agent, and any validation issues. It
-says when the agent is automatically correcting them and hides them once the canvas is published.
+says when the agent is automatically correcting them and hides them once the canvas is ready.
 Issues remain visible if generation fails or is stopped. While the agent works, a line says what
 it is doing (waiting to start, thinking, writing the answer with its length so far, or running a
 tool) and how long ago it last showed it was working, so a long stretch with no tool call does not
 look stuck. After three minutes with nothing from the agent, the dialog says it may be stuck.
-**stop** cancels the agent. When the canvas is published, the page loads it.
+**stop** cancels the agent. When the canvas is ready, the page loads it.
 
 The agent follows the project's own copy of the `pr-review-canvas` skill, so a project that
 tailored its skill gets the canvas it would get from a terminal: `.claude/skills/pr-review-canvas`
