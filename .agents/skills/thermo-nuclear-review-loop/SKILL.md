@@ -2,10 +2,10 @@
 name: thermo-nuclear-review-loop
 description: Iteratively review and fix a commit, branch, ref, range, current change set, or historical feature until an independent reviewer explicitly approves it under a strict code-quality standard. Use for a thermo-nuclear review loop, strict review/fix cycles, or when a change must survive an adversarial reviewer without growing defensive code.
 metadata:
-  version: "6"
+  version: "7"
 ---
 
-# Thermo-Nuclear Review Loop v6
+# Thermo-Nuclear Review Loop v7
 
 You are the **fixer**: the agent running this skill in the host session (Claude Code or Codex). You spawn one **reviewer**, independently verify its findings, fix the justified ones, and repeat until it explicitly approves. There is no separate fixer agent.
 
@@ -29,22 +29,24 @@ If the ref cannot be resolved or the scope is ambiguous, stop and ask.
 
 **Host**: the user chooses whether the reviewer runs on the same agent as the host or on a different one; default to the same host. The two kinds start differently:
 
-- **Same-host reviewer**: a subagent with a stable name (`tnr-reviewer`), kept for the whole loop so later passes reuse its context.
+- **Same-host reviewer**: a subagent with a stable name (`tnr-reviewer`), kept for the whole loop so later passes reuse its context. When a later pass finds it unreachable, as after a session restart, spawn a new one under the same name with the full first-pass prompt, the settled decisions, and the rejected findings with counter-evidence.
 - **Cross-host reviewer**: an `acpx` command that you run yourself from your own shell tool. The named acpx session keeps the reviewer alive across passes: create it once with `sessions ensure --name tnr-reviewer`, then send every pass to it with `-s tnr-reviewer --ttl 0`. The full commands, and how each host waits for the verdict, are in Host notes.
 
 A helper agent between you and acpx costs a model and a context window and puts the model choice in its hands; if you start one anyway, give it the cheapest tier (Claude: Haiku or Sonnet), never the Opus-like tier.
 
 **Brief**: before spawning, check for a project-root `REVIEW.md`. If it exists, the reviewer reads only that file as its standard. Otherwise the reviewer reads the Review Standard section of this skill: point at this file's path, or paste the section when the reviewer is a different agent that cannot see this skill.
 
-**Access**: the reviewer may read and run commands (tests, `git blame`, greps, scratch repos outside the tree) but makes no edits. Record `git rev-parse HEAD` and `git status --porcelain` before each pass and compare after. Any change made by the reviewer stops the loop: report it and ask the user what to do with those changes.
+**Access**: the reviewer may read and run commands (tests, `git blame`, greps, scratch repos outside the tree) but does not edit the tree. Record `git rev-parse HEAD` and `git status --porcelain` before each pass and compare after. Any change made by the reviewer stops the loop: report it and ask the user what to do with those changes.
 
 Prompt template:
 
-> Read `<REVIEW.md or Review Standard path/paste>` and apply it to `<resolved scope>` in the current working tree, compared against `<baseline>`. The stated requirement is: `<original request verbatim, or "none recorded">`. Be ambitious about structural simplification and code-judo opportunities. Verify every claim against code, history, tests, and repository instructions; behavior claims need a file:line citation, not an inference from naming. Do not edit. Return concrete blockers with evidence and remedies, or explicitly approve if the implementation meets the standard. Open your reply with a line naming the standard you applied (`REVIEW.md` or `Review Standard`) and quoting its first and last lines verbatim.
+> Read `<REVIEW.md or Review Standard path/paste>` and apply it to `<resolved scope>` in the current working tree, compared against `<baseline>`. The stated requirement is: `<original request verbatim, or "none recorded">`. Be ambitious about structural simplification and code-judo opportunities. Verify every claim against code, history, tests, and repository instructions; behavior claims need a file:line citation, not an inference from naming. Do not edit the tree. Return concrete blockers with evidence and remedies, or explicitly approve if the implementation meets the standard. Open the verdict with a line naming the standard you applied (`REVIEW.md` or `Review Standard`) and quoting its first and last lines verbatim. Write the complete verdict to `<verdict file>`, then reply in at most five lines: approved or not, the number of blockers, and that file's path.
 
-Check that the verdict's opening line names the right standard and quotes lines that exist in it. A verdict without that line means the reviewer did not read the standard: ask it to read the standard and resend before acting on any finding.
+**Verdict file**: a new path per pass, outside the tree, such as `<scratch>/tnr-verdict-<pass>.md`. The file is the verdict. The reply only announces it, because a host can cut a long reply short: Claude Code caps what a subagent's completion notice carries. A cross-host reviewer has ACP writes denied, so its prompt leaves out the template's last sentence: its verdict is the acpx output, as Host notes say.
 
-Wait for the verdict; the loop cannot proceed without it. If the verdict does not arrive as a message, check your inbox and ask the reviewer to resend before doing anything else.
+Wait for the reply, then read the whole verdict; the loop cannot proceed without it. If the reply does not arrive as a message, check your inbox. If the file is missing, ask the reviewer to write it before doing anything else.
+
+Check that the verdict's opening line names the right standard and quotes lines that exist in it. A verdict without that line means the reviewer did not read the standard: ask it to read the standard and write the verdict again before acting on any finding.
 
 ## Verify before fixing
 
@@ -101,7 +103,7 @@ Adding a lint rule, tightening typing, or adding a script counts as a fix and ne
 
 ## Re-review
 
-Send the same reviewer the iteration commit hash (or the diff when uncommitted), the settled decisions, and the rejected findings with counter-evidence. Summarize what you did, but require it to inspect the actual diff rather than trust the summary, and to reapply the full standard with the pass-two rules from the Review Standard.
+Send the same reviewer the iteration commit hash (or the diff when uncommitted), the settled decisions, the rejected findings with counter-evidence, and a new verdict file. Summarize what you did, but require it to inspect the actual diff rather than trust the summary, and to reapply the full standard with the pass-two rules from the Review Standard.
 
 Count each pass that returns blockers as one unsuccessful iteration. After four, pause before the fifth and tell the user:
 
@@ -129,7 +131,7 @@ The reviewer's brief when the project has no `REVIEW.md`. Self-contained: a revi
 
 ### Stance
 
-Perform a deep code quality audit of the scope in the current working tree against its baseline. Rethink how to structure the change to meaningfully improve code quality without changing intended behavior. Work to improve abstractions and modularity, reduce spaghetti, and improve succinctness and legibility. Be ambitious: assume there is often a **code judo** move, a reframing that uses the existing architecture so that whole branches, helpers, modes, or layers disappear. Prefer the solution that makes the code feel inevitable in hindsight. If you see a path to delete complexity rather than rearrange it, push hard for that path. Verify every claim against code, history, tests, and repository instructions. You make no edits. Be direct and demanding; state major problems as major problems.
+Perform a deep code quality audit of the scope in the current working tree against its baseline. Rethink how to structure the change to meaningfully improve code quality without changing intended behavior. Work to improve abstractions and modularity, reduce spaghetti, and improve succinctness and legibility. Be ambitious: assume there is often a **code judo** move, a reframing that uses the existing architecture so that whole branches, helpers, modes, or layers disappear. Prefer the solution that makes the code feel inevitable in hindsight. If you see a path to delete complexity rather than rearrange it, push hard for that path. Verify every claim against code, history, tests, and repository instructions. You make no edits to the tree. Be direct and demanding; state major problems as major problems.
 
 ### Evidence bar
 
@@ -170,7 +172,7 @@ Approve when the scope has: no verified correctness or security defect, no rule 
 
 ## Host notes
 
-- **Claude Code host, same-host reviewer**: `Agent` tool with `model` set to the Opus-like tier, `effort: high`, `name: tnr-reviewer`, `run_in_background: false`; continue it with `SendMessage` on later passes. Ask gate questions with `AskUserQuestion`.
+- **Claude Code host, same-host reviewer**: `Agent` tool with `model` set to the Opus-like tier, `effort: high`, `name: tnr-reviewer`; continue it with `SendMessage` on later passes. The subagent runs in the background, and its reply arrives as a completion notice. Ask gate questions with `AskUserQuestion`.
 - **Codex host, same-host reviewer**: Codex has built-in subagents; spawn one with `reasoning_effort: high` and `fork_turns: "none"`, since a full-history fork inherits the host's effort and takes no override; keep its handle, and message it on later passes. Its structured question tool works only in Plan mode, so ask gate questions by ending the turn in plain text. Under the default workspace-write sandbox a commit may trigger an approval prompt because `.git` can be protected; accept it, the commit is part of the loop.
 - **Cross-host reviewer via acpx**: run these yourself from your shell tool. Create one named session and send every pass to it so context persists; deny ACP writes while keeping reads and terminal:
 
