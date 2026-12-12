@@ -271,9 +271,13 @@ function setup(opts = {}) {
       }
       return { prNumber: 42, state: stored }
     },
-    editPending: async (_pr, id, body) => {
-      calls.push(['pending-edit', { id, body }])
-      stored = { ...stored, pending: stored.pending.map(p => (p.id === id ? { ...p, body } : p)) }
+    editPending: async (_pr, id, body, edit = {}) => {
+      const inSummary = edit.inSummary === true ? { inSummary: /** @type {const} */ (true) } : {}
+      calls.push(['pending-edit', { id, body, ...inSummary }])
+      stored = {
+        ...stored,
+        pending: stored.pending.map(p => (p.id === id ? { ...p, body, ...inSummary } : p)),
+      }
       return { prNumber: 42, state: stored }
     },
     deletePending: async (_pr, id) => {
@@ -3179,6 +3183,63 @@ describe('the pending review', () => {
     expect(root.querySelector('tr.pending-row')).toBeNull()
     expect(root.querySelector('.pending-bar')).toBeNull()
     expect(root.querySelector('.toast')?.textContent).toBe('draft deleted')
+  })
+
+  it('moves a draft of an earlier diff to its point, or into the review summary', async () => {
+    const at = NOW.toISOString()
+    const earlier = {
+      path: 'src/new.ts',
+      line: 1,
+      side: /** @type {const} */ ('new'),
+      headSha: 'f'.repeat(40),
+      createdAt: at,
+      updatedAt: at,
+    }
+    const { root, calls, session } = setup({
+      state: {
+        ...BASE,
+        pending: [
+          {
+            ...earlier,
+            id: 'old',
+            body: 'About the sum.',
+            pointFingerprint: 'fp-1',
+            proposalFingerprint: 'turn:0',
+          },
+          { ...earlier, id: 'own', body: 'My own words.' },
+        ],
+      },
+    })
+    // The review tab draws these commands; the clicks reach the page's one handler all the same.
+    root.insertAdjacentHTML(
+      'beforeend',
+      '<button data-act="pending-to-point" data-pending-id="old"></button>' +
+        '<button data-act="pending-to-summary" data-pending-id="own"></button>'
+    )
+    click(root, '[data-act="pending-to-point"]')
+    await flush()
+    expect(calls).toEqual([
+      [
+        'pending-add',
+        {
+          path: 'src/app.ts',
+          line: 4,
+          side: 'new',
+          body: 'About the sum.',
+          pointFingerprint: 'fp-1',
+          proposalFingerprint: 'turn:0',
+          headSha: HEAD,
+          mergeBaseSha: MERGE_BASE,
+        },
+      ],
+      ['pending-delete', { id: 'old' }],
+    ])
+    expect(root.querySelector('.toast')?.textContent).toBe('draft moved to the point')
+    click(root, '[data-act="pending-to-summary"]')
+    await flush()
+    expect(calls.at(-1)).toEqual(['pending-edit', { id: 'own', body: 'My own words.', inSummary: true }])
+    expect(session.pending.find(p => p.id === 'own')?.inSummary).toBe(true)
+    expect(root.querySelector('.toast')?.textContent).toBe('draft moved to the review summary')
   })
 
   it('discards the whole review from the bar', async () => {

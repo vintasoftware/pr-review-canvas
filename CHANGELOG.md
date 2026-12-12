@@ -56,6 +56,11 @@
 
 ### Sign-off
 
+- A pending draft follows a new head when its file did not change, so a push to other files no
+  longer leaves it under **Written on an earlier diff**, refusing the review. Before, the whole diff
+  had to be identical. A draft whose file changed has **move to the point**, when its attention
+  point is still in the canvas, or **move to the summary**, which sends its text at the top of the
+  review body under the line it was written on. Before, it could only be copied or deleted.
 - The canvas tells the author of a pull request or merge request that they cannot approve it or
   request changes on it. Both commands are disabled with the reason, and the server refuses them
   with `SIGNOFF_BY_AUTHOR` before it calls the forge. A comment-only review still works. This is

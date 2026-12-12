@@ -1107,6 +1107,38 @@ export function wireReview(root, session, opts = {}) {
   }
 
   /**
+   * Moves a draft of an earlier diff to its attention point's line on the diff on screen: a new
+   * draft with the same text takes its place.
+   * @param {HTMLElement} button
+   * @param {string} id
+   */
+  const movePendingToPoint = (button, id) => {
+    const draft = session.pending.find(p => p.id === id)
+    const point = session.artifact.points.find(q => q.fingerprint === draft?.pointFingerprint)
+    if (draft === undefined || point === undefined) {
+      return
+    }
+    void runCommand(
+      button,
+      async () => {
+        await session.addPending({
+          path: point.path,
+          line: point.line,
+          side: point.side ?? 'new',
+          body: draft.body,
+          pointFingerprint: point.fingerprint,
+          ...(draft.proposalFingerprint === undefined
+            ? {}
+            : { proposalFingerprint: draft.proposalFingerprint }),
+        })
+        await session.deletePending(draft.id)
+        toast(root, 'draft moved to the point')
+      },
+      { pendingLabel: 'moving…' }
+    )
+  }
+
+  /**
    * Flips one of the overview's switches; see `.is-handled` and `.is-resolved` in CSS.
    * @param {HTMLElement} el the switch
    * @param {'hiding' | 'showingResolved'} which
@@ -1266,6 +1298,25 @@ export function wireReview(root, session, opts = {}) {
       const id = el.getAttribute('data-pending-id')
       if (id !== null) {
         deletePending(el, id)
+      }
+    },
+    'pending-to-point': el => {
+      const id = el.getAttribute('data-pending-id')
+      if (id !== null) {
+        movePendingToPoint(el, id)
+      }
+    },
+    'pending-to-summary': el => {
+      const draft = session.pending.find(p => p.id === el.getAttribute('data-pending-id'))
+      if (draft !== undefined) {
+        void runCommand(
+          el,
+          async () => {
+            await session.movePendingToSummary(draft)
+            toast(root, 'draft moved to the review summary')
+          },
+          { pendingLabel: 'moving…' }
+        )
       }
     },
     'show-review': () => {

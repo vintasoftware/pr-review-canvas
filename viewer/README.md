@@ -45,9 +45,8 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   must show the current head, an approval needs every layer reviewed, and the author cannot
   approve their own pull request. The head check reads the pull request again before the write, so
   a page left open across a push is refused instead of posting on the old head's lines. A pending
-  comment written on an earlier diff goes out only when that diff is identical to the current
-  one, by the local app's rule (`requireDraftsOnDiff`); the viewer reads the earlier diff from
-  GitHub to compare. A refused write shows the hint that says what to do. The review body the
+  comment written on an earlier diff follows the head when its file is unchanged, by the local
+  app's rule (`carryDrafts`); the viewer reads the earlier diff from GitHub to compare. A refused write shows the hint that says what to do. The review body the
   page offers ends "Reviewed with the pr-review canvas viewer."
 - Errors show GitHub's status and message, such as `HTTP 403: …`, without the local app's CLI
   wording.

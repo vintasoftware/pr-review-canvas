@@ -17,6 +17,7 @@ import { fetchPrRefs } from '../git/pr-refs.js'
 import { type PrMeta, toPr } from '../host/pr.js'
 import { lookupCanvas } from '../review/carry-over.js'
 import { marksForCanvas } from '../review/carry-marks.js'
+import { carryDrafts, draftChange } from '../review/carry-drafts.js'
 import { reviewedDiff, stateForCanvas } from '../review/review-body.js'
 import { authorSignOffReason, readerResolves } from '../review/self-review.js'
 import { discoverSharedCanvas, discoveryFingerprint } from '../host/attachments.js'
@@ -360,7 +361,7 @@ async function bundleBase(
 ): Promise<Omit<PrBundle, 'status' | 'skillCommand'>> {
   const chatEnabled = ctx.projectConfig.config.chat.enabled
   const [stored, capabilities, settings, acpx, personal] = await Promise.all([
-    ctx.state.read(key),
+    carryDrafts(ctx.state, key, input.pr, draftChange(ctx)),
     input.capabilities,
     chatEnabled ? ctx.chat.effectiveSettings() : Promise.resolve(null),
     chatEnabled ? ctx.preflight.get() : Promise.resolve({ installed: false, version: null }),

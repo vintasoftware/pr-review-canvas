@@ -2,7 +2,6 @@
 // @vitest-environment happy-dom
 import { emptyState } from '../../src/contract/state.js'
 import {
-  draftsByCommit,
   pendingBarHtml,
   pendingComments,
   pendingCount,
@@ -169,16 +168,6 @@ describe('refreshPendingBar', () => {
     expect(document.querySelector('.pending-bar')).toBe(bar)
     refreshPendingBar(document.body, state, on(draft().headSha))
     expect(document.querySelector('.pending-bar')?.textContent).not.toContain('earlier diff')
-  })
-
-  it('splits the drafts by the diff they were written on: the commit, and the merge base it ran from', () => {
-    const rebased = draft({ id: 'p3', mergeBaseSha: 'c'.repeat(40) })
-    const state = { ...BASE, pending: [draft(), draft({ id: 'p2', headSha: 'f'.repeat(40) }), rebased] }
-    const split = draftsByCommit(state, on(draft().headSha))
-    // A draft of an older tool version names no merge base, so it counts for the current one.
-    expect(split.current.map(d => d.id)).toEqual([draft().id])
-    expect(split.earlier.map(d => d.id)).toEqual(['p2', 'p3'])
-    expect(draftsByCommit(state).earlier).toEqual([])
   })
 
   it('does nothing when the page has no place for the bar', () => {

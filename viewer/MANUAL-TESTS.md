@@ -101,11 +101,13 @@ Check each one on GitHub after posting.
    a new head. (A comment on the whole pull request names no lines, so it still goes through.)
 4. With a draft written before a push that leaves the diff the same (step 1 or 3), reload and
    submit a review. The draft goes out with it, on the new head.
-5. With a draft written before a push that changes code, and a canvas published for the new head,
-   submit a review. It is refused, and the refusal says to copy or delete the draft. Delete it, and
-   the review goes through. While the canvas is outdated, posting is off altogether and "finish
-   your review" says so.
-6. Push an empty commit whose message carries a `Settled-decision` line. The canvas shows as
+5. With a draft written before a push that changes only other files, reload. The draft is on its
+   line, not under "Written on an earlier diff", and a review takes it.
+6. With a draft written before a push that changes its file, and a canvas published for the new
+   head, submit a review. It is refused, and the refusal says to move or delete the draft. Use
+   **move to the summary**, and the review goes through with its text at the top of the body.
+   While the canvas is outdated, posting is off altogether and "finish your review" says so.
+7. Push an empty commit whose message carries a `Settled-decision` line. The canvas shows as
    outdated, as in the local app: the decision is not in it.
 
 ## Forks and long threads

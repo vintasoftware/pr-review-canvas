@@ -2,10 +2,12 @@
 import { emptyState } from '../../src/contract/state.js'
 import {
   draftDiff,
+  draftsByCommit,
   explainsHead,
   marksOn,
   sameDiff,
   sameFileChange,
+  samePatchAt,
   samePatches,
   writtenOn,
 } from './diff-identity.js'
@@ -43,6 +45,29 @@ it('reads a draft without a merge base as written on the current one', () => {
   expect(writtenOn(draft({ mergeBaseSha: BASE }), ON)).toBe(true)
   expect(writtenOn(draft({ mergeBaseSha: OTHER }), ON)).toBe(false)
   expect(writtenOn(draft({ headSha: OTHER }), ON)).toBe(false)
+})
+
+it('splits the drafts by the diff they were written on, and keeps the summary apart on any diff', () => {
+  const pending = [
+    draft(),
+    draft({ id: 'later', headSha: OTHER }),
+    draft({ id: 'rebased', mergeBaseSha: OTHER }),
+    draft({ id: 'moved', headSha: OTHER, inSummary: true }),
+  ]
+  /** @param {ReadonlyArray<{ id: string }>} drafts */
+  const ids = drafts => drafts.map(d => d.id)
+  const split = draftsByCommit(pending, ON)
+  expect([ids(split.current), ids(split.earlier), ids(split.summary)]).toEqual([
+    ['d1'],
+    ['later', 'rebased'],
+    ['moved'],
+  ])
+  const anyDiff = draftsByCommit(pending)
+  expect([ids(anyDiff.current), ids(anyDiff.earlier), ids(anyDiff.summary)]).toEqual([
+    ['d1', 'later', 'rebased'],
+    [],
+    ['moved'],
+  ])
 })
 
 it('reads marks without a merge base as made on the canvas diff, and none as made on nothing', () => {
@@ -134,4 +159,9 @@ it('compares binary files by their blob ids, requires matching status and oldPat
   expect(explainsHead(change(logoA), change({ ...logoA }))).toBe(true)
   expect(explainsHead(change(logoA), change(logoB))).toBe(false)
   expect(explainsHead({ files: [], patches: {} }, { files: [], patches: {} })).toBe(false)
+  // A draft follows only when its file's change is the same, blob ids and rename source included.
+  expect(samePatchAt(change(logoA), change({ ...logoA }), logoA.path)).toBe(true)
+  expect(samePatchAt(change(logoA), change(logoB), logoA.path)).toBe(false)
+  expect(samePatchAt(change(renamedA), change(renamedOtherSource), logoA.path)).toBe(false)
+  expect(samePatchAt(change(logoA), { files: [], patches: {} }, logoA.path)).toBe(false)
 })

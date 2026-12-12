@@ -53,6 +53,22 @@ export function writtenOn(draft, on) {
 }
 
 /**
+ * The drafts written on the diff `on`, the ones written on an earlier diff, of another commit or
+ * another base, and the ones moved into the review's summary, which go out as text in its body.
+ * Without a diff to compare with, every draft not in the summary is current.
+ * @param {ReadonlyArray<PendingComment>} pending
+ * @param {Diff} [on]
+ */
+export function draftsByCommit(pending, on) {
+  const inline = pending.filter(p => p.inSummary !== true)
+  return {
+    current: on === undefined ? inline : inline.filter(p => writtenOn(p, on)),
+    earlier: on === undefined ? [] : inline.filter(p => !writtenOn(p, on)),
+    summary: pending.filter(p => p.inSummary === true),
+  }
+}
+
+/**
  * Whether the stored review marks were made on this canvas diff. Marks of an older tool version
  * name no merge base, and count for the canvas's diff, whichever it is.
  * @param {Pick<PrState, 'reviewedCanvasSha' | 'reviewedMergeBaseSha'>} state
@@ -104,6 +120,25 @@ export function samePatches(a, b) {
       const other = b.files[i]
       return other !== undefined && sameFileChange(file, a.patches[file.key], other, b.patches[other.key])
     })
+  )
+}
+
+/**
+ * Whether one file has the same change in both diffs, by `sameFileChange`: then a line of it names
+ * the same code in each.
+ * @param {Change} a
+ * @param {Change} b
+ * @param {string} path
+ */
+export function samePatchAt(a, b, path) {
+  const before = a.files.find(f => f.path === path)
+  const now = b.files.find(f => f.path === path)
+  const patch = before === undefined ? undefined : a.patches[before.key]
+  return (
+    before !== undefined &&
+    now !== undefined &&
+    patch !== undefined &&
+    sameFileChange(before, patch, now, b.patches[now.key])
   )
 }
 

@@ -21,6 +21,7 @@ import { parseUnifiedDiff, toFileEntry, toPatchMap } from '../src/git/diff-colle
 import { checkInlineTarget } from '../src/git/patch-lines.js'
 import { postComment } from '../src/github/post-comment.js'
 import { postReview } from '../src/github/post-review.js'
+import { carryDrafts, type ChangeOf } from '../src/review/carry-drafts.js'
 import { postedFromPending } from '../src/review/posted-comments.js'
 import {
   buildReviewBody,
@@ -44,7 +45,7 @@ import { readCanvasComment } from '../src/canvas/comment.js'
 import { parseCanvasZipName, rankCandidates, sameRepo } from '../src/canvas/name.js'
 import { isLargePr } from '../src/contract/generation-context.js'
 import { buildSkillCommand } from '../src/review/skill-command.js'
-import { explainsHead, sameDiff } from '../static/js/diff-identity.js'
+import { draftsByCommit, explainsHead, sameDiff } from '../static/js/diff-identity.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
 import type { CommentsPayload, IssueComment } from '../src/contract/comments.js'
 import type { Pr, ReviewArtifact } from '../src/contract/review-artifact.js'
@@ -230,6 +231,9 @@ export function createViewerApi(
     return found
   }
 
+  /** What a diff changes, for a draft following the head; null when GitHub cannot say. */
+  const changeOf: ChangeOf = diff => diffOf(diff.mergeBaseSha, diff.headSha).catch(() => null)
+
   /**
    * The canvas the pull request carries, read like the local app reads a canvas comment
    * (src/host/attachments.ts): only from the pull request's author or someone with a role on the
@@ -398,7 +402,7 @@ export function createViewerApi(
 
   async function bundle(refresh: boolean, reader: string | null): Promise<PrBundle> {
     const { pr, comments, canvas, warnings } = await loaded(refresh)
-    const stored = await store.read(keyOf(reader))
+    const stored = await carryDrafts(store, keyOf(reader), pr, changeOf)
     const common = {
       pr,
       comments,
@@ -579,7 +583,7 @@ export function createViewerApi(
       headSha: pr.headSha,
       body: viewerReviewBody({ artifact, state: marks, comments, headSha: pr.headSha }),
       unreviewed: unreviewedLayers(artifact, marks).map(l => l.title),
-      pending: marks.pending.length,
+      pending: draftsByCommit(marks.pending, pr).current.length,
     }
   }
 
@@ -592,14 +596,15 @@ export function createViewerApi(
     requireLayersReviewed(artifact, marks, input.event)
     const text = input.body ?? viewerReviewBody({ artifact, state: marks, comments, headSha: pr.headSha })
     const key = keyOf(reader)
-    const pending = input.includePending ? (await store.read(key)).pending : []
-    await requireDraftsOnDiff(pending, pr, diff => diffOf(diff.mergeBaseSha, diff.headSha).catch(() => null))
+    const pending = input.includePending ? (await carryDrafts(store, key, pr, changeOf)).pending : []
+    // Drafts moved into the summary are in the body already.
+    const inline = requireDraftsOnDiff(pending, pr)
     let posted: Awaited<ReturnType<typeof postReview>>
     try {
       posted = await postReview(gh, pr.repo, target.number, pr.headSha, {
         event: input.event,
         body: text,
-        comments: pending,
+        comments: inline,
       })
     } catch (err) {
       throw writeError(err)
@@ -611,11 +616,11 @@ export function createViewerApi(
         : await store.completePending(
             key,
             pending.map(p => ({ ...p, reviewId: review.id })),
-            postedFromPending(pending, submittedComments)
+            postedFromPending(inline, submittedComments)
           )
     return new Answer(201, {
       review,
-      submitted: pending.length,
+      submitted: inline.length,
       state: next,
       comments: submittedComments,
       warnings,
@@ -630,12 +635,12 @@ export function createViewerApi(
   }
 
   async function editPending(id: string, body: unknown, reader: string | null): Promise<StateResponse> {
-    const { body: text } = parseBody(EditPendingInputSchema, body, '{ "body": "…" }')
+    const edit = parseBody(EditPendingInputSchema, body, '{ "body": "…" }')
     const key = keyOf(reader)
     if (!(await store.read(key)).pending.some(p => p.id === id)) {
       throw new AppError('NOT_FOUND', `no pending comment ${id}`, 404, 'reload the page')
     }
-    return stateBody(await store.editPending(key, id, text))
+    return stateBody(await store.editPending(key, id, edit))
   }
 
   async function route(method: string, url: URL, body: unknown, reader: string | null): Promise<unknown> {

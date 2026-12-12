@@ -1204,10 +1204,18 @@ A pending review holds comments on your machine until you submit them together.
   The tab also has **finish your review** and **discard**. Its count shows how many drafts wait.
   With AI Chat off, the pane holds the review alone. It stays minimized until you open it, and its
   launcher shows only while drafts wait.
-- Drafts from an earlier commit are listed after them in the tab, with their original location,
-  commit, origin, and **copy** and **delete** commands; the bar counts them. They are submitted
-  only when the stored diff is identical to the current one and `canvas.keepForIdenticalDiff` is
-  on. Otherwise, copy the text, delete the draft, and comment on the current code.
+- When the head moves, a draft follows it when its file has the same patch in the diff it was
+  written on and in the new diff, since its lines then name the same code. This happens when the
+  page loads and before a review goes out, and needs `canvas.keepForIdenticalDiff` on.
+- The other drafts of an earlier diff are listed after the current ones in the tab, with their
+  original location, commit, and origin; the bar counts them. A review is refused while one waits.
+  Each has **copy** and **delete**, and one of two moves:
+  - **move to the point**, when its attention point is in the canvas: a draft with the same text
+    takes its place on the point's current line. Like posting, it is off while the canvas on screen
+    is outdated, since the point's line is then the older commit's.
+  - **move to the summary** otherwise: it goes out as text at the top of the review body, under the
+    line and commit it was written on. The tab lists it under **In the review summary**, and the
+    sign-off dialog shows it in the body, where you can still edit it.
 - A draft added or edited during submission stays pending.
 
 **finish your review** opens the sign-off dialog, which shows how many drafts go out with the

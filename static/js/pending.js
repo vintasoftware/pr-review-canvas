@@ -6,7 +6,7 @@
 /** @typedef {import('./contract-types.js').PrState} PrState */
 /** @typedef {import('./contract-types.js').Side} Side */
 /** The diff on screen: its commit, and the merge base it runs from. @typedef {import('./diff-identity.js').Diff} DiffOnScreen */
-import { writtenOn } from './diff-identity.js'
+import { draftsByCommit } from './diff-identity.js'
 import { esc, timeAgo, wideCellHtml } from './dom.js'
 import { hostLabel } from './host.js'
 import { renderMarkdown } from './markdown.js'
@@ -158,20 +158,6 @@ export function pendingBarHtml(count, earlier = 0) {
 }
 
 /**
- * The drafts of the diff on screen and the ones written on an earlier diff, of another commit or
- * another base. Without a diff to compare with, every draft is current.
- * @param {PrState | null | undefined} state
- * @param {DiffOnScreen} [on]
- * @returns {{ current: ReadonlyArray<PendingComment>, earlier: ReadonlyArray<PendingComment> }}
- */
-export function draftsByCommit(state, on) {
-  const all = pendingComments(state)
-  return on === undefined
-    ? { current: all, earlier: [] }
-    : { current: all.filter(p => writtenOn(p, on)), earlier: all.filter(p => !writtenOn(p, on)) }
-}
-
-/**
  * Draws the bar from the current state, adding it when the first draft appears and taking it away
  * with the last one. The host element is where the bar lives; it is emptied when nothing waits.
  * @param {ParentNode} root
@@ -183,7 +169,7 @@ export function refreshPendingBar(root, state, on) {
   const count = pendingCount(state)
   const host = root.querySelector('.pending-bar-host')
   if (host !== null) {
-    const earlier = draftsByCommit(state, on).earlier.length
+    const earlier = draftsByCommit(pendingComments(state), on).earlier.length
     const signature = JSON.stringify([count, earlier])
     if (host.getAttribute('data-pending-state') !== signature) {
       host.innerHTML = pendingBarHtml(count, earlier)
