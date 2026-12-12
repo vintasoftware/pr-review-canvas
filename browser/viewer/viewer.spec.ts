@@ -9,6 +9,7 @@ import {
   markdownArtifact,
   SYNTHETIC_DIFF,
 } from '../../src/testing/synthetic.js'
+import type { Page } from '@playwright/test'
 import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIRS } from './fixtures.js'
 
 const reviewed = (text: string) => `${text} layers reviewed`
@@ -225,14 +226,36 @@ test('keeps the diff layout the reader chose in this browser, where no settings 
   await expect(page.locator('#diff-layout-toggle')).toHaveAttribute('data-layout', 'split')
 })
 
-test('keeps review marks in this browser across a reload', async ({ page, open, github }) => {
+/** Every localStorage key and value the page wrote, as one text. */
+const localStorageText = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }))
+
+/** The names a review of acme/widgets#42 by @reviewer must not leave readable in localStorage. */
+const READABLE_NAMES = ['acme', 'widgets', '/42', '#42', 'reviewer', 'run-path', 'src/app.ts', 'src_app_ts']
+
+test('keeps review marks in this browser across a reload, naming nothing in localStorage', async ({
+  page,
+  open,
+  github,
+  signedIn,
+}) => {
+  await signedIn()
   github.comment(canvasComment())
   await open('acme/widgets/42')
+  await page.locator('section.layer li.finding [data-act="point-dismiss"]').first().click()
+  await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
+  await page.locator('[data-act="thread-hide"]').first().click()
+  await expect(page.getByText('1 hidden thread')).toBeVisible()
   await page.locator('[data-act="mark-layer"][data-reviewed-id="layer:run-path"]').first().click()
   await expect(page.getByText(reviewed('1 of 1'))).toBeVisible()
 
+  const stored = await localStorageText(page)
+  expect(stored).toMatch(/pr-review-viewer:state:[0-9a-f]{64}/)
+  for (const name of READABLE_NAMES) expect(stored).not.toContain(name)
+
   await page.reload()
   await expect(page.getByText(reviewed('1 of 1'))).toBeVisible()
+  // The dismissal reads back too: one point fewer is open.
+  await expect(page.getByText('2 open attention points')).toBeVisible()
 })
 
 test('signs in through GitHub with PKCE and reads as the reader', async ({ page, open, github, signIn }) => {

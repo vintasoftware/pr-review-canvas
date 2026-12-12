@@ -58,6 +58,15 @@ out.
    offers to generate a canvas or to drop a zip; and the footer says "hosted viewer". With no
    canvas, the page shows the author `/pr-review-canvas <number>` to run.
 
+## Nothing readable in localStorage
+
+1. Signed in, open a pull request with a canvas. Mark a layer and a file reviewed, dismiss a point,
+   and hide a thread.
+2. In devtools, read every `localStorage` entry. None names the repository, the pull request
+   number, your login, a layer, or a file path: the review state's key ends in a 64-character hash,
+   and each mark reads `layer:<hash>` or `layer:<hash>/file:<hash>`.
+3. Reload. The marks, the dismissal, and the hidden thread are still there.
+
 ## Sign-in
 
 1. Click "sign in with GitHub". GitHub's authorize page names the app; approve it. The page comes

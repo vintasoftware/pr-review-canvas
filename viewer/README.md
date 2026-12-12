@@ -40,7 +40,11 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   request, then the newest. It shows as ready, carried over, or outdated by the same rules as the
   local app.
 - Review marks, dismissals, hidden threads, and the choices the header saves (skin, theme, diff
-  layout, and the inline switch) stay in `localStorage`. The pending review stays in
+  layout, and the inline switch) stay in `localStorage`. No name a reader could read is written
+  there: the storage key holds the SHA-256 of the repository, the pull request number, and the
+  login, and a mark holds the SHA-256 of its layer key and file. The viewer reads marks back
+  through the canvas on screen. Commit SHAs, point fingerprints, and comment ids are opaque and
+  stay as they are. The pending review stays in
   `sessionStorage`: its comments can quote private code, so they end with
   the tab, as the sign-in does, and the review tab says so. The state follows the local app's own
   rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).

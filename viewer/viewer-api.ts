@@ -206,6 +206,8 @@ export function createViewerApi(
      * person's drafts, or counts their marks, under the other's name.
      */
     state: StateStore<string>
+    /** Lets the marks the browser keeps on a canvas read back under its names (review-state.ts). */
+    learn?: (artifact: ReviewArtifact) => Promise<void>
     now?: () => Date
     /** Where an owner installs the GitHub App, to name in a not-found answer to a signed-in reader. */
     installUrl?: string
@@ -349,6 +351,7 @@ export function createViewerApi(
     // GraphQL needs a token, so resolved threads read as open; that is expected here, not news.
     const warnings = fetched.warnings.filter(w => !w.startsWith('resolved state unavailable'))
     const canvas = await findCanvas(fetched.payload, pr, warnings)
+    if (canvas !== null) await deps.learn?.(canvas.artifact)
     return { pr, comments: fetched.payload, canvas, warnings }
   }
 

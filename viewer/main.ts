@@ -236,9 +236,11 @@ async function main(): Promise<void> {
     return
   }
 
+  const kept = browserState()
   const api = createViewerApi(target, {
     gh,
-    state: createStateStore(browserState(), () => new Date()),
+    state: createStateStore(kept, () => new Date()),
+    learn: artifact => kept.learn(artifact),
     ...(config?.installUrl === undefined ? {} : { installUrl: config.installUrl }),
   })
   installApi(api.handle, realFetch)

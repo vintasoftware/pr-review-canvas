@@ -1,5 +1,5 @@
 import { emptyState } from '../src/contract/state.js'
-import { browserState } from './review-state.js'
+import { browserState, hashedReviewedId, sha256 } from './review-state.js'
 
 /** A Storage over a map, whose writes can be made to fail as a full or blocked storage's do. */
 function fakeStorage(opts: { failWrites?: boolean } = {}) {
@@ -26,29 +26,58 @@ const draft = {
 }
 const state = {
   ...emptyState('2026-11-24T00:00:00.000Z'),
-  reviewed: { 'layer:a': true as const },
+  reviewed: { 'layer:run-path': true as const, 'layer:run-path/file:src_app_ts': true as const },
+  dismissed: { 'fp-1': { at: '2026-11-24T00:00:00.000Z' } },
   pending: [draft],
 }
-const KEY = 'github/acme/widgets/42'
+const KEY = 'github/acme/widgets/42@reviewer'
+const canvas = { layers: [{ key: 'run-path', files: [{ path: 'src/app.ts' }] }] }
 
 it('keeps the marks for a later visit and the written comments for this tab only', async () => {
   const local = fakeStorage()
   const session = fakeStorage()
   await browserState(local.storage, session.storage).write(KEY, state)
+  const at = `pr-review-viewer:state:${await sha256(KEY)}`
   // What outlives the tab holds no comment text.
-  expect(local.items.get(`pr-review-viewer:state:${KEY}`)).not.toContain('Why b?')
-  expect(await browserState(local.storage, session.storage).read(KEY)).toEqual(state)
+  expect(local.items.get(at)).not.toContain('Why b?')
+  const reader = browserState(local.storage, session.storage)
+  await reader.learn(canvas)
+  expect(await reader.read(KEY)).toEqual(state)
   // Another tab, or this one opened again: the marks, and no drafts.
-  expect(await browserState(local.storage, fakeStorage().storage).read(KEY)).toEqual({
-    ...state,
-    pending: [],
-  })
+  const another = browserState(local.storage, fakeStorage().storage)
+  await another.learn(canvas)
+  expect(await another.read(KEY)).toEqual({ ...state, pending: [] })
+})
+
+it('names no repository, pull request, reader, layer, or file in localStorage', async () => {
+  const local = fakeStorage()
+  await browserState(local.storage, fakeStorage().storage).write(KEY, state)
+  const written = JSON.stringify([...local.items])
+  for (const name of ['acme', 'widgets', '/42', 'reviewer', 'run-path', 'src_app_ts', 'src/app.ts']) {
+    expect(written).not.toContain(name)
+  }
+  // Commit SHAs, fingerprints, and comment ids are opaque already, and stay as they are.
+  expect(written).toContain('fp-1')
+})
+
+it('reads a mark on a canvas it has not learned as its hash, and keeps it so', async () => {
+  const local = fakeStorage()
+  const kept = browserState(local.storage, fakeStorage().storage)
+  await kept.write(KEY, state)
+  const hashed = await hashedReviewedId('layer:run-path')
+  expect(hashed).toMatch(/^layer:[0-9a-f]{64}$/)
+  expect(await hashedReviewedId(hashed)).toBe(hashed)
+  const read = await kept.read(KEY)
+  expect(Object.keys(read!.reviewed)).toContain(hashed)
+  await kept.write(KEY, read!)
+  await kept.learn(canvas)
+  expect((await kept.read(KEY))!.reviewed).toEqual(state.reviewed)
 })
 
 it('reads back only a state that matches the schema', async () => {
   const local = fakeStorage()
   const kept = browserState(local.storage, fakeStorage().storage)
-  local.items.set('pr-review-viewer:state:broken', '{"reviewed": 3}')
+  local.items.set(`pr-review-viewer:state:${await sha256('broken')}`, '{"reviewed": 3}')
   expect(await kept.read('broken')).toBeNull()
   expect(await kept.read('absent')).toBeNull()
 })
