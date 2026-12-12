@@ -12,3 +12,8 @@
   the installed server's home in `~/.pr-review`.
 - The project's terms (canvas, semantic layer, attention point, review checkout, carried,
   re-judged): [CONTEXT.md](CONTEXT.md).
+- ADRs in [docs/adr/](docs/adr/) are historical records: once one is merged, leave it as written.
+  When a change reverses an ADR's decision, record the new behavior in the current docs (README,
+  [docs/reference.md](docs/reference.md), [CONTEXT.md](CONTEXT.md),
+  [viewer/README.md](viewer/README.md)) and name the reversed decision in the pull request
+  description.
