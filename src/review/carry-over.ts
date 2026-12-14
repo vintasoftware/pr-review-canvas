@@ -101,5 +101,13 @@ export async function lookupCanvas(ctx: AppContext, number: number, pr: Pr): Pro
     }
     return { status: 'ready', headSha: found.headSha, carriedOver }
   }
+  // A branch review's canvas off the head's line may be any local branch's: only an identical diff
+  // ties it to this pull request.
+  if (
+    found.relation === 'unrelated' &&
+    (await ctx.canvases.readIndex()).canvases[found.headSha]?.prNumber !== number
+  ) {
+    return { status: 'missing' }
+  }
   return found
 }

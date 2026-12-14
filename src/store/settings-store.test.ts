@@ -2,11 +2,13 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ConfigError } from '../config.js'
 import { DEFAULT_SETTINGS, SettingsInputSchema } from '../contract/settings.js'
 import { makeTempDir } from '../testing/fakes.js'
 import { applySettings, createSettingsStore, parseSettings, SETTINGS_TEMPLATE } from './settings-store.js'
 
 let dataDir: string
+const INVALID = /^settings\.yml is invalid: /
 
 beforeEach(async () => {
   dataDir = await makeTempDir('pr-review-settings-')
@@ -131,13 +133,12 @@ describe('createSettingsStore', () => {
     expect((await store.read()).foldLevel).toBe('moderate')
   })
 
-  it('writes a good file over one that is not YAML', async () => {
+  it('stops on a file that is not YAML, and leaves it for the reader to fix', async () => {
     const store = createSettingsStore(dataDir)
     await writeFile(store.file, 'chatAgent: [unclosed\n', 'utf8')
-    expect(await store.read()).toEqual(DEFAULT_SETTINGS)
-    const saved = await store.write({ chatAgent: 'codex' })
-    expect(saved.chatAgent).toBe('codex')
-    expect(await readFile(store.file, 'utf8')).toContain('# Personal pr-review settings')
+    await expect(store.read()).rejects.toThrow(/^settings\.yml is not valid YAML: /)
+    await expect(store.write({ chatAgent: 'codex' })).rejects.toThrow(ConfigError)
+    expect(await readFile(store.file, 'utf8')).toBe('chatAgent: [unclosed\n')
   })
 })
 
@@ -146,13 +147,21 @@ describe('parseSettings', () => {
     expect(parseSettings('chatAgent: codex\n')).toEqual({ ...DEFAULT_SETTINGS, chatAgent: 'codex' })
   })
 
-  it('falls back to the defaults for values that do not fit', () => {
-    expect(parseSettings('chatAgent: gemini\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('chatTimeoutSec: 5\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('foldLevel: everything\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('backgroundOpen: sometimes\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('- a\n- b\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('just a string')).toEqual(DEFAULT_SETTINGS)
+  it('stops on a value that does not fit, a key it does not know, or a file that is not a mapping', () => {
+    expect(() => parseSettings('canvasComent: false\n')).toThrow(
+      'settings.yml is invalid: (root): Unrecognized key: "canvasComent"'
+    )
+    expect(() => parseSettings('canvasComment: no\n')).toThrow('settings.yml is invalid: canvasComment: ')
+    expect(() => parseSettings('canvasComment: no\n')).toThrow(
+      expect.objectContaining({ hint: 'fix the file, then try again' })
+    )
+    expect(() => parseSettings('chatAgent: gemini\n')).toThrow(INVALID)
+    expect(() => parseSettings('chatTimeoutSec: 5\n')).toThrow(INVALID)
+    expect(() => parseSettings('foldLevel: everything\n')).toThrow(INVALID)
+    expect(() => parseSettings('backgroundOpen: sometimes\n')).toThrow(INVALID)
+    expect(() => parseSettings('- a\n- b\n')).toThrow(INVALID)
+    expect(() => parseSettings('just a string')).toThrow(INVALID)
+    expect(parseSettings('')).toEqual(DEFAULT_SETTINGS)
   })
 })
 
@@ -165,7 +174,15 @@ model: gpt-5.2
 chatTimeoutSec: 300
 `
 
-  it('reads agent and model as the chat agent and chat model', () => {
+  it('reads agent and model as the chat agent and chat model, with a warning to rename them', async () => {
+    const store = createSettingsStore(dataDir)
+    await writeFile(store.file, LEGACY, 'utf8')
+    expect(await store.warnings()).toEqual([
+      'settings.yml: "agent" is now "chatAgent"; rename it, or save the settings once',
+      'settings.yml: "model" is now "chatModel"; rename it, or save the settings once',
+    ])
+    await store.write({})
+    expect(await store.warnings()).toEqual([])
     expect(parseSettings(LEGACY)).toEqual({
       ...DEFAULT_SETTINGS,
       chatAgent: 'codex',
@@ -210,10 +227,11 @@ describe('applySettings', () => {
     expect(applySettings(SETTINGS_TEMPLATE, { chatModel: '' }).settings.chatModel).toBeNull()
   })
 
-  it('starts from the template when the old text cannot be parsed', () => {
-    const { text, settings } = applySettings('a: [1,\n', { chatAgent: 'codex' })
+  it('starts an empty file from the template, and refuses text that does not parse', () => {
+    const { text, settings } = applySettings('', { chatAgent: 'codex' })
     expect(settings.chatAgent).toBe('codex')
     expect(text).toContain('# Personal pr-review settings')
+    expect(() => applySettings('a: [1,\n', { chatAgent: 'codex' })).toThrow(/not valid YAML/)
   })
 
   it('writes every field the schema names, so a hand-edited file gains what it lacks', () => {
@@ -243,7 +261,7 @@ describe('applySettings', () => {
     expect(settings.layerView).toBe('one')
     expect(text).toContain('# How a review shows its layers')
     expect(text).toContain('layerView: one')
-    expect(parseSettings('layerView: some\n')).toEqual(DEFAULT_SETTINGS)
+    expect(() => parseSettings('layerView: some\n')).toThrow(INVALID)
   })
 
   it('reads the layers alone unless the file turns reading by points on, and saves the choice under its comment', () => {
@@ -261,7 +279,7 @@ describe('applySettings', () => {
     expect(text).toContain('# The colors of the attention point level icons')
     expect(text).toContain('pointColors: action')
     expect(parseSettings('layerView: one\n').pointColors).toBe('classic')
-    expect(parseSettings('pointColors: neon\n')).toEqual(DEFAULT_SETTINGS)
+    expect(() => parseSettings('pointColors: neon\n')).toThrow(INVALID)
   })
 })
 
@@ -280,8 +298,8 @@ describe('the review checkout settings', () => {
   })
 
   it('refuses an idle limit of zero and a sweep interval out of range', () => {
-    expect(parseSettings('checkoutIdleDays: 0\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('checkoutSweepMinutes: 1\n')).toEqual(DEFAULT_SETTINGS)
+    expect(() => parseSettings('checkoutIdleDays: 0\n')).toThrow(INVALID)
+    expect(() => parseSettings('checkoutSweepMinutes: 1\n')).toThrow(INVALID)
     expect(parseSettings('checkoutIdleDays: -1\ncheckoutEnabled: false\n')).toMatchObject({
       checkoutIdleDays: -1,
       checkoutEnabled: false,
@@ -339,11 +357,11 @@ describe('two saves that arrive together', () => {
     expect((await store.read()).chatAgent).toBe('codex')
   })
 
-  it('writes a good file over one that is a YAML list', async () => {
+  it('refuses to write over a file that is a YAML list', async () => {
     const store = createSettingsStore(dataDir)
     await writeFile(store.file, '- a\n- b\n', 'utf8')
-    expect((await store.write({ chatAgent: 'codex' })).chatAgent).toBe('codex')
-    expect(await readFile(store.file, 'utf8')).toContain('# Personal pr-review settings')
+    await expect(store.write({ chatAgent: 'codex' })).rejects.toThrow(INVALID)
+    expect(await readFile(store.file, 'utf8')).toBe('- a\n- b\n')
   })
 })
 
@@ -381,11 +399,11 @@ describe('the inline switch settings', () => {
     expect(text).toContain('# What going to a hidden item does')
   })
 
-  it('falls back to the defaults for no kind, a kind it does not know, or a kind named twice', () => {
-    expect(parseSettings('hideInlineKinds: []\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('hideInlineKinds: [points, tags]\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('hideInlineKinds: [points, points]\n')).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings('hiddenItemClick: open\n')).toEqual(DEFAULT_SETTINGS)
+  it('refuses no kind, a kind it does not know, or a kind named twice', () => {
+    expect(() => parseSettings('hideInlineKinds: []\n')).toThrow(INVALID)
+    expect(() => parseSettings('hideInlineKinds: [points, tags]\n')).toThrow(INVALID)
+    expect(() => parseSettings('hideInlineKinds: [points, points]\n')).toThrow(INVALID)
+    expect(() => parseSettings('hiddenItemClick: open\n')).toThrow(INVALID)
   })
 
   it('refuses a request with no kind, a kind it does not know, a kind named twice, or a click it does not know', () => {
