@@ -15,6 +15,7 @@ import { buildCanvasZip } from '../../src/canvas/zip.js'
 import type { CanvasManifest } from '../../src/contract/canvas-manifest.js'
 import type { ReviewArtifact } from '../../src/contract/review-artifact.js'
 import { tallyCanvas } from '../../src/review/self-review.js'
+import { fakePendingReview } from '../../src/testing/github-pending.js'
 import {
   BASE_SHA,
   GH_ISSUE_COMMENTS,
@@ -176,6 +177,8 @@ export class FakeGithub {
   }
   /** The login behind any token the page sends. */
   login = 'reviewer'
+  /** The reader's pending review, which GraphQL reads and changes. */
+  readonly pending = fakePendingReview(HEAD_SHA)
 
   /** Adds comments to the pull request's conversation. */
   comment(...comments: unknown[]): this {
@@ -199,6 +202,20 @@ export class FakeGithub {
     const path = url.pathname.replace(/^\//, '')
     const authorization = (await request.headerValue('authorization')) ?? null
     this.requests.push({ method: request.method(), path, authorization })
+    if (path === 'graphql') {
+      const { query, variables } = request.postDataJSON() as {
+        query: string
+        variables: Record<string, string | number>
+      }
+      const data = await this.pending.graphql(query, variables).catch((err: Error) => err)
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'content-type': 'application/json' },
+        body: JSON.stringify(data instanceof Error ? { errors: [{ message: data.message }] } : { data }),
+      })
+      return
+    }
+    if (request.method() === 'POST' && path.endsWith('/events')) this.pending.submit()
     const wantsDiff = (await request.headerValue('accept'))?.includes('diff') === true
     const compare = /^repos\/acme\/widgets\/compare\/(.+)$/.exec(path)
     const contents = /^repos\/acme\/widgets\/contents\/(.+)$/.exec(path)

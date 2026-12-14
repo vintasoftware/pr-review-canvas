@@ -45,9 +45,7 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   reader could read is written there: the storage key holds the SHA-256 of the repository, the
   pull request number, and the login, and a mark holds the SHA-256 of its layer key and file. The
   viewer reads marks back through the canvas on screen. Commit SHAs, point fingerprints, and
-  comment ids are opaque and stay as they are. The pending review stays in `sessionStorage`: its
-  comments can quote private code, so they end with the tab, as the sign-in does, and the review
-  tab says so.
+  comment ids are opaque and stay as they are. The browser keeps no comment text.
 - Marks made on a canvas follow a later canvas generated from it, by the local app's rules
   (`marksFrom` in `src/review/carry-marks.ts`): a file mark where the file's diff is unchanged, a
   layer mark where the layer holds the same files and none changed. The page says where the marks
@@ -60,10 +58,17 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   `src/github/post-review.ts`). The same checks run first: the line must be in the diff, the page
   must show the current head, an approval needs every layer reviewed, and the author cannot
   approve their own pull request. The head check reads the pull request again before the write, so
-  a page left open across a push is refused instead of posting on the old head's lines. A pending
-  comment written on an earlier diff follows the head when its file is unchanged, by the local
-  app's rule (`carryDrafts`); the viewer reads the earlier diff from GitHub to compare. A refused write shows the hint that says what to do. The review body the
-  page offers ends "Reviewed with the pr-review canvas viewer."
+  a page left open across a push is refused instead of posting on the old head's lines. A refused
+  write shows the hint that says what to do. The review body the page offers ends "Reviewed with
+  the pr-review canvas viewer."
+- The pending review is the reader's own pending review on GitHub (`src/github/pending-review.ts`):
+  each draft and draft reply is a GraphQL write to it, one at a time and a second apart, and a
+  review the reader started on GitHub's page shows in the viewer too. GitHub shows the drafts to
+  the reader alone and notifies no one until the review is submitted, and it moves them to a new
+  head itself. Submitting sends that review; a verdict on a review started before a push goes out
+  as a second review of the head, after the first is sent as a comment, because GitHub keeps a
+  pending review on the commit it began on. The browser keeps only which point each draft came
+  from, under a hashed key.
 - The pull request's author, signed in, resolves and reopens attention points on a canvas of the
   head, as in the local app's self-review. The viewer runs the local app's settle route
   (`src/server/routes/self-review-routes.ts`) with the same checks (`NOT_AUTHOR`,
@@ -229,6 +234,12 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
   GitHub answers 304.
 - With sign-in off, anonymous readers see resolved review threads as open: GitHub's GraphQL API,
   which reports them, needs a token.
+- A draft whose line a push changed goes out as an outdated comment on the commit it was written
+  on, as GitHub posts it; the local app instead refuses the review until the draft is moved. A
+  draft on a whole file, which only GitHub's page writes, is counted and goes out with the review,
+  but the page does not draw it.
+- While the reader has a pending review on GitHub, GitHub takes no single comment or review from
+  them, the local app's included (#173): submit or discard the review first.
 - On an outdated canvas, posting is off until the author publishes a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.

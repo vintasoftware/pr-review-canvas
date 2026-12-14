@@ -7,6 +7,7 @@ import {
   composerBody,
   composerHtml,
   composerInput,
+  composerPendingInput,
   composerRowHtml,
   focusComposer,
   liftComposer,
@@ -15,7 +16,7 @@ import {
 } from './composer.js'
 import { sendCommandsHtml } from './comment-link.js'
 import { setDrawnDiffLayout } from './diff-layouts.js'
-import { noPostingTitle, setHost } from './host.js'
+import { noPostingTitle, setHost, setViewer } from './host.js'
 
 /** @param {string} html */
 function mount(html) {
@@ -97,6 +98,28 @@ describe('composerHtml', () => {
         'composer-post',
         'composer-cancel',
       ])
+    }
+  })
+
+  it('lets a reply join the review in the viewer, where GitHub takes no single comment meanwhile', () => {
+    setViewer(true)
+    try {
+      const box = mount(
+        composerHtml({ id: 'c1', label: 'Reply', kind: 'reply', inReplyToId: 7, pendingActive: true })
+      )
+      expect([...box.querySelectorAll('button')].map(b => b.getAttribute('data-act'))).toEqual([
+        'markdown-toggle',
+        'composer-queue',
+        'composer-cancel',
+      ])
+      const area = /** @type {HTMLTextAreaElement} */ (box.querySelector('textarea'))
+      area.value = 'And c?'
+      expect(composerPendingInput(box)).toEqual({ inReplyTo: 7, body: 'And c?' })
+      // With no review open, a reply is posted as it is.
+      const single = mount(composerHtml({ id: 'c2', label: 'Reply', kind: 'reply', inReplyToId: 7 }))
+      expect(single.querySelector('[data-act="composer-queue"]')).toBeNull()
+    } finally {
+      setViewer(false)
     }
   })
 

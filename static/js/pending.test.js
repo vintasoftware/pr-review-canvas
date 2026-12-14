@@ -12,6 +12,7 @@ import {
   refreshPendingBar,
   refreshResolvedDrafts,
 } from './pending.js'
+import { setViewer } from './host.js'
 import { setSettled } from './self-review.js'
 
 const NOW = new Date('2026-09-10T12:00:00.000Z')
@@ -85,6 +86,12 @@ describe('pendingRowHtml', () => {
     expect(row?.querySelector('[data-act="pending-delete"]')?.getAttribute('data-pending-id')).toBe('p1')
   })
 
+  it('says which draft is a reply to the thread on its line', () => {
+    const rows = pendingRowHtml([draft({ inReplyTo: 7 })], NOW)
+    document.body.innerHTML = `<table><tbody>${rows}</tbody></table>`
+    expect(document.querySelector('.pill.pending')?.textContent).toBe('pending reply')
+  })
+
   it('draws two drafts on one line in the order they were written', () => {
     document.body.innerHTML = `<table><tbody>${pendingRowHtml([draft(), draft({ id: 'p2', body: 'and a test' })], NOW)}</tbody></table>`
     expect(
@@ -135,6 +142,18 @@ describe('pendingBarHtml', () => {
     ])
     // Finishing a review posts, so it is gated with everything else that posts.
     expect(bar?.querySelector('[data-act="pending-finish"]')?.hasAttribute('data-needs-post')).toBe(true)
+  })
+
+  it('says in the viewer that the drafts are on GitHub, where only the reviewer sees them', () => {
+    setViewer(true)
+    try {
+      document.body.innerHTML = pendingBarHtml(1)
+      expect(document.querySelector('.pending-bar')?.textContent).toContain(
+        'On GitHub, only you see them until you submit.'
+      )
+    } finally {
+      setViewer(false)
+    }
   })
 })
 

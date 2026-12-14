@@ -8,7 +8,7 @@
 /** The diff on screen: its commit, and the merge base it runs from. @typedef {import('./diff-identity.js').Diff} DiffOnScreen */
 import { draftsByCommit } from './diff-identity.js'
 import { esc, timeAgo, wideCellHtml } from './dom.js'
-import { hostLabel } from './host.js'
+import { hostLabel, isViewer } from './host.js'
 import { renderMarkdown } from './markdown.js'
 import { settlementOf } from './self-review.js'
 
@@ -112,7 +112,7 @@ export function pendingCommentHtml(p, now) {
   return (
     `<div class="cmt pending-cmt" data-pending-id="${esc(p.id)}">` +
     '<span class="av pending-av" aria-hidden="true">&hellip;</span>' +
-    `<span class="who"><span class="pill pending">pending</span> ` +
+    `<span class="who"><span class="pill pending">pending${p.inReplyTo === undefined ? '' : ' reply'}</span> ` +
     `<span class="muted">${esc(timeAgo(p.createdAt, now))} · not posted to ${esc(hostLabel())} yet</span></span>` +
     `<div class="prose">${renderMarkdown(p.body, { github: true })}</div>` +
     (resolvedUnder(p) ? RESOLVED_NOTE : '') +
@@ -148,7 +148,7 @@ export function pendingBarHtml(count, earlier = 0) {
     `<span class="pending-mark" aria-hidden="true"></span>` +
     `<span class="pending-text"><b>${esc(pendingLabel(count))}</b> waiting in your review` +
     `${earlier === 0 ? '' : `, ${earlier} written on an earlier diff`}. ` +
-    `Nothing is on ${esc(hostLabel())} until you submit it.</span>` +
+    `${isViewer() ? `On ${esc(hostLabel())}, only you see them until you submit.` : `Nothing is on ${esc(hostLabel())} until you submit it.`}</span>` +
     '<span class="pending-actions">' +
     '<button class="cmd" type="button" data-act="show-review">see the list</button>' +
     '<button class="cmd fill" type="button" data-act="pending-finish" data-needs-post>finish your review</button>' +

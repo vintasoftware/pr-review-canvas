@@ -162,6 +162,8 @@ it('asks GraphQL only when signed in, and reports its errors', async () => {
   const { fetchImpl, requests } = scripted([
     json({ data: { viewer: { login: 'octocat' } } }),
     json({ errors: [{ message: 'Could not resolve to a Repository' }] }),
+    json({ errors: [{ type: 'FORBIDDEN', message: 'Resource not accessible by integration' }] }),
+    json({ errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a node' }] }),
   ])
   const anonymous = createBrowserGithub({ fetchImpl, storage: null })
   await expect(anonymous.graphql('query { viewer { login } }', {})).rejects.toThrow(/signed-in reader/)
@@ -170,7 +172,12 @@ it('asks GraphQL only when signed in, and reports its errors', async () => {
   const gh = createBrowserGithub({ fetchImpl, storage: null, token: () => Promise.resolve('ghu_1') })
   expect(await gh.graphql('query { viewer { login } }', {})).toEqual({ viewer: { login: 'octocat' } })
   expect(requests[0]).toMatchObject({ url: 'https://api.github.com/graphql' })
-  await expect(gh.graphql('query { repository }', {})).rejects.toThrow(/Could not resolve/)
+  await expect(gh.graphql('query { repository }', {})).rejects.toThrow(/\(1\): Could not resolve/)
+  // A refusal reads as the status REST would answer, so the shared code reads it the same way.
+  await expect(gh.graphql('mutation { a }', {})).rejects.toThrow(/\(1\): HTTP 403: Resource not accessible/)
+  await expect(gh.graphql('mutation { b }', {})).rejects.toThrow(
+    /\(1\): HTTP 404: Could not resolve to a node/
+  )
 })
 
 it('posts as the signed-in reader, then asks GitHub again for what it kept', async () => {

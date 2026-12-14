@@ -138,11 +138,13 @@ Check each one on GitHub after posting.
 
 ## Pending review and sign-off
 
-1. Add two drafts, edit one, delete the other, and reload. The edited draft is still there. Open
-   the pull request in a new tab: the marks are there, and the draft is not.
-2. Submit a comment-only review. The draft arrives on GitHub inside that one review, and the
-   pending list empties.
-3. Write new drafts and discard them. Nothing reaches GitHub.
+1. Add two drafts, edit one, delete the other, and add a draft reply to a thread. On GitHub's
+   page, the pull request shows them as your pending review. Open the pull request in a new tab:
+   the drafts are there, read from GitHub, and the devtools' storage holds no draft text.
+2. Add a draft on GitHub's own page, then reload the viewer: it lists that draft too. Submit a
+   comment-only review. All drafts arrive on GitHub inside that one review, and the pending list
+   empties. The second account gets no email until that moment.
+3. Write new drafts and discard them; the page asks first. GitHub's page shows no pending review.
 4. As the pull request's author, try approve and request changes. Both are refused with "You
    opened this pull request…"; a comment-only review still goes through.
 5. As the second account, approve before marking every layer reviewed. It is refused and names
@@ -150,6 +152,8 @@ Check each one on GitHub after posting.
 6. Write a draft as one account, sign out, and sign in as the other in the same tab. The
    draft and the marks are not there, and a review submitted now carries no comments. Sign back
    in as the first account: the draft is back.
+7. With a draft open, post a comment on the pull request from the local app. GitHub refuses it
+   (#173); the viewer's own single comment is refused with the hint to finish the review first.
 
 ## New commits on the pull request
 
@@ -159,15 +163,13 @@ Check each one on GitHub after posting.
 3. With the canvas current, leave a tab open and push a commit that leaves the diff the same, such
    as an empty one. From the open tab, post an attention point. It is refused: the pull request has
    a new head. (A comment on the whole pull request names no lines, so it still goes through.)
-4. With a draft written before a push that leaves the diff the same (step 1 or 3), reload and
-   submit a review. The draft goes out with it, on the new head.
-5. With a draft written before a push that changes only other files, reload. The draft is on its
-   line, not under "Written on an earlier diff", and a review takes it.
-6. With a draft written before a push that changes its file, and a canvas published for the new
-   head, submit a review. It is refused, and the refusal says to move or delete the draft. Use
-   **move to the summary**, and the review goes through with its text at the top of the body.
-   While the canvas is outdated, posting is off altogether and "finish your review" says so.
-7. Push an empty commit whose message carries a `Settled-decision` line. The canvas shows as
+4. With a draft written before a push that changes only other files, reload. The draft is on its
+   line, not under "Written on an earlier diff". With a canvas of the new head, approve: the
+   drafts go out as a comment review, then the approval as a second review of the head.
+5. With a draft written before a push that changes its line, reload. It is under "Written on an
+   earlier diff". Submit a review: GitHub posts it as an outdated comment. While the canvas is
+   outdated, posting is off altogether and "finish your review" says so.
+6. Push an empty commit whose message carries a `Settled-decision` line. The canvas shows as
    outdated, as in the local app: the decision is not in it.
 
 ## Forks and long threads

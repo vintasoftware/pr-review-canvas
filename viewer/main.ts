@@ -266,6 +266,7 @@ async function main(): Promise<void> {
     state: createStateStore(kept, () => new Date()),
     learn: artifact => kept.learn(artifact),
     carry: key => kept.carry(key),
+    links: kept,
     ...(config?.installUrl === undefined ? {} : { installUrl: config.installUrl }),
     resolving: resolvingIn(target),
   })

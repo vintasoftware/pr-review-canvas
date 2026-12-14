@@ -9,7 +9,7 @@ import { type PrState, PrStateSchema } from '../src/contract/state.js'
 import type { CanvasLayers, MarkSources } from '../src/review/carry-marks.js'
 import type { StatePersistence } from '../src/store/state-store.js'
 
-function browserStorage(name: 'localStorage' | 'sessionStorage'): Storage | null {
+function browserStorage(name: 'localStorage'): Storage | null {
   try {
     return globalThis[name] ?? null
   } catch {
@@ -61,26 +61,29 @@ export interface BrowserState extends StatePersistence<string> {
   learn(artifact: LearnedCanvas): Promise<void>
   /** What the marks rules read from the browser for `key`'s marks; the diffs come from GitHub. */
   carry(key: string): Pick<MarkSources, 'basisOf' | 'markedCanvas'>
+  /** The attention point each of `key`'s drafts came from, by the draft's id on GitHub. */
+  links(key: string): Promise<Record<string, string>>
+  setLinks(key: string, links: Record<string, string>): Promise<void>
 }
 
 /**
  * Each key's state in the browser. Marks, dismissals, and hidden threads stay in `marks`,
  * `localStorage`, so a review goes on in a later visit, with the canvas the marks were made on. The
- * comments the reader wrote, pending or submitted, can quote private code, so they stay in
- * `drafts`, `sessionStorage`, and end with the tab, as the sign-in does. When the browser refuses
- * to keep a state (blocked or full storage), it lives in this page's memory instead, so the review
- * still works until the tab closes. A stored state that does not match the schema starts the
- * review afresh. A mark on a canvas not learned reads back hashed, and is kept as it is. Every
- * canvas learned leaves its commit and its basis's in `marks`, so marks follow a later canvas along
- * that line.
+ * comments the reader writes are GitHub's pending review (src/github/pending-review.ts): they can
+ * quote private code, so `write` keeps none of them, and `links` keeps only which point each draft
+ * came from, by opaque ids. When the browser refuses to keep a state (blocked or full storage), it
+ * lives in this page's memory instead, so the review still works until the tab closes. A stored
+ * state that does not match the schema starts the review afresh. A mark on a canvas not learned
+ * reads back hashed, and is kept as it is. Every canvas learned leaves its commit and its basis's
+ * in `marks`, so marks follow a later canvas along that line.
  */
-export function browserState(
-  marks: Storage | null = browserStorage('localStorage'),
-  drafts: Storage | null = browserStorage('sessionStorage')
-): BrowserState {
+export function browserState(marks: Storage | null = browserStorage('localStorage')): BrowserState {
   const storageKey = async (key: string) => `pr-review-viewer:state:${await sha256(key)}`
+  const linksKey = async (key: string) => `pr-review-viewer:links:${await sha256(key)}`
   /** States the storage did not take, newer than whatever it still holds. */
   const memory = new Map<string, { state: PrState; marked: MarkedCanvas | null }>()
+  /** Links the storage did not take. */
+  const memoryLinks = new Map<string, Record<string, string>>()
   /** The names of the learned canvases' marks, layer keys, and paths, by their hashes. */
   const names = new Map<string, string>()
   /** The learned canvases, by commit, ready to keep as the canvas marks were made on. */
@@ -149,9 +152,7 @@ export function browserState(
         const at = await storageKey(key)
         const raw = marks?.getItem(at)
         if (raw) {
-          // A new tab has the marks and no comments yet.
-          const written = drafts?.getItem(at) ?? '{"pending":[],"submitted":[]}'
-          const parsed = PrStateSchema.safeParse({ ...JSON.parse(raw), ...JSON.parse(written) })
+          const parsed = PrStateSchema.safeParse(JSON.parse(raw))
           if (parsed.success) {
             const reviewed = await mapKeys(parsed.data.reviewed, id => Promise.resolve(names.get(id) ?? id))
             return { ...parsed.data, reviewed }
@@ -163,7 +164,8 @@ export function browserState(
       return null
     },
     async write(key, state) {
-      const { pending, submitted, ...rest } = state
+      // The drafts are GitHub's: no comment text is ever written to the browser.
+      const { pending: _pending, submitted: _submitted, ...rest } = state
       // The canvas the marks are on: the one learned on this page, or the one kept with them.
       const markedOn = rest.reviewedCanvasSha
       const before = await markedOf(key)
@@ -171,14 +173,27 @@ export function browserState(
         (markedOn === undefined ? undefined : learned.get(markedOn)) ??
         (before?.sha === markedOn ? before : null)
       try {
-        if (marks === null || drafts === null) throw new Error('no storage')
+        if (marks === null) throw new Error('no storage')
         const at = await storageKey(key)
         const reviewed = await mapKeys(rest.reviewed, hashedReviewedId)
         marks.setItem(at, JSON.stringify({ ...rest, reviewed, ...(marked === null ? {} : { marked }) }))
-        drafts.setItem(at, JSON.stringify({ pending, submitted }))
         memory.delete(key)
       } catch {
-        memory.set(key, { state, marked })
+        memory.set(key, { state: { ...rest, pending: [], submitted: [] }, marked })
+      }
+    },
+    async links(key) {
+      return (
+        memoryLinks.get(key) ?? (readJson(marks, await linksKey(key)) as Record<string, string> | null) ?? {}
+      )
+    },
+    async setLinks(key, links) {
+      try {
+        if (marks === null) throw new Error('no storage')
+        marks.setItem(await linksKey(key), JSON.stringify(links))
+        memoryLinks.delete(key)
+      } catch {
+        memoryLinks.set(key, links)
       }
     },
   }

@@ -381,6 +381,55 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   for (const name of READABLE_NAMES) expect(carried).not.toContain(name)
 })
 
+test("keeps the drafts as the reader's pending review on GitHub, and nowhere in the browser", async ({
+  page,
+  open,
+  github,
+  signedIn,
+}) => {
+  await signedIn()
+  github.comment(canvasComment())
+  // The first draft starts review 7001 on GitHub; submitting it answers as GitHub does.
+  github.routes['repos/acme/widgets/pulls/42/reviews/7001/events'] = {
+    id: 7001,
+    state: 'COMMENTED',
+    html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7001',
+  }
+  github.routes['repos/acme/widgets/pulls/42/reviews/7001/comments'] = []
+  await open('acme/widgets/42')
+  const point = page.locator('section.layer li.finding:has([data-act="point-queue"])').first()
+  const fingerprint = await point.getAttribute('data-fingerprint')
+  await point.locator('[data-act="point-queue"]').click()
+  const bar = page.locator('.pending-bar')
+  await expect(bar).toContainText('1 pending comment')
+  await expect(bar).toContainText('On GitHub, only you see them until you submit.')
+  const [held] = github.pending.github.threads.flatMap(t => t.comments.nodes)
+  expect(held?.state).toBe('PENDING')
+
+  // The text is GitHub's: neither storage of this browser holds it.
+  const words = held!.body.split('\n')[0]!.slice(0, 20)
+  expect(await localStorageText(page)).not.toContain(words)
+  expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain(words)
+
+  // A reload reads the draft back from GitHub, still tied to its point.
+  await page.reload()
+  await expect(bar).toContainText('1 pending comment')
+  await expect(page.locator(`li.finding[data-fingerprint="${fingerprint}"]`).first()).toHaveAttribute(
+    'data-status',
+    'queued'
+  )
+
+  await bar.locator('[data-act="pending-finish"]').click()
+  const dialog = page.locator('#signoff-dialog')
+  const submitted = page.waitForRequest(
+    r => r.method() === 'POST' && r.url().endsWith('/reviews/7001/events')
+  )
+  await dialog.locator('[data-act="signoff-post"]').click()
+  expect((await submitted).postDataJSON()).toMatchObject({ event: 'COMMENT' })
+  await expect(bar).toBeHidden()
+  expect(github.pending.github.review).toBeNull()
+})
+
 test('signs in through GitHub with PKCE and reads as the reader', async ({ page, open, github, signIn }) => {
   github.comment(canvasComment())
   await open('acme/widgets/42')

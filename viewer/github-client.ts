@@ -213,9 +213,16 @@ export function createBrowserGithub(opts: BrowserGithubOptions = {}) {
       })
       const body = await res.text()
       if (!res.ok) throw failed('graphql', res, body, token)
-      const parsed = JSON.parse(body) as { data?: unknown; errors?: Array<{ message?: unknown }> }
+      const parsed = JSON.parse(body) as {
+        data?: unknown
+        errors?: Array<{ message?: unknown; type?: unknown }>
+      }
       if (parsed.errors?.length) {
-        const message = parsed.errors.map(e => String(e.message)).join('; ')
+        // GraphQL answers 200 with a refusal in its errors. The status REST would answer lets the
+        // shared code read it the same way.
+        const status = (type: unknown) =>
+          type === 'FORBIDDEN' ? 'HTTP 403: ' : type === 'NOT_FOUND' ? 'HTTP 404: ' : ''
+        const message = parsed.errors.map(e => `${status(e.type)}${String(e.message)}`).join('; ')
         throw new HostCliError('gh', 'graphql', message, 1)
       }
       return parsed.data

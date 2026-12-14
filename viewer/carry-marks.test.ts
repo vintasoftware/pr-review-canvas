@@ -20,11 +20,11 @@ const KEY = 'github/acme/widgets/42@reviewer'
 describe('marks following a canvas in the browser', () => {
   carryMarksCases(async ({ known, headDiff, stored, artifact }) => {
     const local = memoryStorage()
-    const before = browserState(local, memoryStorage())
+    const before = browserState(local)
     for (const canvas of known) await before.learn(canvas)
     await before.write(KEY, stored)
 
-    const now = browserState(local, memoryStorage())
+    const now = browserState(local)
     await now.learn(artifact)
     const diffs: Record<string, string> = { [HEAD_SHA]: headDiff }
     return marksFrom(

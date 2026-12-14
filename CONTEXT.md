@@ -68,10 +68,10 @@ The reviewer's record of which changes they have examined, kept against the canv
 _Avoid_: Test coverage, approval
 
 **Pending review**:
-A review the reviewer is still writing: comments anchored to lines, kept in the local review state
-and posted to nobody, until one submission sends them together with a verdict. Discarding it
-withdraws nothing, because nothing was ever sent. A draft follows a new head when its file's patch
-did not change.
+A review the reviewer is still writing: comments anchored to lines, seen by nobody else, until one
+submission sends them together with a verdict. Discarding it withdraws nothing, because nothing was
+ever sent. The local app keeps it in the review state; the viewer keeps it as the reviewer's pending
+review on GitHub.
 _Avoid_: Draft pull request, unsaved comment, queued request
 
 **Local review app**:
