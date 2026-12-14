@@ -332,6 +332,10 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await signedIn()
   github.comment(canvasComment())
   await open('acme/widgets/42')
+  await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
+  // The login is asked once per token: no mark waits on GitHub before it is stored.
+  const askedLogin = () => github.requests.filter(r => r.path === 'user').length
+  const loginAsks = askedLogin()
   await page.locator('section.layer li.finding [data-act="point-dismiss"]').first().click()
   await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
   await page.locator('[data-act="thread-hide"]').first().click()
@@ -340,6 +344,9 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await testFile.check()
   await page.locator('[data-act="mark-layer"][data-reviewed-id="layer:run-path"]').first().click()
   await expect(page.getByText(reviewed('1 of 1'))).toBeVisible()
+  // The header counts the mark at once; the toast comes once it is stored.
+  await expect(page.locator('.toast')).toHaveText('layer marked reviewed')
+  expect(askedLogin()).toBe(loginAsks)
 
   const stored = await localStorageText(page)
   expect(stored).toMatch(/pr-review-viewer:state:[0-9a-f]{64}/)

@@ -108,6 +108,9 @@ On the page:
   token at once and the token itself within about a minute, and drops the cookie. Other tabs find
   out at their next call to GitHub once it refuses the token. Other devices stay signed in, and the
   app stays authorized.
+- The page asks GitHub for the reader's login (`GET /user`) once per token and keeps it in memory,
+  where it keys the reader's review state, so storing a mark sends no request. A tab that only
+  makes marks therefore notices a revoked token at its next request to GitHub, not before.
 - GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
   in `sessionStorage` between reloads.
 - While sign-in is required, the page sends GitHub nothing without a token: the landing page asks

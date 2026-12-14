@@ -85,6 +85,8 @@ function fakeGithub(opts: {
   const pending = opts.pending ?? fakePendingReview(HEAD_SHA)
   const posts: Array<{ path: string; body: unknown }> = []
   const calls: string[] = []
+  /** The token a signed-in reader's requests carry; a renewal changes it. */
+  const reader = { token: 'ghu_reader' }
   const routes: Record<string, unknown> = {
     'repos/acme/widgets/pulls/42': GH_PULL,
     [`repos/acme/widgets/compare/main...${HEAD_SHA}`]: { merge_base_commit: { sha: BASE_SHA } },
@@ -124,7 +126,7 @@ function fakeGithub(opts: {
       opts.signedIn === true ? pending.graphql(query, vars) : Promise.reject(new Error('needs a token')),
     authStatus: () =>
       Promise.resolve({ installed: true, authenticated: opts.signedIn === true, detail: 'fake' }),
-    authToken: () => Promise.resolve(null),
+    authToken: () => Promise.resolve(opts.signedIn === true ? reader.token : null),
     diff(_owner, _repo, base, head) {
       calls.push(`diff ${base}...${head}`)
       const text = diffs[`${base}...${head}`]
@@ -143,7 +145,7 @@ function fakeGithub(opts: {
         : Promise.reject(new Error(`HTTP 404: no route ${path}`))
     },
   }
-  return { gh, calls, posts, routes, pending: pending.github }
+  return { gh, calls, posts, routes, reader, pending: pending.github }
 }
 
 /** The review state as the viewer keeps it when the browser refuses storage: in memory. */
@@ -412,6 +414,29 @@ it('keeps review marks per canvas, and dismissals and hidden threads, in the bro
     })
   ).body as StateResponse
   expect(other.state.reviewed).toEqual({ 'layer:tests': true })
+})
+
+it("asks GitHub a signed-in reader's login once per token, so a mark waits on no request", async () => {
+  const { call, calls, reader, routes } = signedInViewer()
+  await call('GET', '/api/prs/42')
+  const asked = () => calls.filter(c => c === 'user').length
+  expect(asked()).toBe(1)
+  const before = calls.length
+  await call('PUT', '/api/prs/42/reviewed/layer:run-path', {
+    reviewed: true,
+    canvasSha: HEAD_SHA,
+    canvasMergeBaseSha: BASE_SHA,
+  })
+  await call('PUT', '/api/prs/42/points/fp-1/dismissed', { dismissed: true })
+  expect(calls.slice(before)).toEqual([])
+
+  // A new token, here another reader's, is asked about once, and their review is their own.
+  reader.token = 'ghu_teammate'
+  routes['user'] = { login: 'teammate' }
+  const { state } = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(asked()).toBe(2)
+  expect(state.reviewed).toEqual({})
+  expect(state.dismissed).toEqual({})
 })
 
 it('refuses what needs the local app with the error envelope the page reads', async () => {
