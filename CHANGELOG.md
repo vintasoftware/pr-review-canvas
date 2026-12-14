@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.12.1
+
+Changes since 0.12.0.
 
 ### Fixes
 
