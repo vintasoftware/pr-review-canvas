@@ -67,6 +67,7 @@
   margin: 6px -18px 0 0;
   border: 1.5px solid;
   border-radius: 50%;
+  cursor: pointer;
 }
 /* A larger target than the dot, so a click needs no aim. */
 .cov::after {
@@ -84,9 +85,6 @@
 }
 .cov-u {
   border-color: var(--cov-u);
-}
-.cov[data-act='coverage-tests'] {
-  cursor: pointer;
 }
 /* The showCoverage setting off: the dots go, and their spoken phrases with them. */
 :root[data-coverage='off'] .cov,

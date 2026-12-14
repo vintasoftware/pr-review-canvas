@@ -57,6 +57,13 @@ describe('coverageTitle', () => {
     [line({ state: 'p' }), 'Partly covered'],
     [line({ state: 'u', hits: 0 }), 'Not covered by any test'],
     [line({ hits: 2, carried: true }), "Covered by tests: ran 2 times (from an earlier commit's test run)"],
+    [line({ hits: 5, tests: ['a', 'b'], more: 1 }), 'Covered by 3 tests: ran 5 times'],
+    [line({ tests: ['a'] }), 'Covered by 1 test'],
+    [
+      line({ state: 'p', partial: 'b1/2', tests: ['a', 'b'] }),
+      'Partly covered by 2 tests: 1 of 2 branches ran',
+    ],
+    [line({ state: 'p', tests: ['a'] }), 'Partly covered by 1 test'],
   ])('says %o as %s', (value, title) => {
     expect(coverageTitle(value)).toBe(title)
   })
@@ -66,15 +73,13 @@ describe('coverageSpoken', () => {
   it('reads the title after the line number, with up to three test names', () => {
     expect(coverageSpoken(line({ hits: 4 }))).toBe(', covered by tests, ran 4 times')
     expect(coverageSpoken(line({ state: 'u' }))).toBe(', not covered by any test')
-    expect(coverageSpoken(line({ tests: ['test_login'] }))).toBe(', covered by tests; 1 test: test_login')
-    expect(coverageSpoken(line({ tests: ['a', 'b'] }))).toBe(', covered by tests; 2 tests: a and b')
-    expect(coverageSpoken(line({ tests: ['a', 'b', 'c'] }))).toBe(', covered by tests; 3 tests: a, b, and c')
+    expect(coverageSpoken(line({ tests: ['test_login'] }))).toBe(', covered by 1 test; test_login')
+    expect(coverageSpoken(line({ tests: ['a', 'b'] }))).toBe(', covered by 2 tests; a and b')
+    expect(coverageSpoken(line({ tests: ['a', 'b', 'c'] }))).toBe(', covered by 3 tests; a, b, and c')
     expect(coverageSpoken(line({ tests: ['a', 'b', 'c', 'd', 'e'] }))).toBe(
-      ', covered by tests; 5 tests: a, b, c, and 2 more'
+      ', covered by 5 tests; a, b, c, and 2 more'
     )
-    expect(coverageSpoken(line({ tests: ['a'], more: 30 }))).toBe(
-      ', covered by tests; 31 tests: a and 30 more'
-    )
+    expect(coverageSpoken(line({ tests: ['a'], more: 30 }))).toBe(', covered by 31 tests; a and 30 more')
   })
 })
 
@@ -93,18 +98,18 @@ describe.each(['unified', 'split'])('applyCoverageMarks in the %s layout', layou
     const dot = codeCell(2)?.firstElementChild
     expect(dot?.className).toBe('cov cov-c')
     expect(dot?.getAttribute('aria-hidden')).toBe('true')
-    expect(dot?.getAttribute('title')).toBe('Covered by tests: ran 3 times')
+    expect(dot?.getAttribute('title')).toBe('Covered by 1 test: ran 3 times')
     expect(dot?.getAttribute('data-act')).toBe('coverage-tests')
     expect(dot?.getAttribute('data-path')).toBe(PATH)
     expect(dot?.getAttribute('data-line')).toBe('2')
     expect(numberCell(2)?.querySelector('.cov-sr')?.textContent).toBe(
-      ', covered by tests, ran 3 times; 1 test: test_a'
+      ', covered by 1 test, ran 3 times; test_a'
     )
     expect(numberCell(2)?.querySelector('.cov-sr')?.classList.contains('sr')).toBe(true)
     expect(numberCell(2)?.querySelector('.cov')).toBeNull()
-    // A dot with no test names opens nothing.
+    // A dot with no test names opens its popover too.
     expect(codeCell(4)?.querySelector('.cov')?.className).toBe('cov cov-p')
-    expect(codeCell(4)?.querySelector('.cov')?.hasAttribute('data-act')).toBe(false)
+    expect(codeCell(4)?.querySelector('.cov')?.getAttribute('data-act')).toBe('coverage-tests')
     expect(codeCell(12)?.querySelector('.cov')?.className).toBe('cov cov-u')
     // Only the new side carries dots.
     expect(document.querySelectorAll('.cov')).toHaveLength(3)

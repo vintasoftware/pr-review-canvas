@@ -37,12 +37,12 @@ test('marks the added lines tests ran, lists those tests, and hides the dots on 
   await file.locator('tr.more.fold [data-act="show-fold"]').first().click()
   await expect(dot(2)).toBeVisible()
   await expect(dot(2)).toHaveClass(/cov-c/)
-  await expect(dot(2)).toHaveAttribute('title', 'Covered by tests: ran 3 times')
+  await expect(dot(2)).toHaveAttribute('title', 'Covered by 2 tests: ran 3 times')
   // The dot sits at the right of the code, clear of the line number, and a screen reader hears
   // the state after the number.
   await expect(file.locator('#L-src_app_ts-new-2 td.code .cov')).toHaveCount(1)
   await expect(file.locator('#L-src_app_ts-new-2 td.ln').nth(1)).toContainText('2')
-  await expect(file.locator('#L-src_app_ts-new-2 .cov-sr')).toContainText('covered by tests')
+  await expect(file.locator('#L-src_app_ts-new-2 .cov-sr')).toContainText('covered by 2 tests')
   await page.screenshot({ path: test.info().outputPath('coverage-dots.png') })
   // A line longer than the card scrolls sideways, and its dot stays at the right of what shows.
   await file.locator('#L-src_app_ts-new-4 td.code').evaluate(cell => cell.append(` // ${'x'.repeat(400)}`))

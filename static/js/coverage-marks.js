@@ -29,26 +29,36 @@ export function coverageTitle(line) {
   return `${stateText(line)}${carried}`
 }
 
+/**
+ * How many tests ran the line, when the report names them: all it lists, and the ones past them.
+ * @param {CoverageLine} line
+ */
+export function testCount(line) {
+  const named = (line.tests ?? []).length
+  return named === 0 ? 0 : named + line.more
+}
+
 /** @param {CoverageLine} line */
 function stateText(line) {
   if (line.state === 'u') {
     return 'Not covered by any test'
   }
+  const tests = testCount(line)
+  const by = tests === 0 ? '' : ` by ${count(tests, 'test', 'tests')}`
   if (line.state === 'c') {
-    return line.hits === null
-      ? 'Covered by tests'
-      : `Covered by tests: ran ${count(line.hits, 'time', 'times')}`
+    const who = tests === 0 ? 'Covered by tests' : `Covered${by}`
+    return line.hits === null ? who : `${who}: ran ${count(line.hits, 'time', 'times')}`
   }
   const match = /^([bf])(\d+)\/(\d+)$/.exec(line.partial ?? '')
   if (match === null) {
-    return 'Partly covered'
+    return `Partly covered${by}`
   }
   const [, kind, ran, of] = match
   const what =
     kind === 'b'
       ? count(Number(of), 'branch', 'branches')
       : `${count(Number(of), 'line', 'lines')} in this function`
-  return `Partly covered: ${ran} of ${what} ran`
+  return `Partly covered${by}: ${ran} of ${what} ran`
 }
 
 /**
@@ -77,23 +87,22 @@ export function coverageSpoken(line) {
   if (tests.length === 0) {
     return said
   }
-  const total = tests.length + line.more
   const shown = tests.slice(0, SPOKEN_NAMES)
-  return `${said}; ${count(total, 'test', 'tests')}: ${nameList(shown, total - shown.length)}`
+  return `${said}; ${nameList(shown, testCount(line) - shown.length)}`
 }
 
 /**
- * The dot of one line. A dot of a line with test names opens the list of them.
+ * The dot of one line, which opens what is known of the line: its state, its report, and the tests
+ * that ran it when the report names them.
  * @param {string} path
  * @param {number} lineNumber
  * @param {CoverageLine} line
  */
 export function coverageDotHtml(path, lineNumber, line) {
-  const opens =
-    (line.tests ?? []).length > 0
-      ? ` data-act="coverage-tests" data-path="${esc(path)}" data-line="${lineNumber}"`
-      : ''
-  return `<span class="cov cov-${line.state}" aria-hidden="true" title="${esc(coverageTitle(line))}"${opens}></span>`
+  return (
+    `<span class="cov cov-${line.state}" aria-hidden="true" title="${esc(coverageTitle(line))}"` +
+    ` data-act="coverage-tests" data-path="${esc(path)}" data-line="${lineNumber}"></span>`
+  )
 }
 
 /**

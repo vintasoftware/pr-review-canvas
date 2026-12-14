@@ -29,8 +29,8 @@ afterEach(() => {
   delete proto['hidePopover']
 })
 
-/** A square for line `n` of `path`, as coverage-marks.js draws it. */
-function square(path = 'src/app.py', n = 12) {
+/** A dot for line `n` of `path`, as coverage-marks.js draws it. */
+function dot(path = 'src/app.py', n = 12) {
   document.body.insertAdjacentHTML(
     'beforeend',
     `<span class="cov cov-c" data-act="coverage-tests" data-path="${path}" data-line="${n}"></span>`
@@ -50,7 +50,7 @@ describe('coveragePopoverHtml', () => {
       }
     )
     document.body.innerHTML = html
-    expect(document.querySelector('.cov-pop-state')?.textContent).toBe('Covered by tests: ran 3 times')
+    expect(document.querySelector('.cov-pop-state')?.textContent).toBe('Covered by 7 tests: ran 3 times')
     expect(document.body.textContent).toContain('Line 12 of src/app.py')
     expect(document.body.textContent).toContain('From coverage.xml, lcov.info')
     expect(Array.from(document.querySelectorAll('.cov-pop-tests li'), li => li.textContent)).toEqual([
@@ -72,6 +72,21 @@ describe('coveragePopoverHtml', () => {
     expect(carried).toContain("From an earlier commit's test run")
     expect(carried).not.toContain('lcov.info')
     expect(coveragePopoverHtml('src/app.py', 2, line(), { reports: [], paths: PATHS })).not.toContain('From')
+  })
+
+  it('says when the report names no tests, except for a line no test ran', () => {
+    const unnamed = coveragePopoverHtml('src/app.py', 2, line({ tests: [] }), {
+      reports: [],
+      paths: PATHS,
+    })
+    expect(unnamed).toContain('The report does not name the tests that ran this line.')
+    expect(unnamed).not.toContain('cov-pop-tests')
+    const uncovered = coveragePopoverHtml('src/app.py', 2, line({ state: 'u', hits: 0, tests: [] }), {
+      reports: [],
+      paths: PATHS,
+    })
+    expect(uncovered).toContain('Not covered by any test')
+    expect(uncovered).not.toContain('does not name')
   })
 
   it('writes every string as text', () => {
@@ -102,17 +117,14 @@ describe('openCoveragePopover', () => {
     ],
   ])
 
-  it('opens one shared popover under the square of a line with test names, and nothing else', () => {
-    expect(openCoveragePopover(square('src/app.py', 13), { coverage, paths: PATHS })).toBe(false)
-    expect(openCoveragePopover(square('src/app.py', 99), { coverage, paths: PATHS })).toBe(false)
-    expect(openCoveragePopover(square('src/app.py', 12), { coverage: null, paths: PATHS })).toBe(false)
+  it('opens one shared popover under the dot of any measured line, and nothing for another', () => {
+    expect(openCoveragePopover(dot('src/app.py', 99), { coverage, paths: PATHS })).toBe(false)
+    expect(openCoveragePopover(dot('src/app.py', 12), { coverage: null, paths: PATHS })).toBe(false)
     expect(shown).not.toHaveBeenCalled()
     expect(document.getElementById(COVERAGE_POPOVER_ID)).toBeNull()
 
-    expect(openCoveragePopover(square(), { coverage, coverageReports: ['lcov.info'], paths: PATHS })).toBe(
-      true
-    )
-    expect(openCoveragePopover(square(), { coverage, paths: PATHS })).toBe(true)
+    expect(openCoveragePopover(dot(), { coverage, coverageReports: ['lcov.info'], paths: PATHS })).toBe(true)
+    expect(openCoveragePopover(dot(), { coverage, paths: PATHS })).toBe(true)
     const popovers = document.querySelectorAll(`#${COVERAGE_POPOVER_ID}`)
     expect(popovers).toHaveLength(1)
     const popover = /** @type {HTMLElement} */ (popovers[0])
@@ -121,10 +133,13 @@ describe('openCoveragePopover', () => {
     expect(popover.style.left).toMatch(/^\d+px$/)
     expect(shown).toHaveBeenCalledTimes(2)
     expect(popover.querySelector('.cov-pop-tests')?.textContent).toBe('tests/test_app.py::test_run')
+    // A line whose report names no tests opens too, and says so.
+    expect(openCoveragePopover(dot('src/app.py', 13), { coverage, paths: PATHS })).toBe(true)
+    expect(popover.textContent).toContain('does not name the tests')
   })
 
   it('closes when the reader follows a link to a test file, and only then', () => {
-    openCoveragePopover(square(), { coverage, paths: PATHS })
+    openCoveragePopover(dot(), { coverage, paths: PATHS })
     const popover = /** @type {HTMLElement} */ (document.getElementById(COVERAGE_POPOVER_ID))
     popover.querySelector('p')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(hidden).not.toHaveBeenCalled()

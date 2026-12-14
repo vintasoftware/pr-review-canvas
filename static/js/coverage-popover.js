@@ -1,6 +1,7 @@
 // @ts-check
-// The list of tests that ran a line, opened from its coverage dot. One popover serves the
-// page: `popover="auto"` closes it on Escape and on a click elsewhere, as the browser does.
+// What is known of a line's coverage, opened from its dot: its state, its report, and the tests
+// that ran it when the report names them. One popover serves the page: `popover="auto"` closes it
+// on Escape and on a click elsewhere, as the browser does.
 /** @typedef {import('./coverage.js').CoverageLine} CoverageLine */
 import { coverageTitle } from './coverage-marks.js'
 import { esc } from './dom.js'
@@ -38,11 +39,18 @@ export function coveragePopoverHtml(path, lineNumber, line, ctx) {
   if (line.more > 0) {
     names.push(`<li class="muted">+${line.more} more</li>`)
   }
+  // A line no test ran has no tests to name; a report that does not name tests says nothing.
+  const tests =
+    names.length > 0
+      ? `<ul class="cov-pop-tests">${names.join('')}</ul>`
+      : line.state === 'u'
+        ? ''
+        : '<p class="muted">The report does not name the tests that ran this line.</p>'
   return (
     `<p class="cov-pop-state"><b>${esc(coverageTitle(line))}</b></p>` +
     `<p class="muted">Line ${lineNumber} of <code>${esc(path)}</code></p>` +
     (from === '' ? '' : `<p class="muted">${from}</p>`) +
-    `<ul class="cov-pop-tests">${names.join('')}</ul>`
+    tests
   )
 }
 
@@ -71,16 +79,16 @@ function popoverElement(doc) {
 }
 
 /**
- * Fills the popover with the tests of the dot's line and opens it under the dot.
+ * Fills the popover with what is known of the dot's line and opens it under the dot.
  * @param {Element} square a `.cov` with `data-path` and `data-line`
  * @param {{ coverage?: ReadonlyMap<string, ReadonlyMap<number, CoverageLine>> | null, coverageReports?: ReadonlyArray<string>, paths: ReadonlySet<string> }} ctx
- * @returns {boolean} false when the dot's line has no tests to list
+ * @returns {boolean} false when the coverage has no entry for the dot's line
  */
 export function openCoveragePopover(square, ctx) {
   const path = square.getAttribute('data-path') ?? ''
   const lineNumber = Number(square.getAttribute('data-line'))
   const line = ctx.coverage?.get(path)?.get(lineNumber)
-  if (line === undefined || (line.tests ?? []).length === 0) {
+  if (line === undefined) {
     return false
   }
   const popover = popoverElement(square.ownerDocument)
