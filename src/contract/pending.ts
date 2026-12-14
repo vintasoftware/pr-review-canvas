@@ -17,6 +17,11 @@ export const PendingCommentSchema = z.object({
   /** The first line of a multi-line comment, absent when it covers one line. */
   startLine: z.number().int().positive().optional(),
   body: z.string().min(1).max(COMMENT_BODY_MAX),
+  /**
+   * The comment this draft answers, when it is a reply. Only the viewer writes one: its drafts are
+   * GitHub's own pending review, which holds replies (src/github/pending-review.ts).
+   */
+  inReplyTo: z.number().int().positive().optional(),
   /** Set when the comment came from an attention point, so the point can be marked posted. */
   pointFingerprint: z.string().min(1).optional(),
   /** Identity of the chat proposal, preserved when its draft is edited. */
@@ -28,6 +33,11 @@ export const PendingCommentSchema = z.object({
    * read as written on the pull request's current base.
    */
   mergeBaseSha: z.string().optional(),
+  /**
+   * Set when the reviewer moved a draft of an earlier diff into the review's summary: its file
+   * changed, so its line may name other code. It goes out as text in the review body instead.
+   */
+  inSummary: z.literal(true).optional(),
   /** Receipt scope after submission, for recovering comment links on refresh. */
   reviewId: z.number().int().optional(),
   createdAt: z.string(),
@@ -49,8 +59,16 @@ export const AddPendingInputSchema = z.object({
 })
 export type AddPendingInput = z.infer<typeof AddPendingInputSchema>
 
-/** What the page sends to `PATCH /api/prs/:n/pending/:id`. */
+/** What the viewer's page sends to `POST /api/prs/:n/pending` for a reply to a thread. */
+export const AddPendingReplyInputSchema = z.object({
+  inReplyTo: z.number().int().positive(),
+  body: z.string().min(1).max(COMMENT_BODY_MAX),
+})
+export type AddPendingReplyInput = z.infer<typeof AddPendingReplyInputSchema>
+
+/** What the page sends to `PATCH /api/prs/:n/pending/:id`. `inSummary` moves the draft there. */
 export const EditPendingInputSchema = z.object({
   body: z.string().min(1).max(COMMENT_BODY_MAX),
+  inSummary: z.literal(true).optional(),
 })
 export type EditPendingInput = z.infer<typeof EditPendingInputSchema>

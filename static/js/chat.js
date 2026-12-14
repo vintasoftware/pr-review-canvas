@@ -466,8 +466,6 @@ export function wireChat(options) {
   let threadPerPlace = options.threadPerPlace ?? true
   /** @type {import('./contract-types.js').ChatThreadsResponse['threads']} */
   let threads = []
-  /** The agent a new thread would use: a thread of another agent is not continued. */
-  let agentName = ''
   /**
    * The question whose answer is coming in. The answer keeps arriving while the reader reads
    * another thread, drawn into its own turns, which go back on screen with their thread.
@@ -935,9 +933,9 @@ export function wireChat(options) {
     }
     marks.textContent = threads
       .flatMap(t => {
-        // Only the thread an ask would open is marked: this agent's, as `threadOfPlace` picks it.
+        // Only the thread an ask would open is marked, as `threadOfPlace` picks it.
         const selector =
-          t.anchor === undefined || t.turns === 0 || threadOfPlace(threads, agentName, t.anchor) !== t
+          t.anchor === undefined || t.turns === 0 || threadOfPlace(threads, t.anchor) !== t
             ? null
             : askSelector(t.anchor)
         if (selector === null) {
@@ -1081,7 +1079,6 @@ export function wireChat(options) {
    */
   const drawThreads = data => {
     threads = data.threads
-    agentName = data.agent
     const open = currentThread()
     if (open !== undefined) {
       openPlace = open.anchor
@@ -1624,7 +1621,7 @@ export function wireChat(options) {
       return
     }
     const carry = opts.carry === undefined ? {} : { carry: opts.carry }
-    const placed = threadOfPlace(threads, agentName, next)
+    const placed = threadOfPlace(threads, next)
     if (placed === undefined) {
       openDraft(next, { back: opts.fromAsk === true, ...carry })
     } else {
@@ -1975,7 +1972,7 @@ export function wireChat(options) {
     },
     /**
      * Follows the settings the reader saved, without a reload: whether an ask opens its place's
-     * thread, and the chat agent, whose threads are the ones an ask continues.
+     * thread.
      * @param {import('./contract-types.js').Settings} settings
      */
     followSettings(settings) {
@@ -1985,7 +1982,6 @@ export function wireChat(options) {
         drawContext()
       }
       drawMarks()
-      void refreshThreads().catch(() => undefined)
     },
     /**
      * Draws each card again where the state changed it: a comment just posted, joined the review,

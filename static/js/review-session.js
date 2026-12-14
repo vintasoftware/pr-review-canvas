@@ -376,7 +376,7 @@ export function createReviewSession(options) {
     /**
      * Writes one comment into the pending review. The answer carries the state that holds it, so
      * the page draws the draft from the same place a reload would read it from.
-     * @param {Omit<import('./contract-types.js').AddPendingInput, 'headSha'>} input
+     * @param {Omit<import('./contract-types.js').AddPendingInput, 'headSha'> | import('./contract-types.js').AddPendingReplyInput} input
      * @returns {Promise<PrState>}
      */
     async addPending(input) {
@@ -397,6 +397,15 @@ export function createReviewSession(options) {
      */
     async editPending(id, body) {
       return (await run(() => api.editPending(options.prNumber, id, body))).state
+    },
+    /**
+     * Moves a draft into the review's summary, where it goes out as text in the body.
+     * @param {import('./contract-types.js').PendingComment} draft
+     * @returns {Promise<PrState>}
+     */
+    async movePendingToSummary(draft) {
+      return (await run(() => api.editPending(options.prNumber, draft.id, draft.body, { inSummary: true })))
+        .state
     },
     /**
      * @param {string} id

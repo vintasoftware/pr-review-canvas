@@ -33,7 +33,7 @@ import {
 import { commentHtml, setThreadCollapsed, threadRowHtml } from './diff-decorations.js'
 import { conversationHtml } from './overview.js'
 import { flash, scrollIntoViewSafe } from './dom.js'
-import { hostLabel } from './host.js'
+import { hostLabel, isViewer } from './host.js'
 import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
 import { refreshProgress } from './header.js'
@@ -61,7 +61,7 @@ import {
 import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
 import { inHiddenSection, isPageSection } from './one-layer.js'
 import { issueCommentHtml } from './overview.js'
-import { pendingCount, refreshPendingBar, refreshResolvedDrafts } from './pending.js'
+import { pendingCount, pendingLabel, refreshPendingBar, refreshResolvedDrafts } from './pending.js'
 import { refreshReviewPanel } from './review-panel.js'
 import {
   applyPointStates,
@@ -1109,6 +1109,38 @@ export function wireReview(root, session, opts = {}) {
   }
 
   /**
+   * Moves a draft of an earlier diff to its attention point's line on the diff on screen: a new
+   * draft with the same text takes its place.
+   * @param {HTMLElement} button
+   * @param {string} id
+   */
+  const movePendingToPoint = (button, id) => {
+    const draft = session.pending.find(p => p.id === id)
+    const point = session.artifact.points.find(q => q.fingerprint === draft?.pointFingerprint)
+    if (draft === undefined || point === undefined) {
+      return
+    }
+    void runCommand(
+      button,
+      async () => {
+        await session.addPending({
+          path: point.path,
+          line: point.line,
+          side: point.side ?? 'new',
+          body: draft.body,
+          pointFingerprint: point.fingerprint,
+          ...(draft.proposalFingerprint === undefined
+            ? {}
+            : { proposalFingerprint: draft.proposalFingerprint }),
+        })
+        await session.deletePending(draft.id)
+        toast(root, 'draft moved to the point')
+      },
+      { pendingLabel: 'moving…' }
+    )
+  }
+
+  /**
    * Flips one of the overview's switches; see `.is-handled` and `.is-resolved` in CSS.
    * @param {HTMLElement} el the switch
    * @param {'hiding' | 'showingResolved'} which
@@ -1270,6 +1302,25 @@ export function wireReview(root, session, opts = {}) {
         deletePending(el, id)
       }
     },
+    'pending-to-point': el => {
+      const id = el.getAttribute('data-pending-id')
+      if (id !== null) {
+        movePendingToPoint(el, id)
+      }
+    },
+    'pending-to-summary': el => {
+      const draft = session.pending.find(p => p.id === el.getAttribute('data-pending-id'))
+      if (draft !== undefined) {
+        void runCommand(
+          el,
+          async () => {
+            await session.movePendingToSummary(draft)
+            toast(root, 'draft moved to the review summary')
+          },
+          { pendingLabel: 'moving…' }
+        )
+      }
+    },
     'show-review': () => {
       opts.openReview?.()
     },
@@ -1279,10 +1330,18 @@ export function wireReview(root, session, opts = {}) {
       openSignoff(el, 'COMMENT')
     },
     'pending-discard': el => {
+      // In the viewer the drafts are the reader's review on GitHub, perhaps begun on GitHub's own
+      // page: discarding deletes it there.
+      const count = pendingCount(session.state)
+      if (
+        isViewer() &&
+        !window.confirm(`Delete your pending review on GitHub, with its ${pendingLabel(count)}?`)
+      ) {
+        return
+      }
       void runCommand(
         el,
         async () => {
-          const count = pendingCount(session.state)
           await session.discardPending()
           toast(root, `${count} pending comment${count === 1 ? '' : 's'} discarded`)
         },

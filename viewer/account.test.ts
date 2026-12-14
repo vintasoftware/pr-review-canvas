@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Auth } from './auth.js'
-import { authConfigFrom, renderAccount, safeReturnTo } from './account.js'
+import { authConfigFrom, renderAccount, safeReturnTo, signInRequired } from './account.js'
 
 it('turns sign-in on only when the build names both the app and the Worker', () => {
   expect(authConfigFrom({})).toBeNull()
@@ -20,6 +20,13 @@ it('turns sign-in on only when the build names both the app and the Worker', () 
   ).toMatchObject({ installUrl: 'https://github.com/apps/pr-review-canvas/installations/new' })
 })
 
+it('requires sign-in unless the build sets VITE_REQUIRE_SIGN_IN to false', () => {
+  expect(signInRequired({})).toBe(true)
+  expect(signInRequired({ VITE_REQUIRE_SIGN_IN: '' })).toBe(true)
+  expect(signInRequired({ VITE_REQUIRE_SIGN_IN: 'true' })).toBe(true)
+  expect(signInRequired({ VITE_REQUIRE_SIGN_IN: ' false ' })).toBe(false)
+})
+
 it.each([
   ['/?pr=acme/widgets/42#layer-1', '/?pr=acme/widgets/42#layer-1'],
   ['//evil.test/', '/'],
@@ -37,8 +44,9 @@ function fakeAuth(signedIn: boolean) {
   const auth = {
     signedIn: () => session,
     signInUrl: vi.fn(() => Promise.resolve('https://github.com/login/oauth/authorize?x=1')),
-    signOut: vi.fn(() => {
+    revoke: vi.fn(() => {
       session = false
+      return Promise.resolve()
     }),
     onChange: (listener: () => void) => listeners.push(listener),
   } as unknown as Auth
@@ -63,6 +71,19 @@ it('offers sign-in to an anonymous reader, and starts it on this page', async ()
   assign.mockRestore()
 })
 
+it('says why to sign in where the build requires it, in place of the anonymous strip', () => {
+  const host = document.createElement('div')
+  renderAccount(host, {
+    auth: fakeAuth(false).auth,
+    redirectUri: 'https://viewer.test/',
+    login: () => Promise.resolve(null),
+    notice: null,
+    signedOut: 'Sign in with GitHub to open a pull request.',
+  })
+  expect(host.textContent).toContain('Sign in with GitHub to open a pull request.')
+  expect(host.textContent).not.toContain('Reading anonymously')
+})
+
 it('names the signed-in reader, says a line on request, and redraws when the session changes', async () => {
   const reload = vi.spyOn(location, 'reload').mockImplementation(() => {})
   const host = document.createElement('div')
@@ -77,8 +98,8 @@ it('names the signed-in reader, says a line on request, and redraws when the ses
   say('GitHub no longer accepts your sign-in')
   expect(host.querySelector('[role="alert"]')?.textContent).toBe('GitHub no longer accepts your sign-in')
   host.querySelector('button')!.click()
-  expect(auth.signOut).toHaveBeenCalled()
-  expect(reload).toHaveBeenCalled()
+  expect(auth.revoke).toHaveBeenCalled()
+  await vi.waitFor(() => expect(reload).toHaveBeenCalled())
   change(false)
   expect(host.textContent).toContain('Reading anonymously')
   reload.mockRestore()

@@ -23,7 +23,7 @@ import { wireBarDismissal } from './bar-dismissal.js'
 import { getInlineHide, setInlineHide } from './inline-hide.js'
 import { readChatMinimized, readChatWidth, renderChatShell, wireChat } from './chat.js'
 import { reviewPaneHtml, wireReviewPane } from './side-pane.js'
-import { runCommand, toast, wireCopyCommands } from './commands.js'
+import { runCommand, toast, wireCopyCommands, wireWrapCommands } from './commands.js'
 import { coverageTotals, decodeCoverage } from './coverage.js'
 import { applyShowCoverage, applyShowCoveredLines } from './coverage-marks.js'
 import { initDeepLinks } from './deep-link.js'
@@ -205,6 +205,7 @@ export class PrAppElement extends HTMLElement {
   connectedCallback() {
     // Once per element: the content is re-rendered on every flip, the element itself is not.
     wireCopyCommands(this)
+    wireWrapCommands(this)
     wireEnvBadge(this)
     void this.boot()
   }
@@ -701,7 +702,7 @@ export class PrAppElement extends HTMLElement {
   }
 
   /**
-   * A job this page watched has ended. A published canvas is loaded; the dialog comes back over
+   * A job this page watched has ended. A ready canvas is loaded; the dialog comes back over
    * it when the reader had it open, or when sharing failed and the reader has an upload to do.
    * @param {import('./contract-types.js').GenerationJob} job
    */
@@ -723,7 +724,7 @@ export class PrAppElement extends HTMLElement {
     if (wasOpen || job.sharing?.status === 'failed') {
       this.generation?.showLast()
     } else {
-      toast(this, 'canvas published')
+      toast(this, 'canvas ready')
     }
   }
 

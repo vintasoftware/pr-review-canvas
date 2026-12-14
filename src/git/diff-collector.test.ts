@@ -150,9 +150,62 @@ describe('splitBlocks and parseBlock', () => {
   })
 
   it('treats a GIT binary patch as binary', () => {
+    const withoutIndex = parseBlock([
+      'diff --git a/i.png b/i.png',
+      '--- a/i.png',
+      '+++ b/i.png',
+      'GIT binary patch',
+    ])
+    expect(withoutIndex?.status).toBe('binary')
+    expect(withoutIndex?.blobIds).toBeUndefined()
     expect(
-      parseBlock(['diff --git a/i.png b/i.png', '--- a/i.png', '+++ b/i.png', 'GIT binary patch'])?.status
-    ).toBe('binary')
+      parseBlock([
+        'diff --git a/i.png b/i.png',
+        'index 1111111..2222222 100644',
+        'GIT binary patch',
+        'index 9999999..aaaaaaa 100644',
+      ])
+    ).toMatchObject({ status: 'binary', blobIds: '1111111..2222222' })
+  })
+
+  it('keeps blob ids from the index line for binary blocks only', () => {
+    expect(
+      parseBlock([
+        'diff --git a/a.png b/a.png',
+        'new file mode 100644',
+        'index 0000000..8888888',
+        'Binary files /dev/null and b/a.png differ',
+      ])
+    ).toMatchObject({ status: 'binary', blobIds: '0000000..8888888' })
+    expect(
+      parseBlock([
+        'diff --git a/a.png b/a.png',
+        'deleted file mode 100644',
+        'index 7777777..0000000',
+        'Binary files a/a.png and /dev/null differ',
+      ])
+    ).toMatchObject({ status: 'binary', blobIds: '7777777..0000000' })
+    expect(
+      parseBlock([
+        'diff --git a/old.png b/new.png',
+        'similarity index 80%',
+        'rename from old.png',
+        'rename to new.png',
+        'index 7777777..8888888 100644',
+        'Binary files a/old.png and b/new.png differ',
+      ])
+    ).toMatchObject({ status: 'renamed', oldPath: 'old.png', blobIds: '7777777..8888888' })
+    expect(
+      parseBlock([
+        'diff --git a/a.ts b/a.ts',
+        'index 1111111..2222222 100644',
+        '--- a/a.ts',
+        '+++ b/a.ts',
+        '@@ -1 +1 @@',
+        '-a',
+        '+b',
+      ])?.blobIds
+    ).toBeUndefined()
   })
 })
 
@@ -180,6 +233,8 @@ describe('toFileEntry and toPatchMap', () => {
       ],
     })
     expect(toFileEntry(files[3] as (typeof files)[number]).oldPath).toBe('src/old-name.ts')
+    expect(toFileEntry(files[4] as (typeof files)[number]).blobIds).toBe('7777777..8888888')
+    expect(toFileEntry(files[0] as (typeof files)[number]).blobIds).toBeUndefined()
   })
 
   it('maps keys to patches', () => {

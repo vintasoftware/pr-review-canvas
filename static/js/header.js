@@ -8,7 +8,8 @@ import { esc, fullDate, timeAgo } from './dom.js'
 import { generationMode } from './generate.js'
 import { authorProfileUrl, currentHost, hostLabel, isViewer } from './host.js'
 import { canvasHiddenLines, drawnCanvas, getFoldLevel } from './layers.js'
-import { draftsByCommit, pendingBarHtml, pendingCount } from './pending.js'
+import { draftsByCommit } from './diff-identity.js'
+import { pendingBarHtml, pendingComments, pendingCount } from './pending.js'
 import { progressSummary } from './progress.js'
 import { refreshRail } from './rail.js'
 import { getInlineHide, inlineHideHintHtml, inlineHideSwitchHtml } from './inline-hide.js'
@@ -160,15 +161,13 @@ export function renderHeader(bundle, opts) {
           { control: inlineHideSwitchHtml(inline), hint: inlineHideHintHtml(inline) }
         )
   const risk = ready ? riskLineHtml(artifact.risk) : ''
-  // The hosted viewer has no local app to generate, export, or keep settings, so it keeps only the
-  // commands that work from a browser.
+  // The hosted viewer has no local app to generate or export, so it keeps only the commands that
+  // work from a browser. Its settings are the reading ones, kept in the browser.
   const localOnly = isViewer()
     ? ''
     : `<button class="cmd" type="button" id="regenerate" title="${esc(generate.title)}" aria-haspopup="dialog"${generate.disabled ? ' disabled' : ''}>${generate.label}</button>` +
       `<button class="cmd" type="button" id="export-zip" title="Download this canvas as a zip to share on ${esc(hostLabel())}"${hasCanvas ? '' : ' disabled'}>export zip</button>`
-  const settings = isViewer()
-    ? ''
-    : '<button class="cmd" type="button" id="settings" data-act="settings" aria-haspopup="dialog" title="Configure the default reading level, how layers show, point colors, and the AI Chat agent, model, and limits">settings</button>'
+  const settings = `<button class="cmd" type="button" id="settings" data-act="settings" aria-haspopup="dialog" title="Configure the default reading level, how layers show, point colors${isViewer() ? '' : ', and the AI Chat agent, model, and limits'}">settings</button>`
   return (
     '<header class="hdr">' +
     headerBarHtml(
@@ -215,7 +214,7 @@ export function progressHtml(artifact, state, on = artifact.pr) {
     `<span class="ptext">${p.done} of ${p.total} layers reviewed</span></div>` +
     `<div class="pending-bar-host${pendingCount(state) > 0 ? ' has-pending' : ''}">${pendingBarHtml(
       pendingCount(state),
-      draftsByCommit(state, on).earlier.length
+      draftsByCommit(pendingComments(state), on).earlier.length
     )}</div>` +
     `<div class="signoff">${approve}${requestChanges}` +
     `<button class="cmd" type="button" id="comment-review" data-tooltip="${commentTitle}" title="${commentTitle}" data-act="signoff" data-event="COMMENT" data-needs-post>comment</button>` +

@@ -4,7 +4,7 @@
 // imported here, so both read the same rules.
 import type { ReviewKey } from '../contract/review-key.js'
 import { emptyState, type PrState } from '../contract/state.js'
-import type { AddPendingInput, PendingComment } from '../contract/pending.js'
+import type { AddPendingInput, EditPendingInput, PendingComment } from '../contract/pending.js'
 import { marksOn } from '../../static/js/diff-identity.js'
 import type { DiffedCommit } from './derived-store.js'
 
@@ -42,8 +42,11 @@ export interface StateStore<K = ReviewKey> {
   addPosted(key: K, entries: readonly PostedEntry[]): Promise<PrState>
   /** Adds one comment to the pending review and returns the state that holds it. */
   addPending(key: K, input: AddPendingInput, diff: DiffedCommit): Promise<PrState>
-  /** Rewrites one draft's body. A draft that is no longer there leaves the state alone. */
-  editPending(key: K, id: string, body: string): Promise<PrState>
+  /**
+   * Rewrites one draft's body, and moves it into the review's summary when `inSummary` says so. A
+   * draft that is no longer there leaves the state alone.
+   */
+  editPending(key: K, id: string, edit: EditPendingInput): Promise<PrState>
   removePending(key: K, id: string): Promise<PrState>
   /** Discards every draft at the reviewer's request. */
   clearPending(key: K): Promise<PrState>
@@ -187,10 +190,12 @@ export function createStateStore<K = ReviewKey>(
       }
       return update(key, state => ({ ...state, pending: [...state.pending, draft] }))
     },
-    editPending: (key, id, body) =>
+    editPending: (key, id, edit) =>
       update(key, state => ({
         ...state,
-        pending: state.pending.map(p => (p.id === id ? { ...p, body, updatedAt: now().toISOString() } : p)),
+        pending: state.pending.map(p =>
+          p.id === id ? { ...p, ...edit, updatedAt: now().toISOString() } : p
+        ),
       })),
     removePending: (key, id) =>
       update(key, state => ({ ...state, pending: state.pending.filter(p => p.id !== id) })),

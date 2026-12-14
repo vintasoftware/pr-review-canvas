@@ -5,11 +5,11 @@ import {
   type BasisSplit,
   type BasisSplitPoint,
   type GenerationContext,
-  LARGE_PR,
   type Resolutions,
   type SettledDecision,
   statedDecision,
 } from '../contract/generation-context.js'
+import { LARGE_PR } from '../contract/large-pr.js'
 import { type FileEntry, modelOutputSchema } from '../contract/review-artifact.js'
 import { labelPatch } from '../git/patch-lines.js'
 import { loadPromptFile, type ProjectPrompts } from '../prompt-files.js'

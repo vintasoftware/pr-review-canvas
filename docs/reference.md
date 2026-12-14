@@ -266,7 +266,7 @@ default.
 A scratch `--data-dir` or `PR_REVIEW_DATA_DIR` changes storage, not sharing. Disable
 `sharing.canvasComment` or personal `canvasComment` to keep a PR test run local. For one run only,
 [`pr-review generate <n> --out <file|dir>`](#generating-from-the-terminal) posts nothing and writes
-the canvas zip.
+the canvas zip; in the [review app](#generating-from-the-review-app), untick **Share the canvas**.
 
 The entire comment must fit the host limit: 65,536 characters on GitHub and 1,000,000 on GitLab.
 Base64 uses roughly four characters per three compressed bytes, leaving slightly under 48 KiB
@@ -342,11 +342,12 @@ outdated or modified copy in `.claude/skills` or `.agents/skills` fails the skil
 other copy is current. Refresh copies with `pr-review upgrade` or `pr-review install-skill` (repeat
 any custom directory flags used during installation). Automatic discovery checks the two default directories.
 
-`doctor`'s `prompts` check fails when one of the project's own prompt templates lacks a token any
-release up to the running one added to the bundled template, or its [base line](#prompt-templates)
-names another version of the bundled template. Its hint says what to add or merge.
+`doctor`'s `config` check (`prompts` in `--json`) fails when `pr-review.config.yml` is invalid, or
+when one of the project's own prompt templates lacks a token any release up to the running one
+added to the bundled template, or its [base line](#prompt-templates) names another version of the
+bundled template. Its hint says what to fix, add, or merge.
 
-`serve` runs the skill and `prompts` checks automatically and prints failures with a repair hint
+`serve` runs the skill and `config` checks automatically and prints failures with a repair hint
 to stderr.
 Warnings do not prevent the server from starting. Use `doctor --all-checks` for full diagnostics.
 The `.gitignore` update always applies to the selected repository root, even with custom skill
@@ -430,9 +431,17 @@ Validation failures from `validate` use its report format instead.
 ## Project config
 
 All keys are optional. See the [example configuration](../pr-review.config.example.yml) for a
-starting file. Invalid YAML or invalid values produce a warning and fall back to the defaults. The
-warning shows on the review page and in the server log, and the one-shot commands (`prepare`,
-`validate`, `publish`, `export`, `import`, `clean`) print it on stderr.
+starting file. A file that is not YAML, or that has an invalid value, stops the command with an
+error naming each value: no default stands in for a setting the project wrote. `serve` and `open`
+do not add the project. After a server restart, the project's page says why it could not be
+opened; reload the page once the file is fixed. `doctor` reports the file as a failed check,
+`upgrade` still runs and says it left your own prompt templates unchecked, and `install-skill`
+reads nothing from the file. A server that already has the project open keeps the config it read
+until the project is opened again.
+
+A valid file can still produce warnings, such as an empty `tests.patterns`. They show on the
+review page and in the server log, and the one-shot commands (`prepare`, `validate`, `publish`,
+`export`, `import`, `clean`) print them on stderr.
 Lists you supply replace their defaults.
 
 Path patterns match repository-relative paths. `**` crosses directories; `*` and `?` match
@@ -461,8 +470,10 @@ within one path segment.
 | `coverage.reports`              | Unset                                                                       | Report paths or globs, relative to the repository root. Unset, `publish` looks for `coverage/lcov.info`, `lcov.info`, `coverage.xml`, and `coverage.json` at the root and one folder down                                                                                                                                                                                                                                                                                                                          |
 | `prompts`                       | Bundled templates                                                           | See [prompt templates](#prompt-templates) for supported keys and behavior                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
-Generation's numeric options and text caps must be positive integers. An empty `layers` list
-provides no suggested groups; an empty `tests.patterns` list recognizes no files as tests.
+Generation's numeric options and text caps must be positive integers. A key not listed here, such
+as a misspelled `sharing.canvasComent`, makes the file invalid like a wrong value does. An empty
+`layers` list provides no suggested groups; an empty `tests.patterns` list recognizes no files as
+tests.
 
 Preparation saves the rules used to validate that generation. Changes to the configuration do
 not change an already prepared generation or an existing canvas.
@@ -599,7 +610,10 @@ placed in Other while its source is in a regular layer.
 
 ## Local settings and storage
 
-The data directory's `settings.yml` accepts these keys and values:
+The data directory's `settings.yml` accepts these keys and values. A file that is not YAML, holds
+a key not listed here, or a value that does not fit stops every command and page that reads it with
+an error naming the problem, as an invalid `pr-review.config.yml` does; fix the file by hand. An
+empty file reads as the defaults.
 
 | Key                    | Default   | Accepted values                                                                  |
 | ---------------------- | --------- | -------------------------------------------------------------------------------- |
@@ -637,13 +651,13 @@ The data directory's `settings.yml` accepts these keys and values:
 app](#generating-from-the-review-app). `chatModel` is AI Chat only: generation reads
 `generation.models` in the project config instead. A file written before these keys were renamed
 keeps working: `agent` and `model` are read as
-`chatAgent` and `chatModel`, and the next save renames them in the file.
+`chatAgent` and `chatModel`, with a warning, and the next save renames them in the file.
 (3) Overrides `sharing.canvasComment` or `sharing.mentionCanvas` in the project config for you; see
 [turning sharing off](#turning-sharing-off). Edit these in the file; the settings dialog does not
 show them.
 
-Invalid settings fall back to defaults. URL parameters `?skin=github&theme=light` can override
-appearance for one page load without saving it.
+URL parameters `?skin=github&theme=light` can override appearance for one page load without
+saving it.
 
 #### Model families
 
@@ -1205,10 +1219,18 @@ A pending review holds comments on your machine until you submit them together.
   The tab also has **finish your review** and **discard**. Its count shows how many drafts wait.
   With AI Chat off, the pane holds the review alone. It stays minimized until you open it, and its
   launcher shows only while drafts wait.
-- Drafts from an earlier commit are listed after them in the tab, with their original location,
-  commit, origin, and **copy** and **delete** commands; the bar counts them. They are submitted
-  only when the stored diff is identical to the current one and `canvas.keepForIdenticalDiff` is
-  on. Otherwise, copy the text, delete the draft, and comment on the current code.
+- When the head moves, a draft follows it when its file has the same patch in the diff it was
+  written on and in the new diff, since its lines then name the same code. This happens when the
+  page loads and before a review goes out, and needs `canvas.keepForIdenticalDiff` on.
+- The other drafts of an earlier diff are listed after the current ones in the tab, with their
+  original location, commit, and origin; the bar counts them. A review is refused while one waits.
+  Each has **copy** and **delete**, and one of two moves:
+  - **move to the point**, when its attention point is in the canvas: a draft with the same text
+    takes its place on the point's current line. Like posting, it is off while the canvas on screen
+    is outdated, since the point's line is then the older commit's.
+  - **move to the summary** otherwise: it goes out as text at the top of the review body, under the
+    line and commit it was written on. The tab lists it under **In the review summary**, and the
+    sign-off dialog shows it in the body, where you can still edit it.
 - A draft added or edited during submission stays pending.
 
 **finish your review** opens the sign-off dialog, which shows how many drafts go out with the
@@ -1308,7 +1330,7 @@ it when the report names them. A test in a file the pull request changes links t
 header's `coverage N/M` pill counts the lines covered or partly covered out of all the measured
 lines, and its title says which tools wrote the reports and when. Click the pill, or clear **Show
 test coverage dots on added lines** in the settings dialog, to hide the dots (`showCoverage` in
-`settings.yml`). The static viewer keeps that choice in the browser.
+`settings.yml`). The static viewer keeps both choices in the browser.
 
 A file changed after the tests ran has no dots and the note `coverage is from different code`
 on its header. `publish` checks this per file: the file in the checkout must match the head
@@ -1422,21 +1444,20 @@ width and leaves a launcher at the bottom right; the browser remembers which way
 review opens with the chat minimized.
 
 Leave **Chat model** blank to use the agent's default, or enter a model ID. See
-[model families](#model-families) for version selection. Switching agents starts a new thread
-and keeps earlier threads. `--chat-agent` and `--chat-model` override saved preferences for
-that server run. Canvas generation models are configured separately in
-[`generation.models`](#project-config).
+[model families](#model-families) for version selection. After you switch agents, the next question
+in a thread goes to the new agent in the same thread. Its new session gets the thread's earlier
+turns. `--chat-agent` and `--chat-model` override saved preferences for that server run. Canvas
+generation models are configured separately in [`generation.models`](#project-config).
 
 **Ask** on a layer, file, attention point, or line selection opens the thread of that place. The
 first ask about a place starts one, titled after it; a later ask about the same place comes back to
 it, history and all. A thread is made by its first question, so an ask you do not follow up leaves
 nothing behind. Lines match on their exact range: a different selection starts another thread. Each
 thread is a session of its own with the agent. The canvas goes with a thread's first question, and
-again when the PR's head, the folder the agent reads, or your right to resolve points changes. A
-place's thread belongs to the chat agent it was made with: after you switch agents, an ask about the
-place starts a new thread. The ask command of a place with a thread carries a dot, which fills with
-the accent when an answer arrived there while you were not reading it: you were reading another
-thread, the pane was minimized, or it showed another tab. The thread's name at the top of the pane
+again when the PR's head, the folder the agent reads, or your right to resolve points changes. The
+ask command of a place with a thread carries a dot, which fills with the accent when an answer
+arrived there while you were not reading it: you were reading another thread, the pane was
+minimized, or it showed another tab. The thread's name at the top of the pane
 counts the threads with such an answer, as in **2 new**, and the **AI Chat** tab and its launcher
 count the answers, up to 9, until you see each thread. The marks are kept with the review, so a
 reload keeps them. The line above the message box names the thread's place, with **go to code** to
@@ -1550,24 +1571,28 @@ do not have to run the skill in Claude Code or Codex:
   there is no canvas, **update** on an outdated canvas, and **regenerate** on a current one, which
   writes it again from a blank page.
 
-The dialog names the agent and says whether publishing shares the canvas on the PR or MR. Click
-**start**. When publishing would share it, the server first checks that `gh` or `glab` is logged
-in with an account that can comment, and refuses with what to do, so no agent time goes into a
-canvas that could not be shared. A token whose rights cannot be read, such as a fine-grained or
-app token, is let through, and the host decides at publish time. Local reviews, and sharing
-turned off, need no login.
+The dialog names the agent. When sharing is on, its **Share the canvas** box decides whether
+publishing posts the canvas on the PR or MR as a comment with your login. The box starts ticked
+only when your login opened the PR or MR: a canvas another reader shares sits beside the author's,
+and readers open the newest canvas of the head. Unticking it holds for this run only:
+[resolving](#self-review) a point later shares the canvas, unless sharing is off. Click **start**.
+When publishing would share it, the server first checks that `gh` or `glab` is logged in with an
+account that can comment, and refuses with what to do, so no agent time goes into a canvas that
+could not be shared. A token whose rights cannot be read, such as a fine-grained or app token, is
+let through, and the host decides at publish time. Local reviews, and sharing turned off, need no
+login.
 
 One generation runs at a time across the worktrees of a clone; projects of other clones run their
 own. The job runs in the server, so you can close the dialog
 or reload the page; while it runs, the header command reads **generating** with the elapsed time
 and opens the dialog again.
 The dialog shows the phase, the latest tool calls of the agent, and any validation issues. It
-says when the agent is automatically correcting them and hides them once the canvas is published.
+says when the agent is automatically correcting them and hides them once the canvas is ready.
 Issues remain visible if generation fails or is stopped. While the agent works, a line says what
 it is doing (waiting to start, thinking, writing the answer with its length so far, or running a
 tool) and how long ago it last showed it was working, so a long stretch with no tool call does not
 look stuck. After three minutes with nothing from the agent, the dialog says it may be stuck.
-**stop** cancels the agent. When the canvas is published, the page loads it.
+**stop** cancels the agent. When the canvas is ready, the page loads it.
 
 The agent follows the project's own copy of the `pr-review-canvas` skill, so a project that
 tailored its skill gets the canvas it would get from a terminal: `.claude/skills/pr-review-canvas`

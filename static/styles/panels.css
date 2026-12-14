@@ -185,7 +185,7 @@ dialog.gen {
   color: var(--fg-muted);
   font-size: 12px;
 }
-.gen-force {
+.gen-check {
   display: flex;
   gap: 8px;
   align-items: baseline;

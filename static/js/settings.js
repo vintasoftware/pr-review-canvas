@@ -10,6 +10,7 @@ import { BACKGROUND_LABELS, BACKGROUND_MODES, isBackgroundMode } from './backgro
 import { runCommand } from './commands.js'
 import { esc, optionsHtml, qs } from './dom.js'
 import { FOLD_LEVELS, isFoldLevel } from './fold-levels.js'
+import { isViewer } from './host.js'
 import { isLayerView, LAYER_VIEW_LABELS, LAYER_VIEWS } from './layer-views.js'
 import {
   HIDDEN_ITEM_CLICK_LABELS,
@@ -76,7 +77,6 @@ function chatFieldsHtml(settings, agents) {
     '<div class="field field-check"><label for="set-chat-start-minimized">Start minimized</label>' +
     `<input id="set-chat-start-minimized" type="checkbox"${settings.chatStartMinimized ? ' checked' : ''}></div>` +
     '<p class="muted small">On a wide screen, AI Chat waits behind its launcher each time a review opens, and the canvas keeps the full width. Off, it opens the way you last left it.</p>' +
-    '<p class="muted small">Changing the chat agent starts a new chat thread; the old ones stay in the list.</p>' +
     '<button class="cmd" type="button" data-act="settings-probe">test agent</button>'
   )
 }
@@ -179,7 +179,8 @@ export function checkoutListHtml(data) {
  */
 export function settingsDialogHtml(data, agents, tab = 'reading') {
   const { settings, overrides, project } = data
-  const tabs = SETTINGS_TABS.filter(t => agents !== null || !t.chat)
+  // The hosted viewer reads no project config, so it draws the Reading tab alone.
+  const tabs = SETTINGS_TABS.filter(t => (agents !== null || !t.chat) && !(isViewer() && t.id === 'project'))
   const open = tabs.some(t => t.id === tab) ? tab : 'reading'
   const overrideNote =
     overrides.chatAgent === undefined && overrides.chatModel === undefined
@@ -230,19 +231,20 @@ export function settingsDialogHtml(data, agents, tab = 'reading') {
       inlineHideFieldsHtml(settings),
     chat: agents === null ? '' : chatFieldsHtml(settings, agents),
     checkouts: agents === null ? '' : checkoutFieldsHtml(settings),
-    project:
-      '<div class="panel-ro"><h3>Project config (read-only)</h3>' +
-      `<ul class="plain"><li>chat enabled: ${project.chatEnabled ? 'yes' : 'no'}</li>` +
-      `<li>canvas kept for an identical diff: ${project.keepForIdenticalDiff ? 'yes' : 'no'}</li>` +
-      `<li>rulebook: ${esc(project.rulebook ?? 'none')}</li>` +
-      `<li>configured layer suggestions: ${project.layers}</li>` +
-      `<li>high-risk patterns: ${project.highRisk}</li></ul>` +
-      '<h4>Canvas generation</h4>' +
-      `<ul class="plain"><li>canvas generation models: ${generationModelsHtml(project.generationModels)}</li>` +
-      `<li>max repair rounds: ${project.maxRepairRounds}</li>` +
-      `<li>inline diff max lines: ${project.inlineDiffMaxLines}</li>` +
-      `<li>small change set: ${project.smallPrHunks} chunks</li></ul>` +
-      `<p class="muted small mono">${esc(project.file ?? 'built-in defaults (no pr-review.config.yml)')}</p></div>`,
+    project: isViewer()
+      ? ''
+      : '<div class="panel-ro"><h3>Project config (read-only)</h3>' +
+        `<ul class="plain"><li>chat enabled: ${project.chatEnabled ? 'yes' : 'no'}</li>` +
+        `<li>canvas kept for an identical diff: ${project.keepForIdenticalDiff ? 'yes' : 'no'}</li>` +
+        `<li>rulebook: ${esc(project.rulebook ?? 'none')}</li>` +
+        `<li>configured layer suggestions: ${project.layers}</li>` +
+        `<li>high-risk patterns: ${project.highRisk}</li></ul>` +
+        '<h4>Canvas generation</h4>' +
+        `<ul class="plain"><li>canvas generation models: ${generationModelsHtml(project.generationModels)}</li>` +
+        `<li>max repair rounds: ${project.maxRepairRounds}</li>` +
+        `<li>inline diff max lines: ${project.inlineDiffMaxLines}</li>` +
+        `<li>small change set: ${project.smallPrHunks} chunks</li></ul>` +
+        `<p class="muted small mono">${esc(project.file ?? 'built-in defaults (no pr-review.config.yml)')}</p></div>`,
   }
   const tabList = tabs
     .map(

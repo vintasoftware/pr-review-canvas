@@ -125,6 +125,22 @@ describe('runDoctorChecks', () => {
     })
   })
 
+  it('reports an invalid project config as a failed check', async () => {
+    const repo = await makeTempDir()
+    await writeFile(path.join(repo, 'pr-review.config.yml'), 'sharing:\n  viewerLink: true\n')
+    const report = await runDoctorChecks(
+      deps({
+        git: createFakeGit({ topLevel: repo, commonDir: path.join(repo, '.git'), remotes: {} }),
+        dataDirOverride: await makeTempDir(),
+      })
+    )
+    expect(report.checks.prompts).toEqual({
+      ok: false,
+      detail: expect.stringMatching(/^pr-review\.config\.yml is invalid: sharing\.viewerLink: /),
+      hint: 'fix the file',
+    })
+  })
+
   it('names the own templates copied from another version of the bundled ones', async () => {
     const repo = await makeTempDir()
     await writeFile(path.join(repo, 'format.md'), '{{RESOLVED}} {{SETTLED_DECISIONS}} {{WRITING}}\n')

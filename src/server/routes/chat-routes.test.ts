@@ -186,7 +186,7 @@ describe('POST /api/prs/:n/chat', () => {
 describe('the chat thread routes', () => {
   it('lists no threads before the first message', async () => {
     const res = await createApp(t.ctx).request('/api/prs/42/chat/threads', { headers: LOCAL })
-    expect(await json<ChatThreadsResponse>(res)).toEqual({ threads: [], activeThread: null, agent: 'claude' })
+    expect(await json<ChatThreadsResponse>(res)).toEqual({ threads: [], activeThread: null })
   })
 
   it('starts a thread and returns the list it belongs to', async () => {

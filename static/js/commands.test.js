@@ -7,13 +7,16 @@ import { ApiError } from './api.js'
 import {
   COPY_RESULT_MS,
   clearCommandError,
+  codeWrapped,
   errorText,
   runCommand,
   runControl,
   showCommandError,
   toast,
   wireCopyCommands,
+  wireWrapCommands,
 } from './commands.js'
+import { renderMarkdown } from './markdown.js'
 
 describe('runCommand', () => {
   /** @returns {HTMLButtonElement} */
@@ -132,6 +135,25 @@ describe('wireCopyCommands', () => {
     expect(root.querySelector('.cmd-err')?.textContent).toBe('clipboard is not available')
   })
 
+  it('shows a code block copy failure after the block commands, not among them', async () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    root.innerHTML =
+      '<div class="codeblock"><pre><code>x</code></pre>' +
+      '<div class="cmds"><button class="cmd" data-copy="x">copy</button></div></div>'
+    wireCopyCommands(root, async () => {
+      throw new Error('clipboard is not available')
+    })
+    const button = root.querySelector('button')
+    button?.click()
+    await new Promise(r => setTimeout(r, 0))
+    button?.click()
+    await new Promise(r => setTimeout(r, 0))
+    expect(root.querySelectorAll('.cmd-err').length).toBe(1)
+    expect(root.querySelector('.cmds + .cmd-err')?.textContent).toBe('clipboard is not available')
+    expect(root.querySelector('.cmds .cmd-err')).toBeNull()
+  })
+
   describe('says how the copy went', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => {
@@ -187,6 +209,90 @@ describe('wireCopyCommands', () => {
       vi.advanceTimersByTime(1)
       expect(button.textContent).toBe('copy')
     })
+  })
+})
+
+describe('wireWrapCommands', () => {
+  // The wrapped blocks are kept for the visit, so each test uses its own code.
+  /** @param {string} code */
+  const block = code =>
+    `<div class="codeblock"><pre><code>${code}</code></pre>` +
+    '<div class="cmds"><button class="cmd" data-wrap aria-pressed="false">wrap</button>' +
+    `<button class="cmd" data-copy="${code}">copy</button></div></div>`
+
+  function wiredRoot() {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    expect(wireWrapCommands(root)).toBe(true)
+    return root
+  }
+
+  /**
+   * @param {ParentNode} root
+   * @param {number} index
+   */
+  function clickWrap(root, index) {
+    const el = root.querySelectorAll('.codeblock button[data-wrap]')[index]
+    if (!(el instanceof HTMLElement)) throw new Error(`no wrap button ${index}`)
+    el.click()
+  }
+
+  /** @param {ParentNode} root */
+  const pressed = root =>
+    Array.from(root.querySelectorAll('[data-wrap]'), b => b.getAttribute('aria-pressed'))
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('wraps only its own block, once per click after any number of renders', () => {
+    const root = wiredRoot()
+    for (let i = 0; i < 3; i++) {
+      root.innerHTML = block('first long line') + block('second long line')
+      expect(wireWrapCommands(root)).toBe(false)
+    }
+    clickWrap(root, 0)
+    expect(pressed(root)).toEqual(['true', 'false'])
+    expect(codeWrapped('first long line')).toBe(true)
+    expect(codeWrapped('second long line')).toBe(false)
+    clickWrap(root, 1)
+    expect(pressed(root)).toEqual(['true', 'true'])
+    clickWrap(root, 0)
+    expect(pressed(root)).toEqual(['false', 'true'])
+    expect(codeWrapped('first long line')).toBe(false)
+  })
+
+  it('keeps the wrap of a block drawn again, as a streamed chat answer is', () => {
+    const root = wiredRoot()
+    const first = '```\nnode build.mjs --out dist\n```\n\n'
+    root.innerHTML = renderMarkdown(first)
+    clickWrap(root, 0)
+    // Each new part draws the whole answer again. The block still arriving starts unwrapped.
+    for (const text of [
+      `${first}Then:\n\n\`\`\`\nnode te`,
+      `${first}Then:\n\n\`\`\`\nnode test.mjs\n\`\`\``,
+    ]) {
+      root.innerHTML = renderMarkdown(text)
+      expect(pressed(root)).toEqual(['true', 'false'])
+    }
+  })
+
+  it('wraps every block with the same code together, so the state and the buttons agree', () => {
+    const root = wiredRoot()
+    root.innerHTML = block('same code') + block('other code') + block('same code')
+    clickWrap(root, 2)
+    expect(pressed(root)).toEqual(['true', 'false', 'true'])
+  })
+
+  it('does nothing for a click elsewhere or a wrap button outside a code block', () => {
+    const root = wiredRoot()
+    root.innerHTML = `${block('lone code')}<button data-wrap aria-pressed="false">wrap</button>`
+    root.querySelector('pre')?.click()
+    const loose = root.querySelector(':scope > button')
+    if (!(loose instanceof HTMLElement)) throw new Error('no loose button')
+    loose.click()
+    expect(codeWrapped('lone code')).toBe(false)
+    expect(root.querySelector('[aria-pressed="true"]')).toBeNull()
   })
 })
 

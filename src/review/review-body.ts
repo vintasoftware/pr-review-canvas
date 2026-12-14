@@ -6,7 +6,7 @@ import type { CanvasManifest } from '../contract/canvas-manifest.js'
 import type { PrState } from '../contract/state.js'
 import type { CanvasLookup } from '../store/canvas-store.js'
 import type { DiffedCommit } from '../store/derived-store.js'
-import { marksOn } from '../../static/js/diff-identity.js'
+import { draftsByCommit, marksOn } from '../../static/js/diff-identity.js'
 
 export const REVIEW_BODY_FOOTER = 'Reviewed with the pr-review canvas (localhost).'
 /** The hosted viewer's footer: the review came from the browser, with no local app behind it. */
@@ -80,14 +80,31 @@ export interface ReviewBodyInput {
 }
 
 /**
- * The body of the review the canvas posts: what was read, what was set aside, and what was said
- * on the diff. The user sees it in the dialog and may edit it before it is sent. Empty when
- * `mentionCanvas` is off, since every line of it describes the canvas.
+ * The drafts the reviewer moved into the summary, each under the place and commit it was written
+ * on, since that code has changed since.
+ */
+function summaryDrafts(state: PrState): string {
+  return draftsByCommit(state.pending)
+    .summary.map(p => {
+      const range =
+        p.startLine !== undefined && p.startLine !== p.line ? `${p.startLine}-${p.line}` : `${p.line}`
+      const where = `${p.path}:${range}${p.side === 'old' ? ' (old)' : ''}`
+      return `On \`${where}\` at \`${p.headSha.slice(0, 7)}\`:\n\n${p.body}\n\n`
+    })
+    .join('')
+}
+
+/**
+ * The body of the review the canvas posts: the drafts moved into it, what was read, what was set
+ * aside, and what was said on the diff. The user sees it in the dialog and may edit it before it is
+ * sent. With `mentionCanvas` off it holds the moved drafts alone, since every other line of it
+ * describes the canvas.
  */
 export function buildReviewBody(input: ReviewBodyInput): string {
   const { artifact, state, comments, headSha, mentionCanvas, footer = REVIEW_BODY_FOOTER } = input
+  const drafts = summaryDrafts(state)
   if (!mentionCanvas) {
-    return ''
+    return drafts.trimEnd()
   }
   const layers = artifact.layers.filter(l => l.kind !== 'other')
   const reviewed = layers.filter(l => layerProgress(l, state) === 'done')
@@ -99,6 +116,7 @@ export function buildReviewBody(input: ReviewBodyInput): string {
   const posted = state.posted.map(p => urls.get(p.commentId) ?? `comment ${p.commentId}`)
   const head = `Reviewed ${reviewed.length} of ${layers.length} ${layers.length === 1 ? 'layer' : 'layers'} on \`${headSha.slice(0, 7)}\`.`
   return (
+    drafts +
     head +
     section(
       'Layers reviewed',

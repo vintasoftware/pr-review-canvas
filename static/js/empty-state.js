@@ -93,18 +93,17 @@ const SHARED_CANVAS_REFUSALS = {
 }
 
 /**
+ * Why the canvas attached to the PR did not load. The server imports it while it builds the bundle,
+ * so one it could import is already the canvas this screen describes, and needs no callout.
  * @param {PrBundle} bundle
  * @returns {string}
  */
 export function sharedCanvasCalloutHtml(bundle) {
   const shared = bundle.sharedCanvas
-  if (!shared) {
+  if (!shared || shared.downloadable) {
     return ''
   }
   const name = `<span class="path">${esc(shared.name)}</span>`
-  if (shared.downloadable) {
-    return `<div class="callout" role="status">A canvas is attached to this PR (${name}) &mdash; importing&hellip;</div>`
-  }
   const [problem, next] = SHARED_CANVAS_REFUSALS[shared.reason ?? ''] ?? [
     `could not be downloaded (${esc(shared.reason ?? 'unknown')})`,
     `<a href="${esc(shared.url)}" target="_blank" rel="noopener noreferrer">Download it</a> and drop it here. `,
@@ -124,8 +123,8 @@ function skillCommandHtml(bundle) {
   const run = bundle.chat.enabled ? 'Or run this' : 'Run this'
   // The hosted viewer is read by reviewers, who generate nothing: the command is the author's.
   const where = isViewer()
-    ? 'The author generates one by running this in Claude Code or Codex in their clone of the repository. Refresh once it is published.'
-    : `${run} in Claude Code or Codex from this repo. The page updates when the canvas is published.`
+    ? 'The author generates one by running this in Claude Code or Codex in their clone of the repository. Refresh once it is shared on the pull request.'
+    : `${run} in Claude Code or Codex from this repo. The page updates when the canvas is ready.`
   return (
     `<p class="hint">${where}</p>` +
     `<div class="cmdbox"><code>${esc(bundle.skillCommand)}</code><button class="cmd${bundle.chat.enabled ? '' : ' fill'}" type="button" data-copy="${esc(bundle.skillCommand)}" title="Copy">copy</button></div>`

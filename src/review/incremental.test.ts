@@ -82,6 +82,19 @@ describe('fileDelta', () => {
     expect(delta.added).toEqual(['src/a_b.ts'])
     expect(delta.removed).toEqual([])
   })
+
+  it('marks a replaced binary file or one missing blob ids as changed', () => {
+    const basis = derivedOf(SYNTHETIC_DIFF)
+    const replaced = derivedOf(SYNTHETIC_DIFF.replace('index 7777777..8888888', 'index 7777777..9999999'))
+    const delta = fileDelta(basis, replaced)
+    expect(delta.changed).toEqual(['assets/logo.png'])
+    expect(delta.unchanged).not.toContain('assets/logo.png')
+    const legacyBasis: Derived = {
+      files: basis.files.map(({ blobIds: _blobIds, ...rest }) => rest),
+      patches: basis.patches,
+    }
+    expect(fileDelta(legacyBasis, basis).changed).toEqual(['assets/logo.png'])
+  })
 })
 
 describe('splitBasis', () => {

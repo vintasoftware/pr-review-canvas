@@ -13,7 +13,9 @@ import { buildCanvasComment } from '../../src/canvas/comment.js'
 import { buildCanvasZipName } from '../../src/canvas/name.js'
 import { buildCanvasZip } from '../../src/canvas/zip.js'
 import type { CanvasManifest } from '../../src/contract/canvas-manifest.js'
+import type { ReviewArtifact } from '../../src/contract/review-artifact.js'
 import { tallyCanvas } from '../../src/review/self-review.js'
+import { fakePendingReview } from '../../src/testing/github-pending.js'
 import {
   BASE_SHA,
   GH_ISSUE_COMMENTS,
@@ -27,10 +29,17 @@ import { viewerHeaders } from '../../viewer/headers.js'
 
 export { expect } from '@playwright/test'
 
-/** Where build.setup.ts writes the viewer, out of the way of `pnpm viewer:build`. */
-export const VIEWER_BUILD_DIR = fileURLToPath(
-  new URL('../../node_modules/.cache/pr-review-viewer-e2e/', import.meta.url)
-)
+/**
+ * Where build.setup.ts writes the viewer, out of the way of `pnpm viewer:build`: the build that
+ * requires sign-in, and the one that reads public pull requests anonymously.
+ */
+export const VIEWER_BUILD_DIRS = {
+  required: fileURLToPath(new URL('../../node_modules/.cache/pr-review-viewer-e2e/', import.meta.url)),
+  anonymous: fileURLToPath(
+    new URL('../../node_modules/.cache/pr-review-viewer-e2e-anonymous/', import.meta.url)
+  ),
+}
+export type ViewerBuild = keyof typeof VIEWER_BUILD_DIRS
 
 const AUTH_WORKER = 'https://auth.viewer.test'
 export const CLIENT_ID = 'Iv1.viewer-e2e'
@@ -51,14 +60,14 @@ const CONTENT_TYPES: Record<string, string> = {
   '.json': 'application/json',
 }
 
-/** Serves the build as Pages does: its files, its headers, and index.html at `/`. */
-async function serveBuild(): Promise<{ origin: string; close: () => Promise<void> }> {
+/** Serves a build as Pages does: its files, its headers, and index.html at `/`. */
+async function serveBuild(dir: string): Promise<{ origin: string; close: () => Promise<void> }> {
   const headers = viewerHeaders({ workerUrl: AUTH_WORKER })
   // A plain http server cannot carry HSTS; the hosted page is https.
   delete (headers as Partial<typeof headers>)['Strict-Transport-Security']
   const send = async (path: string): Promise<{ status: number; body: Buffer | null; type: string }> => {
-    const file = normalize(join(VIEWER_BUILD_DIR, path === '/' ? 'index.html' : path))
-    if (!file.startsWith(VIEWER_BUILD_DIR.replace(/[\\/]$/, '') + sep)) {
+    const file = normalize(join(dir, path === '/' ? 'index.html' : path))
+    if (!file.startsWith(dir.replace(/[\\/]$/, '') + sep)) {
       return { status: 404, body: null, type: 'text/plain' }
     }
     try {
@@ -115,10 +124,18 @@ export function manifest(over: Partial<CanvasManifest> = {}): CanvasManifest {
   }
 }
 
-/** The canvas comment `pr-review publish` posts, by `login` with GitHub's `association`. */
-export function canvasComment(opts: { login?: string; association?: string; id?: number } = {}) {
-  const m = manifest()
-  const artifact = publishedSyntheticArtifact()
+/** The canvas comment `pr-review publish` posts for `headSha`, by `login` with GitHub's `association`. */
+export function canvasComment(
+  opts: {
+    login?: string
+    association?: string
+    id?: number
+    artifact?: ReviewArtifact
+    headSha?: string
+  } = {}
+) {
+  const m = manifest(opts.headSha === undefined ? {} : { headSha: opts.headSha })
+  const artifact = opts.artifact ?? publishedSyntheticArtifact()
   const zip = {
     name: buildCanvasZipName({ repo: m.repo, headSha: m.headSha, generatedAt: m.generatedAt, prNumber: 42 }),
     headSha: m.headSha,
@@ -145,7 +162,8 @@ export interface GhRequest {
 
 /**
  * GitHub's API for acme/widgets#42 at HEAD_SHA, with no canvas comment. `routes` replaces answers
- * by path, without the query; `diff:<base>...<head>` names a raw diff.
+ * by path, without the query; `diff:<base>...<head>` names a raw diff, and `file:<sha>:<path>` a
+ * file's text at a commit.
  */
 export class FakeGithub {
   readonly requests: GhRequest[] = []
@@ -159,6 +177,8 @@ export class FakeGithub {
   }
   /** The login behind any token the page sends. */
   login = 'reviewer'
+  /** The reader's pending review, which GraphQL reads and changes. */
+  readonly pending = fakePendingReview(HEAD_SHA)
 
   /** Adds comments to the pull request's conversation. */
   comment(...comments: unknown[]): this {
@@ -182,9 +202,29 @@ export class FakeGithub {
     const path = url.pathname.replace(/^\//, '')
     const authorization = (await request.headerValue('authorization')) ?? null
     this.requests.push({ method: request.method(), path, authorization })
+    if (path === 'graphql') {
+      const { query, variables } = request.postDataJSON() as {
+        query: string
+        variables: Record<string, string | number>
+      }
+      const data = await this.pending.graphql(query, variables).catch((err: Error) => err)
+      await route.fulfill({
+        status: 200,
+        headers: { ...cors, 'content-type': 'application/json' },
+        body: JSON.stringify(data instanceof Error ? { errors: [{ message: data.message }] } : { data }),
+      })
+      return
+    }
+    if (request.method() === 'POST' && path.endsWith('/events')) this.pending.submit()
     const wantsDiff = (await request.headerValue('accept'))?.includes('diff') === true
     const compare = /^repos\/acme\/widgets\/compare\/(.+)$/.exec(path)
-    const key = wantsDiff && compare !== null ? `diff:${decodeURIComponent(compare[1]!)}` : path
+    const contents = /^repos\/acme\/widgets\/contents\/(.+)$/.exec(path)
+    const key =
+      wantsDiff && compare !== null
+        ? `diff:${decodeURIComponent(compare[1]!)}`
+        : contents !== null
+          ? `file:${url.searchParams.get('ref')}:${decodeURIComponent(contents[1]!)}`
+          : path
     let found: GhAnswer = path === 'user' && authorization !== null ? { login: this.login } : this.routes[key]
     // A list asked for page by page: one page holds everything.
     if (Array.isArray(found) && Number(url.searchParams.get('page') ?? '1') > 1) found = []
@@ -215,6 +255,8 @@ export class FakeSignIn {
   token = 'ghu_viewer_e2e'
   /** What GitHub's authorize page does: send a code back, or report the reader declined. */
   outcome: 'approve' | 'deny' = 'approve'
+  /** The tokens sign-out asked the Worker to revoke. */
+  revoked: string[] = []
 
   async authorize(route: Route): Promise<void> {
     const url = new URL(route.request().url())
@@ -238,7 +280,12 @@ export class FakeSignIn {
       await route.fulfill({ status: 204, headers: cors })
       return
     }
-    const body = request.postDataJSON() as { code?: string; codeVerifier?: string }
+    const body = request.postDataJSON() as { code?: string; codeVerifier?: string; accessToken?: string }
+    if (new URL(request.url()).pathname === '/revoke') {
+      this.revoked.push(body.accessToken ?? '')
+      await route.fulfill({ status: 204, headers: cors })
+      return
+    }
     this.verifier = body.codeVerifier ?? null
     const ok = new URL(request.url()).pathname === '/token' && body.code === 'code-e2e'
     await route.fulfill({
@@ -289,17 +336,28 @@ async function watch(page: Page): Promise<() => void> {
 }
 
 export const test = base.extend<
-  { github: FakeGithub; signIn: FakeSignIn; open: (pr?: string) => Promise<void> },
-  { viewerOrigin: string }
+  {
+    github: FakeGithub
+    signIn: FakeSignIn
+    open: (pr?: string) => Promise<void>
+    /** Starts the page signed in as `github.login`, with `signIn.token`. */
+    signedIn: () => Promise<void>
+    /** Which build a test opens: `test.use({ build: 'anonymous' })` for the one with sign-in off. */
+    build: ViewerBuild
+  },
+  { viewerOrigins: Record<ViewerBuild, string> }
 >({
-  viewerOrigin: [
+  build: ['required', { option: true }],
+  viewerOrigins: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function names.
     async ({}, use) => {
-      const server = await serveBuild()
+      const required = await serveBuild(VIEWER_BUILD_DIRS.required)
+      const anonymous = await serveBuild(VIEWER_BUILD_DIRS.anonymous)
       try {
-        await use(server.origin)
+        await use({ required: required.origin, anonymous: anonymous.origin })
       } finally {
-        await server.close()
+        await required.close()
+        await anonymous.close()
       }
     },
     { scope: 'worker' },
@@ -308,7 +366,7 @@ export const test = base.extend<
     const check = await watch(page)
     const github = new FakeGithub()
     await page.route('https://api.github.com/**', route => github.handle(route))
-    // Avatars and images a comment names: GitHub's hosts, allowed by the CSP, answered empty.
+    // Avatars, the one image host the CSP allows, answered empty.
     await page.route(/^https:\/\/([a-z0-9-]+\.)*githubusercontent\.com\//, route =>
       route.fulfill({ status: 404, body: '' })
     )
@@ -322,10 +380,25 @@ export const test = base.extend<
     await page.route(`${AUTH_WORKER}/**`, route => signIn.worker(route))
     await use(signIn)
   },
+  signedIn: async ({ page, signIn }, use) => {
+    await use(async () => {
+      const session = {
+        accessToken: signIn.token,
+        expiresAt: null,
+        refreshToken: null,
+        refreshExpiresAt: null,
+      }
+      await page.addInitScript(
+        value => sessionStorage.setItem('pr-review-viewer:auth', value),
+        JSON.stringify(session)
+      )
+    })
+  },
   /** Opens the viewer, on `pr` when given. */
-  open: async ({ page, viewerOrigin, github: _github }, use) => {
+  open: async ({ page, viewerOrigins, build, github: _github }, use) => {
+    const origin = viewerOrigins[build]
     await use(async pr => {
-      await page.goto(pr === undefined ? `${viewerOrigin}/` : `${viewerOrigin}/?pr=${encodeURIComponent(pr)}`)
+      await page.goto(pr === undefined ? `${origin}/` : `${origin}/?pr=${encodeURIComponent(pr)}`)
     })
   },
 })

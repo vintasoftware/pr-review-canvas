@@ -158,6 +158,36 @@ describe('buildReviewBody', () => {
     ).toBe('')
   })
 
+  it('puts the drafts moved into the summary first, under where they were written, even with mentionCanvas off', () => {
+    const at = '2026-09-10T12:00:00.000Z'
+    const moved = {
+      path: 'src/app.ts',
+      side: 'new' as const,
+      headSha: 'f'.repeat(40),
+      createdAt: at,
+      updatedAt: at,
+    }
+    const state = stateWith({
+      pending: [
+        { ...moved, id: 'a', line: 4, body: 'Mind the guard.', inSummary: true },
+        { ...moved, id: 'b', startLine: 2, line: 3, side: 'old', body: 'Why go?', inSummary: true },
+        { ...moved, id: 'c', line: 9, body: 'Still on a line.' },
+      ],
+    })
+    const notes =
+      'On `src/app.ts:4` at `fffffff`:\n\nMind the guard.\n\nOn `src/app.ts:2-3 (old)` at `fffffff`:\n\nWhy go?'
+    const body = (mentionCanvas: boolean) =>
+      buildReviewBody({
+        artifact: syntheticArtifact(),
+        state,
+        comments: COMMENTS,
+        headSha: HEAD_SHA,
+        mentionCanvas,
+      })
+    expect(body(false)).toBe(notes)
+    expect(body(true).startsWith(`${notes}\n\nReviewed 0 of`)).toBe(true)
+  })
+
   it('names a posted comment by its id when its url is not cached', () => {
     const artifact = syntheticArtifact()
     const state = stateWith({ posted: [{ commentId: 9999, at: '2026-09-10T12:00:00.000Z' }] })

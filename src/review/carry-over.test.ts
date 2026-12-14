@@ -74,6 +74,19 @@ describe('samePatches', () => {
     expect(samePatches(canvas, fewer)).toBe(false)
     expect(samePatches(fewer, canvas)).toBe(false)
   })
+
+  it('reads binary blob ids, so replacing a binary file is another diff and missing ids never match', () => {
+    const canvas = derivedOf(SYNTHETIC_DIFF)
+    const replaced = derivedOf(SYNTHETIC_DIFF.replace('index 7777777..8888888', 'index 7777777..9999999'))
+    expect(samePatches(canvas, replaced)).toBe(false)
+    // A binary entry cached before blobIds existed cannot be proved identical.
+    const withoutIds: Derived = {
+      files: canvas.files.map(({ blobIds: _blobIds, ...rest }) => rest),
+      patches: canvas.patches,
+    }
+    expect(samePatches(withoutIds, canvas)).toBe(false)
+    expect(samePatches(withoutIds, withoutIds)).toBe(false)
+  })
 })
 
 describe('standsForHead and lookupCanvas', () => {
@@ -225,6 +238,45 @@ describe('standsForHead and lookupCanvas', () => {
       status: 'ready',
       headSha: FORCE_PUSHED,
       carriedOver: { canvasHeadSha: FORCE_PUSHED, currentHeadSha: HEAD_SHA },
+    })
+  })
+
+  it('takes a branch review’s canvas off the head’s line only when it stands for the head', async () => {
+    // A branch reviewed, rebased, then opened as the pull request: the identical diff carries over.
+    // Another diff is any local branch's canvas, not an outdated one of this pull request.
+    for (const [diff, expected] of [
+      [
+        SYNTHETIC_DIFF,
+        {
+          status: 'ready',
+          headSha: FORCE_PUSHED,
+          carriedOver: { canvasHeadSha: FORCE_PUSHED, currentHeadSha: HEAD_SHA },
+        },
+      ],
+      [SYNTHETIC_DIFF_MOVED_BY_BASE, { status: 'missing' }],
+    ] as const) {
+      await context({
+        ...history(SYNTHETIC_DIFF),
+        refs: { head: HEAD_SHA, rebased: FORCE_PUSHED, base: BASE_SHA },
+      })
+      git.options.diffs = { ...git.options.diffs, [`${BASE_SHA}..${FORCE_PUSHED}`]: diff }
+      const { prNumber: _none, ...branchReview } = manifestOf(FORCE_PUSHED)
+      await t.ctx.canvases.write(FORCE_PUSHED, syntheticArtifact(), branchReview)
+      expect(await lookupCanvas(t.ctx, 42, PR)).toEqual(expected)
+      await t.cleanup()
+    }
+  })
+
+  it('does not carry a canvas over when a commit only replaces a binary file', async () => {
+    const replacedBinary = SYNTHETIC_DIFF.replace('index 7777777..8888888', 'index 7777777..9999999')
+    await context(history(replacedBinary))
+    expect(await standsForHead(t.ctx, PR, CANVAS)).toBe(false)
+    await t.ctx.canvases.write(OLD, syntheticArtifact(), manifestOf(OLD), 42)
+    expect(await lookupCanvas(t.ctx, 42, PR)).toEqual({
+      status: 'stale',
+      headSha: OLD,
+      relation: 'ancestor',
+      commitsBehind: 3,
     })
   })
 })

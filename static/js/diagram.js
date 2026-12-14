@@ -512,14 +512,17 @@ let nextPass = 0
 
 /**
  * Sanitizes one rendered SVG. `svg` and `svgFilters` cover the shapes mermaid emits; scripts,
- * event handlers, `foreignObject`, and `javascript:` targets do not survive. The `<style>` mermaid
- * writes its theme into stays, which is why a source that sets `themeCSS` is refused earlier.
+ * event handlers, `foreignObject`, and `javascript:` targets do not survive. Neither do links: a
+ * mermaid `click` line wraps its node in an `<a>` to any address, which would let a canvas send a
+ * reader to a look-alike page; the node itself stays. The `<style>` mermaid writes its theme into
+ * stays, which is why a source that sets `themeCSS` is refused earlier.
  * @param {string} svg
  * @returns {string}
  */
 export function sanitizeSvg(svg) {
   return DOMPurify.sanitize(svg, {
     USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: ['a'],
     ADD_ATTR: ['viewBox', 'preserveAspectRatio', 'marker-end', 'marker-start', 'dominant-baseline'],
   })
 }

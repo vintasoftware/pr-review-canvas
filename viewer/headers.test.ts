@@ -14,7 +14,7 @@ it('lets the page run only its own script and talk only to GitHub and the auth W
   expect(directives['frame-ancestors']).toEqual(["'none'"])
   expect(directives['base-uri']).toEqual(["'none'"])
   expect(directives['object-src']).toEqual(["'none'"])
-  expect(directives['img-src']).not.toContain('https:')
+  expect(directives['img-src']).toEqual(["'self'", 'data:', 'https://avatars.githubusercontent.com'])
   expect(csp).not.toContain('unsafe-eval')
 })
 

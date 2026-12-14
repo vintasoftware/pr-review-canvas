@@ -156,6 +156,39 @@ describe('the identical-diff rule against a real repository', () => {
     expect(Object.keys(head)).toEqual(['src_app_ts'])
     expect(head['src_app_ts']).not.toBe(canvas['src_app_ts'])
   })
+
+  it('does not carry it over when a commit only replaces a binary file, and still carries when the binary stays', async () => {
+    // A PR commit that adds a binary image alongside code, then a commit that only replaces it.
+    await g(repo.dir, 'checkout', '-q', '-b', 'binary-canvas', repo.canvas.headSha)
+    await mkdir(path.join(repo.dir, 'assets'), { recursive: true })
+    await writeFile(path.join(repo.dir, 'assets/logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]))
+    await g(repo.dir, 'add', 'assets/logo.png')
+    await g(repo.dir, 'commit', '-q', '-m', 'add logo')
+    const withLogo = {
+      headSha: await g(repo.dir, 'rev-parse', 'HEAD'),
+      mergeBaseSha: repo.canvas.mergeBaseSha,
+    }
+
+    await writeFile(path.join(repo.dir, 'assets/logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x02]))
+    await g(repo.dir, 'commit', '-q', '-am', 'replace logo')
+    const replacedLogo = {
+      headSha: await g(repo.dir, 'rev-parse', 'HEAD'),
+      mergeBaseSha: repo.canvas.mergeBaseSha,
+    }
+    expect(await patchesOf(replacedLogo)).toEqual(await patchesOf(withLogo))
+    expect(await standsForHead(t.ctx, replacedLogo, withLogo)).toBe(false)
+
+    // Merging an unrelated base commit leaves both the code diff and the binary blob ids identical.
+    await g(repo.dir, 'checkout', '-q', '-b', 'binary-merged', withLogo.headSha)
+    await g(repo.dir, 'merge', '-q', '--no-edit', 'base-untouched')
+    const mergedSha = await g(repo.dir, 'rev-parse', 'HEAD')
+    const git = createGit(repo.dir)
+    const mergedWithLogo = {
+      headSha: mergedSha,
+      mergeBaseSha: await git.mergeBase('base-untouched', mergedSha),
+    }
+    expect(await standsForHead(t.ctx, mergedWithLogo, withLogo)).toBe(true)
+  })
 })
 
 // Line-level carry of attention points against real diffs, through `prepare` as a run meets it:

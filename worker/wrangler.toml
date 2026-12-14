@@ -4,6 +4,21 @@
 name = "pr-review-canvas-auth"
 main = "auth-worker.ts"
 compatibility_date = "2026-11-01"
+# The viewer calls the Worker at its workers.dev address. Each uploaded version would also get a
+# public preview address of its own, the secret bound, old versions included: keep those off.
+workers_dev = true
+preview_urls = false
+
+# Calls per client address and minute, in each Cloudflare location. A reader makes one at sign-in,
+# one per refresh (every 8 hours per tab) and one at sign-out, so the limit is far above an office
+# signing in at once; it stops a script from spending the app's GitHub quota for everyone.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "4174"
+
+[ratelimits.simple]
+limit = 100
+period = 60
 
 [vars]
 # The GitHub App's client ID.

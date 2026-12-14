@@ -5,6 +5,9 @@ import type { Repo } from '../contract/review-artifact.js'
 import { fetchAllPages, type HostClient } from '../host/client.js'
 import { mapIssueComment } from './comments.js'
 
+/** The most characters GitHub takes in one comment. */
+export const GITHUB_COMMENT_LIMIT = 65_536
+
 export async function shareGithubCanvas(
   client: HostClient,
   repo: Repo,

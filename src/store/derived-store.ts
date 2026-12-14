@@ -23,7 +23,13 @@ export interface DiffedCommit {
   mergeBaseSha: string
 }
 
-const DerivedMetaSchema = z.object({ headSha: z.string(), mergeBaseSha: z.string(), builtAt: z.string() })
+const DERIVED_FORMAT = 2
+const DerivedMetaSchema = z.object({
+  headSha: z.string(),
+  mergeBaseSha: z.string(),
+  builtAt: z.string(),
+  format: z.number().int().optional(),
+})
 const FilesSchema = z.array(FileEntrySchema)
 const PatchesSchema = z.record(z.string(), z.string())
 
@@ -104,15 +110,21 @@ export function createDerivedStore(canvases: CanvasStore, git: Git, now: () => D
     const { headSha, mergeBaseSha } = diff
     const dir = derivedDir(diff)
     // meta.json is written last, so a directory a build left half-written is built again.
-    const complete = async () => (await readJson(path.join(dir, 'meta.json'), DerivedMetaSchema)) !== null
-    let built = await complete()
-    if (!built) {
+    const readMeta = () => readJson(path.join(dir, 'meta.json'), DerivedMetaSchema)
+    let meta = await readMeta()
+    if (meta === null) {
       await adoptLegacy(diff)
-      built = await complete()
+      meta = await readMeta()
     }
-    if (built) {
+    if (meta !== null) {
       const cached = await readDir(dir)
-      if (cached !== null) {
+      // Pre-format-2 caches lacked binary blobIds; rebuild once from local git when any file has
+      // no hunks (binary, renamed binary, mode-only) so identical-diff checks see the real ids.
+      if (
+        cached !== null &&
+        (meta.format === DERIVED_FORMAT ||
+          !cached.files.some(f => f.hunks.length === 0 && f.blobIds === undefined))
+      ) {
         return cached
       }
     }
@@ -129,6 +141,7 @@ export function createDerivedStore(canvases: CanvasStore, git: Git, now: () => D
       headSha,
       mergeBaseSha,
       builtAt: now().toISOString(),
+      format: DERIVED_FORMAT,
     })
     return { files, patches }
   }

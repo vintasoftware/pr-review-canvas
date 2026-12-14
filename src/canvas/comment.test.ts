@@ -1,6 +1,12 @@
 import { tallyCanvas } from '../review/self-review.js'
 import { syntheticArtifact } from '../testing/synthetic.js'
-import { buildCanvasComment, CANVAS_COMMENT_MARKER, readCanvasComment, viewerPrUrl } from './comment.js'
+import {
+  buildCanvasComment,
+  CANVAS_COMMENT_MARKER,
+  readCanvasComment,
+  sharedCoverageOf,
+  viewerPrUrl,
+} from './comment.js'
 
 const zip = {
   name: 'pr-42-canvas.zip',
@@ -55,6 +61,7 @@ it("links the viewer's page for the pull request first, and keeps the local app 
 it('adds a line after the zip block when the comment carries less coverage, and still reads it', () => {
   const plain = buildCanvasComment(zip, tally, 65_536)
   expect(buildCanvasComment(zip, tally, 65_536, undefined, 'full')).toBe(plain)
+  expect(sharedCoverageOf(plain)).toBeUndefined()
   const notes = {
     trimmed:
       "Test names were left out of this canvas's coverage because they didn't fit the comment size limit.",
@@ -64,6 +71,7 @@ it('adds a line after the zip block when the comment carries less coverage, and 
     const body = buildCanvasComment(zip, tally, 65_536, undefined, shared as 'trimmed' | 'dropped')
     expect(body).toBe(`${plain}\n\n${note}`)
     expect(readCanvasComment(body)).toEqual({ name: zip.name, bytes: new Uint8Array(zip.bytes) })
+    expect(sharedCoverageOf(body)).toBe(shared)
     // The line counts toward the limit.
     expect(() => buildCanvasComment(zip, tally, body.length - 1, undefined, shared as 'dropped')).toThrow(
       /host limit/

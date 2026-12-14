@@ -1,7 +1,5 @@
 // @vitest-environment node
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
-import type { ReviewArtifact } from '../contract/review-artifact.js'
-import { emptyState, type PrState } from '../contract/state.js'
 import { createFakeGit, type FakeGitOptions, makeTestContext, type TestContext } from '../testing/fakes.js'
 import {
   BASE_SHA,
@@ -12,12 +10,10 @@ import {
 } from '../testing/synthetic.js'
 import { carriedMarks, marksForCanvas } from './carry-marks.js'
 import { reviewedId } from '../contract/keys.js'
-import { fileDelta } from './incremental.js'
+import { fileDelta } from './file-delta.js'
+import { canvasOf, carryMarksCases, OLD, TOUCHED_APP } from '../testing/carry-marks-cases.js'
 import { parseUnifiedDiff, toFileEntry, toPatchMap } from '../git/diff-collector.js'
 import type { Derived } from '../store/derived-store.js'
-
-const OLD = 'e'.repeat(40)
-const TOUCHED_APP = SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3')
 
 function derivedOf(diff: string): Derived {
   const collected = parseUnifiedDiff(diff)
@@ -39,16 +35,6 @@ function manifestOf(headSha: string): CanvasManifest {
   }
 }
 
-/** The canvas of OLD, and the canvas of the head that was generated from it. */
-function canvasOf(headSha: string, basisCanvasSha?: string): ReviewArtifact {
-  const artifact = syntheticArtifact()
-  const next: ReviewArtifact = { ...artifact, pr: { ...artifact.pr, headSha } }
-  if (basisCanvasSha !== undefined) {
-    next.basisCanvasSha = basisCanvasSha
-  }
-  return next
-}
-
 function history(headDiff: string): FakeGitOptions {
   return {
     refs: { head: HEAD_SHA, old: OLD, base: BASE_SHA },
@@ -61,7 +47,6 @@ function history(headDiff: string): FakeGitOptions {
 const APP = reviewedId('run-path', 'src/app.ts')
 const APP_TEST = reviewedId('run-path', 'src/app.test.ts')
 const RUN_PATH = reviewedId('run-path')
-const OTHER = reviewedId('other')
 
 describe('carriedMarks', () => {
   const basis = syntheticArtifact()
@@ -108,78 +93,15 @@ describe('carriedMarks', () => {
 })
 
 describe('marksForCanvas', () => {
-  let t: TestContext
+  let t: TestContext | undefined
   afterEach(() => t?.cleanup())
 
-  async function withCanvases(headDiff: string, basisCanvasSha: string | null = OLD): Promise<void> {
+  carryMarksCases(async ({ known, headDiff, stored, artifact }) => {
+    await t?.cleanup()
     t = await makeTestContext({ git: createFakeGit(history(headDiff)) })
-    await t.ctx.canvases.write(OLD, canvasOf(OLD), manifestOf(OLD), 42)
-    const head = basisCanvasSha === null ? canvasOf(HEAD_SHA) : canvasOf(HEAD_SHA, basisCanvasSha)
-    await t.ctx.canvases.write(HEAD_SHA, head, manifestOf(HEAD_SHA), 42)
-  }
-
-  const HEAD = { headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }
-  const stateOn = (canvasSha: string, reviewed: Record<string, true>): PrState => ({
-    ...emptyState('2026-09-10T12:00:00.000Z'),
-    reviewed,
-    reviewedCanvasSha: canvasSha,
-  })
-
-  it('leaves the marks alone when they were made on this very canvas', async () => {
-    await withCanvases(TOUCHED_APP)
-    const state = stateOn(HEAD_SHA, { [APP]: true })
-    const marks = await marksForCanvas(t.ctx, canvasOf(HEAD_SHA, OLD), HEAD, state)
-    expect(marks).toEqual({ state })
-  })
-
-  it("drops the marks made on the commit's canvas of another merge base, which it replaced", async () => {
-    await withCanvases(TOUCHED_APP)
-    const state = { ...stateOn(HEAD_SHA, { [APP_TEST]: true }), reviewedMergeBaseSha: 'c'.repeat(40) }
-    const marks = await marksForCanvas(t.ctx, canvasOf(HEAD_SHA, OLD), HEAD, state)
-    expect(marks.state.reviewed).toEqual({})
-    expect(marks.carriedFrom).toBeUndefined()
-  })
-
-  it('carries the marks of the basis canvas that the head leaves untouched, and names it', async () => {
-    await withCanvases(TOUCHED_APP)
-    const marks = await marksForCanvas(
-      t.ctx,
-      canvasOf(HEAD_SHA, OLD),
-      HEAD,
-      stateOn(OLD, { [APP]: true, [APP_TEST]: true, [RUN_PATH]: true, [OTHER]: true })
-    )
-    expect(marks.carriedFrom).toBe(OLD)
-    expect(marks.state.reviewed).toEqual({ [APP_TEST]: true })
-    expect(marks.state.reviewedCanvasSha).toBe(HEAD_SHA)
-  })
-
-  it('drops the marks when the canvas names no basis, or another one', async () => {
-    await withCanvases(TOUCHED_APP, null)
-    const state = stateOn(OLD, { [APP_TEST]: true })
-    const none = await marksForCanvas(t.ctx, canvasOf(HEAD_SHA), HEAD, state)
-    expect(none).toEqual({ state: { ...state, reviewed: {} } })
-    const elsewhere = await marksForCanvas(t.ctx, canvasOf(HEAD_SHA, 'c'.repeat(40)), HEAD, state)
-    expect(elsewhere.state.reviewed).toEqual({})
-    expect(elsewhere.carriedFrom).toBeUndefined()
-  })
-
-  it('drops the marks when this machine has no basis canvas to check against', async () => {
-    t = await makeTestContext({ git: createFakeGit(history(TOUCHED_APP)) })
-    await t.ctx.canvases.write(HEAD_SHA, canvasOf(HEAD_SHA, OLD), manifestOf(HEAD_SHA), 42)
-    const marks = await marksForCanvas(
-      t.ctx,
-      canvasOf(HEAD_SHA, OLD),
-      HEAD,
-      stateOn(OLD, { [APP_TEST]: true })
-    )
-    expect(marks.state.reviewed).toEqual({})
-    expect(marks.carriedFrom).toBeUndefined()
-  })
-
-  it('reports no carry when the head moved every file the reviewer had marked', async () => {
-    await withCanvases(TOUCHED_APP)
-    const marks = await marksForCanvas(t.ctx, canvasOf(HEAD_SHA, OLD), HEAD, stateOn(OLD, { [APP]: true }))
-    expect(marks.state.reviewed).toEqual({})
-    expect(marks.carriedFrom).toBeUndefined()
+    for (const canvas of known) {
+      await t.ctx.canvases.write(canvas.pr.headSha, canvas, manifestOf(canvas.pr.headSha), 42)
+    }
+    return marksForCanvas(t.ctx, artifact, { headSha: artifact.pr.headSha, mergeBaseSha: BASE_SHA }, stored)
   })
 })

@@ -1,18 +1,21 @@
-import { buildCanvasComment } from '../src/canvas/comment.js'
+import { buildCanvasComment, readCanvasComment, sharedCoverageOf } from '../src/canvas/comment.js'
 import { buildCanvasZipName } from '../src/canvas/name.js'
-import { buildCanvasZip } from '../src/canvas/zip.js'
+import { buildCanvasZip, readCanvasZip } from '../src/canvas/zip.js'
 import type { PrBundle, StateResponse } from '../src/contract/api.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
 import type { CanvasCoverage } from '../src/contract/coverage.js'
+import type { SettleResponse, SharedCoverage } from '../src/contract/self-review.js'
 import { VIEWER_REVIEW_BODY_FOOTER } from '../src/review/review-body.js'
 import { tallyCanvas } from '../src/review/self-review.js'
 import { createStateStore } from '../src/store/state-store.js'
+import { fakePendingReview } from '../src/testing/github-pending.js'
 import {
   BASE_SHA,
   GH_ISSUE_COMMENTS,
   GH_PULL,
   GH_REVIEW_COMMENTS,
   HEAD_SHA,
+  MARKDOWN_BLOBS,
   publishedSyntheticArtifact,
   SYNTHETIC_DIFF,
 } from '../src/testing/synthetic.js'
@@ -40,8 +43,19 @@ function manifest(over: Partial<CanvasManifest> = {}): CanvasManifest {
   }
 }
 
-/** The canvas comment `pr-review publish` posts for a canvas of `m`. */
-function canvasComment(m: CanvasManifest, id = 3001, coverage: CanvasCoverage | null = null) {
+/**
+ * The canvas comment `pr-review publish` posts for a canvas of `m`, linking `viewerUrl` and
+ * carrying `coverage` if given, with the note `shared` gives.
+ */
+function canvasComment(
+  m: CanvasManifest,
+  id = 3001,
+  {
+    viewerUrl,
+    coverage = null,
+    shared,
+  }: { viewerUrl?: string; coverage?: CanvasCoverage | null; shared?: SharedCoverage } = {}
+) {
   const artifact = {
     ...publishedSyntheticArtifact(),
     pr: { ...publishedSyntheticArtifact().pr, headSha: m.headSha, number: m.prNumber ?? 42 },
@@ -58,7 +72,7 @@ function canvasComment(m: CanvasManifest, id = 3001, coverage: CanvasCoverage | 
   return {
     id,
     user: { login: 'octocat' },
-    body: buildCanvasComment(zip, tallyCanvas(artifact), 1_000_000),
+    body: buildCanvasComment(zip, tallyCanvas(artifact), 1_000_000, viewerUrl, shared),
     created_at: '2026-11-18T11:00:00Z',
     html_url: `https://github.com/acme/widgets/pull/42#issuecomment-${id}`,
   }
@@ -72,10 +86,15 @@ function fakeGithub(opts: {
   /** The commit messages of each `base...head`, oldest first; one plain commit when not given. */
   messages?: Record<string, string[]>
   routes?: Record<string, unknown>
+  /** The text of each file GitHub has, keyed `sha:path`. */
+  files?: Record<string, string>
   signedIn?: boolean
   /** What GitHub answers to each write, by path; an Error is thrown as GitHub's refusal. */
   writes?: Record<string, unknown>
+  /** The reader's pending review on GitHub. */
+  pending?: ReturnType<typeof fakePendingReview>
 }) {
+  const pending = opts.pending ?? fakePendingReview(HEAD_SHA)
   const posts: Array<{ path: string; body: unknown }> = []
   const calls: string[] = []
   const routes: Record<string, unknown> = {
@@ -109,11 +128,12 @@ function fakeGithub(opts: {
       posts.push({ path, body })
       const answer = opts.writes?.[path]
       if (answer instanceof Error) return Promise.reject(answer)
-      return answer === undefined
-        ? Promise.reject(new Error(`HTTP 404: no write ${path}`))
-        : Promise.resolve(answer)
+      if (answer === undefined) return Promise.reject(new Error(`HTTP 404: no write ${path}`))
+      if (path.endsWith('/events')) pending.submit()
+      return Promise.resolve(answer)
     },
-    graphql: () => Promise.reject(new Error('needs a token')),
+    graphql: (query, vars) =>
+      opts.signedIn === true ? pending.graphql(query, vars) : Promise.reject(new Error('needs a token')),
     authStatus: () =>
       Promise.resolve({ installed: true, authenticated: opts.signedIn === true, detail: 'fake' }),
     authToken: () => Promise.resolve(null),
@@ -123,6 +143,10 @@ function fakeGithub(opts: {
       if (text instanceof Error) return Promise.reject(text)
       return text === undefined ? Promise.reject(new Error('HTTP 404: no diff')) : Promise.resolve(text)
     },
+    file(_owner, _repo, path, sha) {
+      const text = opts.files?.[`${sha}:${path}`]
+      return text === undefined ? Promise.reject(new Error('HTTP 404: Not Found')) : Promise.resolve(text)
+    },
     refresh: () => calls.push('refresh'),
     apiFresh(path) {
       calls.push(`fresh ${path}`)
@@ -131,15 +155,25 @@ function fakeGithub(opts: {
         : Promise.reject(new Error(`HTTP 404: no route ${path}`))
     },
   }
-  return { gh, calls, posts, routes }
+  return { gh, calls, posts, routes, pending: pending.github }
 }
 
 /** The review state as the viewer keeps it when the browser refuses storage: in memory. */
-const memoryState = () => createStateStore(browserState(null, null), now)
+const memoryState = () => createStateStore(browserState(null), now)
 
-function viewer(opts: Parameters<typeof fakeGithub>[0] = {}) {
+function viewer(
+  opts: Parameters<typeof fakeGithub>[0] = {},
+  resolving?: (canvasSha: string) => Promise<boolean>
+) {
   const github = fakeGithub(opts)
-  const api = createViewerApi(target, { gh: github.gh, state: memoryState(), now })
+  const api = createViewerApi(target, {
+    gh: github.gh,
+    state: memoryState(),
+    now,
+    draftGap: 0,
+    pageUrl: 'https://viewer.example/',
+    ...(resolving === undefined ? {} : { resolving }),
+  })
   const call = (method: string, path: string, body: unknown = null) =>
     api.handle(method, new URL(path, 'http://viewer.test'), body)
   return { ...github, call }
@@ -268,6 +302,23 @@ it('marks a canvas outdated when a commit only renames a file to a name with the
       [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
       // The file the change adds, under another name: `src/new.ts` and `src/new-ts` share the key `src_new_ts`.
       [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replaceAll('src/new.ts', 'src/new-ts'),
+    },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  })
+  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.status).toBe('stale')
+  expect(bundle.carriedOver).toBeUndefined()
+})
+
+it('marks a canvas outdated when a commit only replaces a binary file', async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
+      [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF.replace(
+        'index 7777777..8888888',
+        'index 7777777..9999999'
+      ),
     },
     routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
   })
@@ -571,17 +622,23 @@ it('names the app permission when GitHub refuses the post', async () => {
   })
 })
 
-it('keeps the pending review in the browser and submits it with the review', async () => {
+const REVIEW_ANSWER = {
+  id: 7001,
+  state: 'COMMENTED',
+  html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7001',
+  submitted_at: '2026-11-23T12:00:00Z',
+}
+
+it("keeps the drafts as the reader's pending review on GitHub, and submits it with the verdict", async () => {
+  const pending = fakePendingReview(HEAD_SHA)
   const { call, posts } = signedInViewer(
+    { 'repos/acme/widgets/pulls/42/reviews/7001/events': REVIEW_ANSWER },
     {
-      'repos/acme/widgets/pulls/42/reviews': {
-        id: 7001,
-        state: 'COMMENTED',
-        html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7001',
-        submitted_at: '2026-11-23T12:00:00Z',
+      pending,
+      routes: {
+        'repos/acme/widgets/pulls/42/reviews/7001/comments': [{ ...GH_POSTED_INLINE, id: 5001 }],
       },
-    },
-    { routes: { 'repos/acme/widgets/pulls/42/reviews/7001/comments': [GH_POSTED_INLINE] } }
+    }
   )
   await call('GET', '/api/prs/42')
   const draft = {
@@ -589,14 +646,23 @@ it('keeps the pending review in the browser and submits it with the review', asy
     line: 2,
     side: 'new',
     body: 'Why b?',
+    pointFingerprint: 'fp-1',
     headSha: HEAD_SHA,
     mergeBaseSha: BASE_SHA,
   }
   const added = (await call('POST', '/api/prs/42/pending', draft)).body as StateResponse
-  expect(added.state.pending).toHaveLength(1)
-  const id = added.state.pending[0]!.id
-  await call('PATCH', `/api/prs/42/pending/${id}`, { body: 'Why b?' })
+  expect(added.state.pending).toMatchObject([
+    { id: 'PRRC_1', path: 'src/app.ts', line: 2, side: 'new', body: 'Why b?', pointFingerprint: 'fp-1' },
+  ])
+  // GitHub holds the draft; the browser keeps none of its text.
+  expect(pending.github.threads[0]?.comments.nodes[0]).toMatchObject({ state: 'PENDING', body: 'Why b?' })
+  const edited = (await call('PATCH', '/api/prs/42/pending/PRRC_1', { body: 'Why b, not c?' }))
+    .body as StateResponse
+  expect(edited.state.pending[0]?.body).toBe('Why b, not c?')
   expect((await call('PATCH', '/api/prs/42/pending/nope', { body: 'x' })).status).toBe(404)
+  expect(await call('PATCH', '/api/prs/42/pending/PRRC_1', { body: 'x', inSummary: true })).toMatchObject({
+    status: 501,
+  })
 
   const summary = (await call('GET', '/api/prs/42/review/body')).body as {
     body: string
@@ -614,142 +680,179 @@ it('keeps the pending review in the browser and submits it with the review', asy
 
   const submitted = await call('POST', '/api/prs/42/review', { event: 'COMMENT', body: 'Looks fine.' })
   expect(submitted.status).toBe(201)
-  expect(posts.at(-1)).toEqual({
-    path: 'repos/acme/widgets/pulls/42/reviews',
-    body: {
-      event: 'COMMENT',
-      body: 'Looks fine.',
-      commit_id: HEAD_SHA,
-      comments: [{ path: 'src/app.ts', body: 'Why b?', line: 2, side: 'RIGHT' }],
+  // The pending review goes out as it is: GitHub already has its comments.
+  expect(posts).toEqual([
+    {
+      path: 'repos/acme/widgets/pulls/42/reviews/7001/events',
+      body: { event: 'COMMENT', body: 'Looks fine.' },
     },
-  })
-  const { state, submitted: count } = submitted.body as { state: StateResponse['state']; submitted: number }
-  expect(count).toBe(1)
-  expect(state.pending).toEqual([])
-  expect(state.submitted).toMatchObject([{ id, reviewId: 7001 }])
-  expect(state.posted).toMatchObject([{ commentId: 5001 }])
+  ])
+  const answer = submitted.body as { state: StateResponse['state']; submitted: number; comments: unknown[] }
+  expect(answer.submitted).toBe(1)
+  expect(answer.comments).toHaveLength(1)
+  expect(answer.state.pending).toEqual([])
+  // The draft kept its id on GitHub, so its point reads as posted.
+  expect(answer.state.posted).toMatchObject([{ commentId: 5001, pointFingerprint: 'fp-1' }])
 })
 
-it('submits a draft of an earlier diff when the new diff is identical, and refuses it otherwise', async () => {
-  const pushed = 'f'.repeat(40)
-  const changed = '1'.repeat(40)
-  const { call, posts, routes } = signedInViewer(
+it('puts a verdict on the head in a second review when the pending review began on an older commit', async () => {
+  const pending = fakePendingReview(OLD_HEAD)
+  const { call, posts } = signedInViewer(
     {
-      'repos/acme/widgets/pulls/42/reviews': {
-        id: 7003,
-        state: 'COMMENTED',
-        html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7003',
-      },
+      'repos/acme/widgets/pulls/42/reviews/7001/events': REVIEW_ANSWER,
+      'repos/acme/widgets/pulls/42/reviews': new Error('HTTP 502: Bad Gateway'),
     },
-    {
-      diffs: {
-        [`${BASE_SHA}...${pushed}`]: SYNTHETIC_DIFF,
-        [`${BASE_SHA}...${changed}`]: SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3'),
-      },
-      routes: { 'repos/acme/widgets/pulls/42/reviews/7003/comments': [GH_POSTED_INLINE] },
-    }
+    { pending }
   )
   await call('GET', '/api/prs/42')
-  const draft = {
-    path: 'src/app.ts',
-    line: 2,
-    side: 'new',
-    body: 'Why b?',
-    headSha: HEAD_SHA,
-    mergeBaseSha: BASE_SHA,
-  }
-  await call('POST', '/api/prs/42/pending', draft)
-  /** A commit lands, its canvas is published, and the reader reloads the page and finishes the review. */
-  const push = async (sha: string) => {
-    routes['repos/acme/widgets/pulls/42'] = { ...GH_PULL, head: { ...GH_PULL.head, sha } }
-    routes[`repos/acme/widgets/compare/main...${sha}`] = { merge_base_commit: { sha: BASE_SHA } }
-    routes['repos/acme/widgets/issues/42/comments'] = [canvasComment(manifest({ headSha: sha }), 3005)]
-    expect(((await call('GET', '/api/prs/42?refresh=1')).body as PrBundle).status).toBe('ready')
-    return {
-      event: 'COMMENT',
-      body: 'looks fine',
-      includePending: true,
-      headSha: sha,
-      mergeBaseSha: BASE_SHA,
-    }
-  }
-
-  // The same diff under a new head, as after the base is merged in: the draft's lines name the same code.
-  expect((await call('POST', '/api/prs/42/review', await push(pushed))).status).toBe(201)
-  expect(posts.at(-1)?.body).toMatchObject({
-    commit_id: pushed,
-    comments: [{ path: 'src/app.ts', body: 'Why b?', line: 2 }],
-  })
-
-  // A draft written on that head does not go out on a head that changed the code.
-  const { state } = (await call('POST', '/api/prs/42/pending', { ...draft, headSha: pushed }))
-    .body as StateResponse
-  const review = await push(changed)
-  expect(await call('POST', '/api/prs/42/review', review)).toMatchObject({
-    status: 409,
-    body: { error: { code: 'CANVAS_STALE', message: 'pending comments were written on a different diff' } },
-  })
-  expect(posts).toHaveLength(1)
-  await call('DELETE', `/api/prs/42/pending/${state.pending[0]!.id}`)
-  expect((await call('POST', '/api/prs/42/review', review)).status).toBe(201)
-  expect(posts).toHaveLength(2)
-})
-
-it("refuses the author's own approval, and clears the pending review on request", async () => {
-  const { call } = signedInViewer({}, { routes: { user: { login: 'octocat' } } })
-  const own = await call('POST', '/api/prs/42/review', { event: 'APPROVE' })
-  expect(own).toMatchObject({ status: 403, body: { error: { code: 'SIGNOFF_BY_AUTHOR' } } })
-  await call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line: 2, side: 'new', body: 'a' })
-  expect(((await call('DELETE', '/api/prs/42/pending')).body as StateResponse).state.pending).toEqual([])
-})
-
-it("keeps each reader's drafts and marks apart, so one never submits another's", async () => {
-  let reader = 'alice'
-  const github = fakeGithub({
-    comments: [canvasComment(manifest())],
-    signedIn: true,
-    writes: {
-      'repos/acme/widgets/pulls/42/reviews': {
-        id: 7002,
-        state: 'COMMENTED',
-        html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7002',
-      },
-    },
-  })
-  const api = (gh: typeof github.gh) =>
-    createViewerApi(target, {
-      gh: {
-        ...gh,
-        api: (path, params) => (path === 'user' ? Promise.resolve({ login: reader }) : gh.api(path, params)),
-      },
-      state: memoryState(),
-      now,
-    })
-  const viewerApi = api(github.gh)
-  const call = (method: string, path: string, body: unknown = null) =>
-    viewerApi.handle(method, new URL(path, 'http://viewer.test'), body)
-
-  await call('POST', '/api/prs/42/pending', {
-    path: 'src/app.ts',
-    line: 2,
-    side: 'new',
-    body: "alice's draft",
-  })
+  await call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line: 2, side: 'new', body: 'Why b?' })
+  // A push after the review began: GitHub moved the draft, the review keeps its first commit.
+  pending.github.headSha = HEAD_SHA
   await call('PUT', '/api/prs/42/reviewed/layer:run-path', {
     reviewed: true,
     canvasSha: HEAD_SHA,
     canvasMergeBaseSha: BASE_SHA,
   })
+  const layers = (((await call('GET', '/api/prs/42')).body as PrBundle).artifact?.layers ?? []).map(
+    l => l.key
+  )
+  for (const layer of layers) {
+    await call('PUT', `/api/prs/42/reviewed/layer:${layer}`, {
+      reviewed: true,
+      canvasSha: HEAD_SHA,
+      canvasMergeBaseSha: BASE_SHA,
+    })
+  }
 
-  reader = 'bob'
-  const { state } = (await call('GET', '/api/prs/42')).body as PrBundle
-  expect(state.pending).toEqual([])
-  expect(state.reviewed).toEqual({})
-  await call('POST', '/api/prs/42/review', { event: 'COMMENT', body: 'from bob' })
-  expect(github.posts.at(-1)?.body).not.toHaveProperty('comments')
+  const failed = await call('POST', '/api/prs/42/review', { event: 'REQUEST_CHANGES', body: 'Not yet.' })
+  // The drafts went out as a comment, as GitHub held them; the verdict did not.
+  expect(failed).toMatchObject({
+    status: 502,
+    body: { error: { message: expect.stringMatching(/^Your comments are posted, but your verdict is not/) } },
+  })
+  expect(posts.map(p => p.body)).toEqual([
+    { event: 'COMMENT', body: '' },
+    { event: 'REQUEST_CHANGES', body: 'Not yet.', commit_id: HEAD_SHA },
+  ])
+  expect(pending.github.review).toBeNull()
+})
 
-  reader = 'alice'
-  expect(((await call('GET', '/api/prs/42')).body as PrBundle).state.pending).toHaveLength(1)
+it('shows a draft GitHub keeps on an earlier commit as written on an earlier diff, and sends it as it is', async () => {
+  const pending = fakePendingReview(HEAD_SHA)
+  const { call, posts } = signedInViewer(
+    { 'repos/acme/widgets/pulls/42/reviews/7001/events': REVIEW_ANSWER },
+    { pending }
+  )
+  await call('GET', '/api/prs/42')
+  await call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line: 2, side: 'new', body: 'Why b?' })
+  // A push changed the drafted line, and a draft on a whole file came from GitHub's own page.
+  const thread = pending.github.threads[0]!
+  Object.assign(thread, { line: null, startLine: null })
+  Object.assign(thread.comments.nodes[0]!, { outdated: true, originalCommit: { oid: OLD_HEAD } })
+  pending.github.threads.push({
+    ...thread,
+    id: 'PRRT_file',
+    subjectType: 'FILE',
+    comments: { nodes: [{ ...thread.comments.nodes[0]!, id: 'PRRC_file', databaseId: 6001 }] },
+  })
+  const bundle = (await call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.state.pending).toMatchObject([{ line: 2, headSha: OLD_HEAD, mergeBaseSha: '' }])
+  expect(bundle.warnings.join(' ')).toMatch(/1 of your pending comments is on a whole file/)
+  expect(((await call('GET', '/api/prs/42/review/body')).body as { pending: number }).pending).toBe(2)
+  // No refusal: GitHub posts it as an outdated comment.
+  expect((await call('POST', '/api/prs/42/review', { event: 'COMMENT', body: 'ok' })).status).toBe(201)
+  expect(posts).toHaveLength(1)
+})
+
+it('adds a reply to a thread as a draft of the review', async () => {
+  const pending = fakePendingReview(HEAD_SHA)
+  const { call } = signedInViewer({}, { pending })
+  await call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line: 2, side: 'new', body: 'Why b?' })
+  const rootId = pending.github.threads[0]!.comments.nodes[0]!.databaseId
+  const answer = (await call('POST', '/api/prs/42/pending', { inReplyTo: rootId, body: 'And c?' }))
+    .body as StateResponse
+  expect(answer.state.pending).toMatchObject([
+    { body: 'Why b?' },
+    { body: 'And c?', inReplyTo: rootId, path: 'src/app.ts', line: 2 },
+  ])
+  expect(await call('POST', '/api/prs/42/pending', { inReplyTo: 999, body: 'lost' })).toMatchObject({
+    status: 404,
+  })
+})
+
+it('discards the pending review, and says why GitHub refuses a single comment while it is open', async () => {
+  const pending = fakePendingReview(HEAD_SHA)
+  const { call } = signedInViewer(
+    {
+      'repos/acme/widgets/issues/42/comments': new Error(
+        'HTTP 422: user_id can only have one pending review per pull request'
+      ),
+    },
+    { pending }
+  )
+  await call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line: 2, side: 'new', body: 'a' })
+  expect(await call('POST', '/api/prs/42/comments', { kind: 'issue', body: 'hi' })).toMatchObject({
+    status: 422,
+    body: { error: { hint: 'add this to your review, or finish or discard the review first' } },
+  })
+  expect(((await call('DELETE', '/api/prs/42/pending')).body as StateResponse).state.pending).toEqual([])
+  expect(pending.github.review).toBeNull()
+  expect(pending.github.calls).toContain('discard')
+})
+
+it("refuses the author's own approval, and drafts from a reader who is not signed in", async () => {
+  const { call } = signedInViewer({}, { routes: { user: { login: 'octocat' } } })
+  const own = await call('POST', '/api/prs/42/review', { event: 'APPROVE' })
+  expect(own).toMatchObject({ status: 403, body: { error: { code: 'SIGNOFF_BY_AUTHOR' } } })
+  const anonymous = viewer({ comments: [canvasComment(manifest())] })
+  const refused = await anonymous.call('POST', '/api/prs/42/pending', {
+    path: 'src/app.ts',
+    line: 2,
+    side: 'new',
+    body: 'a',
+  })
+  expect(refused).toMatchObject({ status: 401, body: { error: { code: 'GH_UNAUTHENTICATED' } } })
+})
+
+it('writes drafts one at a time, a pause apart, and reads GitHub again after a failed write', async () => {
+  const pending = fakePendingReview(HEAD_SHA)
+  const github = fakeGithub({ comments: [canvasComment(manifest())], signedIn: true, pending })
+  github.routes['user'] = { login: 'reviewer' }
+  const api = createViewerApi(target, { gh: github.gh, state: memoryState(), now, draftGap: 40 })
+  const call = (method: string, path: string, body: unknown = null) =>
+    api.handle(method, new URL(path, 'http://viewer.test'), body)
+  const add = (body: string) =>
+    call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line: 2, side: 'new', body })
+  const started = Date.now()
+  await Promise.all([add('one'), add('two'), add('three')])
+  expect(Date.now() - started).toBeGreaterThanOrEqual(80)
+  expect(pending.github.calls.filter(c => c === 'add')).toHaveLength(3)
+
+  // Someone deleted the draft on GitHub's own page: the page learns it from the refusal.
+  pending.github.threads.splice(0, 1)
+  const gone = await call('DELETE', '/api/prs/42/pending/PRRC_1')
+  expect(gone).toMatchObject({ status: 404 })
+})
+
+it('warns when the pending review cannot be read, and still shows the pull request', async () => {
+  const { call } = signedInViewer()
+  const { gh } = fakeGithub({ comments: [canvasComment(manifest())], signedIn: true })
+  const api = createViewerApi(target, {
+    gh: {
+      ...gh,
+      api: (path, params) =>
+        path === 'user' ? Promise.resolve({ login: 'reviewer' }) : gh.api(path, params),
+      graphql: () => Promise.reject(new Error('HTTP 403: Resource not accessible by integration')),
+    },
+    state: memoryState(),
+    now,
+  })
+  const bundle = (await api.handle('GET', new URL('/api/prs/42', 'http://viewer.test'), null))
+    .body as PrBundle
+  expect(bundle.status).toBe('ready')
+  expect(bundle.state.pending).toEqual([])
+  expect(bundle.warnings.join(' ')).toMatch(/pending review on GitHub could not be read/)
+  expect((await call('GET', '/api/prs/42')).status).toBe(200)
 })
 
 it('serves the coverage a canvas comment carries, and leaves out one it cannot use', async () => {
@@ -760,13 +863,13 @@ it('serves the coverage a canvas comment carries, and leaves out one it cannot u
     reports: ['lcov.info'],
     files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1] } },
   }
-  const shared = viewer({ comments: [canvasComment(manifest(), 3001, coverage)] })
+  const shared = viewer({ comments: [canvasComment(manifest(), 3001, { coverage })] })
   const bundle = (await shared.call('GET', '/api/prs/42')).body as PrBundle
   expect(bundle.coverage).toEqual(coverage)
   expect(bundle.warnings).toEqual([])
 
   const invalid = { ...coverage, version: 2 } as unknown as CanvasCoverage
-  const broken = viewer({ comments: [canvasComment(manifest(), 3002, invalid)] })
+  const broken = viewer({ comments: [canvasComment(manifest(), 3002, { coverage: invalid })] })
   const without = (await broken.call('GET', '/api/prs/42')).body as PrBundle
   expect([without.status, without.coverage]).toEqual(['ready', null])
   expect(without.warnings).toEqual([
@@ -922,4 +1025,260 @@ it("serves the head's patches beside an outdated canvas's own", async () => {
     patches: Record<string, string>
   }
   expect(Object.values(head.patches).join('\n')).toContain('const y = 2')
+})
+
+it('serves a file whole on either side of the diff on screen, for the rendered Markdown view', async () => {
+  const { call } = viewer({ comments: [canvasComment(manifest())], files: MARKDOWN_BLOBS })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=new')).body).toEqual({
+    path: 'docs/guide.md',
+    side: 'new',
+    headSha: HEAD_SHA,
+    text: MARKDOWN_BLOBS[`${HEAD_SHA}:docs/guide.md`],
+  })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=old')).body).toMatchObject({
+    text: MARKDOWN_BLOBS[`${BASE_SHA}:docs/guide.md`],
+  })
+  expect((await call('GET', '/api/prs/42/file?path=docs/guide.md&side=both')).status).toBe(400)
+})
+
+it("serves an outdated canvas its own commit's file", async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF },
+    files: { ...MARKDOWN_BLOBS, [`${OLD_HEAD}:docs/guide.md`]: '# Older guide\n' },
+  })
+  const file = (headSha: string) => call('GET', `/api/prs/42/file?path=docs/guide.md&side=new${headSha}`)
+  expect((await file(`&headSha=${OLD_HEAD}`)).body).toMatchObject({
+    headSha: OLD_HEAD,
+    text: '# Older guide\n',
+  })
+  expect((await file('')).body).toMatchObject({ headSha: HEAD_SHA })
+})
+
+it('says which file GitHub does not have, and refuses one over 1 MB', async () => {
+  const { call } = viewer({
+    comments: [canvasComment(manifest())],
+    files: { [`${HEAD_SHA}:docs/big.md`]: 'x'.repeat(1024 * 1024 + 1) },
+  })
+  expect(await call('GET', '/api/prs/42/file?path=docs/gone.md&side=old')).toEqual({
+    status: 404,
+    body: {
+      error: {
+        code: 'NOT_FOUND',
+        message: `GitHub does not have docs/gone.md at commit ${BASE_SHA.slice(0, 7)}`,
+      },
+    },
+  })
+  expect(await call('GET', '/api/prs/42/file?path=docs/big.md&side=new')).toMatchObject({
+    status: 404,
+    body: { error: { message: 'docs/big.md is over 1 MB, which is too large to render here' } },
+  })
+})
+
+it('skips a canvas whose commit GitHub does not have, falling back to the next or no canvas', async () => {
+  const gone = 'e'.repeat(40)
+  const goneComment = {
+    ...canvasComment(manifest({ headSha: gone }), 3012),
+    created_at: '2026-11-19T00:00:00Z',
+  }
+  const expectedWarning =
+    'the canvas comment at https://github.com/acme/widgets/pull/42#issuecomment-3012 is for a commit GitHub does not have; skipped'
+
+  const alone = await viewer({ comments: [goneComment] }).call('GET', '/api/prs/42')
+  expect(alone.status).toBe(200)
+  expect(alone.body).toMatchObject({ status: 'missing', warnings: [expectedWarning] })
+
+  const fallback = {
+    ...canvasComment(manifest({ headSha: OLD_HEAD }), 3013),
+    created_at: '2026-11-18T00:00:00Z',
+  }
+  const withNext = await viewer({
+    comments: [goneComment, fallback],
+    diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF },
+    routes: { [`repos/acme/widgets/compare/${OLD_HEAD}...${HEAD_SHA}`]: { status: 'ahead', ahead_by: 1 } },
+  }).call('GET', '/api/prs/42')
+  expect(withNext.status).toBe(200)
+  expect(withNext.body).toMatchObject({
+    status: 'ready',
+    canvas: { headSha: OLD_HEAD },
+    warnings: [expectedWarning],
+  })
+})
+
+it('keeps PR_NOT_FOUND for a 404 on the pull request itself, not on other GitHub reads', async () => {
+  const other404 = viewer({
+    comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+    diffs: {
+      [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF,
+      [`${BASE_SHA}...${HEAD_SHA}`]: new Error('HTTP 404: Not Found'),
+    },
+  })
+  expect(await other404.call('GET', '/api/prs/42')).toMatchObject({
+    status: 502,
+    body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 404: Not Found' } },
+  })
+
+  const { gh } = fakeGithub({})
+  const prError = createViewerApi(target, {
+    gh: { ...gh, api: () => Promise.reject(new Error('HTTP 500: Server Error')) },
+    state: memoryState(),
+    now,
+  })
+  expect(await prError.handle('GET', new URL('http://viewer.test/api/prs/42'), null)).toMatchObject({
+    status: 502,
+    body: { error: { code: 'GITHUB_API_ERROR', message: 'HTTP 500: Server Error' } },
+  })
+})
+
+describe('self-review', () => {
+  const VIEWER_URL = 'https://viewer.example/?pr=acme/widgets/42'
+  /** GitHub's answer to the canvas comment's update. */
+  const shared = canvasComment(manifest())
+  const PAGE = { headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }
+  /** "Sum instead of product" on src/app.ts:4, and "other() returns x". */
+  const [SUM = '', OTHER = ''] = publishedSyntheticArtifact().points.map(p => p.fingerprint)
+
+  /** The author of acme/widgets#42, signed in, with the canvas comment they shared. */
+  function authorViewer(writes: Record<string, unknown> = {}, extra: Parameters<typeof fakeGithub>[0] = {}) {
+    return viewer({
+      // Whoever posted the comment wrote its link: the author's revision links this viewer instead.
+      comments: [
+        canvasComment(manifest(), 3001, { viewerUrl: 'https://look-alike.example/?pr=acme/widgets/42' }),
+      ],
+      signedIn: true,
+      ...extra,
+      routes: { user: { login: 'octocat' }, ...extra.routes },
+      writes: { 'repos/acme/widgets/issues/comments/3001': shared, ...writes },
+    })
+  }
+
+  /** The text and the canvas of a shared comment. */
+  function sharedCanvas(post: { body: unknown } | undefined) {
+    const text = (post?.body as { body?: string } | undefined)?.body ?? ''
+    const embedded = readCanvasComment(text)
+    if (embedded === null) throw new Error('no canvas in the shared comment')
+    const { artifact, coverage } = readCanvasZip(embedded.bytes)
+    return { text, artifact, coverage }
+  }
+
+  it('lets the author resolve and reopen a point, sharing the canvas comment again with a link to this viewer', async () => {
+    const { call, posts } = authorViewer()
+    expect((await call('GET', '/api/prs/42')).body).toMatchObject({ selfReview: true, canvasComment: true })
+
+    const settlement = { reason: 'Covered by run()', at: now().toISOString() }
+    const resolved = await call('PUT', `/api/prs/42/points/${OTHER}/settled`, {
+      settled: true,
+      reason: settlement.reason,
+      ...PAGE,
+    })
+    expect(resolved).toMatchObject({
+      status: 200,
+      body: { settled: { [OTHER]: settlement }, sharing: { status: 'shared', url: shared.html_url } },
+    })
+    expect(posts.map(p => p.path)).toEqual(['repos/acme/widgets/issues/comments/3001'])
+    const first = sharedCanvas(posts[0])
+    expect(first.artifact.settled).toEqual({ [OTHER]: settlement })
+    expect(first.text).toContain(`[Open the canvas in the viewer](${VIEWER_URL})`)
+    // A reload reads the revised canvas.
+    expect(((await call('GET', '/api/prs/42')).body as PrBundle).artifact?.settled).toEqual({
+      [OTHER]: settlement,
+    })
+
+    const reopened = await call('PUT', `/api/prs/42/points/${OTHER}/settled`, { settled: false, ...PAGE })
+    expect(reopened).toMatchObject({ status: 200, body: { settled: {} } })
+    expect(sharedCanvas(posts[1]).artifact.settled).toEqual({})
+  })
+
+  it("keeps the comment's coverage, and its note on what was left out, in the author's revision", async () => {
+    const coverage: CanvasCoverage = {
+      version: 1,
+      collectedAt: '2026-11-18T09:00:00.000Z',
+      tools: ['lcov'],
+      reports: ['lcov.info'],
+      files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1] } },
+      trimmed: 'tests',
+    }
+    const { call, posts } = authorViewer(
+      {},
+      { comments: [canvasComment(manifest(), 3001, { coverage, shared: 'trimmed' })] }
+    )
+    await call('GET', '/api/prs/42')
+    await call('PUT', `/api/prs/42/points/${OTHER}/settled`, { settled: true, reason: 'Covered', ...PAGE })
+    const revised = sharedCanvas(posts[0])
+    expect(revised.coverage).toEqual(coverage)
+    expect(sharedCoverageOf(revised.text)).toBe('trimmed')
+  })
+
+  it('runs revisions one at a time, so the comment shared last holds both', async () => {
+    const { call, posts } = authorViewer()
+    await call('GET', '/api/prs/42')
+    await Promise.all([
+      call('PUT', `/api/prs/42/points/${SUM}/settled`, { settled: true, reason: 'Spec says sum', ...PAGE }),
+      call('PUT', `/api/prs/42/points/${OTHER}/settled`, { settled: true, reason: 'Covered', ...PAGE }),
+    ])
+    expect(Object.keys(sharedCanvas(posts.at(-1)).artifact.settled ?? {}).toSorted()).toEqual(
+      [SUM, OTHER].toSorted()
+    )
+  })
+
+  it("posts the reason on the point's line when asked, and links it from the settlement", async () => {
+    const posted = { ...GH_POSTED_INLINE, line: 4 }
+    const { call, posts } = authorViewer({ 'repos/acme/widgets/pulls/42/comments': posted })
+    const answer = await call('PUT', `/api/prs/42/points/${SUM}/settled`, {
+      settled: true,
+      reason: 'The spec says sum',
+      comment: true,
+      ...PAGE,
+    })
+    expect(answer.status).toBe(200)
+    const body = answer.body as SettleResponse
+    expect(body.settled[SUM]?.commentUrl).toBe(posted.html_url)
+    expect(body.state.posted.map(p => p.commentId)).toEqual([5001])
+    expect(posts[0]).toMatchObject({
+      path: 'repos/acme/widgets/pulls/42/comments',
+      body: { path: 'src/app.ts', line: 4, side: 'RIGHT', commit_id: HEAD_SHA },
+    })
+    expect((posts[0]?.body as { body?: string } | undefined)?.body).toMatch(
+      /^\*\*Resolved by the author:\*\* Sum instead of product/
+    )
+  })
+
+  it('refuses a reader who did not open the pull request, an outdated canvas, and a second tab', async () => {
+    const settle = { settled: true, reason: 'x', ...PAGE }
+    const reviewer = signedInViewer()
+    expect(((await reviewer.call('GET', '/api/prs/42')).body as PrBundle).selfReview).toBe(false)
+    expect(await reviewer.call('PUT', `/api/prs/42/points/${OTHER}/settled`, settle)).toMatchObject({
+      status: 403,
+      body: { error: { code: 'NOT_AUTHOR' } },
+    })
+
+    const outdated = authorViewer(
+      {},
+      {
+        comments: [canvasComment(manifest({ headSha: OLD_HEAD }))],
+        diffs: { [`${BASE_SHA}...${OLD_HEAD}`]: SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3') },
+      }
+    )
+    expect(((await outdated.call('GET', '/api/prs/42')).body as PrBundle).selfReview).toBe(false)
+    expect(await outdated.call('PUT', `/api/prs/42/points/${OTHER}/settled`, settle)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'CANVAS_STALE' } },
+    })
+
+    const asked: string[] = []
+    const secondTab = viewer(
+      { comments: [canvasComment(manifest())], signedIn: true, routes: { user: { login: 'octocat' } } },
+      canvasSha => {
+        asked.push(canvasSha)
+        return Promise.resolve(false)
+      }
+    )
+    expect(((await secondTab.call('GET', '/api/prs/42')).body as PrBundle).selfReview).toBe(false)
+    expect(asked).toEqual([HEAD_SHA])
+    expect(await secondTab.call('PUT', `/api/prs/42/points/${OTHER}/settled`, settle)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'RESOLVING_ELSEWHERE' } },
+    })
+    expect([...reviewer.posts, ...outdated.posts, ...secondTab.posts]).toEqual([])
+  })
 })

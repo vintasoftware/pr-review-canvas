@@ -72,9 +72,10 @@ A small dot at the right of an added line's code that says whether the project's
 _Avoid_: Review progress, test status, CI result
 
 **Pending review**:
-A review the reviewer is still writing: comments anchored to lines, kept in the local review state
-and posted to nobody, until one submission sends them together with a verdict. Discarding it
-withdraws nothing, because nothing was ever sent.
+A review the reviewer is still writing: comments anchored to lines, seen by nobody else, until one
+submission sends them together with a verdict. Discarding it withdraws nothing, because nothing was
+ever sent. The local app keeps it in the review state; the viewer keeps it as the reviewer's pending
+review on GitHub.
 _Avoid_: Draft pull request, unsaved comment, queued request
 
 **Local review app**:

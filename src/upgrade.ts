@@ -8,7 +8,8 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { type CliIo, EXIT, printJson, UsageError } from './commands.js'
-import { loadProjectConfig } from './project-config.js'
+import { ConfigError } from './config.js'
+import { loadProjectConfig, PROJECT_CONFIG_FILE, type ProjectConfig } from './project-config.js'
 import { type TemplateNotice, TemplateNoticeSchema, templateNotices } from './prompt-bases.js'
 import {
   ADDED_TOKENS,
@@ -296,7 +297,7 @@ export async function applyUpgrade(
 interface OwnTemplates {
   /** The tokens they lack. */
   prompts: TokenGap[]
-  /** The copies whose base is not this version's bundled template. */
+  /** The copies whose base is not this version's bundled template, or the config file when it is invalid. */
   templates: TemplateNotice[]
 }
 
@@ -306,7 +307,16 @@ interface OwnTemplates {
  */
 async function ownTemplates(deps: UpgradeDeps, from: string | undefined): Promise<OwnTemplates> {
   if (deps.repoRoot === null) return { prompts: [], templates: [] }
-  const { config } = await loadProjectConfig(deps.repoRoot)
+  let config: ProjectConfig
+  try {
+    config = (await loadProjectConfig(deps.repoRoot)).config
+  } catch (err) {
+    // The upgrade itself needs nothing from the file, so an invalid one only leaves the templates unchecked.
+    if (!(err instanceof ConfigError)) throw err
+    // The notice says so by itself: the pr-review that handed off prints it under its own heading.
+    const message = `${err.message}, so your own prompt templates were not checked; fix the file`
+    return { prompts: [], templates: [{ file: PROJECT_CONFIG_FILE, message }] }
+  }
   const added = (deps.addedTokens ?? ADDED_TOKENS).filter(
     t =>
       !isNewer(t.since, deps.version) &&

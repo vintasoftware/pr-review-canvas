@@ -127,6 +127,7 @@
   --i-external: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z'/%3E%3C/svg%3E");
   --i-code: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z'/%3E%3C/svg%3E");
   --i-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 7.75A.75.75 0 0 1 2.75 7h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 7.75Z'/%3E%3C/svg%3E");
+  --i-wrap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.5h12M2 8h9.5a2.25 2.25 0 0 1 0 4.5H7m1.75-1.75L7 12.5l1.75 1.75M2 12.5h2.5'/%3E%3C/svg%3E");
 
   /* ---- Header ---- */
   .hdr-bar {
@@ -198,11 +199,11 @@
 
   /* Buttons, GitHub's btn-sm. This list is the one place that decides which commands are buttons:
    the header toolbar, sign-off, a point's verbs, the ask of a layer, file, or point, the layer's last
-   step, the author's resolve, a code block's copy, the "reviewed" toggles, and the ways back and on
-   of a step bar, which are the bar's verbs though they navigate. */
+   step, the author's resolve, a code block's wrap and copy, the "reviewed" toggles, and the ways back
+   and on of a step bar, which are the bar's verbs though they navigate. */
   :is(
     .hdr-actions .cmd,
-    .codeblock > .cmd,
+    .codeblock > .cmds > .cmd,
     .signoff .cmd,
     .step-nav > .cmd,
     :is(.findings, .ifind)
@@ -277,7 +278,7 @@
     &:is(
       .findings [data-copy],
       .ifind [data-copy],
-      .codeblock > .cmd,
+      .codeblock > .cmds > .cmd,
       .file-h .cmd,
       .layer-ctl [data-act='ask'],
       [data-act='point-post'],
@@ -406,6 +407,20 @@
   /* Glyphs. */
   .cmd[data-copy] {
     --icon: var(--i-copy);
+  }
+  .cmd[data-wrap] {
+    --icon: var(--i-wrap);
+  }
+  /* Wrap on: the button has the accent color, on a solid background. */
+  .codeblock > .cmds > .cmd[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--btn-bg);
+    color: var(--accent);
+  }
+  /* The size of the two square code block commands, with the gaps around them for the width. */
+  .codeblock {
+    --codeblock-cmds-w: calc(2 * var(--btn-h, 26px) + 12px);
+    --codeblock-cmds-h: var(--btn-h, 26px);
   }
   /* For a moment after the click, the copy icon says how it went. */
   .cmd[data-copy][data-copied='copied'] {
@@ -755,6 +770,9 @@
   code {
     border: 0;
     background: var(--code-bg);
+  }
+  /* Code in a line of text only. A code block keeps the padding of the base style. */
+  code:not(pre code) {
     padding: 0.2em 0.4em;
   }
   .cmdbox code,

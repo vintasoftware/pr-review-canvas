@@ -125,6 +125,23 @@ describe('CanvasStore.findForPr', () => {
     })
   })
 
+  it('ranks the pull request’s own canvas off its line before a newer one of a branch review', async () => {
+    const s = await store({})
+    await put(s, OLD, '2026-09-10T10:00:00.000Z')
+    expect(await s.findForPr(42, HEAD)).toEqual({ status: 'stale', headSha: OLD, relation: 'unrelated' })
+    await put(s, FORCE_PUSHED, '2026-09-09T10:00:00.000Z', 42)
+    expect(await s.findForPr(42, HEAD)).toEqual({
+      status: 'stale',
+      headSha: FORCE_PUSHED,
+      relation: 'unrelated',
+    })
+    expect(await s.findForLocal('branch', HEAD)).toEqual({
+      status: 'stale',
+      headSha: OLD,
+      relation: 'unrelated',
+    })
+  })
+
   it('keeps a stable order when two canvases were generated at the same moment', async () => {
     const s = await store({})
     await put(s, OLD, '2026-09-10T10:00:00.000Z', 42)

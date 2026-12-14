@@ -125,6 +125,15 @@ export const FileEntrySchema = z.object({
   additions: z.number().int().nonnegative(),
   deletions: z.number().int().nonnegative(),
   lang: z.string().optional(),
+  /**
+   * The `old..new` blob ids from git's `index` line, kept for binary files (which carry no patch
+   * text) so identical-diff checks can tell two versions of the same path apart. Absent on
+   * non-binary files and on entries written before this field existed.
+   */
+  blobIds: z
+    .string()
+    .regex(/^[0-9a-f]+\.\.[0-9a-f]+$/)
+    .optional(),
   hunks: z.array(HunkSchema),
 })
 export type FileEntry = z.infer<typeof FileEntrySchema>

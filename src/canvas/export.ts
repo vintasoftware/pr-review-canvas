@@ -7,15 +7,9 @@ import type { CanvasCoverage } from '../contract/coverage.js'
 import type { ReviewArtifact } from '../contract/review-artifact.js'
 import type { AppContext } from '../server/context.js'
 import { AppError } from '../server/errors.js'
-import { buildCanvasZipName } from './name.js'
-import { buildCanvasZip } from './zip.js'
+import { type CanvasZip, zipCanvas } from './zip.js'
 
-export interface CanvasZip {
-  name: string
-  bytes: Uint8Array<ArrayBuffer>
-  headSha: string
-  prNumber?: number
-}
+export type { CanvasZip }
 
 /**
  * The zip for one stored canvas. `prNumber` stamps a canvas exported before the pull request
@@ -34,12 +28,13 @@ export interface StoredCanvasZip {
   zip: CanvasZip
   artifact: ReviewArtifact
   manifest: CanvasManifest
+  prNumber: number | undefined
   coverage: CanvasCoverage | null
 }
 
 /** The same canvas's zip carrying other coverage, or none. */
 export function rezipWithCoverage(stored: StoredCanvasZip, coverage: CanvasCoverage | null): CanvasZip {
-  return { ...stored.zip, bytes: buildCanvasZip(stored.manifest, stored.artifact, coverage) }
+  return zipCanvas(stored.manifest, stored.artifact, stored.prNumber, coverage)
 }
 
 /** The zip for one stored canvas, with the canvas it was built from. */
@@ -59,24 +54,13 @@ export async function zipStoredCanvas(
       'generate one with the pr-review-canvas skill, or pass a head that has one'
     )
   }
-  const number = prNumber ?? stored.prNumber
-  // The canvas's own time, which its schema checked, names the zip; the manifest carries a copy.
-  const timed = { ...stored, generatedAt: artifact.generatedAt }
-  const manifest: CanvasManifest = number === undefined ? timed : { ...timed, prNumber: number }
-  const zip: CanvasZip = {
-    name: buildCanvasZipName({
-      repo: manifest.repo,
-      headSha,
-      prNumber: number,
-      generatedAt: artifact.generatedAt,
-    }),
-    bytes: buildCanvasZip(manifest, artifact, coverage),
-    headSha,
+  return {
+    zip: zipCanvas(stored, artifact, prNumber, coverage),
+    artifact,
+    manifest: stored,
+    prNumber,
+    coverage,
   }
-  if (number !== undefined) {
-    zip.prNumber = number
-  }
-  return { zip, artifact, manifest, coverage }
 }
 
 export interface ExportResult {

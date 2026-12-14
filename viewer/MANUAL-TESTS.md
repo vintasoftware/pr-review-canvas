@@ -15,15 +15,32 @@ deploy show. Add a section when a feature lands, and record the last run at the 
   account (a private app signs in only its owner, so the second account below gets a 404), and is
   installed on the test repository.
 - `pnpm viewer:dev`, then http://127.0.0.1:4174 (not `localhost`: the callback URL names
-  `127.0.0.1`).
+  `127.0.0.1`). This build requires sign-in. For "Reading without signing in", run
+  `VITE_REQUIRE_SIGN_IN=false pnpm viewer:dev` instead.
 - A private test repository with a pull request that has a canvas comment, generated with the
   CLI. For the sign-off tests, a second GitHub account that did not open that pull request.
 
+## Sign-in required
+
+With the default build (`pnpm viewer:dev` with `viewer/.env.local` filled in):
+
+1. Open http://127.0.0.1:4174. The landing page asks to sign in and shows no pull request field.
+2. Open `?pr=vintasoftware/pr-review-canvas/110` signed out. The page names that pull request and
+   asks to sign in. In devtools, no request has gone to `api.github.com`.
+3. Sign in. The page comes back to #110 and opens it. Every request to `api.github.com` carries an
+   `Authorization` header.
+4. Revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and refresh. The page
+   goes back to the sign-in page and says GitHub no longer accepts the sign-in; no request went
+   out without a token.
+5. Stop the dev server, move `viewer/.env.local` aside, and run `pnpm viewer:dev` and
+   `pnpm viewer:build`. Both stop with an error naming `VITE_GITHUB_CLIENT_ID`. Put the file back.
+
 ## Reading without signing in
 
-GitHub allows 60 anonymous requests an hour per address, and one page load takes about six. Run
-these first, and save the signed-out half of "Reading a private repository" step 3 for when the
-limit has room; the page says when it runs out.
+Run these on a build with `VITE_REQUIRE_SIGN_IN=false`. GitHub allows 60 anonymous requests an
+hour per address, and one page load takes about six. Run these first, and save the signed-out half
+of "Reading a private repository" step 3 for when the limit has room; the page says when it runs
+out.
 
 1. Open a public pull request whose canvas matches its head, such as
    `?pr=vintasoftware/pr-review-canvas/110`. The canvas opens ready, with layers, diffs, and points.
@@ -37,9 +54,36 @@ limit has room; the page says when it runs out.
 6. Open a private pull request. The page says it was not found, or is not public, and suggests
    signing in.
 7. On every screen (ready, outdated, no canvas, and an outdated canvas opened with "view stale
-   canvas"), the header has refresh and help but no regenerate, export zip, or settings; nothing
+   canvas"), the header has refresh, settings, and help but no regenerate or export zip; nothing
    offers to generate a canvas or to drop a zip; and the footer says "hosted viewer". With no
    canvas, the page shows the author `/pr-review-canvas <number>` to run.
+
+## Reading settings
+
+1. Open a pull request with a canvas and press settings. The dialog has one tab, Reading.
+2. Change every field: Hide code by default, Background, Diff layout, Show layers, Read by
+   attention points, Start collapsed, Compact attention points, Full-width text, Point colors, the
+   kinds Hide comments hides, and Going to a hidden item. Save. The page follows each one.
+3. Reload. Each field holds its value and the page opens by it.
+4. Sign out and sign in again. The fields still hold their values.
+
+## Marks on a new canvas
+
+1. Mark a layer and a file in another layer reviewed. As the author, push a commit that changes
+   one file of the marked layer, and publish a canvas for it from the earlier one (an incremental
+   canvas).
+2. Refresh. The page says the review progress carried over from the earlier canvas: the file
+   mark whose diff did not change is still there, and the layer mark is gone.
+3. Reload. The carried marks are still there.
+
+## Nothing readable in localStorage
+
+1. Signed in, open a pull request with a canvas. Mark a layer and a file reviewed, dismiss a point,
+   and hide a thread.
+2. In devtools, read every `localStorage` entry. None names the repository, the pull request
+   number, your login, a layer, or a file path: the review state's key ends in a 64-character hash,
+   and each mark reads `layer:<hash>` or `layer:<hash>/file:<hash>`.
+3. Reload. The marks, the dismissal, and the hidden thread are still there.
 
 ## Sign-in
 
@@ -47,12 +91,17 @@ limit has room; the page says when it runs out.
    back to the same pull request and the strip shows "Signed in to GitHub as @login."
 2. Cancel on GitHub's authorize page instead. The page comes back and says the sign-in was
    cancelled.
-3. Open the viewer in a new tab. It is signed out: the token ends with the tab.
-4. Sign out. The strip goes back to reading anonymously, and a reload stays signed out.
+3. Open the viewer in a new tab. It is signed out: no other tab reads the token.
+4. Sign in on two tabs, then sign out on one. The page goes back to asking for sign-in (with
+   sign-in off, the strip goes back to reading anonymously), and a reload stays signed out. The
+   other tab stays signed in. Before signing out, copy the session storage entry
+   `pr-review-viewer:auth`: a minute after, GitHub answers 401 to its `accessToken`, and the
+   Worker's `/refresh` refuses its `refreshToken` with `bad_refresh_token`.
 5. In devtools, set `expiresAt` of the `pr-review-viewer:auth` session storage entry to a past
    time, and reload. The page refreshes the token through the Worker and stays signed in.
-6. Revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and reload. The strip
-   says GitHub no longer accepts the sign-in, and the page carries on anonymously.
+6. With sign-in off, revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and
+   reload. The strip says GitHub no longer accepts the sign-in, and the page carries on
+   anonymously.
 
 ## Reading a private repository
 
@@ -76,13 +125,29 @@ Check each one on GitHub after posting.
 7. With the app's Pull requests permission set to read-only, posting fails and names the
    permission the app needs.
 
+## Self-review
+
+1. As the pull request's author, open a pull request whose canvas is of the head. The overview
+   says how many points are yours, and each point offers resolve.
+2. Resolve one with a reason, with "also post the reason as a comment on this line" ticked. The
+   reason arrives on the point's line on GitHub, and the canvas comment updates: its count of
+   resolved points goes up, and its viewer link is the one it had.
+3. Reload. The point shows as resolved. Open it and reopen it; the canvas comment follows.
+4. Open the pull request in a second tab of the same browser. It says resolving is open in
+   another tab, and offers no resolve. Press "resolve here": this tab offers resolve, and the
+   first tab says resolving is open in another tab.
+5. As the second account, the page offers no resolve.
+6. Push a commit that changes the diff. The outdated canvas offers no resolve.
+
 ## Pending review and sign-off
 
-1. Add two drafts, edit one, delete the other, and reload. The edited draft is still there. Open
-   the pull request in a new tab: the marks are there, and the draft is not.
-2. Submit a comment-only review. The draft arrives on GitHub inside that one review, and the
-   pending list empties.
-3. Write new drafts and discard them. Nothing reaches GitHub.
+1. Add two drafts, edit one, delete the other, and add a draft reply to a thread. On GitHub's
+   page, the pull request shows them as your pending review. Open the pull request in a new tab:
+   the drafts are there, read from GitHub, and the devtools' storage holds no draft text.
+2. Add a draft on GitHub's own page, then reload the viewer: it lists that draft too. Submit a
+   comment-only review. All drafts arrive on GitHub inside that one review, and the pending list
+   empties. The second account gets no email until that moment.
+3. Write new drafts and discard them; the page asks first. GitHub's page shows no pending review.
 4. As the pull request's author, try approve and request changes. Both are refused with "You
    opened this pull request…"; a comment-only review still goes through.
 5. As the second account, approve before marking every layer reviewed. It is refused and names
@@ -90,6 +155,8 @@ Check each one on GitHub after posting.
 6. Write a draft as one account, sign out, and sign in as the other in the same tab. The
    draft and the marks are not there, and a review submitted now carries no comments. Sign back
    in as the first account: the draft is back.
+7. With a draft open, post a comment on the pull request from the local app. GitHub refuses it
+   (#173); the viewer's own single comment is refused with the hint to finish the review first.
 
 ## New commits on the pull request
 
@@ -99,12 +166,12 @@ Check each one on GitHub after posting.
 3. With the canvas current, leave a tab open and push a commit that leaves the diff the same, such
    as an empty one. From the open tab, post an attention point. It is refused: the pull request has
    a new head. (A comment on the whole pull request names no lines, so it still goes through.)
-4. With a draft written before a push that leaves the diff the same (step 1 or 3), reload and
-   submit a review. The draft goes out with it, on the new head.
-5. With a draft written before a push that changes code, and a canvas published for the new head,
-   submit a review. It is refused, and the refusal says to copy or delete the draft. Delete it, and
-   the review goes through. While the canvas is outdated, posting is off altogether and "finish
-   your review" says so.
+4. With a draft written before a push that changes only other files, reload. The draft is on its
+   line, not under "Written on an earlier diff". With a canvas of the new head, approve: the
+   drafts go out as a comment review, then the approval as a second review of the head.
+5. With a draft written before a push that changes its line, reload. It is under "Written on an
+   earlier diff". Submit a review: GitHub posts it as an outdated comment. While the canvas is
+   outdated, posting is off altogether and "finish your review" says so.
 6. Push an empty commit whose message carries a `Settled-decision` line. The canvas shows as
    outdated, as in the local app: the decision is not in it.
 
@@ -114,6 +181,27 @@ Check each one on GitHub after posting.
    canvas opens (outdated there), and "view stale canvas" draws its diffs.
 2. Open a pull request with more than 100 comments, such as `?pr=jig-harness/jig/1889` (177
    comments, 322 review comments). Every comment loads: compare the counts with GitHub's.
+
+## The rendered view of a Markdown file
+
+Signed out, each version of a file costs one request of the hourly limit, the first time its
+rendered view shows.
+
+1. Open a public pull request whose canvas matches its head and changes a Markdown file, such as
+   `?pr=vintasoftware/pr-review-canvas/110` (`docs/reference.md`). Press the document icon in that
+   file's header. The file renders whole, with a red bar beside each removed block and a green bar
+   beside each added one. In devtools, two requests went to `contents/docs/reference.md`: one whose
+   `ref` is the head commit, and one whose `ref` is the merge base.
+2. Press the code icon, then the document icon again. The views switch and no request is sent.
+3. Open an outdated canvas, such as `/123`, with "view stale canvas", and press the document icon.
+   The two `ref`s are the canvas's own commit and its merge base, not the pull request's head.
+4. Do the same on a pull request from a fork, such as `/107`. The canvas's commit is the fork's,
+   and GitHub serves the file through this repository.
+5. Signed in, press the document icon on a Markdown file of the private test pull request. It
+   renders.
+6. On the built page (see "The built page and its headers"), repeat step 1, and press the document
+   icon on a Markdown file with a mermaid block. The diagram draws, and the console shows no
+   Content-Security-Policy error from the rendered view.
 
 ## Large pull requests
 
@@ -138,7 +226,11 @@ On a public test repository of your own (not this one), with a pull request that
 http://127.0.0.1:4174`, and publish a canvas. The canvas comment on the pull request opens
    with "Open the canvas in the viewer", which opens that pull request in the viewer.
 2. Remove the setting and publish again. The comment says only to run `pr-review serve`.
-3. Set `viewerLink: true`. The CLI warns that the config is invalid and uses the defaults.
+3. Set `viewerLink: true`. `publish` fails with an error naming `sharing.viewerLink` and posts
+   nothing.
+4. Set `viewerLink: https://example.com` and publish. As the pull request's author, open it in
+   the viewer and resolve a point. The revised comment links `http://127.0.0.1:4174/?pr=…`, the
+   viewer it was revised from, not example.com.
 
 ## Test coverage
 
@@ -158,20 +250,26 @@ http://127.0.0.1:4174.
 1. Open a pull request with a canvas, sign in, and post a comment. Everything works as under
    `pnpm viewer:dev`, and the console shows no Content-Security-Policy errors.
 2. Open a canvas with a mermaid diagram. It draws.
-3. The footer reads `pr-review <version>+<commit>`, with the commit the build was made from.
-4. In devtools, the page's response carries `Content-Security-Policy`, `Referrer-Policy:
+3. Open `?pr=vintasoftware/pr-review-canvas/107`, whose description holds an uploaded screenshot,
+   and "view stale canvas". The description links the image ("View image on GitHub"), as the
+   local app does, and the link opens it. In devtools, the page never requests the screenshot,
+   and the console shows no Content-Security-Policy error.
+4. The footer reads `pr-review <version>+<commit>`, with the commit the build was made from.
+5. In devtools, the page's response carries `Content-Security-Policy`, `Referrer-Policy:
 no-referrer`, and the other headers in `viewer/headers.ts`.
-5. After a deploy, repeat 1 to 4 on the hosted site, where `Strict-Transport-Security` is sent too.
+6. After a deploy, repeat 1 to 5 on the hosted site, where `Strict-Transport-Security` is sent too.
 
 ## Not covered yet
 
 - A pull request large enough for GitHub to refuse its diff (see "Large pull requests"); a unit
   test covers the error the page shows.
 - A canvas comment past a pull request's first 100 comments.
+- A Markdown file over 1 MB; a unit test covers the refusal the page shows.
 - The hosted site on Cloudflare: nothing is deployed yet.
 
 ## Runs
 
-| Date       | Commit    | Who | Result                                                                |
-| ---------- | --------- | --- | --------------------------------------------------------------------- |
-| 2026-11-23 | `e53405a` |     | Sign-in, reading a private pull request, and one comment: all worked. |
+| Date       | Commit    | Who | Result                                                                                                                                              |
+| ---------- | --------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-23 | `e53405a` |     | Sign-in, reading a private pull request, and one comment: all worked.                                                                               |
+| 2026-12-07 | `79b6d27` |     | "The rendered view of a Markdown file" steps 1 to 4, signed out on the built page: all worked. Step 5 and the mermaid block of step 6 were not run. |

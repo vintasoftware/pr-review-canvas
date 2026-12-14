@@ -1,6 +1,8 @@
 // GitHub sign-in for the viewer: the authorization-code flow with PKCE, finished by the auth Worker
 // (worker/auth-worker.ts), which holds the app's client secret. The token and its refresh token
-// live in sessionStorage, so they end with the tab (ADR 0005), and are refreshed before they expire.
+// live in sessionStorage, so no other tab reads them (ADR 0005), and are refreshed before they
+// expire. Closing the tab does not end them on GitHub, and a browser that restores its session
+// brings them back; signing out (`revoke`) ends them.
 
 export interface AuthConfig {
   /** The GitHub App's client ID. */
@@ -51,8 +53,9 @@ export class RenewalPendingError extends Error {
 
 /**
  * Why the Worker gave no token. `retry` when the code or refresh token was most likely not spent:
- * the request never reached the Worker, or the Worker or GitHub's token endpoint failed (a 5xx,
- * `github_unavailable` among them). A token GitHub did spend fails the retry as a refusal.
+ * the request never reached the Worker, the Worker refused it past its rate limit (429), or the
+ * Worker or GitHub's token endpoint failed (a 5xx, `github_unavailable` among them). A token GitHub
+ * did spend fails the retry as a refusal.
  */
 interface WorkerFailure {
   error: string
@@ -152,7 +155,7 @@ export function createAuth(config: AuthConfig, deps: AuthDeps = browserDeps()) {
       const code = (answer as { error?: unknown } | null)?.error
       return {
         error: typeof code === 'string' ? code : `the sign-in service answered ${res.status}`,
-        retry: res.status >= 500,
+        retry: res.status >= 500 || res.status === 429,
       }
     }
     return toSession(answer, deps.now()) ?? { error: 'the sign-in service sent no token', retry: false }
@@ -251,8 +254,27 @@ export function createAuth(config: AuthConfig, deps: AuthDeps = browserDeps()) {
 
     signedIn: (): boolean => session !== null,
 
-    /** Forgets the tokens on this tab. GitHub keeps the app authorized until the user revokes it. */
+    /** Forgets the tokens on this tab, as when GitHub no longer takes them. */
     signOut(): void {
+      save(null)
+    },
+
+    /**
+     * Signs this tab out: the Worker revokes its token on GitHub, which ends its refresh token too,
+     * so a copy of either stops working. The tab forgets them even when that fails. Other tabs and
+     * devices stay signed in.
+     */
+    async revoke(): Promise<void> {
+      const accessToken = await this.token().catch(() => null)
+      if (accessToken !== null) {
+        await deps
+          .fetchImpl(`${worker}/revoke`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ accessToken }),
+          })
+          .catch(() => null)
+      }
       save(null)
     },
 

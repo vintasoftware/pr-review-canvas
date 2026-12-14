@@ -5,6 +5,7 @@
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 import { diagramPlaceholderHtml } from './diagram.js'
+import { codeWrapped } from './commands.js'
 import { esc } from './dom.js'
 import { linkLabel, parseLink } from './links.js'
 import { splitMermaid } from './mermaid-fences.js'
@@ -148,23 +149,36 @@ function decorateLinks(root) {
 }
 
 /**
- * Every code block gets a copy command, added after the sanitizer so the button is the page's
- * markup and never the text's. The command copies the block as written: linkifyPaths skips `pre`,
- * so the text in the DOM is the source text.
+ * Every code block gets a wrap command and a copy command, added after the sanitizer so the buttons
+ * are the page's markup and never the text's. The copy command copies the block as written:
+ * linkifyPaths skips `pre`, so the text in the DOM is the source text. The wrap command changes
+ * only how its block shows; it is drawn pressed when the reader wrapped a block with this code, and
+ * wireWrapCommands toggles it.
  * @param {HTMLElement} root
  */
-function addCopyCommands(root) {
+function addCodeBlockCommands(root) {
   for (const pre of Array.from(root.querySelectorAll('pre'))) {
     const block = document.createElement('div')
     block.className = 'codeblock'
+    const cmds = document.createElement('div')
+    cmds.className = 'cmds'
+    const wrap = document.createElement('button')
+    wrap.className = 'cmd'
+    wrap.type = 'button'
+    wrap.title = 'Wrap lines'
+    wrap.setAttribute('aria-label', 'Wrap lines')
+    wrap.setAttribute('aria-pressed', String(codeWrapped(pre.textContent ?? '')))
+    wrap.setAttribute('data-wrap', '')
+    wrap.textContent = 'wrap'
     const copy = document.createElement('button')
     copy.className = 'cmd'
     copy.type = 'button'
     copy.title = 'Copy'
     copy.setAttribute('data-copy', pre.textContent ?? '')
     copy.textContent = 'copy'
+    cmds.append(wrap, copy)
     pre.replaceWith(block)
-    block.append(pre, copy)
+    block.append(pre, cmds)
   }
 }
 
@@ -199,21 +213,20 @@ function linkGitHubImage(img, src) {
 function renderProse(src, opts) {
   const raw = (opts.github ? githubMarked : marked).parse(src, { async: false })
   // marked's renderer escapes raw HTML, and the sanitizer is still the boundary: nothing from
-  // `raw` reaches a DOM tree before DOMPurify has parsed and filtered it.
-  const root = document.createElement('div')
-  root.append(
-    DOMPurify.sanitize(raw, {
-      ALLOWED_TAGS,
-      FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style', 'form'],
-      ALLOWED_ATTR,
-      // Forge text may hold raw HTML, and the page's commands are any element with `data-act`.
-      ALLOW_DATA_ATTR: false,
-      ALLOW_ARIA_ATTR: false,
-      ALLOWED_URI_REGEXP: ALLOWED_URI,
-      KEEP_CONTENT: true,
-      RETURN_DOM_FRAGMENT: true,
-    })
-  )
+  // `raw` reaches a DOM tree before DOMPurify has parsed and filtered it. The tree is built in an
+  // inert document, where an `<img>` loads nothing: in the page's own document it would start
+  // loading as soon as it has a `src`, so an image below that only becomes a link is not fetched.
+  const root = document.implementation.createHTMLDocument('').body
+  root.innerHTML = DOMPurify.sanitize(raw, {
+    ALLOWED_TAGS,
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style', 'form'],
+    ALLOWED_ATTR,
+    // Forge text may hold raw HTML, and the page's commands are any element with `data-act`.
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+    ALLOWED_URI_REGEXP: ALLOWED_URI,
+    KEEP_CONTENT: true,
+  })
   for (const element of root.querySelectorAll('*')) {
     if (!ALLOWED_TAGS.includes(element.tagName.toLowerCase())) element.remove()
   }
@@ -237,7 +250,7 @@ function renderProse(src, opts) {
   demoteHeadings(root)
   linkifyPaths(root, opts.paths ?? new Set())
   decorateLinks(root)
-  addCopyCommands(root)
+  addCodeBlockCommands(root)
   return root.innerHTML
 }
 

@@ -133,6 +133,16 @@ async function modelForTurn(
   return latest === current ? undefined : latest
 }
 
+/** The thread's earlier turns, for a new session of it. Empty when nothing was said yet. */
+function earlierTurnsMarkdown(turns: ReadonlyArray<ChatTurn>): string {
+  const said = turns.filter(turn => turn.text !== '')
+  if (said.length === 0) {
+    return ''
+  }
+  const lines = said.map(turn => `**${turn.role === 'user' ? 'Reader' : 'Answer'}:** ${turn.text}`)
+  return `## Earlier in this thread\n\n${lines.join('\n\n')}\n\n`
+}
+
 export function createChatManager(deps: ChatManagerDeps): ChatManager {
   const turns: RunningTurns = deps.turns ?? new Map()
   const worktree = deps.worktree ?? null
@@ -187,10 +197,9 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
   }
 
   /**
-   * The thread a message goes to: the one it names, while it is this agent's; else, when the
-   * reader keeps a thread per place, the thread of the place it is about; else a new thread, named
-   * after that place when it has one. A thread of another agent is not continued: its session
-   * belongs to that agent.
+   * The thread a message goes to: the one it names; else, when the reader keeps a thread per place,
+   * the thread of the place it is about; else a new thread, named after that place when it has one.
+   * A thread another agent made passes to this one, in a session of its own, once a turn reaches it.
    */
   const resolveThread = async (
     key: ReviewKey,
@@ -204,8 +213,8 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
     // A question about the whole PR that names no thread comes from new thread, so it starts one.
     const place = settings.chatThreadPerPlace && context.kind !== 'pr' ? context : undefined
     const thread =
-      state.chat.threads.find(t => t.name === wanted && t.agent === agent) ??
-      (place === undefined ? undefined : threadOfPlace(state.chat.threads, agent, place))
+      state.chat.threads.find(t => t.name === wanted) ??
+      (place === undefined ? undefined : threadOfPlace(state.chat.threads, place))
     if (thread === undefined) {
       return newThread(key, agent, {
         opens: false,
@@ -225,7 +234,7 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
             }),
       })
     }
-    return thread
+    return thread.agent === agent ? thread : { ...thread, agent, seededHeadSha: '' }
   }
 
   /**
@@ -255,6 +264,7 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
             ? {
                 ...t,
                 rev: t.rev + 1,
+                agent: thread.agent,
                 seededHeadSha,
                 seededCwd,
                 seededReaderResolves,
@@ -363,7 +373,8 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
           readerResolves: target.readerResolves,
         })}\n\n`
       : ''
-    const prompt = `${seed}${contextBlock}\n\n## Question\n\n${input.message}\n`
+    const earlier = sameSession ? [] : await deps.transcripts.read(target.key, thread.name)
+    const prompt = `${seed}${earlierTurnsMarkdown(earlier)}${contextBlock}\n\n## Question\n\n${input.message}\n`
 
     if (!sameSession) {
       await deps.runner.ensureSession({
@@ -508,11 +519,10 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
   return {
     effectiveSettings,
     async threads(key) {
-      const [state, settings] = await Promise.all([deps.state.read(key), effectiveSettings()])
+      const state = await deps.state.read(key)
       return {
         threads: state.chat.threads.map(t => ({
           name: t.name,
-          agent: t.agent,
           title: t.title,
           createdAt: t.createdAt,
           turns: t.rev,
@@ -520,7 +530,6 @@ export function createChatManager(deps: ChatManagerDeps): ChatManager {
           ...(t.unseen === undefined || t.unseen === 0 ? {} : { unseen: t.unseen }),
         })),
         activeThread: state.chat.activeThread ?? null,
-        agent: settings.chatAgent,
       }
     },
     async createThread(key) {

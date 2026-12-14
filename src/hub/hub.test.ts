@@ -359,6 +359,17 @@ describe('createHub', () => {
     expect(loads).toEqual(['/src/widgets'])
   })
 
+  it('refuses a project whose config is invalid, and opens it once the file is fixed', async () => {
+    await writeRegistry(home, [{ slug: 'acme/widgets', repoRoot: at('/src/widgets'), flags: {} }])
+    await writeFile(at('/src/widgets/pr-review.config.yml'), 'sharing:\n  viewerLink: true\n')
+    const h = await startHub()
+    const failed = await h.resolve('/r/acme/widgets/').catch((err: unknown) => err)
+    expect(failed).toBeInstanceOf(ConfigError)
+    expect(failed).toMatchObject({ message: expect.stringContaining('is invalid: sharing.viewerLink') })
+    await writeFile(at('/src/widgets/pr-review.config.yml'), 'sharing:\n  viewerLink: false\n')
+    expect(await h.resolve('/r/acme/widgets/')).toMatchObject({ kind: 'project', rest: '/' })
+  })
+
   it('tries a saved project again on the next request after its build failed', async () => {
     await writeRegistry(home, [{ slug: 'acme/widgets', repoRoot: at('/src/moved'), flags: {} }])
     const h = await startHub()
@@ -372,7 +383,7 @@ describe('createHub', () => {
   })
 
   it('names the project in the log lines of its context, and logs where it serves from', async () => {
-    await writeFile(at('/src/widgets/pr-review.config.yml'), 'chat: [\n')
+    await writeFile(at('/src/widgets/pr-review.config.yml'), 'tests:\n  patterns: []\n')
     const fixture = at('/review.json')
     await writeFile(fixture, JSON.stringify(syntheticArtifact()))
     const h = await startHub()
@@ -382,7 +393,7 @@ describe('createHub', () => {
     expect(logs).toEqual([
       'loading /src/widgets',
       `[acme/widgets] ${at('/src/widgets')} · data dir ${at('/src/widgets/.pr-review')}`,
-      expect.stringMatching(/^\[acme\/widgets\] warning: pr-review\.config\.yml is not valid YAML/),
+      '[acme/widgets] warning: pr-review.config.yml: "tests.patterns" is empty, so no file counts as a test',
       'loading /src/gadgets',
       `[acme/gadgets] ${at('/src/gadgets')} · data dir ${at('/src/gadgets/.pr-review')}`,
       `[acme/gadgets] fixture canvas ${fixture} (dev only): every PR reports ready`,

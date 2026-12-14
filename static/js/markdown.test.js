@@ -30,21 +30,41 @@ describe('renderMarkdown', () => {
     const src =
       '```ts\nconst a = "<b>" // src/run.ts:12\n```\n\n    indented block\n\nInline `code` has none.'
     document.body.innerHTML = renderMarkdown(src, { paths: new Set(['src/run.ts']) })
-    const copies = [...document.querySelectorAll('.codeblock > pre + button.cmd[data-copy]')]
+    const copies = [...document.querySelectorAll('.codeblock > pre + .cmds > button.cmd[data-copy]')]
     expect(copies.map(b => b.textContent)).toEqual(['copy', 'copy'])
     expect(copies.map(b => b.getAttribute('data-copy'))).toEqual([
       'const a = "<b>" // src/run.ts:12\n',
       'indented block\n',
     ])
-    expect(document.querySelectorAll('button')).toHaveLength(2)
+    expect(document.querySelectorAll('button')).toHaveLength(4)
   })
 
-  it('cannot forge a copy command from the text', () => {
+  it('gives every code block a wrap toggle, off, before its copy command', () => {
+    document.body.innerHTML = renderMarkdown('```\nconst a = 1\n```\n\n    indented block')
+    const groups = [...document.querySelectorAll('.codeblock > pre + .cmds')]
+    expect(groups).toHaveLength(2)
+    for (const cmds of groups) {
+      const [wrap, copy] = [...cmds.children]
+      expect(wrap?.matches('button.cmd[data-wrap][type="button"]')).toBe(true)
+      expect(wrap?.textContent).toBe('wrap')
+      expect(wrap?.getAttribute('title')).toBe('Wrap lines')
+      expect(wrap?.getAttribute('aria-label')).toBe('Wrap lines')
+      expect(wrap?.getAttribute('aria-pressed')).toBe('false')
+      expect(copy?.matches('button.cmd[data-copy]')).toBe(true)
+      expect(cmds.children).toHaveLength(2)
+    }
+  })
+
+  it('cannot forge a copy or wrap command from the text', () => {
     document.body.innerHTML = renderMarkdown(
-      '<button class="cmd" data-copy="rm -rf /">copy</button>\n\n<div class="codeblock">x</div>',
+      '<button class="cmd" data-copy="rm -rf /">copy</button>\n\n' +
+        '<button data-wrap aria-pressed="true">wrap</button>\n\n' +
+        '<div class="codeblock"><div class="cmds">x</div></div>',
       { github: true }
     )
-    expect(document.querySelector('button, [data-copy], .codeblock')).toBeNull()
+    expect(
+      document.querySelector('button, [data-copy], [data-wrap], [aria-pressed], .codeblock, .cmds')
+    ).toBeNull()
   })
 
   const FENCED = 'Before.\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nAfter.'

@@ -118,12 +118,20 @@ describe('createApp', () => {
           error: { code: 'CROSS_ORIGIN', message: 'cross-site request rejected' },
         })
       }
+      // A browser that sends no Sec-Fetch-Site still names the other site in Origin.
+      const origin = await app.request('/api/prs/42?refresh=1', {
+        headers: { ...LOCAL, origin: 'https://evil.example' },
+      })
+      expect(await json(origin)).toEqual({
+        error: { code: 'CROSS_ORIGIN', message: 'cross-origin request rejected' },
+      })
       const page = await app.request('/', { headers: { ...LOCAL, 'sec-fetch-site': 'cross-site' } })
       expect(page.status).toBe(200)
       // The page's own reads, a typed address, and a command line that sends no such header.
       for (const headers of [
         { ...LOCAL, 'sec-fetch-site': 'same-origin' },
         { ...LOCAL, 'sec-fetch-site': 'none' },
+        { ...LOCAL, origin: 'http://localhost:3010' },
         LOCAL,
       ]) {
         expect((await app.request('/api/health', { headers })).status).toBe(200)
@@ -734,8 +742,7 @@ describe('createApp', () => {
         (await json<PrBundle>(await createApp(t.ctx).request('/api/prs/42', { headers: LOCAL })))
           .mentionCanvas
       expect(await read()).toBe(false)
-      const readSettings = t.ctx.settings.read
-      t.ctx.settings.read = async () => ({ ...(await readSettings()), mentionCanvas: true })
+      await writeFile(t.ctx.settings.file, 'mentionCanvas: true\n')
       expect(await read()).toBe(true)
     })
   })

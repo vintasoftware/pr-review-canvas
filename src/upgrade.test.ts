@@ -431,6 +431,17 @@ describe('runUpgrade', () => {
     expect(err.at(-2)).toMatch(/^ {2}- add \{\{RESOLVED\}\} to review-prompts\/format\.md/)
   })
 
+  it('says an invalid project config left the own templates unchecked', async () => {
+    await writeFile(path.join(repo, 'pr-review.config.yml'), 'sharing:\n  viewerLink: true\n')
+    const { deps } = fake({ version: '0.6.0', latest: { [NAME]: '0.6.0', acpx: '0.19.1' }, acpx: '0.19.1' })
+    const { io, err } = capture(false)
+    expect(await runUpgrade(deps, [], io)).toBe(0)
+    expect(err.at(-1)).toBe('Nothing to upgrade; update your templates as above.')
+    expect(err.at(-2)).toMatch(
+      /^ {2}- pr-review\.config\.yml is invalid: sharing\.viewerLink: .*, so your own prompt templates were not checked; fix the file$/
+    )
+  })
+
   it('names the own templates copied from another version, as the new pr-review sees them', async () => {
     await mkdir(path.join(repo, 'review-prompts'), { recursive: true })
     await writeFile(

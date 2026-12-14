@@ -9,7 +9,8 @@ import type {
 } from '../contract/api.js'
 import type { CommentsPayload } from '../contract/comments.js'
 import type { CanvasCoverage } from '../contract/coverage.js'
-import { isLargePr, type LocalPrepareTarget } from '../contract/generation-context.js'
+import type { LocalPrepareTarget } from '../contract/generation-context.js'
+import { isLargePr } from '../contract/large-pr.js'
 import type { FileEntry, Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import { resolveSharing } from '../contract/settings.js'
 import { isLocalKey, type LocalKey, type ReviewKey } from '../contract/review-key.js'
@@ -18,6 +19,7 @@ import { fetchPrRefs } from '../git/pr-refs.js'
 import { type PrMeta, toPr } from '../host/pr.js'
 import { lookupCanvas } from '../review/carry-over.js'
 import { marksForCanvas } from '../review/carry-marks.js'
+import { carryDrafts, draftChange } from '../review/carry-drafts.js'
 import { reviewedDiff, stateForCanvas } from '../review/review-body.js'
 import { authorSignOffReason, readerResolves } from '../review/self-review.js'
 import { discoverSharedCanvas, discoveryFingerprint } from '../host/attachments.js'
@@ -363,13 +365,15 @@ async function bundleBase(
   }
 ): Promise<Omit<PrBundle, 'status' | 'skillCommand'>> {
   const chatEnabled = ctx.projectConfig.config.chat.enabled
-  const [stored, capabilities, settings, acpx, personal] = await Promise.all([
-    ctx.state.read(key),
-    input.capabilities,
-    chatEnabled ? ctx.chat.effectiveSettings() : Promise.resolve(null),
-    chatEnabled ? ctx.preflight.get() : Promise.resolve({ installed: false, version: null }),
-    ctx.settings.read(),
-  ])
+  const [stored, capabilities, settings, acpx, { settings: personal, warnings: settingsWarnings }] =
+    await Promise.all([
+      carryDrafts(ctx.state, key, input.pr, draftChange(ctx)),
+      input.capabilities,
+      chatEnabled ? ctx.chat.effectiveSettings() : Promise.resolve(null),
+      chatEnabled ? ctx.preflight.get() : Promise.resolve({ installed: false, version: null }),
+      ctx.settings.load(),
+    ])
+  input.warnings.push(...settingsWarnings)
   if (chatEnabled && !acpx.installed) {
     input.warnings.push('acpx is not on PATH, so the AI Chat pane is off; install acpx to turn it on')
   }

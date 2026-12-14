@@ -1,4 +1,5 @@
 import { type Context, Hono } from 'hono'
+import { type Appearance, appearanceForRequest, DEFAULT_SETTINGS } from '../contract/settings.js'
 import type { AppContext } from './context.js'
 import type { AppEnv } from './env.js'
 import { AppError, logRequestError, toAppError } from './errors.js'
@@ -26,15 +27,17 @@ export function createApp(ctx: AppContext, served: Served = { shellEnv: true }):
    * here carry the same headers. A rejected Host never reached the nonce either, hence the
    * fallback.
    */
+  // The error may be the settings file itself, which then paints the page with the defaults.
+  const errorAppearance = (c: Context<AppEnv>): Promise<Appearance> =>
+    appearanceFor(ctx, appearanceQuery(c)).catch(() =>
+      appearanceForRequest(DEFAULT_SETTINGS, appearanceQuery(c))
+    )
   const errorResponse = async (c: Context<AppEnv>, err: AppError): Promise<Response> => {
     const envelope = err.toEnvelope()
     const nonce = c.get('cspNonce') ?? createNonce()
     const res = wantsJson(c.req.path)
       ? c.json(envelope, err.status)
-      : await c.html(
-          errorPage(envelope.error, nonce, await appearanceFor(ctx, appearanceQuery(c)), project),
-          err.status
-        )
+      : await c.html(errorPage(envelope.error, nonce, await errorAppearance(c), project), err.status)
     applyResponseHeaders(res, c.req.path, nonce)
     return res
   }

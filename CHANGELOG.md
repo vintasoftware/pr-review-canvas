@@ -2,13 +2,40 @@
 
 ## Unreleased
 
+### Fixes
+
+- A key `pr-review.config.yml` does not know, at any level, makes the file invalid, so every command
+  that reads it stops with an error naming the key, as for an invalid value. Before, a misspelled
+  key was ignored: `sharing: { canvasComent: false }` left sharing on and posted the canvas.
+- The data directory's `settings.yml` follows the same rule: a file that is not YAML, holds a key it
+  does not know, or a value that does not fit stops every command and page that reads it, with an
+  error naming the problem. Before, any of these read the whole file as the defaults, so a mistyped
+  `canvasComment: false` followed the project and shared the canvas. `agent` and `model`, the chat
+  keys before 0.6.0, are still read, now with a warning to rename them.
+- A pull request with no canvas of its own shows no canvas rather than a local branch review's
+  canvas from another line of commits, unless that canvas's diff is identical to the pull request's,
+  as after a rebase. Before, every such pull request showed that canvas as its outdated one, and it
+  could hide the pull request's own canvas from before a force-push.
+- A draft written on an earlier diff that holds a long code line scrolls inside its code block.
+  Before, it widened every such draft in **Your review** past the pane.
+- A mermaid `click` line in a diagram no longer turns its node into a link: a canvas from a public
+  pull request could otherwise send a reader who clicked a node to any site. The node still draws,
+  and the canvas's own node links still open its files and layers.
+- Markdown no longer requests an image hosted on GitHub that it shows as a "View image on GitHub"
+  link. Before, the browser fetched each such image once anyway, so text in a pull request could
+  tell its author when someone read it.
+
+## 0.12.0
+
+Changes since 0.11.1.
+
 ### Reading
 
 - **Background** in the overview lists the topics a change builds on, for a reader new to the
   project or its stack: project concepts, languages, frameworks, libraries, and tools, each with a
-  short explanation, a link to the code, and optional links to official documentation. It starts closed.
-  **Settings → Reading → Background** can open it on other authors’ PRs or on every review. The
-  generator writes it for every new canvas; `generation.caps` takes `backgroundTopic` and
+  short explanation, a link to the code, and optional links to official documentation. It starts
+  closed. **Settings → Reading → Background** can open it on other authors’ PRs or on every review.
+  The generator writes it for every new canvas; `generation.caps` takes `backgroundTopic` and
   `backgroundExplanation`.
 - **One layer at a time** has the bar of **One point at a time** over and under the layer: back and
   on, by title. The last layer leads to the first other layer you have not marked reviewed. The
@@ -18,10 +45,14 @@
 - Both bars show their ways back and on as buttons, or as bracketed commands in the terminal skin.
 - A Markdown file's header has two view buttons, like GitHub's rich diff: the document icon shows
   the whole file rendered across the card, with a red bar beside removed blocks and a green bar
-  beside the blocks that replaced them,
-  and the code icon (`<>`) goes back to the source diff. Mermaid blocks draw as diagrams. Comments
-  and attention points stay on the source diff, and a link into the file goes back to it.
-  The server answers it from `GET /api/prs/:n/file`.
+  beside the blocks that replaced them, and the code icon (`<>`) goes back to the source diff.
+  Mermaid blocks draw as diagrams. Comments and attention points stay on the source diff, and a
+  link into the file goes back to it. The server answers it from `GET /api/prs/:n/file`.
+- Every rendered code block, in AI Chat, the description, comments, and points, has a **wrap**
+  command beside **copy**. It breaks the long lines of that block instead of scrolling them
+  sideways. A block drawn again, such as one in a chat answer that is still arriving, stays
+  wrapped until the page loads again. Copy still copies the code as written. On a touch screen
+  both commands sit above the code, so they cover none of it.
 
 ### Test coverage
 
@@ -42,6 +73,14 @@
 
 ### Fixes
 
+- After you switch the AI Chat agent, a question in a thread made with the other agent stays in
+  that thread, and the new agent gets the thread's earlier turns. Before, it started a new thread
+  that knew nothing of them, so a **retry** after a wrong model had nothing to retry.
+- A copy of diff lines holds only the code, as on GitHub: the `+`, `-`, and space markers before
+  each line and the comment buttons beside it stay out of it. Indentation is kept. The marker sits
+  where GitHub draws it, with a gap before the code, so `-export` reads `- export`.
+- In the GitHub and olive skins, a code block has the same padding as in the terminal skin, and its
+  commands fit inside a block of one line. Before, the text sat about 2px from the block's edge.
 - After `Enter` on a bar link of **One point at a time**, the focus stays on the bar, so `Enter`
   again moves on. Before, it went to the top of the page.
 - In **One point at a time**, `]` after a rail click on a point in the layer whose opening had the
@@ -51,9 +90,25 @@
   was carried over, and the decision never appeared.
 - A clone with `fetch.prune` set keeps the PR head across fetches. Before, every other fetch
   deleted `refs/pr/<n>/head`, so `prepare` or the page failed with `GIT_ERROR` from `rev-parse`.
+- A `pr-review.config.yml` with an invalid value, or one that is not YAML, stops every command that
+  reads it with an error naming the value. `serve` and `open` do not add the project, and after a
+  server restart its page says why it could not be opened. `doctor` reports the file as a failed
+  `config` check, `upgrade` still runs, and `install-skill` reads nothing from the file. Before, the
+  whole file fell back to the defaults with a warning, so one mistake anywhere in it turned sharing
+  and chat back on and posted the canvas on the pull request of a project that had turned sharing
+  off.
+- The page of an outdated canvas no longer says the canvas attached to the pull request is
+  importing, when that canvas is the outdated one it shows.
+- When you mark a file reviewed, the focus moves to the next file that is not reviewed. That file
+  now stays closed when the **Hide code** level hides it whole.
 
 ### Sign-off
 
+- A pending draft follows a new head when its file did not change, so a push to other files no
+  longer leaves it under **Written on an earlier diff**, refusing the review. Before, the whole diff
+  had to be identical. A draft whose file changed has **move to the point**, when its attention
+  point is still in the canvas, or **move to the summary**, which sends its text at the top of the
+  review body under the line it was written on. Before, it could only be copied or deleted.
 - The canvas tells the author of a pull request or merge request that they cannot approve it or
   request changes on it. Both commands are disabled with the reason, and the server refuses them
   with `SIGNOFF_BY_AUTHOR` before it calls the forge. A comment-only review still works. This is
@@ -84,11 +139,6 @@
 - A PR description or comment can no longer carry the attributes the page's own commands and
   labels use (`data-*`, `aria-*`), so a click inside someone's comment cannot run a command.
 
-### Fixes
-
-- When you mark a file reviewed, the focus moves to the next file that is not reviewed. That file
-  now stays closed when the **Hide code** level hides it whole.
-
 ### AI Chat
 
 - The message box stays open while an answer comes in. A question asked meanwhile, in any thread,
@@ -118,6 +168,34 @@
   "origin is not a GitHub or GitLab URL" error, or with a logged git error.
 - Values in forge API queries are sent as plain text. A value that starts with `@`, as a branch
   name may, was read as a file to send.
+- `doctor` labels its `prompts` row `config`, since that check reads `pr-review.config.yml`
+  before the templates it names; `doctor --json` keeps the `prompts` key. `pr-review generate`
+  and the generate dialog say **Checking and saving the canvas**, not **Validating and
+  publishing**, and a finished generation's notice says **canvas ready**.
+
+### Upgrade from 0.11.1
+
+1. Run `pr-review upgrade` in each project. It refreshes the project's copy of the skill, which now
+   writes the background topics.
+2. Restart the running `pr-review serve`, so the review page and `pr-review generate` run the new
+   version.
+3. Run `pr-review doctor` in each project. A `pr-review.config.yml` with an invalid value no longer
+   falls back to the defaults: it stops every command that reads it, and the failed `config` check
+   names the value to fix.
+4. A project with its own prompt templates merges in the bundled changes. `pr-review upgrade` and
+   `doctor` name the missing `{{MAX_BACKGROUND_TOPICS}}`, link the changes, and give the first line
+   to paste once you merge them:
+   - Its own `generation-format.md` takes the **Background** section, which holds
+     `{{MAX_BACKGROUND_TOPICS}}`, and the sentence under **Links** about documentation links.
+     Without them its canvases have no background.
+   - Its own `generation-strict-incremental.md` and `generation-surfacing-incremental.md` write the
+     background again along with the summary.
+
+   Teammates on 0.11.1 or older cannot generate from a template that holds
+   `{{MAX_BACKGROUND_TOPICS}}`. Commit it once the whole team runs 0.12.0.
+
+5. Where a stranger may have posted a canvas on a pull request, generate that canvas again with
+   `--force`. Discovery now skips such canvases, but ones an earlier version imported stay stored.
 
 ## 0.11.1
 

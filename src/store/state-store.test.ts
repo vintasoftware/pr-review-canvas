@@ -193,7 +193,7 @@ describe('state store', () => {
       { headSha: 'a'.repeat(40), mergeBaseSha: 'b'.repeat(40) }
     )
     const id = added.pending[0]?.id ?? ''
-    const edited = await t.ctx.state.editPending(42, id, 'one, revised')
+    const edited = await t.ctx.state.editPending(42, id, { body: 'one, revised' })
     expect(edited.pending.map(p => p.body)).toEqual(['one, revised', 'two'])
     expect(edited.pending[0]?.createdAt).toBe(added.pending[0]?.createdAt)
     expect(edited.pending[0]?.updatedAt).toBe('2026-09-10T12:00:00.000Z')
@@ -205,7 +205,7 @@ describe('state store', () => {
       { path: 'src/app.ts', line: 4, side: 'new', body: 'one' },
       { headSha: 'a'.repeat(40), mergeBaseSha: 'b'.repeat(40) }
     )
-    const after = await t.ctx.state.editPending(42, 'nope', 'x')
+    const after = await t.ctx.state.editPending(42, 'nope', { body: 'x' })
     expect(after.pending).toEqual(before.pending)
   })
 

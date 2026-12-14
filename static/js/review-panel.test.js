@@ -91,18 +91,29 @@ describe('the review tab', () => {
     ])
   })
 
-  it('says on the hosted viewer that the drafts end with the tab', () => {
-    const state = { ...BASE, pending: [draft({ id: 'd1' })] }
-    const head = () => {
-      document.body.innerHTML = reviewPanelHtml(state, { on: ON, points: artifact.points, now: NOW })
-      return document.querySelector('.review-head p')?.textContent
+  it("says on the hosted viewer that the drafts are on GitHub, seen by the reviewer alone, and can't move into the summary", () => {
+    const state = {
+      ...BASE,
+      pending: [draft({ id: 'd1' }), draft({ id: 'old', headSha: 'b'.repeat(40), mergeBaseSha: '' })],
     }
-    expect(head()).toBe('1 pending comment. Nothing is on GitHub until you submit.')
+    const render = () => {
+      document.body.innerHTML = reviewPanelHtml(state, { on: ON, points: [], now: NOW })
+    }
+    render()
+    expect(document.querySelector('.review-head p')?.textContent).toBe(
+      '2 pending comments. Nothing is on GitHub until you submit.'
+    )
+    expect(document.querySelector('[data-act="pending-to-summary"]')).not.toBeNull()
     setViewer(true)
     try {
-      expect(head()).toBe(
-        '1 pending comment. Nothing is on GitHub until you submit. The drafts last until you close this tab.'
+      render()
+      expect(document.querySelector('.review-head p')?.textContent).toBe(
+        '2 pending comments. On GitHub, only you see them until you submit.'
       )
+      // GitHub's review has no summary to hold a draft: it posts the draft as an outdated comment.
+      expect(document.querySelector('[data-act="pending-to-summary"]')).toBeNull()
+      expect(document.querySelector('.review-draft.earlier')?.textContent).not.toContain(' from ')
+      expect(document.body.textContent).toContain('GitHub posts them as outdated comments')
     } finally {
       setViewer(false)
     }
@@ -126,6 +137,37 @@ describe('the review tab', () => {
     // Without a commit to compare with, every draft is current.
     document.body.innerHTML = reviewPanelHtml(state, { points: artifact.points, now: NOW })
     expect(document.querySelector('.review-draft.earlier')).toBeNull()
+  })
+
+  it('moves an earlier draft to its point while the canvas has it, else into the summary', () => {
+    const earlier = { headSha: 'b'.repeat(40) }
+    const state = {
+      ...BASE,
+      pending: [
+        draft({ id: 'onPoint', pointFingerprint: 'fp-1', ...earlier }),
+        draft({ id: 'pointGone', pointFingerprint: 'fp-gone', ...earlier }),
+        draft({ id: 'own', ...earlier }),
+        draft({ id: 'moved', inSummary: true, ...earlier }),
+      ],
+    }
+    document.body.innerHTML = reviewPanelHtml(state, { on: ON, points: artifact.points, now: NOW })
+    /** @param {string} id */
+    const moves = id =>
+      Array.from(document.querySelectorAll(`li[data-pending-id="${id}"] [data-act^="pending-to-"]`)).map(b =>
+        b.getAttribute('data-act')
+      )
+    expect(moves('onPoint')).toEqual(['pending-to-point'])
+    // The point's line belongs to the canvas on screen, so the move waits for one of the head, as posting does.
+    expect(document.querySelector('[data-act="pending-to-point"]')?.hasAttribute('data-needs-post')).toBe(
+      true
+    )
+    expect(moves('pointGone')).toEqual(['pending-to-summary'])
+    expect(moves('own')).toEqual(['pending-to-summary'])
+    // A draft in the summary is listed under its own heading, with no move left to make.
+    const heads = Array.from(document.querySelectorAll('h3')).map(h => h.textContent)
+    expect(heads).toEqual(['Written on an earlier diff', 'In the review summary'])
+    expect(document.querySelectorAll('ol')[1]?.querySelector('[data-pending-id="moved"]')).not.toBeNull()
+    expect(moves('moved')).toEqual([])
   })
 
   it('redraws only when the drafts change, and keeps the counts up to date', () => {

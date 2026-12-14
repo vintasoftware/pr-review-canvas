@@ -5,6 +5,7 @@ import { unzipSync, zipSync } from 'fflate'
 import { type CanvasManifest, CanvasManifestSchema } from '../contract/canvas-manifest.js'
 import { type CanvasCoverage, CanvasCoverageSchema, COVERAGE_MAX_BYTES } from '../contract/coverage.js'
 import { type ReviewArtifact, ReviewArtifactSchema } from '../contract/review-artifact.js'
+import { buildCanvasZipName } from './name.js'
 
 export const MANIFEST_ENTRY = 'manifest.json'
 export const REVIEW_ENTRY = 'review.json'
@@ -44,6 +45,45 @@ export class CanvasZipError extends Error {
 
 export function hasZipMagic(bytes: Uint8Array): boolean {
   return ZIP_MAGIC.every((byte, i) => bytes[i] === byte)
+}
+
+/** A canvas as a named zip, ready to export or to share. */
+export interface CanvasZip {
+  name: string
+  bytes: Uint8Array<ArrayBuffer>
+  headSha: string
+  prNumber?: number
+}
+
+/**
+ * The zip of a canvas and its manifest, named for it. `prNumber` stamps a canvas made before the
+ * pull request existed, so the file name and the manifest name the PR. `coverage`, when given,
+ * goes in as coverage.json.
+ */
+export function zipCanvas(
+  stored: CanvasManifest,
+  artifact: ReviewArtifact,
+  prNumber?: number,
+  coverage?: CanvasCoverage | null
+): CanvasZip {
+  const number = prNumber ?? stored.prNumber
+  // The canvas's own time, which its schema checked, names the zip; the manifest carries a copy.
+  const timed = { ...stored, generatedAt: artifact.generatedAt }
+  const manifest: CanvasManifest = number === undefined ? timed : { ...timed, prNumber: number }
+  const zip: CanvasZip = {
+    name: buildCanvasZipName({
+      repo: manifest.repo,
+      headSha: manifest.headSha,
+      prNumber: number,
+      generatedAt: artifact.generatedAt,
+    }),
+    bytes: buildCanvasZip(manifest, artifact, coverage),
+    headSha: manifest.headSha,
+  }
+  if (number !== undefined) {
+    zip.prNumber = number
+  }
+  return zip
 }
 
 export function buildCanvasZip(

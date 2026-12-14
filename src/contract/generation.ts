@@ -6,10 +6,10 @@ import { CHAT_AGENTS } from './settings.js'
 
 /**
  * What the generate button sends: `force` starts from a blank page instead of updating the
- * earlier canvas. A head that already has a canvas is written again from one whatever it says.
+ * earlier canvas, and `share: false` keeps the canvas off the pull request whatever the sharing
+ * settings say. A head that already has a canvas is written again from one whatever `force` says.
  * `pr-review generate` can also send the rest, for this job only: `base` compares a local review
- * against another ref, `share: false` keeps the canvas off the pull request whatever the sharing
- * settings say, and `agent` and `model` win over the chat agent and `generation.models`.
+ * against another ref, and `agent` and `model` win over the chat agent and `generation.models`.
  */
 export const GenerateInputSchema = z
   .object({
