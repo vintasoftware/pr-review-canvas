@@ -1,14 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
+
+Changes since 0.11.1.
 
 ### Reading
 
 - **Background** in the overview lists the topics a change builds on, for a reader new to the
   project or its stack: project concepts, languages, frameworks, libraries, and tools, each with a
-  short explanation, a link to the code, and optional links to official documentation. It starts closed.
-  **Settings → Reading → Background** can open it on other authors’ PRs or on every review. The
-  generator writes it for every new canvas; `generation.caps` takes `backgroundTopic` and
+  short explanation, a link to the code, and optional links to official documentation. It starts
+  closed. **Settings → Reading → Background** can open it on other authors’ PRs or on every review.
+  The generator writes it for every new canvas; `generation.caps` takes `backgroundTopic` and
   `backgroundExplanation`.
 - **One layer at a time** has the bar of **One point at a time** over and under the layer: back and
   on, by title. The last layer leads to the first other layer you have not marked reviewed. The
@@ -18,10 +20,9 @@
 - Both bars show their ways back and on as buttons, or as bracketed commands in the terminal skin.
 - A Markdown file's header has two view buttons, like GitHub's rich diff: the document icon shows
   the whole file rendered across the card, with a red bar beside removed blocks and a green bar
-  beside the blocks that replaced them,
-  and the code icon (`<>`) goes back to the source diff. Mermaid blocks draw as diagrams. Comments
-  and attention points stay on the source diff, and a link into the file goes back to it.
-  The server answers it from `GET /api/prs/:n/file`.
+  beside the blocks that replaced them, and the code icon (`<>`) goes back to the source diff.
+  Mermaid blocks draw as diagrams. Comments and attention points stay on the source diff, and a
+  link into the file goes back to it. The server answers it from `GET /api/prs/:n/file`.
 - Every rendered code block, in AI Chat, the description, comments, and points, has a **wrap**
   command beside **copy**. It breaks the long lines of that block instead of scrolling them
   sideways. A block drawn again, such as one in a chat answer that is still arriving, stays
@@ -56,6 +57,8 @@
   off.
 - The page of an outdated canvas no longer says the canvas attached to the pull request is
   importing, when that canvas is the outdated one it shows.
+- When you mark a file reviewed, the focus moves to the next file that is not reviewed. That file
+  now stays closed when the **Hide code** level hides it whole.
 
 ### Sign-off
 
@@ -94,11 +97,6 @@
 - A PR description or comment can no longer carry the attributes the page's own commands and
   labels use (`data-*`, `aria-*`), so a click inside someone's comment cannot run a command.
 
-### Fixes
-
-- When you mark a file reviewed, the focus moves to the next file that is not reviewed. That file
-  now stays closed when the **Hide code** level hides it whole.
-
 ### AI Chat
 
 - The message box stays open while an answer comes in. A question asked meanwhile, in any thread,
@@ -132,6 +130,30 @@
   before the templates it names; `doctor --json` keeps the `prompts` key. `pr-review generate`
   and the generate dialog say **Checking and saving the canvas**, not **Validating and
   publishing**, and a finished generation's notice says **canvas ready**.
+
+### Upgrade from 0.11.1
+
+1. Run `pr-review upgrade` in each project. It refreshes the project's copy of the skill, which now
+   writes the background topics.
+2. Restart the running `pr-review serve`, so the review page and `pr-review generate` run the new
+   version.
+3. Run `pr-review doctor` in each project. A `pr-review.config.yml` with an invalid value no longer
+   falls back to the defaults: it stops every command that reads it, and the failed `config` check
+   names the value to fix.
+4. A project with its own prompt templates merges in the bundled changes. `pr-review upgrade` and
+   `doctor` name the missing `{{MAX_BACKGROUND_TOPICS}}`, link the changes, and give the first line
+   to paste once you merge them:
+   - Its own `generation-format.md` takes the **Background** section, which holds
+     `{{MAX_BACKGROUND_TOPICS}}`, and the sentence under **Links** about documentation links.
+     Without them its canvases have no background.
+   - Its own `generation-strict-incremental.md` and `generation-surfacing-incremental.md` write the
+     background again along with the summary.
+
+   Teammates on 0.11.1 or older cannot generate from a template that holds
+   `{{MAX_BACKGROUND_TOPICS}}`. Commit it once the whole team runs 0.12.0.
+
+5. Where a stranger may have posted a canvas on a pull request, generate that canvas again with
+   `--force`. Discovery now skips such canvases, but ones an earlier version imported stay stored.
 
 ## 0.11.1
 
