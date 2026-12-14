@@ -34,6 +34,7 @@ const SETTINGS = {
     hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
     hiddenItemClick: 'reveal',
     showCoverage: true,
+    showCoveredLines: false,
     chatAgent: 'claude',
     chatModel: null,
     chatTimeoutSec: 600,
@@ -254,6 +255,7 @@ describe('readSettingsForm', () => {
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
       showCoverage: true,
+      showCoveredLines: false,
       chatAgent: 'claude',
       chatModel: null,
       chatTimeoutSec: 600,
@@ -434,6 +436,7 @@ describe('openSettingsDialog', () => {
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
       showCoverage: true,
+      showCoveredLines: false,
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 600,
@@ -542,6 +545,7 @@ describe('the dialog with parts missing', () => {
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
       showCoverage: true,
+      showCoveredLines: false,
       chatAgent: 'claude',
       chatModel: 'gpt-5.2',
       chatTimeoutSec: 120,
@@ -825,5 +829,16 @@ describe('the coverage dots field', () => {
       AGENTS
     )
     expect(/** @type {HTMLInputElement} */ (holder.querySelector('#set-show-coverage')).checked).toBe(false)
+  })
+  it('leaves covered lines unmarked by default, and reads the switch that marks them', () => {
+    const holder = document.createElement('div')
+    holder.innerHTML = settingsDialogHtml(SETTINGS, AGENTS)
+    const box = /** @type {HTMLInputElement} */ (holder.querySelector('#set-show-covered-lines'))
+    expect(holder.querySelector('label[for="set-show-covered-lines"]')?.textContent).toBe(
+      'Mark covered lines too'
+    )
+    expect(box.checked).toBe(false)
+    box.checked = true
+    expect(readSettingsForm(holder).showCoveredLines).toBe(true)
   })
 })

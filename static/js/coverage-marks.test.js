@@ -5,6 +5,7 @@ import { SYNTHETIC_FILES } from '../../src/testing/synthetic.js'
 import {
   applyCoverageMarks,
   applyShowCoverage,
+  applyShowCoveredLines,
   coveragePillHtml,
   coverageSpoken,
   coverageTitle,
@@ -106,6 +107,7 @@ describe.each(['unified', 'split'])('applyCoverageMarks in the %s layout', layou
       ', covered by 1 test, ran 3 times; test_a'
     )
     expect(numberCell(2)?.querySelector('.cov-sr')?.classList.contains('sr')).toBe(true)
+    expect(numberCell(2)?.querySelector('.cov-sr')?.getAttribute('data-state')).toBe('c')
     expect(numberCell(2)?.querySelector('.cov')).toBeNull()
     // A dot with no test names opens its popover too.
     expect(codeCell(4)?.querySelector('.cov')?.className).toBe('cov cov-p')
@@ -230,5 +232,14 @@ describe('coveragePillHtml', () => {
     expect(drawnWhileOff.classList.contains('is-off')).toBe(false)
     expect(drawnWhileOff.getAttribute('aria-pressed')).toBe('true')
     expect(drawnWhileOff.getAttribute('title')?.split('\n')).toEqual([...summary, 'Click to hide the dots.'])
+  })
+})
+
+describe('applyShowCoveredLines', () => {
+  it('marks the page so covered lines keep their dots, or leaves them to be hidden', () => {
+    applyShowCoveredLines(document, true)
+    expect(document.documentElement.getAttribute('data-coverage-covered')).toBe('on')
+    applyShowCoveredLines(document, false)
+    expect(document.documentElement.hasAttribute('data-coverage-covered')).toBe(false)
   })
 })

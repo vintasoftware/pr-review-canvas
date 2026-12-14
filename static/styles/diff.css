@@ -86,9 +86,12 @@
 .cov-u {
   border-color: var(--cov-u);
 }
-/* The showCoverage setting off: the dots go, and their spoken phrases with them. */
+/* The showCoverage setting off: the dots go, and their spoken phrases with them. Covered lines
+   keep theirs only with showCoveredLines on, so the gaps stand out. */
 :root[data-coverage='off'] .cov,
-:root[data-coverage='off'] .cov-sr {
+:root[data-coverage='off'] .cov-sr,
+:root:not([data-coverage-covered='on']) .cov-c,
+:root:not([data-coverage-covered='on']) .cov-sr[data-state='c'] {
   display: none;
 }
 /* The tests that ran a line, opened from its dot and placed under it by coverage-popover.js. */

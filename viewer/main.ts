@@ -82,6 +82,7 @@ function bootstrapFor(target: ViewerTarget, choices: Choices): ReviewBootstrap {
     hideInlineKinds: s.hideInlineKinds,
     hiddenItemClick: s.hiddenItemClick,
     showCoverage: choices.showCoverage,
+    showCoveredLines: s.showCoveredLines,
     viewer: true,
   }
 }

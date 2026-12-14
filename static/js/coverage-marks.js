@@ -146,7 +146,10 @@ export function applyCoverageMarks(card, key, path, lines) {
     if (number === null || code === null) {
       continue
     }
-    number.insertAdjacentHTML('beforeend', `<span class="sr cov-sr">${esc(coverageSpoken(line))}</span>`)
+    number.insertAdjacentHTML(
+      'beforeend',
+      `<span class="sr cov-sr" data-state="${line.state}">${esc(coverageSpoken(line))}</span>`
+    )
     code.insertAdjacentHTML('afterbegin', coverageDotHtml(path, lineNumber, line))
     drawn++
   }
@@ -193,6 +196,20 @@ export function applyShowCoverage(doc, on) {
     pill.classList.toggle('is-off', !on)
     pill.setAttribute('aria-pressed', String(on))
     pill.setAttribute('title', `${pill.getAttribute('data-summary') ?? ''}\n${pillTitleEnd(on)}`)
+  }
+}
+
+/**
+ * Gives covered lines a dot too, or leaves only the partly covered and not covered ones marked,
+ * from the `showCoveredLines` setting; their spoken phrases follow.
+ * @param {Document} doc
+ * @param {boolean} on
+ */
+export function applyShowCoveredLines(doc, on) {
+  if (on) {
+    doc.documentElement.setAttribute('data-coverage-covered', 'on')
+  } else {
+    doc.documentElement.removeAttribute('data-coverage-covered')
   }
 }
 

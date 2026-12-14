@@ -57,6 +57,7 @@ describe('createSettingsStore', () => {
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
       showCoverage: true,
+      showCoveredLines: false,
       chatAgent: 'codex',
       chatModel: 'gpt-5.2',
       chatTimeoutSec: 900,
@@ -96,6 +97,7 @@ describe('createSettingsStore', () => {
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
       showCoverage: true,
+      showCoveredLines: false,
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 120,
@@ -318,6 +320,7 @@ describe('two saves that arrive together', () => {
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
       showCoverage: true,
+      showCoveredLines: false,
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 900,
@@ -377,17 +380,21 @@ describe('the inline switch settings', () => {
     expect(await store.read()).toEqual(saved)
   })
 
-  it('saves the coverage switch with its comment, reads it back, and shows the squares by default', async () => {
+  it('saves the coverage switches with their comments, reads them back, and shows only the gaps by default', async () => {
     expect(DEFAULT_SETTINGS.showCoverage).toBe(true)
+    expect(DEFAULT_SETTINGS.showCoveredLines).toBe(false)
     const store = createSettingsStore(dataDir)
     await store.ensureFile()
-    expect(await readFile(store.file, 'utf8')).toContain('# Whether added lines show the coverage squares')
+    expect(await readFile(store.file, 'utf8')).toContain('# Whether added lines show the coverage dots')
+    expect(await readFile(store.file, 'utf8')).toContain('# Whether covered lines get a dot too')
+    expect(await store.write({ showCoveredLines: true })).toMatchObject({ showCoveredLines: true })
+    expect(await readFile(store.file, 'utf8')).toContain('showCoveredLines: true')
     expect(await store.write({ showCoverage: false })).toMatchObject({ showCoverage: false })
     expect(await readFile(store.file, 'utf8')).toContain('showCoverage: false')
     expect((await store.read()).showCoverage).toBe(false)
     const { text, settings } = applySettings('version: 1\nskin: github\n', { showCoverage: false })
     expect(settings.showCoverage).toBe(false)
-    expect(text).toContain('# Whether added lines show the coverage squares')
+    expect(text).toContain('# Whether added lines show the coverage dots')
     expect(parseSettings('showCoverage: maybe\n')).toEqual(DEFAULT_SETTINGS)
     expect(SettingsInputSchema.safeParse({ showCoverage: 'no' }).success).toBe(false)
   })

@@ -23,53 +23,67 @@ async function saved(page: Page, act: () => Promise<void>) {
   expect((await put).ok()).toBe(true)
 }
 
-test('marks the added lines tests ran, lists those tests, and hides the dots on request', async ({
-  page,
-  coverageUrl,
-}) => {
+test('marks only the gaps in the coverage by default', async ({ page, coverageUrl }) => {
   await page.goto(coverageUrl)
   const file = await appFile(page)
-  const dot = (line: number) => file.locator(`#L-src_app_ts-new-${line} .cov`)
-
-  await expect(dot(4)).toHaveClass(/cov-p/)
-  await expect(dot(4)).toHaveAttribute('title', /^Partly covered/)
-  // The folded import line carries its dot too.
   await file.locator('tr.more.fold [data-act="show-fold"]').first().click()
-  await expect(dot(2)).toBeVisible()
-  await expect(dot(2)).toHaveClass(/cov-c/)
-  await expect(dot(2)).toHaveAttribute('title', 'Covered by 2 tests: ran 3 times')
-  // The dot sits at the right of the code, clear of the line number, and a screen reader hears
-  // the state after the number.
-  await expect(file.locator('#L-src_app_ts-new-2 td.code .cov')).toHaveCount(1)
-  await expect(file.locator('#L-src_app_ts-new-2 td.ln').nth(1)).toContainText('2')
-  await expect(file.locator('#L-src_app_ts-new-2 .cov-sr')).toContainText('covered by 2 tests')
-  await page.screenshot({ path: test.info().outputPath('coverage-dots.png') })
-  // A line longer than the card scrolls sideways, and its dot stays at the right of what shows.
-  await file.locator('#L-src_app_ts-new-4 td.code').evaluate(cell => cell.append(` // ${'x'.repeat(400)}`))
-  const shown = await file.locator('.diff-wrap').first().boundingBox()
-  const at = await dot(4).boundingBox()
-  expect(at !== null && shown !== null && at.x + at.width <= shown.x + shown.width).toBe(true)
-
-  // A dot whose line has test names opens them; Escape closes the list.
-  const popover = page.locator('#coverage-popover')
-  await dot(2).click()
-  await expect(popover).toBeVisible()
-  await expect(popover.locator('.cov-pop-tests')).toContainText('tests/app.test.ts::runs b')
-  await page.screenshot({ path: test.info().outputPath('coverage-popover.png') })
-  await page.keyboard.press('Escape')
-  await expect(popover).toBeHidden()
-
-  // The header pill counts the lines, and switches the dots off and on, keeping the choice.
-  const pill = page.locator('.cov-pill')
-  await expect(pill).toHaveText('coverage 2/3')
-  await saved(page, () => pill.click())
-  await expect(pill).toHaveAttribute('aria-pressed', 'false')
-  await expect(dot(2)).toBeHidden()
+  // Line 4 ran in part, so it is marked; line 2 is covered, so its dot and phrase stay hidden.
+  await expect(file.locator('#L-src_app_ts-new-4 .cov')).toBeVisible()
+  await expect(file.locator('#L-src_app_ts-new-2 .cov')).toBeHidden()
   await expect(file.locator('#L-src_app_ts-new-2 .cov-sr')).toBeHidden()
-  await page.reload()
-  await expect(page.locator('.cov-pill')).toHaveAttribute('aria-pressed', 'false')
-  await appFile(page)
-  await expect(dot(4)).toBeHidden()
-  await saved(page, () => page.locator('.cov-pill').click())
-  await expect(dot(4)).toBeVisible()
+})
+
+test.describe('with covered lines marked too', () => {
+  test.use({ settings: { showCoveredLines: true } })
+
+  test('marks the added lines tests ran, lists those tests, and hides the dots on request', async ({
+    page,
+    coverageUrl,
+  }) => {
+    await page.goto(coverageUrl)
+    const file = await appFile(page)
+    const dot = (line: number) => file.locator(`#L-src_app_ts-new-${line} .cov`)
+
+    await expect(dot(4)).toHaveClass(/cov-p/)
+    await expect(dot(4)).toHaveAttribute('title', /^Partly covered/)
+    // The folded import line carries its dot too.
+    await file.locator('tr.more.fold [data-act="show-fold"]').first().click()
+    await expect(dot(2)).toBeVisible()
+    await expect(dot(2)).toHaveClass(/cov-c/)
+    await expect(dot(2)).toHaveAttribute('title', 'Covered by 2 tests: ran 3 times')
+    // The dot sits at the right of the code, clear of the line number, and a screen reader hears
+    // the state after the number.
+    await expect(file.locator('#L-src_app_ts-new-2 td.code .cov')).toHaveCount(1)
+    await expect(file.locator('#L-src_app_ts-new-2 td.ln').nth(1)).toContainText('2')
+    await expect(file.locator('#L-src_app_ts-new-2 .cov-sr')).toContainText('covered by 2 tests')
+    await page.screenshot({ path: test.info().outputPath('coverage-dots.png') })
+    // A line longer than the card scrolls sideways, and its dot stays at the right of what shows.
+    await file.locator('#L-src_app_ts-new-4 td.code').evaluate(cell => cell.append(` // ${'x'.repeat(400)}`))
+    const shown = await file.locator('.diff-wrap').first().boundingBox()
+    const at = await dot(4).boundingBox()
+    expect(at !== null && shown !== null && at.x + at.width <= shown.x + shown.width).toBe(true)
+
+    // A dot whose line has test names opens them; Escape closes the list.
+    const popover = page.locator('#coverage-popover')
+    await dot(2).click()
+    await expect(popover).toBeVisible()
+    await expect(popover.locator('.cov-pop-tests')).toContainText('tests/app.test.ts::runs b')
+    await page.screenshot({ path: test.info().outputPath('coverage-popover.png') })
+    await page.keyboard.press('Escape')
+    await expect(popover).toBeHidden()
+
+    // The header pill counts the lines, and switches the dots off and on, keeping the choice.
+    const pill = page.locator('.cov-pill')
+    await expect(pill).toHaveText('coverage 2/3')
+    await saved(page, () => pill.click())
+    await expect(pill).toHaveAttribute('aria-pressed', 'false')
+    await expect(dot(2)).toBeHidden()
+    await expect(file.locator('#L-src_app_ts-new-2 .cov-sr')).toBeHidden()
+    await page.reload()
+    await expect(page.locator('.cov-pill')).toHaveAttribute('aria-pressed', 'false')
+    await appFile(page)
+    await expect(dot(4)).toBeHidden()
+    await saved(page, () => page.locator('.cov-pill').click())
+    await expect(dot(4)).toBeVisible()
+  })
 })

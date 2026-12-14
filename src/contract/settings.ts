@@ -99,8 +99,10 @@ export const SettingsSchema = z.object({
   hideInlineKinds: InlineKindsSchema,
   /** What going to a hidden item does: show only that item, or turn hiding off. */
   hiddenItemClick: z.enum(HIDDEN_ITEM_CLICKS),
-  /** Whether added lines show the coverage squares of the canvas's coverage, when it has some. */
+  /** Whether added lines show the coverage dots of the canvas's coverage, when it has some. */
   showCoverage: z.boolean(),
+  /** Whether covered lines get a dot too, or only the partly covered and not covered ones. */
+  showCoveredLines: z.boolean(),
   /** The agent that answers in AI Chat. Canvas generation does not read it. */
   chatAgent: z.enum(CHAT_AGENTS),
   /** The model AI Chat runs, or null for the agent's default. Canvas generation does not read it. */
@@ -144,6 +146,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideInlineKinds: [...DEFAULT_INLINE_KINDS],
   hiddenItemClick: DEFAULT_HIDDEN_ITEM_CLICK,
   showCoverage: true,
+  showCoveredLines: false,
   chatAgent: 'claude',
   chatModel: null,
   chatTimeoutSec: 600,
@@ -187,6 +190,7 @@ export const SettingsInputSchema = z.strictObject({
   hideInlineKinds: InlineKindsSchema.optional(),
   hiddenItemClick: z.enum(HIDDEN_ITEM_CLICKS).optional(),
   showCoverage: z.boolean().optional(),
+  showCoveredLines: z.boolean().optional(),
   chatAgent: z.enum(CHAT_AGENTS).optional(),
   chatModel: z.string().max(200).nullable().optional(),
   chatTimeoutSec: z.number().int().min(CHAT_TIMEOUT_MIN_SEC).max(CHAT_TIMEOUT_MAX_SEC).optional(),
