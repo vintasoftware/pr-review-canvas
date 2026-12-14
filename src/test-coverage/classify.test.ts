@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { addedLines, classifyLines } from './classify.js'
+import { addedLines, classifyLines, statementHeads } from './classify.js'
 import type { ReportBranches, ReportFile, ReportLine, ReportRegion } from './model.js'
 
 function report(
@@ -137,5 +137,80 @@ describe('classifyLines', () => {
       { line: 1, state: 'p', hits: null, partial: 'b1/2', tests: names },
       { line: 2, state: 'u', hits: 0, tests: new Set(['t::b']) },
     ])
+  })
+})
+
+describe('statementHeads', () => {
+  const patch = (...lines: string[]) => ['@@ -1,1 +10,20 @@', ...lines].join('\n')
+
+  it('maps each line of a statement that spans lines to its first line', () => {
+    const heads = statementHeads(
+      patch('+result = call(', '+    a,', '+    [b, c],', '+)', '+after = 1'),
+      'a.py'
+    )
+    expect([...heads]).toEqual([
+      [11, 10],
+      [12, 10],
+      [13, 10],
+    ])
+  })
+
+  it('follows context lines and skips deleted ones, numbering the new side', () => {
+    const heads = statementHeads(patch(' def run(', '-    old,', '+    new,', ' ):'), 'a.py')
+    expect([...heads]).toEqual([
+      [11, 10],
+      [12, 10],
+    ])
+  })
+
+  it.each([
+    ['a triple-quoted string', ['+text = """one', '+two', '+"""'], 'a.py', [11, 12]],
+    ['a trailing backslash', ['+total = a + \\', '+    b'], 'a.py', [11]],
+    ['a template literal', ['+const s = `one', '+two`'], 'a.ts', [11]],
+    ['a block comment', ['+run(/* one', '+two */)'], 'a.ts', [11]],
+  ])('keeps a statement open across %s', (_, lines, path, continued) => {
+    expect([...statementHeads(patch(...lines), path).keys()]).toEqual(continued)
+  })
+
+  it.each([
+    ['brackets in a string', ["+print('(')", '+after()'], 'a.py'],
+    ['brackets in a # comment', ['+run()  # see (1', '+after()'], 'a.py'],
+    ['brackets in a // comment', ['+run() // see (1', '+after()'], 'a.ts'],
+    ['a private field', ['+this.#run()', '+after()'], 'a.ts'],
+    ['floor division in Python', ['+x = f(a // b)', '+after()'], 'a.py'],
+    ['a closing bracket too many', ['+)', '+after()'], 'a.ts'],
+  ])('does not open a statement on %s', (_, lines, path) => {
+    expect(statementHeads(patch(...lines), path).size).toBe(0)
+  })
+
+  it('starts each hunk closed', () => {
+    const twoHunks = ['@@ -1,1 +1,1 @@', '+open(', '@@ -9,1 +9,1 @@', '+next()'].join('\n')
+    expect(statementHeads(twoHunks, 'a.py').size).toBe(0)
+  })
+})
+
+describe('classifyLines with statement heads', () => {
+  it("judges a continuation line by its statement's first line, which may be a context line", () => {
+    const names = new Set(['t::a'])
+    const file = report({ 10: { hits: 2, tests: names }, 20: { hits: 0 } }, { 10: { taken: 1, total: 2 } })
+    const heads = new Map([
+      [11, 10],
+      [12, 10],
+      [21, 20],
+    ])
+    expect(classifyLines(file, [11, 12, 21], heads)).toStrictEqual([
+      { line: 11, state: 'p', hits: 2, partial: 'b1/2', tests: names },
+      { line: 12, state: 'p', hits: 2, partial: 'b1/2', tests: names },
+      { line: 21, state: 'u', hits: 0 },
+    ])
+  })
+
+  it("keeps a continuation line's own data, and skips one whose head the report does not count", () => {
+    const file = report({ 11: { hits: 0 } })
+    const heads = new Map([
+      [11, 10],
+      [12, 10],
+    ])
+    expect(classifyLines(file, [11, 12], heads)).toStrictEqual([{ line: 11, state: 'u', hits: 0 }])
   })
 })

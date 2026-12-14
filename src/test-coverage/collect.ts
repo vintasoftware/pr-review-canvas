@@ -11,7 +11,7 @@ import type { SharedCoverage } from '../contract/self-review.js'
 import type { Git } from '../git/git.js'
 import type { CoverageConfig } from '../project-config.js'
 import { type BasisCoverage, carryCoverage } from './carry.js'
-import { addedLines, classifyLines } from './classify.js'
+import { addedLines, classifyLines, statementHeads } from './classify.js'
 import { parseCobertura } from './cobertura.js'
 import { parseCoveragePy } from './coveragepy.js'
 import { discoverReports } from './discover.js'
@@ -124,8 +124,9 @@ async function measure(git: Git, input: CollectInput, readings: readonly ReportR
     measured.set(path, { source: 'report', status: 'stale' })
   }
   for (const file of mergeReports(fresh)) {
-    const added = addedLines(input.patches[keys.get(file.path)!] ?? '')
-    measured.set(file.path, { source: 'report', status: 'ok', lines: classifyLines(file, added) })
+    const patch = input.patches[keys.get(file.path)!] ?? ''
+    const lines = classifyLines(file, addedLines(patch), statementHeads(patch, file.path))
+    measured.set(file.path, { source: 'report', status: 'ok', lines })
   }
   return { measured, used: [...used] }
 }

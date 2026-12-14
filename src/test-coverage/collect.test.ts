@@ -78,6 +78,22 @@ describe('collectCoverage', () => {
     })
   })
 
+  it('marks every line of a statement that spans lines, as the report marks its first line', async () => {
+    const C = 'total = add(\n    1,\n    2,\n)\n'
+    await put('c.py', C)
+    await put(
+      'coverage.json',
+      JSON.stringify({ meta: { format: 3 }, files: { 'c.py': { executed_lines: [1] } } }),
+      TESTS_RAN
+    )
+    const result = await collectCoverage(createFakeGit({ blobs: { [`${HEAD}:c.py`]: C } }), {
+      ...input(),
+      files: [entry('c.py', 'added')],
+      patches: { c_py: '@@ -0,0 +1,4 @@\n+total = add(\n+    1,\n+    2,\n+)' },
+    })
+    expect(result.coverage?.files['c.py']).toMatchObject({ lines: [1, 1, 1, 1], states: 'cccc' })
+  })
+
   it('names each tool once, and reads reports that name the checkout by its real path', async () => {
     const real = await realpath(checkout)
     const link = `${checkout}-link`
