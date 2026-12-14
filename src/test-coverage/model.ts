@@ -20,7 +20,7 @@ export interface ReportBranches {
 /** A function or class whose extent the report gives, and how much of its body ran. */
 export interface ReportRegion {
   kind: 'function' | 'class'
-  /** The header line: the `def`, `function` or `class` line the square goes on. */
+  /** The header line: the `def`, `function` or `class` line the dot goes on. */
   start: number
   end: number
   /** Executable lines in the region that ran, out of all its executable lines. */

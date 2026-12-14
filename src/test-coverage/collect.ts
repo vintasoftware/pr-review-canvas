@@ -147,7 +147,7 @@ async function run(git: Git, input: CollectInput): Promise<CollectResult> {
   if (!input.config.enabled) {
     return { coverage: null, summary: { files: 0, reason: 'disabled' } }
   }
-  // A deleted file has no new side, so no line of it can get a square.
+  // A deleted file has no new side, so no line of it can get a dot.
   const changed = input.files.filter(file => file.status !== 'deleted').map(file => file.path)
   const { found, readings, skipped } = await readReports(input, new Set(changed))
   const { measured, used } = await measure(git, input, readings)

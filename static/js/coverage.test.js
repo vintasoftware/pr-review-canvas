@@ -59,7 +59,7 @@ describe('decodeCoverage', () => {
 })
 
 describe('coverageTotals', () => {
-  it('counts the lines covered or partly covered of the lines with a square, and lists stale and carried files', () => {
+  it('counts the lines covered or partly covered of the lines with a dot, and lists stale and carried files', () => {
     expect(coverageTotals(SPEC_EXAMPLE)).toStrictEqual({
       covered: 5,
       total: 6,

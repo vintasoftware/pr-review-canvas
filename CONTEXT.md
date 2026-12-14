@@ -67,8 +67,8 @@ _Avoid_: Resolution, approval
 The reviewer's record of which changes they have examined, kept against the canvas they examined them on rather than against a commit. Progress survives every later commit that canvas keeps applying to.
 _Avoid_: Test coverage, approval
 
-**Coverage square**:
-A small square beside the number of an added line that says whether the project's tests ran that line: filled green for covered, half-filled amber for partly covered, empty red for not covered. `publish` reads it from the coverage reports the project already made, and never runs the tests. A line the reports do not count, such as a comment or a blank line, has no square, and a file changed after the tests ran has none either.
+**Coverage dot**:
+A small dot at the right of an added line's code that says whether the project's tests ran that line: half-filled amber for partly covered, empty red for not covered, and, when the reader asks for them, filled green for covered. `publish` reads it from the coverage reports the project already made, and never runs the tests. A line the reports do not count, such as a comment or a blank line, has no dot, unless it continues a statement they count, and a file changed after the tests ran has none either.
 _Avoid_: Review progress, test status, CI result
 
 **Pending review**:

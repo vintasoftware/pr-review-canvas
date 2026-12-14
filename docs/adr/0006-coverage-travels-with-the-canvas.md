@@ -4,7 +4,7 @@ A reviewer reading a canvas wants to know whether the tests ran the lines the pu
 `publish` now reads the coverage reports the generator's checkout already has (LCOV, Cobertura
 XML, or coverage.py JSON), keeps only the added lines of the changed files, and stores the result
 as `coverage.json` beside `review.json`. It travels with the canvas: in the export ZIP, in the
-canvas comment, and into every reader's page, where each measured line gets a square.
+canvas comment, and into every reader's page, where each measured line gets a dot.
 
 pr-review never runs the tests to make a report. A pull request's tests are its author's code,
 and running them on a reviewer's or generator's machine would run that code with their rights. The
@@ -13,7 +13,7 @@ without one shows no coverage.
 
 Coverage is collected at `publish`, after the model validates. A report the generator made while
 writing the canvas is then included, and there is no test run to repeat when the model needs a
-repair. A file that changed after the tests ran is marked stale and gets no squares: its content
+repair. A file that changed after the tests ran is marked stale and gets no dots: its content
 must match the head commit, and the report must be newer than the file. An incremental canvas
 keeps the basis canvas's coverage for a file this publish's reports do not list, when the file is
 the same at both commits.
@@ -42,4 +42,4 @@ the same at both commits.
   Istanbul writes is removed before parsing. `fast-xml-parser` is the one new runtime dependency.
 - Older pr-review versions skip the unknown ZIP entry and import the canvas without coverage.
 - The `coverage` block in `pr-review.config.yml` turns collection off or names the reports, and the
-  personal `showCoverage` setting hides the squares for one reader.
+  personal `showCoverage` setting hides the dots for one reader.

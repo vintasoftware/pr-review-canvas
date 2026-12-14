@@ -80,24 +80,24 @@ function popoverElement(doc) {
 
 /**
  * Fills the popover with what is known of the dot's line and opens it under the dot.
- * @param {Element} square a `.cov` with `data-path` and `data-line`
+ * @param {Element} dot a `.cov` with `data-path` and `data-line`
  * @param {{ coverage?: ReadonlyMap<string, ReadonlyMap<number, CoverageLine>> | null, coverageReports?: ReadonlyArray<string>, paths: ReadonlySet<string> }} ctx
  * @returns {boolean} false when the coverage has no entry for the dot's line
  */
-export function openCoveragePopover(square, ctx) {
-  const path = square.getAttribute('data-path') ?? ''
-  const lineNumber = Number(square.getAttribute('data-line'))
+export function openCoveragePopover(dot, ctx) {
+  const path = dot.getAttribute('data-path') ?? ''
+  const lineNumber = Number(dot.getAttribute('data-line'))
   const line = ctx.coverage?.get(path)?.get(lineNumber)
   if (line === undefined) {
     return false
   }
-  const popover = popoverElement(square.ownerDocument)
+  const popover = popoverElement(dot.ownerDocument)
   popover.innerHTML = coveragePopoverHtml(path, lineNumber, line, {
     reports: ctx.coverageReports ?? [],
     paths: ctx.paths,
   })
-  const at = square.getBoundingClientRect()
-  const view = square.ownerDocument.documentElement.clientWidth
+  const at = dot.getBoundingClientRect()
+  const view = dot.ownerDocument.documentElement.clientWidth
   popover.style.top = `${Math.round(at.bottom + 4)}px`
   popover.style.left = `${Math.round(Math.max(8, Math.min(at.left, view - 488)))}px`
   popover.showPopover()

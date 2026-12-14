@@ -618,7 +618,8 @@ The data directory's `settings.yml` accepts these keys and values:
 | `hideInline`           | `false`   | `true` hides the inline items; see [Hiding inline items](#hiding-inline-items)   |
 | `hideInlineKinds`      | all four  | One or more of `points`, `comments`, `pending`, `annotations`                    |
 | `hiddenItemClick`      | `reveal`  | `reveal` shows only the item gone to; `show-all` turns `hideInline` off          |
-| `showCoverage`         | `true`    | `false` hides the [coverage squares](#test-coverage)                             |
+| `showCoverage`         | `true`    | `false` hides the [coverage dots](#test-coverage)                                |
+| `showCoveredLines`     | `false`   | `true` gives covered lines a [coverage dot](#test-coverage) too                  |
 | `chatAgent`            | `claude`  | `claude`, `codex` (2)                                                            |
 | `chatModel`            | `null`    | A model ID, or `null` for the agent's default (1) (2)                            |
 | `chatTimeoutSec`       | `600`     | Integer seconds, 30–3600                                                         |
@@ -1290,26 +1291,30 @@ tests ran. It never runs the tests: make the report first, in a CI step, a hook,
 rulebook that asks for it. A canvas published without a report shows no coverage. See
 [ADR 0006](adr/0006-coverage-travels-with-the-canvas.md) for why.
 
-**On the page.** A square beside the number of an added line gives its state:
+**On the page.** A dot at the right of an added line's code gives its state:
 
-- Filled green, **covered**: the tests ran the line, and every branch on it.
 - Half-filled amber, **partly covered**: the line ran, but some of its branches did not (`b1/2` in its title),
   or it starts a function or class whose body ran only in part (`f3/8`).
 - Empty red, **not covered**: no test ran the line.
+- Filled green, **covered**: the tests ran the line, and every branch on it. These dots show only
+  with **Mark covered lines too** in the settings dialog (`showCoveredLines` in `settings.yml`), so
+  by default the dots mark the gaps.
 
-Its title gives the state and how many times the line ran; a screen reader reads the same words
-after the line number. When the report names the tests that ran the line, the square opens a list
-of them. A test in a file the pull request changes links to that file. The header's
-`coverage N/M` pill counts the lines covered or partly covered out of all the lines with a square,
-and its title says which tools wrote the reports and when. Click the pill, or clear **Show test
-coverage squares on added lines** in the settings dialog, to hide the squares (`showCoverage` in
+A report counts a statement that spans lines on its first line; the other lines of the statement
+get the same dot. The dot's title gives the state, how many times the line ran, and, when the
+report names tests, how many ran it; a screen reader reads the same words after the line number.
+A click on the dot opens what is known of the line: its state, its report, and the tests that ran
+it when the report names them. A test in a file the pull request changes links to that file. The
+header's `coverage N/M` pill counts the lines covered or partly covered out of all the measured
+lines, and its title says which tools wrote the reports and when. Click the pill, or clear **Show
+test coverage dots on added lines** in the settings dialog, to hide the dots (`showCoverage` in
 `settings.yml`). The static viewer keeps that choice in the browser.
 
-A file changed after the tests ran has no squares and the note `coverage is from different code`
+A file changed after the tests ran has no dots and the note `coverage is from different code`
 on its header. `publish` checks this per file: the file in the checkout must match the head
 commit, and the report must be newer than the file. In an
 [incremental canvas](#incremental-canvases), a file this publish's reports do not list keeps the
-squares of the basis canvas when the file is the same at both commits; its square's title says it
+dots of the basis canvas when the file is the same at both commits; its dot's title says it
 comes from an earlier commit's test run.
 
 **Reports.** `coverage.reports` in the [project config](#project-config) names them; unset,

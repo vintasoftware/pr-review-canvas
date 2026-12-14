@@ -256,7 +256,7 @@ async function loadCanvas(
   if (artifact.importedAt !== undefined) {
     canvas.importedAt = artifact.importedAt
   }
-  // Coverage only adds squares to the diff, so a coverage.json that cannot be read shows none.
+  // Coverage only adds dots to the diff, so a coverage.json that cannot be read shows none.
   const coverage = await ctx.canvases.readCoverage(found.headSha).catch(() => null)
   return { artifact, canvas, coverage }
 }

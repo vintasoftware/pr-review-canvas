@@ -144,11 +144,11 @@ http://127.0.0.1:4174`, and publish a canvas. The canvas comment on the pull req
 
 In the test repository, run its tests with a coverage report (for example LCOV) before publishing.
 
-1. Publish a canvas. The viewer shows the squares beside the added lines that the report counts,
+1. Publish a canvas. The viewer shows the dots at the right of the added lines the tests ran in part or not at all,
    and the `coverage N/M` pill in the header, as `pr-review serve` does.
 2. Publish a canvas whose coverage, test names included, is too large for the comment. The comment
    ends with the line saying what was left out, and the viewer opens the canvas with what is left.
-3. Open a pull request whose canvas has no coverage. The page shows no square and no pill.
+3. Open a pull request whose canvas has no coverage. The page shows no dot and no pill.
 
 ## The built page and its headers
 

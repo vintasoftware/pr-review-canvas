@@ -587,7 +587,7 @@ describe('createApp', () => {
         await createApp(t.ctx).request('/api/prs/42', { headers: LOCAL })
       )
       expect(withCoverage.coverage).toEqual(coverage)
-      // A coverage.json that cannot be read shows no squares, and the canvas still loads.
+      // A coverage.json that cannot be read shows no dots, and the canvas still loads.
       await t.ctx.canvases.writeCoverage(HEAD_SHA, null)
       await mkdir(path.join(t.ctx.canvases.canvasDir(HEAD_SHA), 'coverage.json'))
       const unreadable = await json<PrBundle>(

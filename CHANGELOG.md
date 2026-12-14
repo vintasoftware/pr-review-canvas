@@ -25,12 +25,14 @@
 
 ### Test coverage
 
-- A square beside an added line's number says whether the project's tests ran it: filled green
-  for covered, half-filled amber for partly covered, empty red for not covered. Its title and the
-  screen reader text give the state and the run count; a square whose report names tests opens
-  them in a list, and Escape closes it. The header's `coverage N/M` pill counts the lines and
-  hides or shows the squares (`showCoverage` in `settings.yml`, or the settings dialog). A file
-  changed after the tests ran has no squares and says so on its header.
+- A dot at the right of an added line's code says whether the project's tests ran it:
+  half-filled amber for partly covered, empty red for not covered, and filled green for covered
+  when **Mark covered lines too** is on (`showCoveredLines`), so by default the dots mark the gaps.
+  Every line of a statement that spans lines gets its dot. Its title and the screen reader text
+  give the state, the run count, and how many tests ran the line; a click opens the line's state,
+  report, and the tests the report names, and Escape closes it. The header's `coverage N/M` pill
+  counts the lines and hides or shows the dots (`showCoverage` in `settings.yml`, or the settings
+  dialog). A file changed after the tests ran has no dots and says so on its header.
 - `publish` reads the LCOV, Cobertura XML, or coverage.py JSON reports the checkout already has,
   and never runs the tests. `coverage.enabled` and `coverage.reports` in `pr-review.config.yml`
   turn it off or name the reports. It prints a `coverage:` line and stores `coverage.json` with
