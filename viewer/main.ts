@@ -213,7 +213,8 @@ async function main(): Promise<void> {
   const auth = config === null ? null : createAuth(config)
   // GitHub sends the code back to the viewer's own page, without its query.
   const redirectUri = `${location.origin}${location.pathname}`
-  const notice = auth === null ? null : await finishSignIn(auth, redirectUri)
+  // A sign-in GitHub just sent back, or else the browser's session from the auth service.
+  const notice = auth === null ? null : ((await finishSignIn(auth, redirectUri)) ?? (await auth.restore()))
   // The build refuses to require sign-in without a GitHub App (vite.config.js).
   const required = auth !== null && signInRequired(import.meta.env)
   /** Says a line in the account bar, once it is drawn. */

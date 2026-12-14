@@ -7,8 +7,8 @@ name: Static viewer
 # commit, which could change it: the reviewer's approval is the check that holds.
 #
 # Environment secret of viewer-production: CLOUDFLARE_API_TOKEN. The Worker's
-# GITHUB_CLIENT_SECRET is set once with `wrangler secret put`. viewer/README.md, "Deploy", has the
-# whole setup.
+# GITHUB_CLIENT_SECRET and COOKIE_KEY are set once with `wrangler secret put`. viewer/README.md,
+# "Deploy", has the whole setup.
 
 on:
   push:
@@ -37,17 +37,16 @@ on:
 permissions:
   contents: read
 
-# Where the viewer is deployed, and the GitHub App it signs in with. These live here, not in
-# repository variables, which anyone with write access can change without a commit: a change to
-# them is a reviewed commit, as the code is. The build requires sign-in unless the Build step sets
+# Where the viewer is deployed, and the GitHub App it signs in with; the Pages project's name and
+# its binding to the auth Worker are in viewer/wrangler.toml. These live here, not in repository
+# variables, which anyone with write access can change without a commit: a change to them is a
+# reviewed commit, as the code is. The build requires sign-in unless the Build step sets
 # VITE_REQUIRE_SIGN_IN to 'false', which lets readers open public pull requests anonymously.
 env:
   CLOUDFLARE_ACCOUNT_ID: e65b7627e5095e1599e4ec1d16534674
   VIEWER_ORIGIN: https://pr-viewer.vinta.dev
-  VIEWER_AUTH_WORKER_URL: https://pr-review-canvas-auth.wild-dust-0db5.workers.dev
   VIEWER_GITHUB_CLIENT_ID: Iv23lizi0FjDVp1gNEvu
   VIEWER_GITHUB_APP_SLUG: pr-review-canvas-viewer
-  CLOUDFLARE_PAGES_PROJECT: pr-viewer
 
 concurrency:
   group: viewer-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
@@ -76,7 +75,6 @@ jobs:
         env:
           VITE_GITHUB_CLIENT_ID: ${{ env.VIEWER_GITHUB_CLIENT_ID }}
           VITE_GITHUB_APP_SLUG: ${{ env.VIEWER_GITHUB_APP_SLUG }}
-          VITE_AUTH_WORKER_URL: ${{ env.VIEWER_AUTH_WORKER_URL }}
       - name: Check the build carries its headers and no secret
         run: |
           grep -q "Content-Security-Policy: default-src 'none'" dist-viewer/_headers
@@ -120,8 +118,8 @@ jobs:
         with:
           name: dist-viewer
       # The archive is data from a job that ran third-party code: it is checked, then unpacked
-      # away from the checkout, so it cannot plant a .npmrc or overwrite the Worker's config for
-      # the steps below.
+      # away from the checkout, so it cannot plant a .npmrc or change the functions and wrangler
+      # configs the steps below deploy.
       - name: Check the site is the one the build made, and unpack it apart
         run: |
           echo "$DIGEST  dist-viewer.tar" | sha256sum --check
@@ -138,16 +136,19 @@ jobs:
           node-version: 22
       - name: Install wrangler from its lockfile
         run: npm ci --prefix .github/deploy-tools --ignore-scripts --no-audit --no-fund
-      - name: Deploy the viewer to Cloudflare Pages
-        working-directory: ${{ runner.temp }}
-        run: >-
-          "$WRANGLER" pages deploy "$RUNNER_TEMP/site/dist-viewer"
-          --project-name "$CLOUDFLARE_PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # The Worker first: the Pages deploy binds its /__auth/* function to it.
       - name: Deploy the auth Worker
         run: >-
           "$WRANGLER" deploy --config worker/wrangler.toml
           --var "GITHUB_CLIENT_ID:$VIEWER_GITHUB_CLIENT_ID" --var "ALLOWED_ORIGINS:$VIEWER_ORIGIN"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # From viewer/, where wrangler reads the project's wrangler.toml and builds functions/ from
+      # the checkout.
+      - name: Deploy the viewer to Cloudflare Pages
+        working-directory: viewer
+        run: >-
+          "$WRANGLER" pages deploy "$RUNNER_TEMP/site/dist-viewer"
+          --branch main --commit-hash "$GITHUB_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

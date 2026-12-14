@@ -29,6 +29,8 @@ export default defineConfig({
         'viewer/main.ts',
         'viewer/node-stub.ts',
         'viewer/zod-config.ts',
+        // A one-line forwarder to the Worker, run by Cloudflare Pages.
+        'viewer/functions/**',
         'viewer/**/*.d.ts',
         'viewer/**/*.test.ts',
         'worker/**/*.test.ts',

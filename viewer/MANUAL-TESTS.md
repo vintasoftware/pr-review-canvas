@@ -2,7 +2,7 @@
 
 The checks to run by hand before a viewer change ships. Unit tests cover the routes and the
 sign-in flow against fakes. The Playwright specs in `browser/viewer/` run the production build
-under its CSP, with GitHub, its sign-in page, and the auth Worker faked in the browser; they run in
+under its CSP, with GitHub, its sign-in page, and the auth service faked in the browser; they run in
 `pnpm verify`. These checks cover what only a real GitHub, a real GitHub App, and a real Cloudflare
 deploy show. Add a section when a feature lands, and record the last run at the bottom.
 
@@ -91,14 +91,19 @@ out.
    back to the same pull request and the strip shows "Signed in to GitHub as @login."
 2. Cancel on GitHub's authorize page instead. The page comes back and says the sign-in was
    cancelled.
-3. Open the viewer in a new tab. It is signed out: no other tab reads the token.
-4. Sign in on two tabs, then sign out on one. The page goes back to asking for sign-in (with
-   sign-in off, the strip goes back to reading anonymously), and a reload stays signed out. The
-   other tab stays signed in. Before signing out, copy the session storage entry
-   `pr-review-viewer:auth`: a minute after, GitHub answers 401 to its `accessToken`, and the
-   Worker's `/refresh` refuses its `refreshToken` with `bad_refresh_token`.
-5. In devtools, set `expiresAt` of the `pr-review-viewer:auth` session storage entry to a past
-   time, and reload. The page refreshes the token through the Worker and stays signed in.
+3. Open the viewer in a new tab, and duplicate a tab. Both are signed in, with no sign-in of their
+   own. In devtools, Application shows the cookie `__Host-pr-review-viewer-session` as HttpOnly,
+   Secure, SameSite Strict, and neither local nor session storage holds a token.
+4. Close a signed-in tab, sign out in another, and reopen the closed tab from the browser's
+   history. It is signed out.
+5. Sign in on two tabs. Before signing out, copy the cookie's value and, from the Network tab, the
+   access token a request to `api.github.com` sends. Sign out on one tab. The page goes back to
+   asking for sign-in (with sign-in off, the strip goes back to reading anonymously), and a reload
+   stays signed out. A minute later, the other tab, at its next action, says GitHub no longer
+   accepts the sign-in, and GitHub answers 401 to the copied token. The copied cookie gets
+   nothing better: `/__auth/session` answers it the same revoked token (`curl -X POST -H 'Origin:
+http://127.0.0.1:4174' -H 'content-type: application/json' -H
+'Cookie: __Host-pr-review-viewer-session=<value>' -d '{}' http://127.0.0.1:4174/__auth/session`).
 6. With sign-in off, revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and
    reload. The strip says GitHub no longer accepts the sign-in, and the page carries on
    anonymously.

@@ -2,21 +2,12 @@
 import type { Auth } from './auth.js'
 import { authConfigFrom, renderAccount, safeReturnTo, signInRequired } from './account.js'
 
-it('turns sign-in on only when the build names both the app and the Worker', () => {
+it('turns sign-in on when the build names the app', () => {
   expect(authConfigFrom({})).toBeNull()
-  expect(authConfigFrom({ VITE_GITHUB_CLIENT_ID: 'Iv1.x' })).toBeNull()
+  expect(authConfigFrom({ VITE_GITHUB_CLIENT_ID: ' ' })).toBeNull()
+  expect(authConfigFrom({ VITE_GITHUB_CLIENT_ID: ' Iv1.x ' })).toEqual({ clientId: 'Iv1.x' })
   expect(
-    authConfigFrom({ VITE_GITHUB_CLIENT_ID: 'Iv1.x', VITE_AUTH_WORKER_URL: ' https://auth.test ' })
-  ).toEqual({
-    clientId: 'Iv1.x',
-    workerUrl: 'https://auth.test',
-  })
-  expect(
-    authConfigFrom({
-      VITE_GITHUB_CLIENT_ID: 'Iv1.x',
-      VITE_AUTH_WORKER_URL: 'https://auth.test',
-      VITE_GITHUB_APP_SLUG: 'pr-review-canvas',
-    })
+    authConfigFrom({ VITE_GITHUB_CLIENT_ID: 'Iv1.x', VITE_GITHUB_APP_SLUG: 'pr-review-canvas' })
   ).toMatchObject({ installUrl: 'https://github.com/apps/pr-review-canvas/installations/new' })
 })
 

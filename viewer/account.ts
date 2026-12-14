@@ -5,7 +5,6 @@ import type { Auth } from './auth.js'
 
 export interface ViewerAuthConfig {
   clientId: string
-  workerUrl: string
   /** Where an owner installs the app, built from its slug; absent when the build names none. */
   installUrl?: string
 }
@@ -13,12 +12,10 @@ export interface ViewerAuthConfig {
 /** The sign-in settings the build was given, or null when it has none and stays anonymous. */
 export function authConfigFrom(env: Record<string, string | undefined>): ViewerAuthConfig | null {
   const clientId = env['VITE_GITHUB_CLIENT_ID']?.trim()
-  const workerUrl = env['VITE_AUTH_WORKER_URL']?.trim()
-  if (!clientId || !workerUrl) return null
+  if (!clientId) return null
   const slug = env['VITE_GITHUB_APP_SLUG']?.trim()
   return {
     clientId,
-    workerUrl,
     ...(slug ? { installUrl: `https://github.com/apps/${encodeURIComponent(slug)}/installations/new` } : {}),
   }
 }
@@ -93,7 +90,7 @@ export function renderAccount(
       return login
     })
     button.textContent = 'sign out'
-    button.title = 'End the GitHub sign-in of this tab'
+    button.title = 'End the GitHub sign-in in this browser'
     button.addEventListener('click', () => {
       button.disabled = true
       void auth.revoke().then(() => location.reload())
