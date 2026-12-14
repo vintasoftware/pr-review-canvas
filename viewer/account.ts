@@ -93,7 +93,7 @@ export function renderAccount(
       return login
     })
     button.textContent = 'sign out'
-    button.title = "End this app's GitHub sign-in on every tab and device"
+    button.title = 'End the GitHub sign-in of this tab'
     button.addEventListener('click', () => {
       button.disabled = true
       void auth.revoke().then(() => location.reload())

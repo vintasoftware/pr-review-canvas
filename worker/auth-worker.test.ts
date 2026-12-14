@@ -210,7 +210,7 @@ it('refuses a request with no content type, and a code exchange that names no re
   expect(gh.sent).toEqual([])
 })
 
-it("revokes the reader's authorization of the app with the client credentials", async () => {
+it("revokes the reader's token with the client credentials", async () => {
   const calls: Array<{ url: string; init: RequestInit | undefined }> = []
   const fetchImpl = (async (url: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(url), init })
@@ -220,7 +220,7 @@ it("revokes the reader's authorization of the app with the client credentials", 
   expect(res.status).toBe(204)
   expect(res.headers.get('access-control-allow-origin')).toBe(VIEWER)
   expect(calls).toHaveLength(1)
-  expect(calls[0]!.url).toBe('https://api.github.com/applications/Iv1.client/grant')
+  expect(calls[0]!.url).toBe('https://api.github.com/applications/Iv1.client/token')
   expect(calls[0]!.init?.method).toBe('DELETE')
   expect(new Headers(calls[0]!.init?.headers).get('authorization')).toBe(
     `Basic ${btoa('Iv1.client:shh-secret')}`

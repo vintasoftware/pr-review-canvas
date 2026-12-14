@@ -260,10 +260,9 @@ export function createAuth(config: AuthConfig, deps: AuthDeps = browserDeps()) {
     },
 
     /**
-     * Signs the reader out everywhere: the Worker revokes their authorization of the app on GitHub,
-     * which ends this token and its refresh token on every tab and device, so a copy of either
-     * stops working too. The tab forgets them even when that fails. The next sign-in asks the reader
-     * to authorize the app again.
+     * Signs this tab out: the Worker revokes its token on GitHub, which ends its refresh token too,
+     * so a copy of either stops working. The tab forgets them even when that fails. Other tabs and
+     * devices stay signed in.
      */
     async revoke(): Promise<void> {
       const accessToken = await this.token().catch(() => null)

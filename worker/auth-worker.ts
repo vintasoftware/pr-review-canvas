@@ -1,6 +1,6 @@
 // The one step of GitHub sign-in a static page cannot do: trading an authorization code, or a
 // refresh token, for a user access token, which GitHub only does with the app's client secret.
-// It also revokes a reader's authorization of the app at sign-out, which takes the secret too.
+// It also revokes the reader's token at sign-out, which takes the secret too.
 // See docs/adr/0005-static-read-only-viewer.md. The Worker keeps the secret and nothing else: it
 // stores no token, logs nothing, and proxies no API traffic. Its origin check keeps other sites'
 // pages out, but not a script, which can send any Origin: the rate limit bounds what one address
@@ -129,12 +129,13 @@ async function exchange(
 }
 
 /**
- * Deletes the reader's authorization of the app, which ends every token GitHub gave it for them,
- * refresh tokens included. GitHub needs one of those tokens, still valid, to know whose.
+ * Revokes one access token of the app. GitHub ends its refresh token at once, and stops taking the
+ * access token within about a minute. The reader's other sessions and their authorization of the
+ * app stay.
  */
 async function revoke(accessToken: string, env: AuthEnv, fetchImpl: typeof fetch): Promise<boolean> {
   const res = await fetchImpl(
-    `${GITHUB_API}/applications/${encodeURIComponent(env.GITHUB_CLIENT_ID)}/grant`,
+    `${GITHUB_API}/applications/${encodeURIComponent(env.GITHUB_CLIENT_ID)}/token`,
     {
       method: 'DELETE',
       headers: {

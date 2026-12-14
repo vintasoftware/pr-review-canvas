@@ -97,9 +97,9 @@ On the page:
 - The token and its refresh token live in `sessionStorage`, so no other tab reads them. Closing
   the tab does not end them on GitHub, and a browser that restores its last session brings them
   back. The refresh token lasts six months.
-- Sign-out ends them: the Worker deletes the reader's authorization of the app on GitHub, which
-  ends every token the app holds for them, on every tab and device. The next sign-in asks the
-  reader to authorize the app again.
+- Sign-out ends them: the Worker revokes the token on GitHub, which ends its refresh token at once
+  and the token itself within about a minute. Other tabs and devices stay signed in, and the app
+  stays authorized.
 - GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
   in `sessionStorage` between reloads.
 - While sign-in is required, the page sends GitHub nothing without a token: the landing page asks
@@ -229,9 +229,9 @@ one of the pieces:
    - Write the viewer's address, the Worker's address, the app's client ID and slug, and the Pages
      project's name in the `env` block of `viewer.yml`. The build on every pull request uses them
      too.
-   - Add the repository variable `CLOUDFLARE_ACCOUNT_ID`. A variable can be changed without a
-     commit, but the API token works on that account only, so another value fails the deploy.
-     `VIEWER_REQUIRE_SIGN_IN` set to `false` lets readers open public pull requests anonymously.
+   - Write the Cloudflare account's ID there too. It is no secret: without a token it opens
+     nothing. Setting `VITE_REQUIRE_SIGN_IN: 'false'` in the Build step lets readers open public
+     pull requests anonymously.
    - Add the `viewer-production` environment: deployment tags `viewer-v*`, required reviewers,
      and "Allow administrators to bypass configured protection rules" off. Add the API token as
      its secret, typed at the prompt:
@@ -241,7 +241,8 @@ one of the pieces:
      ```
 
    - Add a tag ruleset on `refs/tags/viewer-v*` that restricts creations, updates, and deletions,
-     with the repository admin role as its only bypass.
+     with the repository admin role as its only bypass. A ruleset on `main` requires a pull
+     request for every change, and refuses force pushes and deletion.
    - `release.yml` publishes to npm from `v[0-9]*.*.*` tags, and the `npm-release` environment
      allows the same, so a `viewer-v*` tag never starts it.
 
