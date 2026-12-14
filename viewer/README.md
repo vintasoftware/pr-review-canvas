@@ -88,12 +88,18 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
 Sign-in uses a GitHub App and the authorization-code flow with PKCE (`auth.ts`). GitHub only hands
 out a token for a code when the request carries the app's client secret, so the Worker in
 [`worker/`](../worker/auth-worker.ts) does that one exchange, and the refresh before the token's
-eight hours run out. The Worker keeps no token and sees no API traffic.
+eight hours run out, and the revocation at sign-out. The Worker keeps no token and sees no API
+traffic. It answers only the viewer's origin, which keeps other sites' pages out but not a script,
+which can claim any origin, so it also limits each address to 100 calls a minute.
 
 On the page:
 
-- The token and its refresh token live in `sessionStorage` and end with the tab. Sign-out forgets
-  them; the app stays authorized on GitHub until the reader revokes it in their settings.
+- The token and its refresh token live in `sessionStorage`, so no other tab reads them. Closing
+  the tab does not end them on GitHub, and a browser that restores its last session brings them
+  back. The refresh token lasts six months.
+- Sign-out ends them: the Worker deletes the reader's authorization of the app on GitHub, which
+  ends every token the app holds for them, on every tab and device. The next sign-in asks the
+  reader to authorize the app again.
 - GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
   in `sessionStorage` between reloads.
 - While sign-in is required, the page sends GitHub nothing without a token: the landing page asks
@@ -108,10 +114,15 @@ On the page:
 
 In GitHub, open Settings, then Developer settings, then GitHub Apps, then New GitHub App:
 
-- Callback URL: `http://127.0.0.1:4174/` for local work, plus the hosted viewer's URL. GitHub
-  redirects only to these, and the host must match the one in the address bar (`127.0.0.1`, not
-  `localhost`).
-- Leave "Expire user authorization tokens" on. Turn the webhook off.
+- Callback URL: the hosted viewer's URL, with a trailing `/`, and nothing else. For local work,
+  register a second app whose callback URL is `http://127.0.0.1:4174/`. GitHub redirects only to
+  these, and the host must match the one in the address bar (`127.0.0.1`, not `localhost`).
+- Leave "Expire user authorization tokens" on (the settings page calls it "User-to-server token
+  expiration"). Turn the webhook off.
+- Leave "Enable Device Flow" off: with it on, anyone can get a reader's token with the public
+  client ID alone. Leave "Request user authorization (OAuth) during installation" off and the
+  Setup URL empty.
+- Generate no private key: the viewer needs none, and a key gets tokens for every installation.
 - Repository permissions: Contents read-only, and Pull requests read and write, which posting
   comments and reviews needs. Metadata read-only is added on its own. When you raise a permission
   on an app that is already installed, each installation's owner has to accept the change before
@@ -120,6 +131,9 @@ In GitHub, open Settings, then Developer settings, then GitHub Apps, then New Gi
 - "Where can this GitHub App be installed?": Any account. An app kept to "Only on this account"
   signs in only its owner; for anyone else GitHub's authorize page answers 404. The app's
   settings page can change this later, under Advanced.
+- Create the app under the organization (its Settings, Developer settings, GitHub Apps), or
+  transfer it there, so organization owners manage it. "Revoke all user tokens", on its settings
+  page, signs every reader out at once.
 
 Install the app on each account or organization whose private pull requests should open.
 
@@ -144,11 +158,11 @@ The viewer is static files on Cloudflare Pages, and the auth Worker runs on Clou
 The build writes `dist-viewer/_headers` (see `headers.ts`), which Pages sends with every page:
 
 - `Content-Security-Policy`: script only from the page's own origin, no inline script, network
-  requests only to `api.github.com` and the auth Worker, images only from GitHub, and no framing.
-  GitHub's image hosts are `github.com`, `*.githubusercontent.com`, and, by its exact name, the S3
-  bucket an uploaded image's address redirects to (`github-production-user-asset-6210df`).
-  Inline styles are allowed, as the local app allows them, for computed widths and colors and the
-  style element mermaid draws with each diagram.
+  requests only to `api.github.com` and the auth Worker, images only from GitHub's avatar host, and
+  no framing. Markdown shows an image hosted on GitHub as a link to it ("View image on GitHub"),
+  and the page never requests it, so text in a pull request cannot track who reads it. Inline
+  styles are allowed, as the local app allows them, for computed widths and colors and the style
+  element mermaid draws with each diagram.
 - `Referrer-Policy: no-referrer`, since the address holds a pull request's name, and GitHub's
   sign-in code on the way back from GitHub.
 - `X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`,
@@ -159,8 +173,14 @@ The footer names the build as `<version>+<commit>`, so the code running can be m
 ### Deploy
 
 `.github/workflows/viewer.yml` tests and builds the viewer on every pull request and push to main
-that touches it, and deploys only from a `viewer-v*` tag on a commit of main, through the
-`viewer-production` GitHub environment. Nobody deploys from a laptop.
+that touches it, and deploys from a `viewer-v*` tag, through the `viewer-production` GitHub
+environment, once a required reviewer of that environment approves the run. Nobody deploys from a
+laptop. The workflow itself names the viewer's address, the Worker's address, the GitHub App, and
+the Pages project, so changing any of them takes a commit, which the reviewer sees.
+
+The approval is the check that holds. A tag push runs the workflow file of the tagged commit, so
+whoever pushes a tag can rewrite the workflow's own "tag is on main" step. Approve a run only for
+a tag on a commit of main that you know.
 
 The deploy job runs wrangler from `.github/deploy-tools`, which has its own `package-lock.json`, so
 wrangler and every package under it are pinned. To move to a newer wrangler, change its version in
@@ -170,34 +190,79 @@ wrangler and every package under it are pinned. To move to a newer wrangler, cha
 npm install --prefix .github/deploy-tools --package-lock-only --ignore-scripts
 ```
 
-One-time setup:
+One-time setup, as the hosted viewer was set up, to repeat it on another account or after losing
+one of the pieces:
 
-1. In Cloudflare, create a Pages project for the viewer, and an API token that can edit that
-   project and Workers on the account, and nothing else.
-2. Set the Worker's client secret once, with the locked wrangler:
+1. Register the GitHub App (see "Register the GitHub App"), with the viewer's address as its
+   callback URL.
+2. In Cloudflare, with the locked wrangler, on the account that hosts the viewer:
 
    ```bash
    npm ci --prefix .github/deploy-tools --ignore-scripts
+   .github/deploy-tools/node_modules/.bin/wrangler login
    ```
 
-   ```bash
-   .github/deploy-tools/node_modules/.bin/wrangler secret put GITHUB_CLIENT_SECRET --config worker/wrangler.toml
-   ```
+   - Create the Pages project. `--force` is needed: without it, this wrangler creates a Workers
+     project, which `wrangler pages deploy` cannot deploy to.
 
-3. In the repository's settings, add the `viewer-production` environment, limited to `viewer-v*`
-   tags, with the secret `CLOUDFLARE_API_TOKEN`. Add the repository variables
-   `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_PROJECT`, `VIEWER_ORIGIN` (the Pages site, as
-   `https://viewer.example.com`), `VIEWER_AUTH_WORKER_URL`, `VIEWER_GITHUB_CLIENT_ID`, and
-   `VIEWER_GITHUB_APP_SLUG`. The build on every pull request reads them too, and fails without the
-   client ID and the Worker URL while sign-in is required. `VIEWER_REQUIRE_SIGN_IN` set to `false`
-   lets readers open public pull requests anonymously.
-4. Add `VIEWER_ORIGIN` followed by `/` to the GitHub App's callback URLs.
+     ```bash
+     .github/deploy-tools/node_modules/.bin/wrangler pages project create pr-viewer --production-branch=main --force
+     ```
 
-Then a release is a tag:
+   - In the dashboard, add the viewer's domain under the Pages project's Custom domains.
+   - Set the Worker's client secret. The first `secret put` offers to create the Worker; answer
+     yes. Type the secret at the prompt.
+
+     ```bash
+     .github/deploy-tools/node_modules/.bin/wrangler secret put GITHUB_CLIENT_SECRET --config worker/wrangler.toml
+     ```
+
+   - The Worker's address is `https://pr-review-canvas-auth.<subdomain>.workers.dev`, where
+     `<subdomain>` is the account's, shown on the dashboard's Account details. The first deploy
+     turns that address on.
+   - Create an API token with the account permissions "Cloudflare Pages: Edit" and "Workers
+     Scripts: Edit", for this account only. Cloudflare has no narrower scope: the token can change
+     every Pages project and Worker on the account, and so can every member of the account with
+     those rights. An account that holds only the viewer keeps the rest out of reach.
+
+3. In the repository:
+   - Write the viewer's address, the Worker's address, the app's client ID and slug, and the Pages
+     project's name in the `env` block of `viewer.yml`. The build on every pull request uses them
+     too.
+   - Add the repository variable `CLOUDFLARE_ACCOUNT_ID`. A variable can be changed without a
+     commit, but the API token works on that account only, so another value fails the deploy.
+     `VIEWER_REQUIRE_SIGN_IN` set to `false` lets readers open public pull requests anonymously.
+   - Add the `viewer-production` environment: deployment tags `viewer-v*`, required reviewers,
+     and "Allow administrators to bypass configured protection rules" off. Add the API token as
+     its secret, typed at the prompt:
+
+     ```bash
+     gh secret set CLOUDFLARE_API_TOKEN --env viewer-production
+     ```
+
+   - Add a tag ruleset on `refs/tags/viewer-v*` that restricts creations, updates, and deletions,
+     with the repository admin role as its only bypass.
+   - `release.yml` publishes to npm from `v[0-9]*.*.*` tags, and the `npm-release` environment
+     allows the same, so a `viewer-v*` tag never starts it.
+
+4. Install the app on each account or organization whose private pull requests should open.
+
+Then a release is a tag, and its run waits for a reviewer's approval under "Review deployments"
+on the run's page:
 
 ```bash
 git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
 ```
+
+After a deploy, check with `curl -sI` that the viewer's address, a path under it, and one of its
+assets send `Content-Security-Policy`, and that the Worker refuses another origin:
+
+```bash
+curl -s -X POST -H 'Origin: https://example.com' -H 'content-type: application/json' -d '{}' https://pr-review-canvas-auth.<subdomain>.workers.dev/token
+```
+
+It answers `{"error":"origin_not_allowed"}`. Then follow "Built page" in `MANUAL-TESTS.md` on the
+hosted site.
 
 ## Limits
 

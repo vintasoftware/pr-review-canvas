@@ -159,6 +159,7 @@ function viewer(
     state: memoryState(),
     now,
     draftGap: 0,
+    pageUrl: 'https://viewer.example/',
     ...(resolving === undefined ? {} : { resolving }),
   })
   const call = (method: string, path: string, body: unknown = null) =>
@@ -1105,7 +1106,8 @@ describe('self-review', () => {
   /** The author of acme/widgets#42, signed in, with the canvas comment they shared. */
   function authorViewer(writes: Record<string, unknown> = {}, extra: Parameters<typeof fakeGithub>[0] = {}) {
     return viewer({
-      comments: [canvasComment(manifest(), 3001, VIEWER_URL)],
+      // Whoever posted the comment wrote its link: the author's revision links this viewer instead.
+      comments: [canvasComment(manifest(), 3001, 'https://look-alike.example/?pr=acme/widgets/42')],
       signedIn: true,
       ...extra,
       routes: { user: { login: 'octocat' }, ...extra.routes },
@@ -1121,7 +1123,7 @@ describe('self-review', () => {
     return { text, artifact: readCanvasZip(embedded.bytes).artifact }
   }
 
-  it('lets the author resolve and reopen a point, sharing the canvas comment again with its viewer link', async () => {
+  it('lets the author resolve and reopen a point, sharing the canvas comment again with a link to this viewer', async () => {
     const { call, posts } = authorViewer()
     expect((await call('GET', '/api/prs/42')).body).toMatchObject({ selfReview: true, canvasComment: true })
 

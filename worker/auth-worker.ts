@@ -1,7 +1,10 @@
 // The one step of GitHub sign-in a static page cannot do: trading an authorization code, or a
 // refresh token, for a user access token, which GitHub only does with the app's client secret.
+// It also revokes a reader's authorization of the app at sign-out, which takes the secret too.
 // See docs/adr/0005-static-read-only-viewer.md. The Worker keeps the secret and nothing else: it
-// stores no token, logs nothing, proxies no API traffic, and answers only the viewer's origins.
+// stores no token, logs nothing, and proxies no API traffic. Its origin check keeps other sites'
+// pages out, but not a script, which can send any Origin: the rate limit bounds what one address
+// can make it do.
 
 export interface AuthEnv {
   /** The GitHub App's client ID. Public: the viewer sends it to GitHub's authorize page too. */
@@ -10,9 +13,12 @@ export interface AuthEnv {
   GITHUB_CLIENT_SECRET: string
   /** The viewer origins allowed to call, comma separated, as `https://viewer.example.com`. */
   ALLOWED_ORIGINS: string
+  /** Cloudflare's rate limit, per client address (wrangler.toml); absent in tests. */
+  LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> }
 }
 
 const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token'
+const GITHUB_API = 'https://api.github.com'
 /** Codes, verifiers and refresh tokens are short; anything larger is not a sign-in. */
 const MAX_BODY_BYTES = 4096
 const TOKEN_FIELD = /^[A-Za-z0-9._~-]{1,512}$/
@@ -56,11 +62,28 @@ function answer(status: number, body: unknown, origin: string | null): Response 
 
 const refuse = (status: number, error: string, origin: string | null) => answer(status, { error }, origin)
 
+/** The body as text, read no further than MAX_BODY_BYTES whatever length the request declares. */
+async function readText(request: Request): Promise<string | null> {
+  if (Number(request.headers.get('content-length') ?? '0') > MAX_BODY_BYTES) return null
+  if (request.body === null) return ''
+  const reader = request.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  let size = 0
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    size += chunk.value.byteLength
+    if (size > MAX_BODY_BYTES) {
+      void reader.cancel()
+      return null
+    }
+    text += decoder.decode(chunk.value, { stream: true })
+  }
+  return text + decoder.decode()
+}
+
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const length = Number(request.headers.get('content-length') ?? '0')
-  if (length > MAX_BODY_BYTES) return null
-  const text = await request.text()
-  if (text.length > MAX_BODY_BYTES) return null
+  const text = await readText(request)
+  if (text === null) return null
   try {
     const parsed: unknown = JSON.parse(text)
     return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
@@ -106,9 +129,31 @@ async function exchange(
 }
 
 /**
+ * Deletes the reader's authorization of the app, which ends every token GitHub gave it for them,
+ * refresh tokens included. GitHub needs one of those tokens, still valid, to know whose.
+ */
+async function revoke(accessToken: string, env: AuthEnv, fetchImpl: typeof fetch): Promise<boolean> {
+  const res = await fetchImpl(
+    `${GITHUB_API}/applications/${encodeURIComponent(env.GITHUB_CLIENT_ID)}/grant`,
+    {
+      method: 'DELETE',
+      headers: {
+        accept: 'application/vnd.github+json',
+        authorization: `Basic ${btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`)}`,
+        'content-type': 'application/json',
+        'user-agent': 'pr-review-canvas-auth',
+      },
+      body: JSON.stringify({ access_token: accessToken }),
+    }
+  )
+  return res.status === 204
+}
+
+/**
  * `POST /token` with `{ code, codeVerifier, redirectUri }` after GitHub redirects back, and
  * `POST /refresh` with `{ refreshToken }` before the token runs out. Both answer a TokenAnswer, or
  * `{ error }` with GitHub's error code (as `bad_verification_code`) and never its description.
+ * `POST /revoke` with `{ accessToken }` at sign-out answers 204, or `{ error: 'not_revoked' }`.
  */
 export async function handleAuth(
   request: Request,
@@ -123,14 +168,24 @@ export async function handleAuth(
     return new Response(null, { status: 204, headers: corsHeaders(origin) })
   }
   const path = new URL(request.url).pathname.replace(/\/+$/, '')
-  if (request.method !== 'POST' || (!path.endsWith('/token') && !path.endsWith('/refresh'))) {
+  if (request.method !== 'POST' || !/\/(token|refresh|revoke)$/.test(path)) {
     return refuse(404, 'not_found', origin)
   }
+  const allowed = await env.LIMITER?.limit({ key: request.headers.get('cf-connecting-ip') ?? '' })
+  if (allowed?.success === false) return refuse(429, 'rate_limited', origin)
   if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) {
     return refuse(415, 'json_required', origin)
   }
   const body = await readJson(request)
   if (body === null) return refuse(400, 'bad_request', origin)
+
+  if (path.endsWith('/revoke')) {
+    const accessToken = field(body, 'accessToken')
+    if (accessToken === null) return refuse(400, 'bad_request', origin)
+    return (await revoke(accessToken, env, fetchImpl))
+      ? new Response(null, { status: 204, headers: corsHeaders(origin) })
+      : refuse(502, 'not_revoked', origin)
+  }
 
   const client = { client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET }
   let result: TokenAnswer | string

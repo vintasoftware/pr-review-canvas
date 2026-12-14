@@ -675,6 +675,14 @@ describe('sanitizeSvg and diagramFallbackHtml', () => {
     expect(sanitizeSvg('<svg><path d="M0 0"/></svg>')).toContain('<path d="M0 0">')
     expect(diagramFallbackHtml('a <b> & "c"')).toContain('a &lt;b&gt; &amp; &quot;c&quot;')
   })
+
+  it('drops the link a mermaid click line draws, and keeps its node', () => {
+    const svg = sanitizeSvg(
+      '<svg><a xlink:href="https://evil.example/login"><g class="node"><text>A</text></g></a></svg>'
+    )
+    expect(svg).not.toContain('evil.example')
+    expect(svg).toContain('<g class="node"><text>A</text></g>')
+  })
 })
 
 describe('node links', () => {

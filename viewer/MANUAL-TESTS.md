@@ -91,9 +91,12 @@ out.
    back to the same pull request and the strip shows "Signed in to GitHub as @login."
 2. Cancel on GitHub's authorize page instead. The page comes back and says the sign-in was
    cancelled.
-3. Open the viewer in a new tab. It is signed out: the token ends with the tab.
-4. Sign out. The page goes back to asking for sign-in (with sign-in off, the strip goes back to
-   reading anonymously), and a reload stays signed out.
+3. Open the viewer in a new tab. It is signed out: no other tab reads the token.
+4. Sign in on two tabs, then sign out on one. The page goes back to asking for sign-in (with
+   sign-in off, the strip goes back to reading anonymously), and a reload stays signed out. The
+   app is gone from GitHub's Settings, Applications, Authorized GitHub Apps, and the other tab's
+   next request says GitHub no longer accepts its sign-in. Signing in again shows GitHub's
+   authorize page.
 5. In devtools, set `expiresAt` of the `pr-review-viewer:auth` session storage entry to a past
    time, and reload. The page refreshes the token through the Worker and stays signed in.
 6. With sign-in off, revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and
@@ -225,6 +228,9 @@ http://127.0.0.1:4174`, and publish a canvas. The canvas comment on the pull req
 2. Remove the setting and publish again. The comment says only to run `pr-review serve`.
 3. Set `viewerLink: true`. `publish` fails with an error naming `sharing.viewerLink` and posts
    nothing.
+4. Set `viewerLink: https://example.com` and publish. As the pull request's author, open it in
+   the viewer and resolve a point. The revised comment links `http://127.0.0.1:4174/?pr=…`, the
+   viewer it was revised from, not example.com.
 
 ## The built page and its headers
 
@@ -235,10 +241,9 @@ http://127.0.0.1:4174.
    `pnpm viewer:dev`, and the console shows no Content-Security-Policy errors.
 2. Open a canvas with a mermaid diagram. It draws.
 3. Open `?pr=vintasoftware/pr-review-canvas/107`, whose description holds an uploaded screenshot,
-   and "view stale canvas". In devtools, the screenshot's request is redirected to
-   `github-production-user-asset-6210df.s3.amazonaws.com` and answered 200, and the console shows
-   no Content-Security-Policy error. The description links the image ("View image on GitHub"),
-   as the local app does.
+   and "view stale canvas". The description links the image ("View image on GitHub"), as the
+   local app does, and the link opens it. In devtools, the page never requests the screenshot,
+   and the console shows no Content-Security-Policy error.
 4. The footer reads `pr-review <version>+<commit>`, with the commit the build was made from.
 5. In devtools, the page's response carries `Content-Security-Policy`, `Referrer-Policy:
 no-referrer`, and the other headers in `viewer/headers.ts`.

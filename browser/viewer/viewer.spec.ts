@@ -45,6 +45,8 @@ test.describe('with sign-in required', () => {
     await page.getByRole('button', { name: 'sign out' }).click()
     await expect(page.getByRole('button', { name: 'sign in with GitHub' })).toBeVisible()
     await expect(page.getByText('Reading anonymously')).toHaveCount(0)
+    // Signing out ends the token on GitHub too, not only in this tab.
+    expect(signIn.revoked).toEqual([signIn.token])
   })
 
   test('takes the reader back to sign-in when GitHub refuses the token, never reading anonymously', async ({
@@ -127,29 +129,18 @@ test('renders a Markdown file whole, read from GitHub at both commits of its dif
   ])
 })
 
-test("loads an image uploaded to the description from GitHub's upload bucket, under the CSP", async ({
-  page,
-  open,
-  github,
-}) => {
+test('links an image uploaded to the description, without fetching it', async ({ page, open, github }) => {
   const asset = 'https://github.com/user-attachments/assets/2a6e5866-7fe3-432b-9f1e-ed72d811c596'
-  const bucket =
-    'https://github-production-user-asset-6210df.s3.amazonaws.com/1/2a6e5866.png?X-Amz-Expires=300'
   github.routes['repos/acme/widgets/pulls/42'] = {
     ...GH_PULL,
     body: `Before and after:\n\n<img alt="Screenshot" src="${asset}" />`,
   }
-  // GitHub answers an uploaded image with a redirect to a signed address on its S3 bucket.
-  await page.route(asset, route => route.fulfill({ status: 302, headers: { location: bucket } }))
-  await page.route(
-    url => url.href === bucket,
-    route => route.fulfill({ status: 200, contentType: 'image/png', body: '' })
-  )
   github.comment(canvasComment())
-  // The CSP lets the redirect through: a refused address is never requested.
-  const followed = page.waitForRequest(request => request.url() === bucket)
+  const fetched: string[] = []
+  page.on('request', request => {
+    if (request.url() === asset) fetched.push(request.url())
+  })
   await open('acme/widgets/42')
-  await followed
 
   // The page links a GitHub image, as the local app does; the fixture fails the test on any CSP error.
   await page.getByText('PR description').click()
@@ -157,6 +148,7 @@ test("loads an image uploaded to the description from GitHub's upload bucket, un
     'href',
     asset
   )
+  expect(fetched).toEqual([])
 })
 
 test('shows how to make a canvas when the pull request has none', async ({ page, open }) => {
@@ -260,7 +252,10 @@ test('keeps the Reading settings in this browser, across a reload and a new sign
   await page.reload()
   await saved()
 
+  // Sign-out reloads the page once GitHub has revoked the token.
+  const reloaded = page.waitForEvent('load')
   await page.getByRole('button', { name: 'sign out' }).click()
+  await reloaded
   await page.getByRole('button', { name: 'sign in with GitHub' }).click()
   await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
   await saved()
@@ -446,7 +441,9 @@ test('signs in through GitHub with PKCE and reads as the reader', async ({ page,
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }))
   expect(stored).not.toContain(signIn.token)
 
+  const reloaded = page.waitForEvent('load')
   await page.getByRole('button', { name: 'sign out' }).click()
+  await reloaded
   await expect(page.getByText('Reading anonymously: public pull requests only.')).toBeVisible()
   const session = await page.evaluate(() => JSON.stringify({ ...sessionStorage }))
   expect(session).not.toContain(signIn.token)

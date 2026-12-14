@@ -18,6 +18,12 @@
   could hide the pull request's own canvas from before a force-push.
 - A draft written on an earlier diff that holds a long code line scrolls inside its code block.
   Before, it widened every such draft in **Your review** past the pane.
+- A mermaid `click` line in a diagram no longer turns its node into a link: a canvas from a public
+  pull request could otherwise send a reader who clicked a node to any site. The node still draws,
+  and the canvas's own node links still open its files and layers.
+- Markdown no longer requests an image hosted on GitHub that it shows as a "View image on GitHub"
+  link. Before, the browser fetched each such image once anyway, so text in a pull request could
+  tell its author when someone read it.
 
 ## 0.12.0
 

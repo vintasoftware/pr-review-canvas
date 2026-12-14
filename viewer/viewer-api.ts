@@ -58,7 +58,7 @@ import {
 import { AppError } from '../src/server/app-error.js'
 import type { StateStore } from '../src/store/state-store.js'
 import type { Derived, DiffedCommit } from '../src/store/derived-store.js'
-import { buildCanvasComment, readCanvasComment, viewerUrlOf } from '../src/canvas/comment.js'
+import { buildCanvasComment, readCanvasComment, viewerPrUrl, viewerUrlOf } from '../src/canvas/comment.js'
 import { parseCanvasZipName, rankCandidates, sameRepo } from '../src/canvas/name.js'
 import { isLargePr } from '../src/contract/large-pr.js'
 import { buildSkillCommand } from '../src/review/skill-command.js'
@@ -217,7 +217,7 @@ interface SharedCanvas {
   manifest: CanvasManifest
   artifact: ReviewArtifact
   commentUrl: string
-  /** The viewer page the canvas comment links, kept when the author's revision replaces it. */
+  /** This viewer's page for the pull request, linked by the author's revision when the comment links one. */
   viewerUrl?: string
 }
 
@@ -251,6 +251,8 @@ export function createViewerApi(
     links?: Pick<BrowserState, 'links' | 'setLinks'>
     /** The pause between two draft writes, in ms: GitHub asks for a second between mutations. */
     draftGap?: number
+    /** This page's address without its query, for the viewer link of a canvas comment it revises. */
+    pageUrl?: string
   }
 ) {
   const { gh, state: store } = deps
@@ -389,7 +391,12 @@ export function createViewerApi(
         warnings.push(`the canvas comment at ${comment.url} is for a commit GitHub does not have; skipped`)
         continue
       }
-      const viewerUrl = viewerUrlOf(comment.body)
+      // A comment that links the viewer keeps a link, to this viewer: the link's text came from
+      // whoever posted the comment, and the author's revision posts it under the author's name.
+      const viewerUrl =
+        deps.pageUrl !== undefined && viewerUrlOf(comment.body) !== undefined
+          ? viewerPrUrl(deps.pageUrl, repo, target.number)
+          : undefined
       return {
         manifest: contents.manifest,
         artifact: contents.artifact,

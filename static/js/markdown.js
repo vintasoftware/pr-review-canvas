@@ -213,21 +213,20 @@ function linkGitHubImage(img, src) {
 function renderProse(src, opts) {
   const raw = (opts.github ? githubMarked : marked).parse(src, { async: false })
   // marked's renderer escapes raw HTML, and the sanitizer is still the boundary: nothing from
-  // `raw` reaches a DOM tree before DOMPurify has parsed and filtered it.
-  const root = document.createElement('div')
-  root.append(
-    DOMPurify.sanitize(raw, {
-      ALLOWED_TAGS,
-      FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style', 'form'],
-      ALLOWED_ATTR,
-      // Forge text may hold raw HTML, and the page's commands are any element with `data-act`.
-      ALLOW_DATA_ATTR: false,
-      ALLOW_ARIA_ATTR: false,
-      ALLOWED_URI_REGEXP: ALLOWED_URI,
-      KEEP_CONTENT: true,
-      RETURN_DOM_FRAGMENT: true,
-    })
-  )
+  // `raw` reaches a DOM tree before DOMPurify has parsed and filtered it. The tree is built in an
+  // inert document, where an `<img>` loads nothing: in the page's own document it would start
+  // loading as soon as it has a `src`, so an image below that only becomes a link is not fetched.
+  const root = document.implementation.createHTMLDocument('').body
+  root.innerHTML = DOMPurify.sanitize(raw, {
+    ALLOWED_TAGS,
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'style', 'form'],
+    ALLOWED_ATTR,
+    // Forge text may hold raw HTML, and the page's commands are any element with `data-act`.
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+    ALLOWED_URI_REGEXP: ALLOWED_URI,
+    KEEP_CONTENT: true,
+  })
   for (const element of root.querySelectorAll('*')) {
     if (!ALLOWED_TAGS.includes(element.tagName.toLowerCase())) element.remove()
   }

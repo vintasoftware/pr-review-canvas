@@ -44,8 +44,9 @@ function fakeAuth(signedIn: boolean) {
   const auth = {
     signedIn: () => session,
     signInUrl: vi.fn(() => Promise.resolve('https://github.com/login/oauth/authorize?x=1')),
-    signOut: vi.fn(() => {
+    revoke: vi.fn(() => {
       session = false
+      return Promise.resolve()
     }),
     onChange: (listener: () => void) => listeners.push(listener),
   } as unknown as Auth
@@ -97,8 +98,8 @@ it('names the signed-in reader, says a line on request, and redraws when the ses
   say('GitHub no longer accepts your sign-in')
   expect(host.querySelector('[role="alert"]')?.textContent).toBe('GitHub no longer accepts your sign-in')
   host.querySelector('button')!.click()
-  expect(auth.signOut).toHaveBeenCalled()
-  expect(reload).toHaveBeenCalled()
+  expect(auth.revoke).toHaveBeenCalled()
+  await vi.waitFor(() => expect(reload).toHaveBeenCalled())
   change(false)
   expect(host.textContent).toContain('Reading anonymously')
   reload.mockRestore()
