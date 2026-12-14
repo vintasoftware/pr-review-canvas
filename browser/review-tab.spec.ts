@@ -58,6 +58,34 @@ test('lists the review being written in the side pane, edits a draft there, and 
   await expect(point).toHaveAttribute('data-status', 'open')
 })
 
+test('a long code line in a draft of an earlier diff scrolls in its block, inside the pane', async ({
+  page,
+  chatServer,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop')
+  const earlier = { headSha: 'f'.repeat(40), mergeBaseSha: 'b'.repeat(40) }
+  const { url } = await chatServer({
+    setup: async t => {
+      for (const body of ['A short one.', `\`\`\`\n${'x'.repeat(240)}\n\`\`\``]) {
+        await t.ctx.state.addPending(42, { path: 'src/app.ts', line: 4, side: 'new', body }, earlier)
+      }
+    },
+  })
+  await page.goto(url)
+  await page
+    .locator('aside.chat')
+    .getByRole('tab', { name: /Your review/ })
+    .click()
+  const panel = page.getByRole('tabpanel', { name: /Your review/ })
+  const drafts = panel.locator('.review-draft.earlier')
+  await expect(drafts).toHaveCount(2)
+  const width = await panel.evaluate(el => el.clientWidth)
+  for (const draft of await drafts.all()) {
+    expect(await draft.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(width)
+  }
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
 test('a wheel over a review list too short to scroll moves the page', async ({
   page,
   chatServer,

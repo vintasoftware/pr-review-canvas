@@ -360,13 +360,15 @@ async function bundleBase(
   }
 ): Promise<Omit<PrBundle, 'status' | 'skillCommand'>> {
   const chatEnabled = ctx.projectConfig.config.chat.enabled
-  const [stored, capabilities, settings, acpx, personal] = await Promise.all([
-    carryDrafts(ctx.state, key, input.pr, draftChange(ctx)),
-    input.capabilities,
-    chatEnabled ? ctx.chat.effectiveSettings() : Promise.resolve(null),
-    chatEnabled ? ctx.preflight.get() : Promise.resolve({ installed: false, version: null }),
-    ctx.settings.read(),
-  ])
+  const [stored, capabilities, settings, acpx, { settings: personal, warnings: settingsWarnings }] =
+    await Promise.all([
+      carryDrafts(ctx.state, key, input.pr, draftChange(ctx)),
+      input.capabilities,
+      chatEnabled ? ctx.chat.effectiveSettings() : Promise.resolve(null),
+      chatEnabled ? ctx.preflight.get() : Promise.resolve({ installed: false, version: null }),
+      ctx.settings.load(),
+    ])
+  input.warnings.push(...settingsWarnings)
   if (chatEnabled && !acpx.installed) {
     input.warnings.push('acpx is not on PATH, so the AI Chat pane is off; install acpx to turn it on')
   }

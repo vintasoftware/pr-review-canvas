@@ -462,8 +462,10 @@ within one path segment.
 | `sharing.viewerLink`            | `false`                                                                     | The [static viewer](#linking-the-static-viewer) the canvas comment links to on GitHub pull requests: its `https` address, or `false` for none                                                                                                                                                                                                                                                                                                                                                                      |
 | `prompts`                       | Bundled templates                                                           | See [prompt templates](#prompt-templates) for supported keys and behavior                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
-Generation's numeric options and text caps must be positive integers. An empty `layers` list
-provides no suggested groups; an empty `tests.patterns` list recognizes no files as tests.
+Generation's numeric options and text caps must be positive integers. A key not listed here, such
+as a misspelled `sharing.canvasComent`, makes the file invalid like a wrong value does. An empty
+`layers` list provides no suggested groups; an empty `tests.patterns` list recognizes no files as
+tests.
 
 Preparation saves the rules used to validate that generation. Changes to the configuration do
 not change an already prepared generation or an existing canvas.
@@ -600,7 +602,10 @@ placed in Other while its source is in a regular layer.
 
 ## Local settings and storage
 
-The data directory's `settings.yml` accepts these keys and values:
+The data directory's `settings.yml` accepts these keys and values. A file that is not YAML, holds
+a key not listed here, or a value that does not fit stops every command and page that reads it with
+an error naming the problem, as an invalid `pr-review.config.yml` does; fix the file by hand. An
+empty file reads as the defaults.
 
 | Key                    | Default   | Accepted values                                                                  |
 | ---------------------- | --------- | -------------------------------------------------------------------------------- |
@@ -636,13 +641,13 @@ The data directory's `settings.yml` accepts these keys and values:
 app](#generating-from-the-review-app). `chatModel` is AI Chat only: generation reads
 `generation.models` in the project config instead. A file written before these keys were renamed
 keeps working: `agent` and `model` are read as
-`chatAgent` and `chatModel`, and the next save renames them in the file.
+`chatAgent` and `chatModel`, with a warning, and the next save renames them in the file.
 (3) Overrides `sharing.canvasComment` or `sharing.mentionCanvas` in the project config for you; see
 [turning sharing off](#turning-sharing-off). Edit these in the file; the settings dialog does not
 show them.
 
-Invalid settings fall back to defaults. URL parameters `?skin=github&theme=light` can override
-appearance for one page load without saving it.
+URL parameters `?skin=github&theme=light` can override appearance for one page load without
+saving it.
 
 #### Model families
 

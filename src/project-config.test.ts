@@ -56,7 +56,9 @@ describe('mergeProjectConfig', () => {
     expect(ProjectConfigSchema.parse(config)).toEqual(config)
     const allCaps = Object.fromEntries(Object.keys(TEXT_CAPS).map(k => [k, 1]))
     expect(mergeProjectConfig({ generation: { caps: allCaps } }).config.generation.caps).toEqual(allCaps)
-    expect(mergeProjectConfig({ generation: { caps: { unknown: 1 } } }).config.generation.caps).toEqual({})
+    expect(() => mergeProjectConfig({ generation: { caps: { unknown: 1 } } })).toThrow(
+      'generation.caps: Unrecognized key: "unknown"'
+    )
     const noTests = mergeProjectConfig({ tests: { patterns: [] } })
     expect(noTests.config.tests).toEqual({ patterns: [] })
     expect(noTests.warnings).toEqual([
@@ -156,6 +158,19 @@ describe('mergeProjectConfig', () => {
     // Beside a valid `canvasComment: false`, which no default may turn back on.
     expect(() => mergeProjectConfig({ sharing: { canvasComment: false, viewerLink: true } })).toThrow(
       /^pr-review\.config\.yml is invalid: sharing\.viewerLink: /
+    )
+  })
+
+  it('refuses a key it does not know, at any depth, so a misspelled one cannot leave sharing on', () => {
+    expect(() => mergeProjectConfig({ sharing: { canvasComent: false } })).toThrow(
+      'sharing: Unrecognized key: "canvasComent"'
+    )
+    expect(() => mergeProjectConfig({ Sharing: { canvasComment: false } })).toThrow(
+      '(root): Unrecognized key: "Sharing"'
+    )
+    expect(() => mergeProjectConfig({ chat: { enable: false } })).toThrow('chat: Unrecognized key')
+    expect(() => mergeProjectConfig({ highRisk: [{ pattern: 'x', label: 'X', why: 'y' }] })).toThrow(
+      'highRisk.0: Unrecognized key'
     )
   })
 

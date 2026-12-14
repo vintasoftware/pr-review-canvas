@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { type Document, isMap, isScalar, type Pair, parseDocument, type Scalar, type YAMLMap } from 'yaml'
+import { ConfigError } from '../config.js'
 import { DEFAULT_SETTINGS, type Settings, type SettingsInput, SettingsSchema } from '../contract/settings.js'
 import { readText, writeTextAtomic } from './atomic-json.js'
 
@@ -112,8 +113,10 @@ mentionCanvas: null
 export interface SettingsStore {
   /** The file's path, shown in the settings dialog. */
   file: string
-  /** The saved settings, or the defaults when the file is missing or unreadable. */
+  /** The saved settings, or the defaults when the file is missing. Throws on one that does not fit. */
   read(): Promise<Settings>
+  /** The saved settings with the warnings about keys only an older version wrote. Throws like `read`. */
+  load(): Promise<LoadedSettings>
   /**
    * Writes the changed fields back. Comments and key order in the file survive, because the
    * document is edited rather than re-serialized from a plain object.
@@ -126,12 +129,9 @@ export interface SettingsStore {
 export function createSettingsStore(dataDir: string): SettingsStore {
   const file = path.join(dataDir, SETTINGS_FILE)
 
-  const read = async (): Promise<Settings> => {
+  const load = async (): Promise<LoadedSettings> => {
     const text = await readText(file)
-    if (text === null) {
-      return DEFAULT_SETTINGS
-    }
-    return parseSettings(text)
+    return text === null ? { settings: DEFAULT_SETTINGS, warnings: [] } : parseSettings(text)
   }
 
   /**
@@ -162,29 +162,57 @@ export function createSettingsStore(dataDir: string): SettingsStore {
 
   return {
     file,
-    read,
+    read: async () => (await load()).settings,
+    load,
     ensureFile: () => queued(ensureFile),
     write: input => queued(() => write(input)),
   }
 }
 
+export interface LoadedSettings {
+  settings: Settings
+  /** One line for each chat key the file holds under its name before 0.6.0. */
+  warnings: string[]
+}
+
 /**
- * The settings a file holds. A file that is not YAML, or whose values do not fit, falls back to
- * the defaults rather than failing the page: the dialog can then write a good file over it.
+ * The settings a file holds; an empty file holds the defaults. A file that is not YAML, holds a
+ * key it does not know, or a value that does not fit stops whatever read it, as an invalid
+ * pr-review.config.yml does: falling back to the defaults would read a mistyped
+ * `canvasComment: false` as sharing on.
  */
-export function parseSettings(text: string): Settings {
-  let raw: unknown
-  try {
-    raw = parseDocument(text).toJS() as unknown
-  } catch {
-    return DEFAULT_SETTINGS
+export function parseSettings(text: string): LoadedSettings {
+  const doc = parseDocument(text)
+  if (doc.errors.length > 0) {
+    throw invalidSettings('is not valid YAML', doc.errors[0]?.message ?? '')
   }
-  if (typeof raw !== 'object' || raw === null) {
-    return DEFAULT_SETTINGS
+  const raw = doc.toJS() as unknown
+  if (raw === null || raw === undefined) {
+    return { settings: DEFAULT_SETTINGS, warnings: [] }
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw invalidSettings('is invalid', '(root): expected a mapping of settings')
   }
   const merged = { ...DEFAULT_SETTINGS, ...withChatKeys(raw), version: 1 }
-  const parsed = SettingsSchema.safeParse(merged)
-  return parsed.success ? parsed.data : DEFAULT_SETTINGS
+  const parsed = SettingsSchema.strict().safeParse(merged)
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map(i => `${i.path.join('.') || '(root)'}: ${i.message}`)
+    throw invalidSettings('is invalid', issues.join('; '))
+  }
+  const warnings = Object.entries(LEGACY_KEYS)
+    .filter(([legacy]) => legacy in raw)
+    .map(
+      ([legacy, key]) => `${SETTINGS_FILE}: "${legacy}" is now "${key}"; rename it, or save the settings once`
+    )
+  return { settings: parsed.data, warnings }
+}
+
+function invalidSettings(problem: string, detail: string): ConfigError {
+  return new ConfigError(
+    'BAD_REQUEST',
+    `${SETTINGS_FILE} ${problem}: ${detail}`,
+    'fix the file, then try again'
+  )
 }
 
 /**
@@ -235,13 +263,14 @@ function renameLegacyKeys(doc: Document): void {
 
 /** The new file text and the settings it holds, given the old text and the changed fields. */
 export function applySettings(text: string, input: SettingsInput): { text: string; settings: Settings } {
-  const wanted = { ...parseSettings(text), ...stripUndefined(input) }
-  const parsed = SettingsSchema.safeParse({ ...wanted, version: 1 })
-  const settings = parsed.success ? parsed.data : DEFAULT_SETTINGS
+  const settings = SettingsSchema.parse({
+    ...parseSettings(text).settings,
+    ...stripUndefined(input),
+    version: 1,
+  })
   let doc = parseDocument(text)
-  // Only a mapping can hold these keys; a file that is a list or a scalar starts over from the
-  // template, which is also what a file that does not parse gets.
-  if (doc.errors.length > 0 || !isMap(doc.contents)) {
+  // parseSettings lets through a mapping or an empty file; an empty one starts from the template.
+  if (!isMap(doc.contents)) {
     doc = parseDocument(SETTINGS_TEMPLATE)
   }
   renameLegacyKeys(doc)

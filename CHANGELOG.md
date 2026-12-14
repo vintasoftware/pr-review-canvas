@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- A key `pr-review.config.yml` does not know, at any level, makes the file invalid, so every command
+  that reads it stops with an error naming the key, as for an invalid value. Before, a misspelled
+  key was ignored: `sharing: { canvasComent: false }` left sharing on and posted the canvas.
+- The data directory's `settings.yml` follows the same rule: a file that is not YAML, holds a key it
+  does not know, or a value that does not fit stops every command and page that reads it, with an
+  error naming the problem. Before, any of these read the whole file as the defaults, so a mistyped
+  `canvasComment: false` followed the project and shared the canvas. `agent` and `model`, the chat
+  keys before 0.6.0, are still read, now with a warning to rename them.
+- A pull request with no canvas of its own shows no canvas rather than a local branch review's
+  canvas from another line of commits, unless that canvas's diff is identical to the pull request's,
+  as after a rebase. Before, every such pull request showed that canvas as its outdated one, and it
+  could hide the pull request's own canvas from before a force-push.
+- A draft written on an earlier diff that holds a long code line scrolls inside its code block.
+  Before, it widened every such draft in **Your review** past the pane.
+
 ## 0.12.0
 
 Changes since 0.11.1.

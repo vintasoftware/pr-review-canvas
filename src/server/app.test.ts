@@ -717,8 +717,7 @@ describe('createApp', () => {
         (await json<PrBundle>(await createApp(t.ctx).request('/api/prs/42', { headers: LOCAL })))
           .mentionCanvas
       expect(await read()).toBe(false)
-      const readSettings = t.ctx.settings.read
-      t.ctx.settings.read = async () => ({ ...(await readSettings()), mentionCanvas: true })
+      await writeFile(t.ctx.settings.file, 'mentionCanvas: true\n')
       expect(await read()).toBe(true)
     })
   })

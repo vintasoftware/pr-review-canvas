@@ -552,6 +552,8 @@ textarea {
 }
 .review-drafts {
   display: grid;
+  /* A long code line scrolls inside its block instead of widening every draft in the list. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
   padding: 0;

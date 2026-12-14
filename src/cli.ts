@@ -297,7 +297,9 @@ export async function main(argv: string[]): Promise<number> {
         })
         // The server shows the project config's warnings on the review page; a one-shot command has no
         // page, so it prints them here, where stdout keeps its JSON line.
-        for (const warning of ctx.projectConfig.warnings) io.stderr(`warning: ${warning}`)
+        for (const warning of [...ctx.projectConfig.warnings, ...(await ctx.settings.load()).warnings]) {
+          io.stderr(`warning: ${warning}`)
+        }
         switch (command) {
           case 'prepare':
             return await runPrepare(ctx, own, io)
