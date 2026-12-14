@@ -7,7 +7,7 @@ import { cssEscape, findRow } from './anchors.js'
 import { diffColumns } from './diff-layouts.js'
 import { renderMarkdown } from './markdown.js'
 import { esc, wideCellHtml } from './dom.js'
-import { hostLabel, noPostingTitle, postToLabel } from './host.js'
+import { hostLabel, isViewer, noPostingTitle, postToLabel } from './host.js'
 
 /**
  * @typedef {{
@@ -65,7 +65,10 @@ function commandsHtml(opts) {
   }
   const post = (lead = false) =>
     `<button class="cmd${lead ? ' fill' : ''}" type="button" data-act="composer-post" data-needs-post>${postToLabel()}</button>`
-  if (opts.kind !== 'inline') {
+  // GitHub takes no single comment while the reader's review is pending, so in the viewer a reply
+  // joins the review, as on GitHub's own page.
+  const joins = opts.kind === 'reply' && opts.pendingActive === true && isViewer()
+  if (opts.kind !== 'inline' && !joins) {
     return `${post(true)}${cancel}`
   }
   if (opts.pendingActive === true) {
@@ -83,7 +86,8 @@ function commandsHtml(opts) {
  * @param {boolean} active
  */
 export function refreshComposerCommands(root, active) {
-  for (const box of root.querySelectorAll('.composer-box[data-kind="inline"]')) {
+  const boxes = `.composer-box[data-kind="inline"]${isViewer() ? ', .composer-box[data-kind="reply"]' : ''}`
+  for (const box of root.querySelectorAll(boxes)) {
     if (
       box.hasAttribute('data-pending-id') ||
       box.hasAttribute('data-posting') ||
@@ -92,7 +96,12 @@ export function refreshComposerCommands(root, active) {
       continue
     const actions = box.querySelector('.composer-actions')
     if (actions !== null)
-      actions.innerHTML = commandsHtml({ id: box.id, label: '', kind: 'inline', pendingActive: active })
+      actions.innerHTML = commandsHtml({
+        id: box.id,
+        label: '',
+        kind: box.getAttribute('data-kind') === 'reply' ? 'reply' : 'inline',
+        pendingActive: active,
+      })
     box.setAttribute('data-pending-active', active ? '1' : '0')
   }
 }
@@ -135,14 +144,15 @@ export function composerBody(box) {
 }
 
 /**
- * What this composer would add to the pending review, or null when it is empty or is not a
- * comment on a diff line. Only inline comments can wait: a reply and a PR-level comment have
- * no place in a forge review's comment list.
+ * What this composer would add to the pending review, or null when it is empty or cannot wait. An
+ * inline comment can wait; a reply can in the viewer, whose review is GitHub's own; a PR-level
+ * comment has no place in a forge review's comment list.
  * @param {Element} box
- * @returns {Omit<import('./contract-types.js').AddPendingInput, 'headSha'> | null}
+ * @returns {Omit<import('./contract-types.js').AddPendingInput, 'headSha'> | import('./contract-types.js').AddPendingReplyInput | null}
  */
 export function composerPendingInput(box) {
   const input = composerInput(box)
+  if (input?.kind === 'reply' && isViewer()) return { inReplyTo: input.inReplyToId, body: input.body }
   return input === null || input.kind !== 'inline' ? null : stripKind(input)
 }
 

@@ -89,25 +89,30 @@ export function reviewPanelHtml(state, ctx) {
    */
   const detached = (p, moves) =>
     `<li class="review-draft earlier" ${draftAttrs(p)}>` +
-    `<p class="review-where">${esc(pendingRange(p))} <span class="muted">· commit ${esc(p.headSha.slice(0, 7))}${p.mergeBaseSha === undefined ? '' : ` from ${esc(p.mergeBaseSha.slice(0, 7))}`} · ${draftOrigin(p, ctx.points)}</span></p>` +
+    `<p class="review-where">${esc(pendingRange(p))} <span class="muted">· commit ${esc(p.headSha.slice(0, 7))}${p.mergeBaseSha ? ` from ${esc(p.mergeBaseSha.slice(0, 7))}` : ''} · ${draftOrigin(p, ctx.points)}</span></p>` +
     `<div class="prose">${renderMarkdown(p.body, { github: true })}</div>` +
     `<span class="tbtns">${moves}` +
     `<button class="cmd" type="button" data-copy="${esc(p.body)}" title="Copy">copy</button>` +
     `<button class="cmd" type="button" data-act="pending-delete" data-pending-id="${esc(p.id)}">delete</button></span></li>`
   /**
    * Where an earlier draft can go: to its attention point's line on this diff when the point is
-   * still in the canvas, otherwise into the review's summary as text.
+   * still in the canvas, otherwise into the review's summary as text. In the viewer the drafts are
+   * GitHub's pending review, which has no summary to hold one: GitHub posts it as it is.
    * @param {PendingComment} p
    */
   const moves = p =>
     ctx.points.some(q => q.fingerprint === p.pointFingerprint)
       ? `<button class="cmd" type="button" data-act="pending-to-point" data-pending-id="${esc(p.id)}" data-needs-post>move to the point</button>`
-      : `<button class="cmd" type="button" data-act="pending-to-summary" data-pending-id="${esc(p.id)}">move to the summary</button>`
+      : isViewer()
+        ? ''
+        : `<button class="cmd" type="button" data-act="pending-to-summary" data-pending-id="${esc(p.id)}">move to the summary</button>`
   const old =
     earlier.length === 0
       ? ''
       : '<h3 class="lbl review-path">Written on an earlier diff</h3>' +
-        '<p class="muted small">Their lines may name other code now. Move each to its point or into the review summary, or delete it.</p>' +
+        (isViewer()
+          ? '<p class="muted small">Their lines may name other code now. GitHub posts them as outdated comments on the code they were written on. Move each to its point, or delete it.</p>'
+          : '<p class="muted small">Their lines may name other code now. Move each to its point or into the review summary, or delete it.</p>') +
         `<ol class="review-drafts">${earlier.map(p => detached(p, moves(p))).join('')}</ol>`
   const inSummary =
     summary.length === 0
@@ -115,10 +120,12 @@ export function reviewPanelHtml(state, ctx) {
       : '<h3 class="lbl review-path">In the review summary</h3>' +
         '<p class="muted small">These go out as text at the top of the review body, each under the line it was written on.</p>' +
         `<ol class="review-drafts">${summary.map(p => detached(p, '')).join('')}</ol>`
-  // The hosted viewer keeps the drafts in the tab's own storage, so they end with the tab.
-  const kept = isViewer() ? ' The drafts last until you close this tab.' : ''
+  // The hosted viewer's drafts are the reader's pending review on GitHub, which only they see.
+  const kept = isViewer()
+    ? `On ${host}, only you see them until you submit.`
+    : `Nothing is on ${host} until you submit.`
   return (
-    `<div class="review-head"><p><b>${esc(pendingLabel(all.length))}</b>. Nothing is on ${host} until you submit.${kept}</p>` +
+    `<div class="review-head"><p><b>${esc(pendingLabel(all.length))}</b>. ${kept}</p>` +
     '<span class="tbtns">' +
     '<button class="cmd fill" type="button" data-act="pending-finish" data-needs-post>finish your review</button>' +
     '<button class="cmd" type="button" data-act="pending-discard">discard</button></span></div>' +

@@ -250,6 +250,7 @@ function setup(opts = {}) {
     },
     addPending: async (_pr, input) => {
       calls.push(['pending-add', input])
+      if ('inReplyTo' in input) throw new Error('the local app keeps no reply drafts')
       pendingSeq += 1
       stored = {
         ...stored,
@@ -2861,6 +2862,7 @@ describe('the pending review', () => {
       api: {
         addPending: async (_pr, input) => {
           await release.promise
+          if ('inReplyTo' in input) throw new Error('the local app keeps no reply drafts')
           return {
             prNumber: 42,
             state: {

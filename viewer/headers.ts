@@ -2,11 +2,17 @@
 // Cloudflare Pages reads them from. ADR 0005: the page holds a GitHub token, so it may load script
 // only from its own origin and talk only to GitHub's API and the auth Worker.
 
-/** Where GitHub serves the images a pull request shows: avatars, attachments, proxied images. */
+/**
+ * Where GitHub serves the images a pull request shows: avatars, attachments, proxied images. An
+ * image uploaded to a description or a comment is written as `github.com/user-attachments/assets/…`
+ * (or `github.com/<owner>/<repo>/assets/…`), which redirects to a signed address on GitHub's own S3
+ * bucket, named exactly so no other bucket can serve the page an image.
+ */
 const GITHUB_IMAGES = [
   'https://avatars.githubusercontent.com',
   'https://github.com',
   'https://*.githubusercontent.com',
+  'https://github-production-user-asset-6210df.s3.amazonaws.com',
 ]
 
 /** The origin of the auth Worker's URL, or null when the build names none or a bad one. */

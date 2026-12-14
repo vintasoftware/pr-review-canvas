@@ -158,15 +158,13 @@ export function renderHeader(bundle, opts) {
           { control: inlineHideSwitchHtml(inline), hint: inlineHideHintHtml(inline) }
         )
   const risk = ready ? riskLineHtml(artifact.risk) : ''
-  // The hosted viewer has no local app to generate, export, or keep settings, so it keeps only the
-  // commands that work from a browser.
+  // The hosted viewer has no local app to generate or export, so it keeps only the commands that
+  // work from a browser. Its settings are the reading ones, kept in the browser.
   const localOnly = isViewer()
     ? ''
     : `<button class="cmd" type="button" id="regenerate" title="${esc(generate.title)}" aria-haspopup="dialog"${generate.disabled ? ' disabled' : ''}>${generate.label}</button>` +
       `<button class="cmd" type="button" id="export-zip" title="Download this canvas as a zip to share on ${esc(hostLabel())}"${hasCanvas ? '' : ' disabled'}>export zip</button>`
-  const settings = isViewer()
-    ? ''
-    : '<button class="cmd" type="button" id="settings" data-act="settings" aria-haspopup="dialog" title="Configure the default reading level, how layers show, point colors, and the AI Chat agent, model, and limits">settings</button>'
+  const settings = `<button class="cmd" type="button" id="settings" data-act="settings" aria-haspopup="dialog" title="Configure the default reading level, how layers show, point colors${isViewer() ? '' : ', and the AI Chat agent, model, and limits'}">settings</button>`
   return (
     '<header class="hdr">' +
     headerBarHtml(

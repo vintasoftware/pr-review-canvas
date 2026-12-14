@@ -302,10 +302,10 @@ export function postComment(prNumber, input, opts = {}) {
 }
 
 /**
- * Adds one comment to the pending review. Nothing reaches the forge: it is kept in the local
- * state until the review is submitted.
+ * Adds one comment to the pending review: the local state's, or in the viewer the reader's pending
+ * review on GitHub, which holds replies too.
  * @param {ReviewKey} prNumber
- * @param {import('./contract-types.js').AddPendingInput} input
+ * @param {import('./contract-types.js').AddPendingInput | import('./contract-types.js').AddPendingReplyInput} input
  * @param {{ fetchImpl?: typeof fetch }} [opts]
  * @returns {Promise<import('./contract-types.js').StateResponse>}
  */

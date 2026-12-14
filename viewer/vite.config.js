@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import { handleAuth } from '../worker/auth-worker.ts'
+import { authConfigFrom, signInRequired } from './account.ts'
 import { headersFile, viewerHeaders } from './headers.ts'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -20,6 +21,23 @@ function brandIcon() {
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'static/brand.svg', source: readFileSync(brand) })
+    },
+  }
+}
+
+/**
+ * Stops at a Node module in the page's imports. The build would only warn and ship it, and `pnpm
+ * viewer:dev` would throw when the page loads it. An aliased module, such as
+ * `node:child_process`, arrives here as its stand-in.
+ */
+function noNodeModules() {
+  return {
+    name: 'viewer-no-node-modules',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source.startsWith('node:')) {
+        this.error(`${importer} imports ${source}, which the browser does not have`)
+      }
     },
   }
 }
@@ -105,10 +123,16 @@ function devAuthWorker(env) {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, here, '')
+  // A page that requires sign-in with no app to sign in to would open nothing.
+  if (signInRequired(env) && authConfigFrom(env) === null) {
+    throw new Error(
+      'the viewer requires sign-in, but VITE_GITHUB_CLIENT_ID or VITE_AUTH_WORKER_URL is not set: fill in viewer/.env.local (see viewer/.env.example), or set VITE_REQUIRE_SIGN_IN=false to read public pull requests anonymously'
+    )
+  }
   return {
     root: here,
     base: '/',
-    plugins: [brandIcon(), securityHeaders(env), devAuthWorker(env)],
+    plugins: [noNodeModules(), brandIcon(), securityHeaders(env), devAuthWorker(env)],
     define: { 'import.meta.env.VITE_VIEWER_COMMIT': JSON.stringify(buildCommit()) },
     resolve: {
       alias: {

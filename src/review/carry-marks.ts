@@ -2,13 +2,19 @@
 // from, and that line of descent decides which of the reviewer's marks may follow — worked out here,
 // on the reviewer's own machine, from the two canvases and the two diffs it can read itself. The
 // published canvas is a pointer along that line and never a statement about what anyone reviewed.
+// The rules here read through `MarkSources`, so the viewer applies them to what the browser keeps.
 import { reviewedId } from '../contract/keys.js'
 import type { ReviewArtifact } from '../contract/review-artifact.js'
 import type { PrState } from '../contract/state.js'
 import type { AppContext } from '../server/context.js'
-import type { DiffedCommit } from '../store/derived-store.js'
+import type { Derived, DiffedCommit } from '../store/derived-store.js'
 import { marksOn } from '../../static/js/diff-identity.js'
-import { fileDelta } from './incremental.js'
+import { fileDelta } from './file-delta.js'
+
+/** The names a canvas's marks are made of: its layer keys and their files' paths. */
+export interface CanvasLayers {
+  layers: ReadonlyArray<{ key: string; files: ReadonlyArray<{ path: string }> }>
+}
 
 function samePaths(a: readonly string[], b: readonly string[]): boolean {
   const set = new Set(b)
@@ -23,8 +29,8 @@ function samePaths(a: readonly string[], b: readonly string[]): boolean {
  * anything else are left behind.
  */
 export function carriedMarks(
-  marked: ReviewArtifact,
-  next: ReviewArtifact,
+  marked: CanvasLayers,
+  next: CanvasLayers,
   unchangedPaths: ReadonlySet<string>,
   reviewed: Readonly<Record<string, true>>
 ): Record<string, true> {
@@ -57,11 +63,20 @@ export interface MarksForCanvas {
   carriedFrom?: string
 }
 
+/** What the marks rules read: the line of canvases, the canvas the marks were made on, and diffs. */
+export interface MarkSources {
+  /** The canvas that `canvasSha`'s canvas was generated from, when it names one this machine knows. */
+  basisOf(canvasSha: string): Promise<string | undefined>
+  /** The canvas made on `canvasSha`, with the diff it was generated on; null when it cannot be read. */
+  markedCanvas(canvasSha: string): Promise<{ artifact: CanvasLayers; manifest: DiffedCommit } | null>
+  /** A diff, or null when it cannot be rebuilt. */
+  diffOf(commit: DiffedCommit): Promise<Derived | null>
+}
+
 /**
  * Whether the line of descent that starts at `basisSha` reaches `ancestorSha`. The canvas on screen
  * states its own basis, so the walk starts from the artifact's own pointer; the canvases further
- * back are read from the index, which one read already holds, so following the line costs no extra
- * canvas reads on the page's hot path.
+ * back are read from `basisOf`.
  *
  * The line matters because the reviewer's marks only move to a canvas generated from the one they
  * were made on. It has to be a line rather than a single step: the stored commit advances only when
@@ -70,11 +85,10 @@ export interface MarksForCanvas {
  * generations back.
  */
 async function descendsFrom(
-  ctx: AppContext,
+  sources: MarkSources,
   basisSha: string | undefined,
   ancestorSha: string
 ): Promise<boolean> {
-  const index = await ctx.canvases.readIndex()
   const seen = new Set<string>()
   let at = basisSha
   while (at !== undefined && !seen.has(at)) {
@@ -82,7 +96,7 @@ async function descendsFrom(
       return true
     }
     seen.add(at)
-    at = index.canvases[at]?.basisCanvasSha
+    at = await sources.basisOf(at)
   }
   return false
 }
@@ -97,9 +111,9 @@ async function descendsFrom(
  * as untouched because it is. Anything else describes other code and counts for nothing, which is
  * also what happens when this machine cannot read the older canvas or rebuild either diff.
  */
-export async function marksForCanvas(
-  ctx: AppContext,
-  artifact: ReviewArtifact,
+export async function marksFrom(
+  sources: MarkSources,
+  artifact: Pick<ReviewArtifact, 'layers' | 'basisCanvasSha'>,
   canvas: DiffedCommit,
   stored: PrState
 ): Promise<MarksForCanvas> {
@@ -112,27 +126,21 @@ export async function marksForCanvas(
   if (
     markedOn === undefined ||
     markedOn === canvasSha ||
-    !(await descendsFrom(ctx, artifact.basisCanvasSha, markedOn))
+    !(await descendsFrom(sources, artifact.basisCanvasSha, markedOn))
   ) {
     return dropped
   }
-  const [markedArtifact, markedManifest] = await Promise.all([
-    ctx.canvases.readArtifact(markedOn),
-    ctx.canvases.readManifest(markedOn),
-  ])
+  const marked = await sources.markedCanvas(markedOn)
   // That canvas generated again on another base is not the one the marks were made on.
-  if (markedArtifact === null || markedManifest === null || !marksOn(stored, markedManifest)) {
+  if (marked === null || !marksOn(stored, marked.manifest)) {
     return dropped
   }
-  const [markedDiff, diff] = await Promise.all([
-    ctx.derived.readOrBuild(markedManifest),
-    ctx.derived.readOrBuild(canvas),
-  ])
+  const [markedDiff, diff] = await Promise.all([sources.diffOf(marked.manifest), sources.diffOf(canvas)])
   if (markedDiff === null || diff === null) {
     return dropped
   }
   const unchanged = new Set(fileDelta(markedDiff, diff).unchanged)
-  const reviewed = carriedMarks(markedArtifact, artifact, unchanged, stored.reviewed)
+  const reviewed = carriedMarks(marked.artifact, artifact, unchanged, stored.reviewed)
   if (Object.keys(reviewed).length === 0) {
     return dropped
   }
@@ -140,4 +148,33 @@ export async function marksForCanvas(
     state: { ...stored, reviewed, reviewedCanvasSha: canvasSha, reviewedMergeBaseSha: canvas.mergeBaseSha },
     carriedFrom: markedOn,
   }
+}
+
+/**
+ * `marksFrom` on this machine's canvas store. The index, which one read holds, names each stored
+ * canvas's basis, so following the line costs no extra canvas reads on the page's hot path.
+ */
+export function marksForCanvas(
+  ctx: AppContext,
+  artifact: ReviewArtifact,
+  canvas: DiffedCommit,
+  stored: PrState
+): Promise<MarksForCanvas> {
+  let index: ReturnType<AppContext['canvases']['readIndex']> | undefined
+  return marksFrom(
+    {
+      basisOf: async sha => (await (index ??= ctx.canvases.readIndex())).canvases[sha]?.basisCanvasSha,
+      markedCanvas: async sha => {
+        const [markedArtifact, manifest] = await Promise.all([
+          ctx.canvases.readArtifact(sha),
+          ctx.canvases.readManifest(sha),
+        ])
+        return markedArtifact === null || manifest === null ? null : { artifact: markedArtifact, manifest }
+      },
+      diffOf: commit => ctx.derived.readOrBuild(commit),
+    },
+    artifact,
+    canvas,
+    stored
+  )
 }

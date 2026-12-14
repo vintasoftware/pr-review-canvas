@@ -7,7 +7,7 @@ import { fetchAllPages, type HostClient } from '../host/client.js'
 import { mapReviewComment } from './comments.js'
 import { ghSide } from './post-comment.js'
 
-const GhReviewSchema = z.object({
+export const GhReviewSchema = z.object({
   id: z.number().int(),
   state: z.string(),
   html_url: z.string(),
@@ -58,7 +58,17 @@ export async function postReview(
     commit_id: headSha,
     ...(comments.length === 0 ? {} : { comments: reviewComments(comments) }),
   })
-  const r = GhReviewSchema.parse(raw)
+  return withComments(gh, repo, number, GhReviewSchema.parse(raw), comments.length > 0)
+}
+
+/** A submitted review, with its comments read back when it has some. */
+export async function withComments(
+  gh: HostClient,
+  repo: Repo,
+  number: number,
+  r: z.infer<typeof GhReviewSchema>,
+  hasComments: boolean
+): Promise<PostedReview> {
   const posted: PostedReview = {
     id: r.id,
     state: r.state,
@@ -67,7 +77,7 @@ export async function postReview(
     comments: [],
     warnings: [],
   }
-  if (comments.length > 0) {
+  if (hasComments) {
     try {
       const rawComments = await fetchAllPages(
         gh,

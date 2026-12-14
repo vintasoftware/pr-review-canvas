@@ -1,4 +1,4 @@
-import { shareGithubCanvas } from '../github/canvas-comment.js'
+import { GITHUB_COMMENT_LIMIT, shareGithubCanvas } from '../github/canvas-comment.js'
 import { shareGitlabCanvas } from '../gitlab/canvas-comment.js'
 import type { Capabilities, PublicHost, ReviewSummary } from '../contract/api.js'
 import type {
@@ -128,7 +128,7 @@ export const GITHUB_HOST: Host = {
   postComment,
   postReview,
   probeCapabilities,
-  canvasCommentLimit: 65_536,
+  canvasCommentLimit: GITHUB_COMMENT_LIMIT,
   shareCanvas: shareGithubCanvas,
   attachments: GITHUB_ATTACHMENTS,
   hasRepositoryRole: (_client, _repo, author) => hasGithubRole(author),

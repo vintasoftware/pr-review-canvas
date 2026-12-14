@@ -17,6 +17,11 @@ export const PendingCommentSchema = z.object({
   /** The first line of a multi-line comment, absent when it covers one line. */
   startLine: z.number().int().positive().optional(),
   body: z.string().min(1).max(COMMENT_BODY_MAX),
+  /**
+   * The comment this draft answers, when it is a reply. Only the viewer writes one: its drafts are
+   * GitHub's own pending review, which holds replies (src/github/pending-review.ts).
+   */
+  inReplyTo: z.number().int().positive().optional(),
   /** Set when the comment came from an attention point, so the point can be marked posted. */
   pointFingerprint: z.string().min(1).optional(),
   /** Identity of the chat proposal, preserved when its draft is edited. */
@@ -53,6 +58,13 @@ export const AddPendingInputSchema = z.object({
   ...PageDiffShape,
 })
 export type AddPendingInput = z.infer<typeof AddPendingInputSchema>
+
+/** What the viewer's page sends to `POST /api/prs/:n/pending` for a reply to a thread. */
+export const AddPendingReplyInputSchema = z.object({
+  inReplyTo: z.number().int().positive(),
+  body: z.string().min(1).max(COMMENT_BODY_MAX),
+})
+export type AddPendingReplyInput = z.infer<typeof AddPendingReplyInputSchema>
 
 /** What the page sends to `PATCH /api/prs/:n/pending/:id`. `inSummary` moves the draft there. */
 export const EditPendingInputSchema = z.object({

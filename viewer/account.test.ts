@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Auth } from './auth.js'
-import { authConfigFrom, renderAccount, safeReturnTo } from './account.js'
+import { authConfigFrom, renderAccount, safeReturnTo, signInRequired } from './account.js'
 
 it('turns sign-in on only when the build names both the app and the Worker', () => {
   expect(authConfigFrom({})).toBeNull()
@@ -18,6 +18,13 @@ it('turns sign-in on only when the build names both the app and the Worker', () 
       VITE_GITHUB_APP_SLUG: 'pr-review-canvas',
     })
   ).toMatchObject({ installUrl: 'https://github.com/apps/pr-review-canvas/installations/new' })
+})
+
+it('requires sign-in unless the build sets VITE_REQUIRE_SIGN_IN to false', () => {
+  expect(signInRequired({})).toBe(true)
+  expect(signInRequired({ VITE_REQUIRE_SIGN_IN: '' })).toBe(true)
+  expect(signInRequired({ VITE_REQUIRE_SIGN_IN: 'true' })).toBe(true)
+  expect(signInRequired({ VITE_REQUIRE_SIGN_IN: ' false ' })).toBe(false)
 })
 
 it.each([
@@ -61,6 +68,19 @@ it('offers sign-in to an anonymous reader, and starts it on this page', async ()
   expect(host.querySelector('button')!.disabled).toBe(true)
   await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?x=1'))
   assign.mockRestore()
+})
+
+it('says why to sign in where the build requires it, in place of the anonymous strip', () => {
+  const host = document.createElement('div')
+  renderAccount(host, {
+    auth: fakeAuth(false).auth,
+    redirectUri: 'https://viewer.test/',
+    login: () => Promise.resolve(null),
+    notice: null,
+    signedOut: 'Sign in with GitHub to open a pull request.',
+  })
+  expect(host.textContent).toContain('Sign in with GitHub to open a pull request.')
+  expect(host.textContent).not.toContain('Reading anonymously')
 })
 
 it('names the signed-in reader, says a line on request, and redraws when the session changes', async () => {

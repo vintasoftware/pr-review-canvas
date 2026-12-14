@@ -1,8 +1,8 @@
 // Pending drafts following the pull request to a new head. A review lands on the head's commit with
 // each draft's line, so a draft follows when its file has the same patch in the diff it was written
-// on and in the head's diff: then its lines name the same code. The local app and the static viewer
-// both run this when the page loads and before a review goes out. A draft of a changed file stays
-// on its diff, for the reviewer to move or delete.
+// on and in the head's diff: then its lines name the same code. The local app runs this when the
+// page loads and before a review goes out. A draft of a changed file stays on its diff, for the
+// reviewer to move or delete.
 import type { PendingComment } from '../contract/pending.js'
 import type { PrState } from '../contract/state.js'
 import type { AppContext } from '../server/context.js'

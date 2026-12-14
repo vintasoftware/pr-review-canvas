@@ -15,6 +15,11 @@ it('lets the page run only its own script and talk only to GitHub and the auth W
   expect(directives['base-uri']).toEqual(["'none'"])
   expect(directives['object-src']).toEqual(["'none'"])
   expect(directives['img-src']).not.toContain('https:')
+  // An uploaded image redirects to GitHub's own bucket, named exactly: no other bucket is allowed.
+  expect(directives['img-src']).toContain('https://github-production-user-asset-6210df.s3.amazonaws.com')
+  expect(directives['img-src']!.filter((src: string) => src.includes('amazonaws.com'))).toEqual([
+    'https://github-production-user-asset-6210df.s3.amazonaws.com',
+  ])
   expect(csp).not.toContain('unsafe-eval')
 })
 

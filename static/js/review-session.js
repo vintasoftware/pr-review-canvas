@@ -376,7 +376,7 @@ export function createReviewSession(options) {
     /**
      * Writes one comment into the pending review. The answer carries the state that holds it, so
      * the page draws the draft from the same place a reload would read it from.
-     * @param {Omit<import('./contract-types.js').AddPendingInput, 'headSha'>} input
+     * @param {Omit<import('./contract-types.js').AddPendingInput, 'headSha'> | import('./contract-types.js').AddPendingReplyInput} input
      * @returns {Promise<PrState>}
      */
     async addPending(input) {
