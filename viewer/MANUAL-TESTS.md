@@ -94,9 +94,10 @@ out.
 3. Open the viewer in a new tab. It is signed out: no other tab reads the token.
 4. Sign in on two tabs, then sign out on one. The page goes back to asking for sign-in (with
    sign-in off, the strip goes back to reading anonymously), and a reload stays signed out. The
-   other tab stays signed in. Before signing out, copy the session storage entry
-   `pr-review-viewer:auth`: a minute after, GitHub answers 401 to its `accessToken`, and the
-   Worker's `/refresh` refuses its `refreshToken` with `bad_refresh_token`.
+   other tab reloads signed out too. Before signing out, copy the session storage entry
+   `pr-review-viewer:auth` of each tab: a minute after, GitHub answers 401 to each
+   `accessToken`, and the Worker's `/refresh` refuses each `refreshToken` with
+   `bad_refresh_token`.
 5. In devtools, set `expiresAt` of the `pr-review-viewer:auth` session storage entry to a past
    time, and reload. The page refreshes the token through the Worker and stays signed in.
 6. With sign-in off, revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and

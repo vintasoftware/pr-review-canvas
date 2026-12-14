@@ -20,7 +20,10 @@ function memoryStorage(): Storage {
 }
 
 /** The Worker, answering each path from a queue and recording each body it was sent. */
-function setup(answers: Record<string, Array<{ status: number; body: unknown }>> = {}) {
+function setup(
+  answers: Record<string, Array<{ status: number; body: unknown }>> = {},
+  signOuts?: AuthDeps['signOuts']
+) {
   let clock = 1_000_000
   let seed = 0
   const sent: Array<{ url: string; body: unknown }> = []
@@ -37,6 +40,7 @@ function setup(answers: Record<string, Array<{ status: number; body: unknown }>>
       if (next === undefined) throw new Error(`no answer for ${url}`)
       return new Response(JSON.stringify(next.body), { status: next.status })
     }) as typeof fetch,
+    ...(signOuts === undefined ? {} : { signOuts }),
   }
   return {
     auth: createAuth(config, deps),
@@ -105,6 +109,44 @@ it('revokes the tokens on GitHub at sign-out, and forgets them even when that fa
   expect(s.sent.at(-1)).toEqual({ url: 'https://auth.example.com/revoke', body: { accessToken: 'ghu_1' } })
   expect(s.auth.signedIn()).toBe(false)
   expect(await createAuth(config, s.deps).token()).toBeNull()
+})
+
+it("signs out the browser's other viewer tabs too, each revoking its own token", async () => {
+  // A BroadcastChannel: what one tab tells, every other tab hears.
+  const heard: Array<() => void> = []
+  const tab = (): AuthDeps['signOuts'] => {
+    let mine: (() => void) | null = null
+    return {
+      tell: () => heard.filter(listener => listener !== mine).forEach(listener => listener()),
+      hear: listener => {
+        mine = listener
+        heard.push(listener)
+      },
+    }
+  }
+  const a = setup(
+    { '/token': [{ status: 200, body: TOKENS }], '/revoke': [{ status: 200, body: {} }] },
+    tab()
+  )
+  const b = setup(
+    {
+      '/token': [{ status: 200, body: { ...TOKENS, accessToken: 'ghu_b' } }],
+      '/revoke': [{ status: 200, body: {} }],
+    },
+    tab()
+  )
+  await signIn(a)
+  await signIn(b)
+  let aTold = 0
+  let bTold = 0
+  a.auth.onSignedOutElsewhere(() => aTold++)
+  b.auth.onSignedOutElsewhere(() => bTold++)
+
+  await a.auth.revoke()
+  await vi.waitFor(() => expect(bTold).toBe(1))
+  expect(b.sent.at(-1)).toEqual({ url: 'https://auth.example.com/revoke', body: { accessToken: 'ghu_b' } })
+  expect(b.auth.signedIn()).toBe(false)
+  expect(aTold).toBe(0)
 })
 
 it('keeps the session when a refresh is refused past the rate limit, and retries it', async () => {

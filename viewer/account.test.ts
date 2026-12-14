@@ -49,6 +49,7 @@ function fakeAuth(signedIn: boolean) {
       return Promise.resolve()
     }),
     onChange: (listener: () => void) => listeners.push(listener),
+    onSignedOutElsewhere: () => () => {},
   } as unknown as Auth
   return { auth, change: (next: boolean) => ((session = next), listeners.forEach(l => l())) }
 }

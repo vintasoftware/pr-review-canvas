@@ -93,7 +93,7 @@ export function renderAccount(
       return login
     })
     button.textContent = 'sign out'
-    button.title = 'End the GitHub sign-in of this tab'
+    button.title = "End the GitHub sign-in on this browser's viewer tabs"
     button.addEventListener('click', () => {
       button.disabled = true
       void auth.revoke().then(() => location.reload())
@@ -102,6 +102,8 @@ export function renderAccount(
   }
 
   auth.onChange(draw)
+  // Another tab signed out: what this page read with the token goes with it.
+  auth.onSignedOutElsewhere(() => location.reload())
   draw()
   return message => {
     notice = message

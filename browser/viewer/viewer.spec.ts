@@ -11,7 +11,7 @@ import {
   SYNTHETIC_DIFF,
 } from '../../src/testing/synthetic.js'
 import type { Page } from '@playwright/test'
-import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIRS } from './fixtures.js'
+import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIRS, VIEWER_TEST_ENV } from './fixtures.js'
 
 const reviewed = (text: string) => `${text} layers reviewed`
 
@@ -447,6 +447,33 @@ test('signs in through GitHub with PKCE and reads as the reader', async ({ page,
   await expect(page.getByText('Reading anonymously: public pull requests only.')).toBeVisible()
   const session = await page.evaluate(() => JSON.stringify({ ...sessionStorage }))
   expect(session).not.toContain(signIn.token)
+})
+
+test("signs out the browser's other viewer tabs too", async ({ page, open, github, signIn }) => {
+  github.comment(canvasComment())
+  await open('acme/widgets/42')
+  await page.getByRole('button', { name: 'sign in with GitHub' }).click()
+  await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
+
+  // A second tab signs in on its own: its token lives in its own sessionStorage.
+  const other = await page.context().newPage()
+  await other.route('https://api.github.com/**', route => github.handle(route))
+  await other.route('https://github.com/login/oauth/authorize**', route => signIn.authorize(route))
+  await other.route(`${VIEWER_TEST_ENV.VITE_AUTH_WORKER_URL}/**`, route => signIn.worker(route))
+  await other.route(/^https:\/\/([a-z0-9-]+\.)*githubusercontent\.com\//, route =>
+    route.fulfill({ status: 404, body: '' })
+  )
+  await other.goto(page.url())
+  await other.getByRole('button', { name: 'sign in with GitHub' }).click()
+  await expect(other.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
+
+  const reloaded = page.waitForEvent('load')
+  await page.getByRole('button', { name: 'sign out' }).click()
+  await reloaded
+  await expect(other.getByRole('button', { name: 'sign in with GitHub' })).toBeVisible()
+  // Each tab revoked its own token.
+  expect(signIn.revoked).toEqual([signIn.token, signIn.token])
+  await other.close()
 })
 
 test('says the sign-in was cancelled when the reader declines on GitHub', async ({ page, open, signIn }) => {

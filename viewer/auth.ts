@@ -69,6 +69,18 @@ export interface AuthDeps {
   /** Fills a buffer with secure random bytes. */
   randomBytes: (length: number) => Uint8Array
   sha256: (data: Uint8Array) => Promise<ArrayBuffer>
+  /** Tells the viewer's other tabs in this browser that the reader signed out, and hears them. */
+  signOuts?: { tell: () => void; hear: (listener: () => void) => void }
+}
+
+/** The viewer's tabs in this browser, over a BroadcastChannel; none where the browser has none. */
+function browserSignOuts(): AuthDeps['signOuts'] {
+  if (typeof BroadcastChannel !== 'function') return undefined
+  const channel = new BroadcastChannel('pr-review-viewer:sign-out')
+  return {
+    tell: () => channel.postMessage('signed-out'),
+    hear: listener => channel.addEventListener('message', () => listener()),
+  }
 }
 
 function browserDeps(): AuthDeps {
@@ -78,12 +90,14 @@ function browserDeps(): AuthDeps {
   } catch {
     storage = null
   }
+  const signOuts = browserSignOuts()
   return {
     storage,
     fetchImpl: globalThis.fetch.bind(globalThis),
     now: () => Date.now(),
     randomBytes: length => crypto.getRandomValues(new Uint8Array(length)),
     sha256: data => crypto.subtle.digest('SHA-256', data as Uint8Array<ArrayBuffer>),
+    ...(signOuts === undefined ? {} : { signOuts }),
   }
 }
 
@@ -184,7 +198,25 @@ export function createAuth(config: AuthConfig, deps: AuthDeps = browserDeps()) {
     return next
   }
 
-  return {
+  /** Told when another tab of this browser signed out, and this tab's session ended with it. */
+  const elsewhere = new Set<() => void>()
+
+  /** Revokes this tab's token through the Worker, then forgets it, even when that fails. */
+  async function revokeHere(): Promise<void> {
+    const accessToken = await auth.token().catch(() => null)
+    if (accessToken !== null) {
+      await deps
+        .fetchImpl(`${worker}/revoke`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ accessToken }),
+        })
+        .catch(() => null)
+    }
+    save(null)
+  }
+
+  const auth = {
     /** Starts a sign-in: keeps its state and verifier, and returns GitHub's authorize URL. */
     async signInUrl(redirectUri: string, returnTo: string): Promise<string> {
       const state = base64Url(deps.randomBytes(24))
@@ -260,22 +292,20 @@ export function createAuth(config: AuthConfig, deps: AuthDeps = browserDeps()) {
     },
 
     /**
-     * Signs this tab out: the Worker revokes its token on GitHub, which ends its refresh token too,
-     * so a copy of either stops working. The tab forgets them even when that fails. Other tabs and
+     * Signs the reader out of this browser: the Worker revokes this tab's token on GitHub, which
+     * ends its refresh token too, so a copy of either stops working, and the viewer's other open
+     * tabs revoke theirs. Each tab forgets its tokens even when the revocation fails. Other
      * devices stay signed in.
      */
     async revoke(): Promise<void> {
-      const accessToken = await this.token().catch(() => null)
-      if (accessToken !== null) {
-        await deps
-          .fetchImpl(`${worker}/revoke`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ accessToken }),
-          })
-          .catch(() => null)
-      }
-      save(null)
+      await revokeHere()
+      deps.signOuts?.tell()
+    },
+
+    /** Calls `listener` once another tab's sign-out has ended this tab's session. */
+    onSignedOutElsewhere(listener: () => void): () => void {
+      elsewhere.add(listener)
+      return () => elsewhere.delete(listener)
     },
 
     onChange(listener: () => void): () => void {
@@ -292,6 +322,13 @@ export function createAuth(config: AuthConfig, deps: AuthDeps = browserDeps()) {
       return () => lost.delete(listener)
     },
   }
+
+  deps.signOuts?.hear(async () => {
+    if (session === null) return
+    await revokeHere()
+    for (const listener of elsewhere) listener()
+  })
+  return auth
 }
 
 export type Auth = ReturnType<typeof createAuth>

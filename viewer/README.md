@@ -98,8 +98,10 @@ On the page:
   the tab does not end them on GitHub, and a browser that restores its last session brings them
   back. The refresh token lasts six months.
 - Sign-out ends them: the Worker revokes the token on GitHub, which ends its refresh token at once
-  and the token itself within about a minute. Other tabs and devices stay signed in, and the app
-  stays authorized.
+  and the token itself within about a minute. The viewer's other open tabs in the browser hear of
+  it (a `BroadcastChannel`), revoke their own tokens, and reload signed out. A closed tab cannot
+  hear it, so a browser that restores it brings its session back. Other devices stay signed in,
+  and the app stays authorized.
 - GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
   in `sessionStorage` between reloads.
 - While sign-in is required, the page sends GitHub nothing without a token: the landing page asks
