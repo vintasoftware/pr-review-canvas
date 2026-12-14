@@ -209,3 +209,61 @@ it('refuses a request with no content type, and a code exchange that names no re
   expect(noRedirect.status).toBe(400)
   expect(gh.sent).toEqual([])
 })
+
+it("revokes the reader's token with the client credentials", async () => {
+  const calls: Array<{ url: string; init: RequestInit | undefined }> = []
+  const fetchImpl = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), init })
+    return new Response(null, { status: 204 })
+  }) as typeof fetch
+  const res = await handleAuth(post('/revoke', { accessToken: 'ghu_access' }), env, fetchImpl)
+  expect(res.status).toBe(204)
+  expect(res.headers.get('access-control-allow-origin')).toBe(VIEWER)
+  expect(calls).toHaveLength(1)
+  expect(calls[0]!.url).toBe('https://api.github.com/applications/Iv1.client/token')
+  expect(calls[0]!.init?.method).toBe('DELETE')
+  expect(new Headers(calls[0]!.init?.headers).get('authorization')).toBe(
+    `Basic ${btoa('Iv1.client:shh-secret')}`
+  )
+  expect(JSON.parse(String(calls[0]!.init?.body))).toEqual({ access_token: 'ghu_access' })
+
+  const refused = (async () => new Response('{}', { status: 422 })) as typeof fetch
+  const failed = await handleAuth(post('/revoke', { accessToken: 'ghu_access' }), env, refused)
+  expect(failed.status).toBe(502)
+  expect(await failed.json()).toEqual({ error: 'not_revoked' })
+})
+
+it('answers 429 past the rate limit of the caller address, without calling GitHub', async () => {
+  const keys: string[] = []
+  const limited: AuthEnv = {
+    ...env,
+    LIMITER: {
+      limit: ({ key }) => (keys.push(key), Promise.resolve({ success: false })),
+    },
+  }
+  const request = post('/refresh', { refreshToken: 'ghr_refresh' })
+  request.headers.set('cf-connecting-ip', '203.0.113.7')
+  const gh = github(TOKENS)
+  const res = await handleAuth(request, limited, gh.fetchImpl)
+  expect(res.status).toBe(429)
+  expect(await res.json()).toEqual({ error: 'rate_limited' })
+  expect(keys).toEqual(['203.0.113.7'])
+  expect(gh.sent).toEqual([])
+})
+
+it('stops reading a body that declares no length once it passes the limit', async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new TextEncoder().encode('x'.repeat(1024)))
+    },
+  })
+  const request = new Request('https://auth.example.com/refresh', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: VIEWER },
+    body: stream,
+    duplex: 'half',
+  } as RequestInit)
+  const gh = github(TOKENS)
+  expect((await handleAuth(request, env, gh.fetchImpl)).status).toBe(400)
+  expect(gh.sent).toEqual([])
+})

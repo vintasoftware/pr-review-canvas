@@ -95,6 +95,33 @@ it('keeps the session in the tab storage and forgets it on sign-out', async () =
   expect(await createAuth(config, s.deps).token()).toBeNull()
 })
 
+it('revokes the tokens on GitHub at sign-out, and forgets them even when that fails', async () => {
+  const s = setup({
+    '/token': [{ status: 200, body: TOKENS }],
+    '/revoke': [{ status: 502, body: { error: 'not_revoked' } }],
+  })
+  await signIn(s)
+  await s.auth.revoke()
+  expect(s.sent.at(-1)).toEqual({ url: 'https://auth.example.com/revoke', body: { accessToken: 'ghu_1' } })
+  expect(s.auth.signedIn()).toBe(false)
+  expect(await createAuth(config, s.deps).token()).toBeNull()
+})
+
+it('keeps the session when a refresh is refused past the rate limit, and retries it', async () => {
+  const s = setup({
+    '/token': [{ status: 200, body: TOKENS }],
+    '/refresh': [
+      { status: 429, body: { error: 'rate_limited' } },
+      { status: 200, body: { ...TOKENS, accessToken: 'ghu_2' } },
+    ],
+  })
+  await signIn(s)
+  s.advance(28800 * 1000 - 30_000)
+  expect(await s.auth.token()).toBe('ghu_1')
+  expect(s.auth.signedIn()).toBe(true)
+  expect(await s.auth.token()).toBe('ghu_2')
+})
+
 it('refreshes a token about to expire once, however many callers ask at the same time', async () => {
   const s = setup({
     '/token': [{ status: 200, body: TOKENS }],

@@ -36,7 +36,9 @@ automated release; do not move or re-push an existing release tag.
 
 ## One-time setup
 
-Create the `npm-release` environment in this GitHub repository. On the npm package's
+Create the `npm-release` environment in this GitHub repository, limited to the `main` branch and
+`v[0-9]*.*.*` tags, the pattern `release.yml` runs on, so a viewer's `viewer-v*` tag reaches
+neither. On the npm package's
 **Settings → Trusted publishing**, add a GitHub Actions publisher with:
 
 | Field             | Value              |

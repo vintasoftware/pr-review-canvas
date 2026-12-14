@@ -1,15 +1,14 @@
 name: Static viewer
 
 # Builds and tests the static viewer and its auth Worker on every change to them. Deploys only
-# from a `viewer-v*` tag on a commit of main, through the `viewer-production` environment, so
-# the code people run always matches a tagged commit (docs/adr/0005-static-read-only-viewer.md).
+# from a `viewer-v*` tag, through the `viewer-production` environment, once one of its required
+# reviewers approves the run, so the code people run always matches a tagged commit
+# (docs/adr/0005-static-read-only-viewer.md). The "on main" check below runs from the tagged
+# commit, which could change it: the reviewer's approval is the check that holds.
 #
-# Repository variables: VIEWER_GITHUB_CLIENT_ID, VIEWER_GITHUB_APP_SLUG, VIEWER_AUTH_WORKER_URL,
-# VIEWER_ORIGIN, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_PAGES_PROJECT, and optionally
-# VIEWER_REQUIRE_SIGN_IN (false lets readers open public pull requests without signing in). The
-# build fails while sign-in is required and the client ID or the Worker URL is missing.
-# Environment secret of viewer-production: CLOUDFLARE_API_TOKEN, scoped to Pages and Workers
-# of that account. The Worker's GITHUB_CLIENT_SECRET is set once with `wrangler secret put`.
+# Environment secret of viewer-production: CLOUDFLARE_API_TOKEN. The Worker's
+# GITHUB_CLIENT_SECRET is set once with `wrangler secret put`. viewer/README.md, "Deploy", has the
+# whole setup.
 
 on:
   push:
@@ -38,6 +37,18 @@ on:
 permissions:
   contents: read
 
+# Where the viewer is deployed, and the GitHub App it signs in with. These live here, not in
+# repository variables, which anyone with write access can change without a commit: a change to
+# them is a reviewed commit, as the code is. The build requires sign-in unless the Build step sets
+# VITE_REQUIRE_SIGN_IN to 'false', which lets readers open public pull requests anonymously.
+env:
+  CLOUDFLARE_ACCOUNT_ID: e65b7627e5095e1599e4ec1d16534674
+  VIEWER_ORIGIN: https://pr-viewer.vinta.dev
+  VIEWER_AUTH_WORKER_URL: https://pr-review-canvas-auth.wild-dust-0db5.workers.dev
+  VIEWER_GITHUB_CLIENT_ID: Iv23lizi0FjDVp1gNEvu
+  VIEWER_GITHUB_APP_SLUG: pr-review-canvas-viewer
+  CLOUDFLARE_PAGES_PROJECT: pr-viewer
+
 concurrency:
   group: viewer-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -63,10 +74,9 @@ jobs:
       - name: Build
         run: pnpm viewer:build
         env:
-          VITE_GITHUB_CLIENT_ID: ${{ vars.VIEWER_GITHUB_CLIENT_ID }}
-          VITE_GITHUB_APP_SLUG: ${{ vars.VIEWER_GITHUB_APP_SLUG }}
-          VITE_AUTH_WORKER_URL: ${{ vars.VIEWER_AUTH_WORKER_URL }}
-          VITE_REQUIRE_SIGN_IN: ${{ vars.VIEWER_REQUIRE_SIGN_IN }}
+          VITE_GITHUB_CLIENT_ID: ${{ env.VIEWER_GITHUB_CLIENT_ID }}
+          VITE_GITHUB_APP_SLUG: ${{ env.VIEWER_GITHUB_APP_SLUG }}
+          VITE_AUTH_WORKER_URL: ${{ env.VIEWER_AUTH_WORKER_URL }}
       - name: Check the build carries its headers and no secret
         run: |
           grep -q "Content-Security-Policy: default-src 'none'" dist-viewer/_headers
@@ -93,7 +103,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: viewer-production
-      url: ${{ vars.VIEWER_ORIGIN }}
+      url: ${{ env.VIEWER_ORIGIN }}
     env:
       npm_config_ignore_scripts: 'true'
       WRANGLER_SEND_METRICS: 'false'
@@ -132,17 +142,12 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: >-
           "$WRANGLER" pages deploy "$RUNNER_TEMP/site/dist-viewer"
-          --project-name "$PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA"
+          --project-name "$CLOUDFLARE_PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
       - name: Deploy the auth Worker
         run: >-
           "$WRANGLER" deploy --config worker/wrangler.toml
-          --var "GITHUB_CLIENT_ID:$CLIENT_ID" --var "ALLOWED_ORIGINS:$VIEWER_ORIGIN"
+          --var "GITHUB_CLIENT_ID:$VIEWER_GITHUB_CLIENT_ID" --var "ALLOWED_ORIGINS:$VIEWER_ORIGIN"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLIENT_ID: ${{ vars.VIEWER_GITHUB_CLIENT_ID }}
-          VIEWER_ORIGIN: ${{ vars.VIEWER_ORIGIN }}

@@ -269,6 +269,7 @@ async function main(): Promise<void> {
     links: kept,
     ...(config?.installUrl === undefined ? {} : { installUrl: config.installUrl }),
     resolving: resolvingIn(target),
+    pageUrl: redirectUri,
   })
   installApi(api.handle, realFetch)
 

@@ -255,6 +255,8 @@ export class FakeSignIn {
   token = 'ghu_viewer_e2e'
   /** What GitHub's authorize page does: send a code back, or report the reader declined. */
   outcome: 'approve' | 'deny' = 'approve'
+  /** The tokens sign-out asked the Worker to revoke. */
+  revoked: string[] = []
 
   async authorize(route: Route): Promise<void> {
     const url = new URL(route.request().url())
@@ -278,7 +280,12 @@ export class FakeSignIn {
       await route.fulfill({ status: 204, headers: cors })
       return
     }
-    const body = request.postDataJSON() as { code?: string; codeVerifier?: string }
+    const body = request.postDataJSON() as { code?: string; codeVerifier?: string; accessToken?: string }
+    if (new URL(request.url()).pathname === '/revoke') {
+      this.revoked.push(body.accessToken ?? '')
+      await route.fulfill({ status: 204, headers: cors })
+      return
+    }
     this.verifier = body.codeVerifier ?? null
     const ok = new URL(request.url()).pathname === '/token' && body.code === 'code-e2e'
     await route.fulfill({
@@ -359,7 +366,7 @@ export const test = base.extend<
     const check = await watch(page)
     const github = new FakeGithub()
     await page.route('https://api.github.com/**', route => github.handle(route))
-    // Avatars and images a comment names: GitHub's hosts, allowed by the CSP, answered empty.
+    // Avatars, the one image host the CSP allows, answered empty.
     await page.route(/^https:\/\/([a-z0-9-]+\.)*githubusercontent\.com\//, route =>
       route.fulfill({ status: 404, body: '' })
     )
