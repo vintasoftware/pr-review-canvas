@@ -126,30 +126,33 @@ export const ProjectConfigSchema = z.object({
 })
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>
 
-/** The shape a user may write: everything optional, filled from the defaults. */
-const PartialProjectConfigSchema = z.object({
+/**
+ * The shape a user may write: everything optional, filled from the defaults. An unknown key stops
+ * the file like a wrong value does, since a misspelled `canvasComment` would leave sharing on.
+ */
+const PartialProjectConfigSchema = z.strictObject({
   version: z.literal(1).optional(),
   rulebook: z.string().min(1).optional(),
   prompts: PromptOverridesSchema.optional(),
-  layers: z.array(DefaultLayerSchema).optional(),
-  highRisk: z.array(HighRiskRuleSchema).optional(),
+  layers: z.array(DefaultLayerSchema.strict()).optional(),
+  highRisk: z.array(HighRiskRuleSchema.strict()).optional(),
   generation: z
-    .object({
+    .strictObject({
       mode: GenerationModeSchema.optional(),
       maxRepairRounds: z.number().int().positive().optional(),
       inlineDiffMaxLines: z.number().int().positive().optional(),
       smallPrHunks: z.number().int().positive().optional(),
-      caps: z.object(capsShape).optional(),
+      caps: z.strictObject(capsShape).optional(),
       models: GenerationModelsSchema.optional(),
     })
     .optional(),
-  tests: z.object({ patterns: z.array(z.string().min(1)).optional() }).optional(),
-  chat: z.object({ enabled: z.boolean().optional() }).optional(),
+  tests: z.strictObject({ patterns: z.array(z.string().min(1)).optional() }).optional(),
+  chat: z.strictObject({ enabled: z.boolean().optional() }).optional(),
   canvas: z
-    .object({ keepForIdenticalDiff: z.boolean().optional(), incremental: z.boolean().optional() })
+    .strictObject({ keepForIdenticalDiff: z.boolean().optional(), incremental: z.boolean().optional() })
     .optional(),
   sharing: z
-    .object({
+    .strictObject({
       canvasComment: z.boolean().optional(),
       mentionCanvas: z.boolean().optional(),
       viewerLink: ViewerLinkSchema.optional(),

@@ -462,8 +462,10 @@ within one path segment.
 | `sharing.viewerLink`            | `false`                                                                     | The [static viewer](#linking-the-static-viewer) the canvas comment links to on GitHub pull requests: its `https` address, or `false` for none                                                                                                                                                                                                                                                                                                                                                                      |
 | `prompts`                       | Bundled templates                                                           | See [prompt templates](#prompt-templates) for supported keys and behavior                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
-Generation's numeric options and text caps must be positive integers. An empty `layers` list
-provides no suggested groups; an empty `tests.patterns` list recognizes no files as tests.
+Generation's numeric options and text caps must be positive integers. A key not listed here, such
+as a misspelled `sharing.canvasComent`, makes the file invalid like a wrong value does. An empty
+`layers` list provides no suggested groups; an empty `tests.patterns` list recognizes no files as
+tests.
 
 Preparation saves the rules used to validate that generation. Changes to the configuration do
 not change an already prepared generation or an existing canvas.

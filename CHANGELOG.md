@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- A key `pr-review.config.yml` does not know, at any level, makes the file invalid, so every command
+  that reads it stops with an error naming the key, as for an invalid value. Before, a misspelled
+  key was ignored: `sharing: { canvasComent: false }` left sharing on and posted the canvas.
+- A pull request with no canvas of its own shows none, not the canvas of a local branch review
+  that is not part of it. Before, every such pull request offered that canvas as its outdated one.
+- A draft written on an earlier diff that holds a long code line scrolls inside its code block.
+  Before, it widened every such draft in **Your review** past the pane.
+
 ## 0.12.0
 
 Changes since 0.11.1.

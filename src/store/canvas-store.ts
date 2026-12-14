@@ -95,8 +95,9 @@ export interface CanvasStore {
   ): Promise<void>
   /**
    * The best canvas for this PR: the one written for its current head, unless it was imported for
-   * another pull request, else the newest one the head was built on top of, else one from a branch
-   * the head no longer contains.
+   * another pull request, else the newest one the head was built on top of, else one generated for
+   * this pull request on a branch the head no longer contains. A canvas of no pull request off the
+   * head's line is any local branch's, so it is not offered.
    */
   findForPr(prNumber: number, currentHeadSha: string): Promise<CanvasLookup>
   /**
@@ -147,12 +148,13 @@ export function createCanvasStore(repoRoot: string, git: Git, worktree: string |
 
   /**
    * The canvas for this head, or the closest one `accept` allows. Commits the head was built on
-   * come first, newest wins inside a relation, and a canvas off a discarded branch is the last
-   * resort.
+   * come first, newest wins inside a relation, and a canvas off a discarded branch, when
+   * `acceptOffLine` allows it, is the last resort.
    */
   const rank = async (
     currentHeadSha: string,
-    accept: (entry: CanvasEntry) => boolean
+    accept: (entry: CanvasEntry) => boolean,
+    acceptOffLine: (entry: CanvasEntry) => boolean
   ): Promise<CanvasLookup> => {
     const index = await readIndex()
     const own = index.canvases[currentHeadSha]
@@ -168,6 +170,9 @@ export function createCanvasStore(repoRoot: string, git: Git, worktree: string |
         status: 'stale',
         headSha: sha,
         ...(await relateToHead(git, sha, currentHeadSha)),
+      }
+      if (found.relation === 'unrelated' && !acceptOffLine(entry)) {
+        continue
       }
       ranked.push({ generatedAt: entry.generatedAt, found })
     }
@@ -226,9 +231,15 @@ export function createCanvasStore(repoRoot: string, git: Git, worktree: string |
         : undefined
     },
     findForPr: (prNumber, currentHeadSha) =>
-      rank(currentHeadSha, entry => canvasBelongsTo(entry, prNumber, worktree)),
-    findForLocal: (key, currentHeadSha) =>
-      rank(currentHeadSha, entry => canvasBelongsTo(entry, key, worktree)),
+      rank(
+        currentHeadSha,
+        entry => canvasBelongsTo(entry, prNumber, worktree),
+        entry => entry.prNumber === prNumber
+      ),
+    findForLocal: (key, currentHeadSha) => {
+      const accept = (entry: CanvasEntry): boolean => canvasBelongsTo(entry, key, worktree)
+      return rank(currentHeadSha, accept, accept)
+    },
     revise: (headSha, artifact) =>
       updateIndex(async index => {
         const entry = index.canvases[headSha]
