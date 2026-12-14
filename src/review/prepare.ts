@@ -7,11 +7,11 @@ import path from 'node:path'
 import {
   type BasisSplit,
   type GenerationContext,
-  isLargePr,
   type PrepareTarget,
   type PrepareTargetInput,
   type Resolutions,
 } from '../contract/generation-context.js'
+import { isLargePr } from '../contract/large-pr.js'
 import { effectiveCaps, LIMITS, type Pr } from '../contract/review-artifact.js'
 import type { LocalKey } from '../contract/review-key.js'
 import { describeLocalWork, resolveLocalBase, UNCOMMITTED_STATE } from '../git/local-target.js'

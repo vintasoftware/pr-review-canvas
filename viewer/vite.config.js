@@ -26,6 +26,23 @@ function brandIcon() {
 }
 
 /**
+ * Stops at a Node module in the page's imports. The build would only warn and ship it, and `pnpm
+ * viewer:dev` would throw when the page loads it. An aliased module, such as
+ * `node:child_process`, arrives here as its stand-in.
+ */
+function noNodeModules() {
+  return {
+    name: 'viewer-no-node-modules',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source.startsWith('node:')) {
+        this.error(`${importer} imports ${source}, which the browser does not have`)
+      }
+    },
+  }
+}
+
+/**
  * The response headers Cloudflare Pages sends, written to `_headers` in the build. `pnpm
  * viewer:preview` sends them too, so the built page is tried under its real policy.
  */
@@ -115,7 +132,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: here,
     base: '/',
-    plugins: [brandIcon(), securityHeaders(env), devAuthWorker(env)],
+    plugins: [noNodeModules(), brandIcon(), securityHeaders(env), devAuthWorker(env)],
     define: { 'import.meta.env.VITE_VIEWER_COMMIT': JSON.stringify(buildCommit()) },
     resolve: {
       alias: {

@@ -8,7 +8,8 @@ import type {
   StaleInfo,
 } from '../contract/api.js'
 import type { CommentsPayload } from '../contract/comments.js'
-import { isLargePr, type LocalPrepareTarget } from '../contract/generation-context.js'
+import type { LocalPrepareTarget } from '../contract/generation-context.js'
+import { isLargePr } from '../contract/large-pr.js'
 import type { FileEntry, Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import { resolveSharing } from '../contract/settings.js'
 import { isLocalKey, type LocalKey, type ReviewKey } from '../contract/review-key.js'
