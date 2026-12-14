@@ -809,13 +809,13 @@ it('describes an empty generation model map without an orphan separator', () => 
   expect(html).toContain("canvas generation models: Any other agent keeps the session's model.")
 })
 
-describe('the coverage squares field', () => {
+describe('the coverage dots field', () => {
   it('shows the setting checked or not, and reads it back', () => {
     const holder = document.createElement('div')
     holder.innerHTML = settingsDialogHtml(SETTINGS, AGENTS)
     const box = /** @type {HTMLInputElement} */ (holder.querySelector('#set-show-coverage'))
     expect(holder.querySelector('label[for="set-show-coverage"]')?.textContent).toBe(
-      'Show test coverage squares on added lines'
+      'Show test coverage dots on added lines'
     )
     expect(box.checked).toBe(true)
     box.checked = false

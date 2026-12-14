@@ -186,8 +186,7 @@ function numberText(cell) {
  */
 export function lineRefFromEvent(event, pathForKey) {
   const target = event.target instanceof Element ? event.target.closest('td.ln') : null
-  // A coverage square with test names opens their list instead.
-  if (target === null || (event.target instanceof Element && event.target.closest('[data-act]') !== null)) {
+  if (target === null) {
     return null
   }
   const row = target.closest('tr')

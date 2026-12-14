@@ -483,9 +483,9 @@ export function renderFileCard(lf, entry, layer, ctx) {
     : ''
   const status =
     entry && entry.status !== 'modified' ? `<span class="status">${esc(entry.status)}</span>` : ''
-  // A file the reports list, but whose code changed after the tests ran, has no squares.
+  // A file the reports list, but whose code changed after the tests ran, has no dots.
   const staleCoverage = renderContext?.coverageStale?.has(lf.path)
-    ? '<span class="status cov-stale" title="The tests ran before this file last changed, so its lines have no coverage squares">coverage is from different code</span>'
+    ? '<span class="status cov-stale" title="The tests ran before this file last changed, so its lines have no coverage dots">coverage is from different code</span>'
     : ''
   const path =
     entry?.oldPath !== undefined
@@ -709,7 +709,7 @@ function layerFileOf(ctx, layerId, path) {
 }
 
 /**
- * Puts every decoration on one drawn card: the coverage squares of its lines, the annotations of
+ * Puts every decoration on one drawn card: the coverage dots of its lines, the annotations of
  * its layer, the attention points and comment threads of the hunks it shows, and the pending
  * comments anchored in it. The call is
  * idempotent, so it is also how a card is brought up to date after the state changed.

@@ -1,6 +1,6 @@
 // @ts-check
 // Reading `coverage.json` (src/contract/coverage.ts) back into one entry per added line, keyed by
-// file path and new-side line number, for the squares, their titles and the test-list popover.
+// file path and new-side line number, for the dots, their titles and the test-list popover.
 /** @typedef {import('./contract-types.js').CanvasCoverage} CanvasCoverage */
 /** @typedef {import('./contract-types.js').CoverageState} CoverageState */
 /**
@@ -59,8 +59,8 @@ export function decodeCoverage(coverage) {
 /**
  * @typedef {object} CoverageTotals
  * @property {number} covered Lines covered or partly covered.
- * @property {number} total Lines with a square.
- * @property {string[]} stale Files whose code changed after the tests ran, so they have no squares.
+ * @property {number} total Lines with a dot.
+ * @property {string[]} stale Files whose code changed after the tests ran, so they have no dots.
  * @property {string[]} carried Files measured for the canvas this one was built on.
  */
 

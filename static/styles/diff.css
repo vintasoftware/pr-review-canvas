@@ -52,18 +52,27 @@
   width: 1%;
   padding: 0 2px;
 }
-/* A coverage square sits in the right padding of the new line number, beside its first line. */
-.diff td.ln {
-  position: relative;
+/* A coverage dot sits in the right padding of the new code, beside its first line, away from the
+   line number a click selects. Sticky, it stays in sight while a long line scrolls sideways. */
+.diff td.code:has(> .cov) {
+  padding-right: 26px;
 }
 .cov {
-  position: absolute;
-  top: 5px;
-  right: 1px;
+  float: right;
+  position: sticky;
+  right: 8px;
   box-sizing: border-box;
-  width: 9px;
-  height: 9px;
-  border: 2px solid;
+  width: 8px;
+  height: 8px;
+  margin: 6px -18px 0 0;
+  border: 1.5px solid;
+  border-radius: 50%;
+}
+/* A larger target than the dot, so a click needs no aim. */
+.cov::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 .cov-c {
   border-color: var(--cov-c);
@@ -79,12 +88,12 @@
 .cov[data-act='coverage-tests'] {
   cursor: pointer;
 }
-/* The showCoverage setting off: the squares go, and their spoken phrases with them. */
+/* The showCoverage setting off: the dots go, and their spoken phrases with them. */
 :root[data-coverage='off'] .cov,
 :root[data-coverage='off'] .cov-sr {
   display: none;
 }
-/* The tests that ran a line, opened from its square and placed under it by coverage-popover.js. */
+/* The tests that ran a line, opened from its dot and placed under it by coverage-popover.js. */
 .cov-pop {
   position: fixed;
   inset: auto;

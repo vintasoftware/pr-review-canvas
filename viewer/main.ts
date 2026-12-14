@@ -25,7 +25,7 @@ const CHOICES_KEY = 'pr-review-viewer:appearance'
 
 /**
  * What the header's commands save: the skin and theme, the diff layout, the inline switch, and the
- * coverage squares. The local app keeps them in its settings file; the viewer keeps them in this
+ * coverage dots. The local app keeps them in its settings file; the viewer keeps them in this
  * browser.
  */
 const ChoicesSchema = SettingsSchema.pick({

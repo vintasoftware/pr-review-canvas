@@ -1381,7 +1381,7 @@ export function wireReview(root, session, opts = {}) {
     'toggle-coverage': () => {
       const on = !isShowingCoverage()
       applyShowCoverage(doc, on)
-      toast(root, `coverage squares ${on ? 'shown' : 'hidden'}`)
+      toast(root, `coverage dots ${on ? 'shown' : 'hidden'}`)
       saveSettings({ showCoverage: on }).catch(() => {
         toast(root, 'could not save the coverage switch; it holds for this page only')
       })

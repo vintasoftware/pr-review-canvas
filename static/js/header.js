@@ -124,7 +124,7 @@ export function renderHeader(bundle, opts) {
         (when === ''
           ? ''
           : `<span title="${esc(when)}">generated ${esc(timeAgo(shown.generatedAt, opts.now))}</span>`)
-  // The squares belong to the canvas on screen, so the pill shows with it.
+  // The dots belong to the canvas on screen, so the pill shows with it.
   const coverage = drawn !== null && bundle.coverage ? coveragePillHtml(bundle.coverage) : ''
   const number = pr.number === null ? '' : `<span class="mono num">#${pr.number}</span>`
   // Work that is not pushed has no page on the forge, and nothing to refresh from it either.

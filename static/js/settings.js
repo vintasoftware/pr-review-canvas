@@ -218,9 +218,9 @@ export function settingsDialogHtml(data, agents, tab = 'reading') {
       '<div class="field field-check"><label for="set-full-width-text">Full-width text</label>' +
       `<input id="set-full-width-text" type="checkbox"${settings.fullWidthText ? ' checked' : ''}></div>` +
       '<p class="muted small">The overview summary, each layer\'s rationale, and the PR description fill the width of their panel, diagrams included. Off, their lines stop at 100 characters.</p>' +
-      '<div class="field field-check"><label for="set-show-coverage">Show test coverage squares on added lines</label>' +
+      '<div class="field field-check"><label for="set-show-coverage">Show test coverage dots on added lines</label>' +
       `<input id="set-show-coverage" type="checkbox"${settings.showCoverage ? ' checked' : ''}></div>` +
-      '<p class="muted small">When publish found a coverage report, each added line it counts gets a square: filled when the tests ran it, half filled when they ran part of it, empty when they did not. The <b>coverage</b> pill in the header switches them too.</p>' +
+      '<p class="muted small">When publish found a coverage report, each added line it counts gets a dot at the right of its code: filled when the tests ran it, half filled when they ran part of it, empty when they did not. The <b>coverage</b> pill in the header switches them too.</p>' +
       '<div class="field"><label for="set-point-colors">Point colors</label>' +
       `<select id="set-point-colors">${optionsHtml(POINT_COLORS, settings.pointColors, POINT_COLORS_LABELS)}</select></div>` +
       '<p class="muted small">The colors of the attention point icons. The shapes say the level in both: a diamond to decide, a checked box to check, an i for context.</p>' +

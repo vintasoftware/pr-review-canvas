@@ -1,5 +1,5 @@
 // @ts-check
-// The list of tests that ran a line, opened from its coverage square. One popover serves the
+// The list of tests that ran a line, opened from its coverage dot. One popover serves the
 // page: `popover="auto"` closes it on Escape and on a click elsewhere, as the browser does.
 /** @typedef {import('./coverage.js').CoverageLine} CoverageLine */
 import { coverageTitle } from './coverage-marks.js'
@@ -47,7 +47,7 @@ export function coveragePopoverHtml(path, lineNumber, line, ctx) {
 }
 
 /**
- * The page's popover, made the first time a square opens it.
+ * The page's popover, made the first time a dot opens it.
  * @param {Document} doc
  * @returns {HTMLElement}
  */
@@ -71,10 +71,10 @@ function popoverElement(doc) {
 }
 
 /**
- * Fills the popover with the tests of the square's line and opens it under the square.
+ * Fills the popover with the tests of the dot's line and opens it under the dot.
  * @param {Element} square a `.cov` with `data-path` and `data-line`
  * @param {{ coverage?: ReadonlyMap<string, ReadonlyMap<number, CoverageLine>> | null, coverageReports?: ReadonlyArray<string>, paths: ReadonlySet<string> }} ctx
- * @returns {boolean} false when the square's line has no tests to list
+ * @returns {boolean} false when the dot's line has no tests to list
  */
 export function openCoveragePopover(square, ctx) {
   const path = square.getAttribute('data-path') ?? ''

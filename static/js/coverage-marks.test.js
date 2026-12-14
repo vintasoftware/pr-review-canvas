@@ -40,6 +40,12 @@ function numberCell(/** @type {number} */ n) {
   return row?.querySelector('td.ln[data-side="new"]') ?? row?.querySelectorAll('td.ln')[1] ?? null
 }
 
+/** The new-side code cell of line `n`, in either layout. */
+function codeCell(/** @type {number} */ n) {
+  const row = document.getElementById(`L-${KEY}-new-${n}`)
+  return row?.querySelector('td.code[data-side="new"]') ?? row?.querySelector('td.code') ?? null
+}
+
 describe('coverageTitle', () => {
   it.each([
     [line({ hits: 4 }), 'Covered by tests: ran 4 times'],
@@ -76,7 +82,7 @@ describe.each(['unified', 'split'])('applyCoverageMarks in the %s layout', layou
   beforeEach(() => setDrawnDiffLayout(/** @type {'unified' | 'split'} */ (layout)))
   afterEach(() => setDrawnDiffLayout('unified'))
 
-  it('draws a square with its title and a spoken phrase in the new line number', () => {
+  it('draws a dot with its title in the new code, and a spoken phrase in the new line number', () => {
     const card = draw()
     const lines = new Map([
       [2, line({ hits: 3, tests: ['test_a'] })],
@@ -84,26 +90,27 @@ describe.each(['unified', 'split'])('applyCoverageMarks in the %s layout', layou
       [12, line({ state: 'u' })],
     ])
     expect(applyCoverageMarks(card, KEY, PATH, lines)).toBe(3)
-    const square = numberCell(2)?.querySelector('.cov')
-    expect(square?.className).toBe('cov cov-c')
-    expect(square?.getAttribute('aria-hidden')).toBe('true')
-    expect(square?.getAttribute('title')).toBe('Covered by tests: ran 3 times')
-    expect(square?.getAttribute('data-act')).toBe('coverage-tests')
-    expect(square?.getAttribute('data-path')).toBe(PATH)
-    expect(square?.getAttribute('data-line')).toBe('2')
+    const dot = codeCell(2)?.firstElementChild
+    expect(dot?.className).toBe('cov cov-c')
+    expect(dot?.getAttribute('aria-hidden')).toBe('true')
+    expect(dot?.getAttribute('title')).toBe('Covered by tests: ran 3 times')
+    expect(dot?.getAttribute('data-act')).toBe('coverage-tests')
+    expect(dot?.getAttribute('data-path')).toBe(PATH)
+    expect(dot?.getAttribute('data-line')).toBe('2')
     expect(numberCell(2)?.querySelector('.cov-sr')?.textContent).toBe(
       ', covered by tests, ran 3 times; 1 test: test_a'
     )
     expect(numberCell(2)?.querySelector('.cov-sr')?.classList.contains('sr')).toBe(true)
-    // A square with no test names opens nothing.
-    expect(numberCell(4)?.querySelector('.cov')?.className).toBe('cov cov-p')
-    expect(numberCell(4)?.querySelector('.cov')?.hasAttribute('data-act')).toBe(false)
-    expect(numberCell(12)?.querySelector('.cov')?.className).toBe('cov cov-u')
-    // Only the new side carries squares.
+    expect(numberCell(2)?.querySelector('.cov')).toBeNull()
+    // A dot with no test names opens nothing.
+    expect(codeCell(4)?.querySelector('.cov')?.className).toBe('cov cov-p')
+    expect(codeCell(4)?.querySelector('.cov')?.hasAttribute('data-act')).toBe(false)
+    expect(codeCell(12)?.querySelector('.cov')?.className).toBe('cov cov-u')
+    // Only the new side carries dots.
     expect(document.querySelectorAll('.cov')).toHaveLength(3)
   })
 
-  it('draws the same squares again on a second pass, and none for lines the diff does not show', () => {
+  it('draws the same dots again on a second pass, and none for lines the diff does not show', () => {
     const card = draw()
     const lines = new Map([
       [2, line()],
@@ -117,22 +124,17 @@ describe.each(['unified', 'split'])('applyCoverageMarks in the %s layout', layou
     expect(card.querySelectorAll('.cov, .cov-sr')).toHaveLength(0)
   })
 
-  it('keeps the line number readable to a click, and leaves a square with names to its popover', () => {
+  it('keeps the line number readable to a click', () => {
     const card = draw()
     applyCoverageMarks(card, KEY, PATH, new Map([[2, line({ tests: ['test_a'] })]]))
-    const pathForKey = () => PATH
     const onCell = /** @type {Event} */ (/** @type {unknown} */ ({ target: numberCell(2) }))
-    expect(lineRefFromEvent(onCell, pathForKey)).toEqual({ key: KEY, path: PATH, side: 'new', line: 2 })
-    const onSquare = /** @type {Event} */ (
-      /** @type {unknown} */ ({ target: numberCell(2)?.querySelector('.cov') })
-    )
-    expect(lineRefFromEvent(onSquare, pathForKey)).toBeNull()
+    expect(lineRefFromEvent(onCell, () => PATH)).toEqual({ key: KEY, path: PATH, side: 'new', line: 2 })
   })
 
-  it('escapes the path it writes into the square', () => {
+  it('escapes the path it writes into the dot', () => {
     const card = draw()
     applyCoverageMarks(card, KEY, 'a"<b>.ts', new Map([[2, line({ tests: ['<script>x</script>'] })]]))
-    expect(numberCell(2)?.querySelector('.cov')?.getAttribute('data-path')).toBe('a"<b>.ts')
+    expect(codeCell(2)?.querySelector('.cov')?.getAttribute('data-path')).toBe('a"<b>.ts')
     expect(card.querySelector('script')).toBeNull()
     expect(numberCell(2)?.querySelector('.cov-sr')?.textContent).toContain('<script>x</script>')
   })
@@ -158,7 +160,7 @@ describe('coveragePillHtml', () => {
     return /** @type {HTMLElement} */ (document.querySelector('.pill.cov-pill'))
   }
 
-  it('counts covered and partly covered lines of all lines with a square, and says where they came from', () => {
+  it('counts covered and partly covered lines of all lines with a dot, and says where they came from', () => {
     const el = pill(coverage)
     expect(el.textContent).toBe('coverage 3/4')
     const title = el.getAttribute('title')?.split('\n') ?? []
@@ -166,9 +168,9 @@ describe('coveragePillHtml', () => {
     expect(title[1]).toBe('From lcov, cobertura.')
     expect(title[2]).toMatch(/^Collected .*2026/)
     expect(title.slice(3)).toEqual([
-      'No squares in c.ts: the code changed after the tests ran.',
+      'No dots in c.ts: the code changed after the tests ran.',
       "From an earlier commit's test run: b.ts.",
-      'Click to hide the squares.',
+      'Click to hide the dots.',
     ])
     expect(el.tagName).toBe('BUTTON')
     expect(el.getAttribute('type')).toBe('button')
@@ -192,14 +194,14 @@ describe('coveragePillHtml', () => {
       files: { ...coverage.files, ...many },
     })
     expect(el.getAttribute('title')?.split('\n').slice(1)).toEqual([
-      'No squares in c.ts, d.ts, e.ts, and 3 more: the code changed after the tests ran.',
+      'No dots in c.ts, d.ts, e.ts, and 3 more: the code changed after the tests ran.',
       "From an earlier commit's test run: b.ts.",
       'Test names were left out to fit the pull request comment.',
-      'Click to hide the squares.',
+      'Click to hide the dots.',
     ])
   })
 
-  it('shows or hides the squares on the page, and says so on the pill', () => {
+  it('shows or hides the dots on the page, and says so on the pill', () => {
     const el = pill(coverage)
     const summary = el.getAttribute('title')?.split('\n').slice(0, -1) ?? []
     applyShowCoverage(document, false)
@@ -209,22 +211,19 @@ describe('coveragePillHtml', () => {
     expect(el.getAttribute('aria-pressed')).toBe('false')
     expect(el.getAttribute('title')?.split('\n')).toEqual([
       ...summary,
-      'The squares are hidden. Click to show them.',
+      'The dots are hidden. Click to show them.',
     ])
     const drawnWhileOff = pill(coverage)
     expect(drawnWhileOff.classList.contains('is-off')).toBe(true)
     expect(drawnWhileOff.getAttribute('aria-pressed')).toBe('false')
     expect(drawnWhileOff.getAttribute('title')?.split('\n').at(-1)).toBe(
-      'The squares are hidden. Click to show them.'
+      'The dots are hidden. Click to show them.'
     )
     applyShowCoverage(document, true)
     expect(isShowingCoverage()).toBe(true)
     expect(document.documentElement.hasAttribute('data-coverage')).toBe(false)
     expect(drawnWhileOff.classList.contains('is-off')).toBe(false)
     expect(drawnWhileOff.getAttribute('aria-pressed')).toBe('true')
-    expect(drawnWhileOff.getAttribute('title')?.split('\n')).toEqual([
-      ...summary,
-      'Click to hide the squares.',
-    ])
+    expect(drawnWhileOff.getAttribute('title')?.split('\n')).toEqual([...summary, 'Click to hide the dots.'])
   })
 })

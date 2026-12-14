@@ -567,7 +567,7 @@ describe('hydration', () => {
     expect(card.querySelectorAll('tr.annot').length).toBe(1)
   })
 
-  it('draws the coverage squares of the lines a card shows', () => {
+  it('draws the coverage dots of the lines a card shows', () => {
     const card = document.querySelector('article.file#file-src_app_ts')
     if (!(card instanceof HTMLElement)) {
       throw new Error('no card')

@@ -1,6 +1,6 @@
 // @ts-check
-// The coverage squares: one beside the new-side line number of each added line the canvas's
-// coverage counts, with its state in a title and, for screen readers, in a phrase after the
+// The coverage dots: one at the right of the new-side code of each added line the canvas's
+// coverage counts, with its state in a title and, for screen readers, in a phrase after the line
 // number. applyCoverageMarks is idempotent, like the other decorations of a drawn diff.
 /** @typedef {import('./coverage.js').CoverageLine} CoverageLine */
 import { findRow } from './anchors.js'
@@ -20,7 +20,7 @@ function count(n, one, many) {
 }
 
 /**
- * What the square says on hover.
+ * What the dot says on hover.
  * @param {CoverageLine} line
  * @returns {string}
  */
@@ -83,21 +83,17 @@ export function coverageSpoken(line) {
 }
 
 /**
- * The square and the spoken phrase of one line. A square of a line with test names opens the
- * list of them.
+ * The dot of one line. A dot of a line with test names opens the list of them.
  * @param {string} path
  * @param {number} lineNumber
  * @param {CoverageLine} line
  */
-export function coverageMarkHtml(path, lineNumber, line) {
+export function coverageDotHtml(path, lineNumber, line) {
   const opens =
     (line.tests ?? []).length > 0
       ? ` data-act="coverage-tests" data-path="${esc(path)}" data-line="${lineNumber}"`
       : ''
-  return (
-    `<span class="cov cov-${line.state}" aria-hidden="true" title="${esc(coverageTitle(line))}"${opens}></span>` +
-    `<span class="sr cov-sr">${esc(coverageSpoken(line))}</span>`
-  )
+  return `<span class="cov cov-${line.state}" aria-hidden="true" title="${esc(coverageTitle(line))}"${opens}></span>`
 }
 
 /**
@@ -111,12 +107,23 @@ function newNumberCell(row) {
 }
 
 /**
- * Removes the card's squares, then draws one for each line of `lines` the diff shows.
+ * The new-side code cell of a row: the one of a unified row, the right one of a split row.
+ * @param {HTMLTableRowElement} row
+ * @returns {Element | null}
+ */
+function newCodeCell(row) {
+  return row.querySelector('td.code[data-side="new"]') ?? row.querySelector('td.code:not([data-side])')
+}
+
+/**
+ * Removes the card's dots, then draws one for each line of `lines` the diff shows: the dot at the
+ * right of the line's code, away from the line number a click selects, and the spoken phrase
+ * after the number, where a screen reader reads the line.
  * @param {ParentNode} card
  * @param {string} key
  * @param {string} path
  * @param {ReadonlyMap<number, CoverageLine> | undefined} lines
- * @returns {number} how many squares were drawn
+ * @returns {number} how many dots were drawn
  */
 export function applyCoverageMarks(card, key, path, lines) {
   for (const mark of Array.from(card.querySelectorAll('.cov, .cov-sr'))) {
@@ -125,11 +132,13 @@ export function applyCoverageMarks(card, key, path, lines) {
   let drawn = 0
   for (const [lineNumber, line] of lines ?? []) {
     const row = findRow(card, key, 'new', lineNumber)
-    const cell = row === null ? null : newNumberCell(row)
-    if (cell === null) {
+    const number = row === null ? null : newNumberCell(row)
+    const code = row === null ? null : newCodeCell(row)
+    if (number === null || code === null) {
       continue
     }
-    cell.insertAdjacentHTML('beforeend', coverageMarkHtml(path, lineNumber, line))
+    number.insertAdjacentHTML('beforeend', `<span class="sr cov-sr">${esc(coverageSpoken(line))}</span>`)
+    code.insertAdjacentHTML('afterbegin', coverageDotHtml(path, lineNumber, line))
     drawn++
   }
   return drawn
@@ -145,7 +154,7 @@ function fileList(paths) {
 }
 
 /**
- * Whether the squares show, from the `showCoverage` setting. Page state: the pill and the settings
+ * Whether the dots show, from the `showCoverage` setting. Page state: the pill and the settings
  * dialog change it, and `applyShowCoverage` paints it without drawing a card again.
  */
 let showCoverage = true
@@ -156,11 +165,11 @@ export function isShowingCoverage() {
 
 /** @param {boolean} on */
 function pillTitleEnd(on) {
-  return on ? 'Click to hide the squares.' : 'The squares are hidden. Click to show them.'
+  return on ? 'Click to hide the dots.' : 'The dots are hidden. Click to show them.'
 }
 
 /**
- * Shows or hides every square, its spoken phrase with it, and says so on the pill.
+ * Shows or hides every dot, its spoken phrase with it, and says so on the pill.
  * @param {Document} doc
  * @param {boolean} on
  */
@@ -179,9 +188,9 @@ export function applyShowCoverage(doc, on) {
 }
 
 /**
- * The header's `coverage N/M` pill: lines covered or partly covered, of the lines with a square.
+ * The header's `coverage N/M` pill: lines covered or partly covered, of the lines with a dot.
  * Its title says where the coverage came from and what it leaves out; a click shows or hides the
- * squares.
+ * dots.
  * @param {import('./contract-types.js').CanvasCoverage} coverage
  * @returns {string}
  */
@@ -193,7 +202,7 @@ export function coveragePillHtml(coverage) {
     coverage.tools.length > 0 ? `From ${coverage.tools.join(', ')}.` : '',
     when === '' ? '' : `Collected ${when}.`,
     totals.stale.length > 0
-      ? `No squares in ${fileList(totals.stale)}: the code changed after the tests ran.`
+      ? `No dots in ${fileList(totals.stale)}: the code changed after the tests ran.`
       : '',
     totals.carried.length > 0 ? `From an earlier commit's test run: ${fileList(totals.carried)}.` : '',
     coverage.trimmed === 'tests' ? 'Test names were left out to fit the pull request comment.' : '',

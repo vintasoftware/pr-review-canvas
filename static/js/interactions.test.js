@@ -2837,7 +2837,7 @@ describe('moved code', () => {
   })
 })
 
-describe('a coverage square', () => {
+describe('a coverage dot', () => {
   afterEach(() => {
     const proto = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (HTMLElement.prototype))
     delete proto['showPopover']
@@ -2876,15 +2876,15 @@ describe('the coverage pill', () => {
     return { ...page, fetch }
   }
 
-  it('hides the squares and shows them again, saving each choice', async () => {
+  it('hides the dots and shows them again, saving each choice', async () => {
     const { root, fetch } = withPill(async () => Response.json({ settings: {} }))
     click(root, '.cov-pill')
     expect(document.documentElement.getAttribute('data-coverage')).toBe('off')
     expect(root.querySelector('.cov-pill')?.getAttribute('aria-pressed')).toBe('false')
-    expect(root.querySelector('.toast')?.textContent).toBe('coverage squares hidden')
+    expect(root.querySelector('.toast')?.textContent).toBe('coverage dots hidden')
     click(root, '.cov-pill')
     expect(document.documentElement.hasAttribute('data-coverage')).toBe(false)
-    expect(root.querySelector('.toast')?.textContent).toBe('coverage squares shown')
+    expect(root.querySelector('.toast')?.textContent).toBe('coverage dots shown')
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
     expect(fetch.mock.calls.map(call => JSON.parse(String(call[1]?.body)))).toEqual([
       { showCoverage: false },
