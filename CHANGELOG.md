@@ -8,8 +8,8 @@
   that reads it stops with an error naming the key, as for an invalid value. Before, a misspelled
   key was ignored: `sharing: { canvasComent: false }` left sharing on and posted the canvas.
 - The data directory's `settings.yml` follows the same rule: a file that is not YAML, holds a key it
-  does not know, or a value that does not fit stops every command and page with an error naming
-  the problem. Before, any of these read the whole file as the defaults, so a mistyped
+  does not know, or a value that does not fit stops every command and page that reads it, with an
+  error naming the problem. Before, any of these read the whole file as the defaults, so a mistyped
   `canvasComment: false` followed the project and shared the canvas. `agent` and `model`, the chat
   keys before 0.6.0, are still read, now with a warning to rename them.
 - A pull request with no canvas of its own shows no canvas rather than a local branch review's

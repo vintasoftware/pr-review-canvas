@@ -115,8 +115,8 @@ export interface SettingsStore {
   file: string
   /** The saved settings, or the defaults when the file is missing. Throws on one that does not fit. */
   read(): Promise<Settings>
-  /** What the file holds that only an older version wrote, and how to bring it up to date. */
-  warnings(): Promise<string[]>
+  /** The saved settings with the warnings about keys only an older version wrote. Throws like `read`. */
+  load(): Promise<LoadedSettings>
   /**
    * Writes the changed fields back. Comments and key order in the file survive, because the
    * document is edited rather than re-serialized from a plain object.
@@ -129,12 +129,9 @@ export interface SettingsStore {
 export function createSettingsStore(dataDir: string): SettingsStore {
   const file = path.join(dataDir, SETTINGS_FILE)
 
-  const read = async (): Promise<Settings> => {
+  const load = async (): Promise<LoadedSettings> => {
     const text = await readText(file)
-    if (text === null) {
-      return DEFAULT_SETTINGS
-    }
-    return parseSettings(text)
+    return text === null ? { settings: DEFAULT_SETTINGS, warnings: [] } : parseSettings(text)
   }
 
   /**
@@ -165,11 +162,17 @@ export function createSettingsStore(dataDir: string): SettingsStore {
 
   return {
     file,
-    read,
-    warnings: async () => legacyKeyWarnings((await readText(file)) ?? ''),
+    read: async () => (await load()).settings,
+    load,
     ensureFile: () => queued(ensureFile),
     write: input => queued(() => write(input)),
   }
+}
+
+export interface LoadedSettings {
+  settings: Settings
+  /** One line for each chat key the file holds under its name before 0.6.0. */
+  warnings: string[]
 }
 
 /**
@@ -178,14 +181,14 @@ export function createSettingsStore(dataDir: string): SettingsStore {
  * pr-review.config.yml does: falling back to the defaults would read a mistyped
  * `canvasComment: false` as sharing on.
  */
-export function parseSettings(text: string): Settings {
+export function parseSettings(text: string): LoadedSettings {
   const doc = parseDocument(text)
   if (doc.errors.length > 0) {
     throw invalidSettings('is not valid YAML', doc.errors[0]?.message ?? '')
   }
   const raw = doc.toJS() as unknown
   if (raw === null || raw === undefined) {
-    return DEFAULT_SETTINGS
+    return { settings: DEFAULT_SETTINGS, warnings: [] }
   }
   if (typeof raw !== 'object' || Array.isArray(raw)) {
     throw invalidSettings('is invalid', '(root): expected a mapping of settings')
@@ -196,7 +199,12 @@ export function parseSettings(text: string): Settings {
     const issues = parsed.error.issues.map(i => `${i.path.join('.') || '(root)'}: ${i.message}`)
     throw invalidSettings('is invalid', issues.join('; '))
   }
-  return parsed.data
+  const warnings = Object.entries(LEGACY_KEYS)
+    .filter(([legacy]) => legacy in raw)
+    .map(
+      ([legacy, key]) => `${SETTINGS_FILE}: "${legacy}" is now "${key}"; rename it, or save the settings once`
+    )
+  return { settings: parsed.data, warnings }
 }
 
 function invalidSettings(problem: string, detail: string): ConfigError {
@@ -205,19 +213,6 @@ function invalidSettings(problem: string, detail: string): ConfigError {
     `${SETTINGS_FILE} ${problem}: ${detail}`,
     'fix the file, then try again'
   )
-}
-
-/** A line for each chat key under its name before 0.6.0, which is still read under the new one. */
-function legacyKeyWarnings(text: string): string[] {
-  const raw = parseDocument(text).toJS() as unknown
-  if (typeof raw !== 'object' || raw === null) {
-    return []
-  }
-  return Object.entries(LEGACY_KEYS)
-    .filter(([legacy]) => legacy in raw)
-    .map(
-      ([legacy, key]) => `${SETTINGS_FILE}: "${legacy}" is now "${key}"; rename it, or save the settings once`
-    )
 }
 
 /**
@@ -268,7 +263,11 @@ function renameLegacyKeys(doc: Document): void {
 
 /** The new file text and the settings it holds, given the old text and the changed fields. */
 export function applySettings(text: string, input: SettingsInput): { text: string; settings: Settings } {
-  const settings = SettingsSchema.parse({ ...parseSettings(text), ...stripUndefined(input), version: 1 })
+  const settings = SettingsSchema.parse({
+    ...parseSettings(text).settings,
+    ...stripUndefined(input),
+    version: 1,
+  })
   let doc = parseDocument(text)
   // parseSettings lets through a mapping or an empty file; an empty one starts from the template.
   if (!isMap(doc.contents)) {

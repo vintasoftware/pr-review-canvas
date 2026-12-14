@@ -144,7 +144,7 @@ describe('createSettingsStore', () => {
 
 describe('parseSettings', () => {
   it('fills the fields a partial file leaves out', () => {
-    expect(parseSettings('chatAgent: codex\n')).toEqual({ ...DEFAULT_SETTINGS, chatAgent: 'codex' })
+    expect(parseSettings('chatAgent: codex\n').settings).toEqual({ ...DEFAULT_SETTINGS, chatAgent: 'codex' })
   })
 
   it('stops on a value that does not fit, a key it does not know, or a file that is not a mapping', () => {
@@ -161,7 +161,7 @@ describe('parseSettings', () => {
     expect(() => parseSettings('backgroundOpen: sometimes\n')).toThrow(INVALID)
     expect(() => parseSettings('- a\n- b\n')).toThrow(INVALID)
     expect(() => parseSettings('just a string')).toThrow(INVALID)
-    expect(parseSettings('')).toEqual(DEFAULT_SETTINGS)
+    expect(parseSettings('').settings).toEqual(DEFAULT_SETTINGS)
   })
 })
 
@@ -177,13 +177,13 @@ chatTimeoutSec: 300
   it('reads agent and model as the chat agent and chat model, with a warning to rename them', async () => {
     const store = createSettingsStore(dataDir)
     await writeFile(store.file, LEGACY, 'utf8')
-    expect(await store.warnings()).toEqual([
+    expect((await store.load()).warnings).toEqual([
       'settings.yml: "agent" is now "chatAgent"; rename it, or save the settings once',
       'settings.yml: "model" is now "chatModel"; rename it, or save the settings once',
     ])
     await store.write({})
-    expect(await store.warnings()).toEqual([])
-    expect(parseSettings(LEGACY)).toEqual({
+    expect((await store.load()).warnings).toEqual([])
+    expect(parseSettings(LEGACY).settings).toEqual({
       ...DEFAULT_SETTINGS,
       chatAgent: 'codex',
       chatModel: 'gpt-5.2',
@@ -215,7 +215,7 @@ chatTimeoutSec: 300
   })
 
   it('keeps the new spelling when a file has both, and drops the old one', () => {
-    expect(parseSettings('agent: codex\nchatAgent: claude\n').chatAgent).toBe('claude')
+    expect(parseSettings('agent: codex\nchatAgent: claude\n').settings.chatAgent).toBe('claude')
     const { text } = applySettings('agent: codex\nchatAgent: claude\n', {})
     expect(text).not.toMatch(/^agent:/m)
     expect(text).toContain('chatAgent: claude')
@@ -265,12 +265,12 @@ describe('applySettings', () => {
   })
 
   it('reads the layers alone unless the file turns reading by points on, and saves the choice under its comment', () => {
-    expect(parseSettings('layerView: one\n').readByPoints).toBe(false)
+    expect(parseSettings('layerView: one\n').settings.readByPoints).toBe(false)
     const { text, settings } = applySettings(SETTINGS_TEMPLATE, { readByPoints: true })
     expect(settings.readByPoints).toBe(true)
     expect(text).toContain('# Whether a review opens on its attention points')
     expect(text).toContain('readByPoints: true')
-    expect(parseSettings(text).readByPoints).toBe(true)
+    expect(parseSettings(text).settings.readByPoints).toBe(true)
   })
 
   it('saves the point colors under their comment, reads a file without them as classic, and refuses one it does not know', () => {
@@ -278,7 +278,7 @@ describe('applySettings', () => {
     expect(settings.pointColors).toBe('action')
     expect(text).toContain('# The colors of the attention point level icons')
     expect(text).toContain('pointColors: action')
-    expect(parseSettings('layerView: one\n').pointColors).toBe('classic')
+    expect(parseSettings('layerView: one\n').settings.pointColors).toBe('classic')
     expect(() => parseSettings('pointColors: neon\n')).toThrow(INVALID)
   })
 })
@@ -300,7 +300,7 @@ describe('the review checkout settings', () => {
   it('refuses an idle limit of zero and a sweep interval out of range', () => {
     expect(() => parseSettings('checkoutIdleDays: 0\n')).toThrow(INVALID)
     expect(() => parseSettings('checkoutSweepMinutes: 1\n')).toThrow(INVALID)
-    expect(parseSettings('checkoutIdleDays: -1\ncheckoutEnabled: false\n')).toMatchObject({
+    expect(parseSettings('checkoutIdleDays: -1\ncheckoutEnabled: false\n').settings).toMatchObject({
       checkoutIdleDays: -1,
       checkoutEnabled: false,
     })
@@ -370,7 +370,7 @@ describe('the inline switch settings', () => {
     expect(DEFAULT_SETTINGS.hideInline).toBe(false)
     expect(DEFAULT_SETTINGS.hideInlineKinds).toEqual(['points', 'comments', 'pending', 'annotations'])
     expect(DEFAULT_SETTINGS.hiddenItemClick).toBe('reveal')
-    expect(parseSettings(SETTINGS_TEMPLATE)).toEqual(DEFAULT_SETTINGS)
+    expect(parseSettings(SETTINGS_TEMPLATE).settings).toEqual(DEFAULT_SETTINGS)
   })
 
   it('saves the switch, what it hides, and the click behavior, and reads them back', async () => {

@@ -78,7 +78,7 @@ it.each([
   'agent: claude\nchatAgent: codex\nmodel: discarded\nchatModel: old-model\n',
 ])('legacy settings migrate without losing personal sharing settings (%#)', legacy => {
   const saved = applySettings(legacy + 'canvasComment: false\nmentionCanvas: false\n', { layerView: 'one' })
-  expect(parseSettings(saved.text)).toMatchObject({
+  expect(parseSettings(saved.text).settings).toMatchObject({
     chatAgent: 'codex',
     chatModel: 'old-model',
     layerView: 'one',

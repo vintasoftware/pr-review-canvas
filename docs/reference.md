@@ -646,8 +646,8 @@ keeps working: `agent` and `model` are read as
 [turning sharing off](#turning-sharing-off). Edit these in the file; the settings dialog does not
 show them.
 
-Invalid settings fall back to defaults. URL parameters `?skin=github&theme=light` can override
-appearance for one page load without saving it.
+URL parameters `?skin=github&theme=light` can override appearance for one page load without
+saving it.
 
 #### Model families
 
