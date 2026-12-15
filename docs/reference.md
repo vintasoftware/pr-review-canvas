@@ -705,7 +705,9 @@ Append a fragment to `<project>/review/<pr-number>`:
 | Old-side line       | `#line:src/store.ts:40:old` |
 
 Use the layer key and file path from the canvas. Links open the target file when needed; if a
-line is unavailable, navigation uses the nearest visible row. Recipients need their own running
+line is unavailable, navigation uses the nearest visible row. Following a link moves the keyboard
+focus to where it lands, as a plain `#` link does, so `Tab` and a screen reader carry on from
+there. Recipients need their own running
 server and the corresponding canvas to use a localhost link.
 
 ### Background
@@ -915,13 +917,15 @@ shows its layers, and the switch offers **Layers** and **Files** alone.
 
 **Files**, at the head of the rail next to **Layers**, lists the files the change touches as a folder
 tree, as GitHub's **Files changed** tab does: folders before files, each in name order, and a chain
-of folders with one child each as one row (`src/git/`). It is an index into the same page, not a
+of folders with one child each as one row (`src/git/`). A click on a folder folds what it holds,
+and a folded folder stays folded as you mark progress. It is an index into the same page, not a
 reading mode of its own: the diff stays grouped by layer, in the layer view **Show layers** chooses,
 and **Files** from the attention points opens that view. Like the rest of the switch, it lasts until
 a reload. Each file shows:
 
-- Its status: `A` added, `M` modified, `D` deleted, `R` renamed, `B` binary. A rename shows as
-  `old → new`, with the old path whole when the file moved to another folder.
+- Its status, as an icon in the status's color, as GitHub draws it: a page with `+` for added, a dot
+  for modified, `−` for deleted, an arrow for renamed, and `01` for a binary file. A renamed file
+  shows its new name; its tooltip, and a screen reader, give the old path.
 - A mark per layer that holds a part of it, in that layer's color, filled once you marked that part
   reviewed. A file can be split across layers, so it can carry several marks; one in **Other
   changes** is a gray ring. A click on the file goes to its first part; a click on a mark goes to
@@ -932,8 +936,14 @@ a reload. Each file shows:
   a binary file, is listed with nothing to go to, at full strength, since a move is what a change of
   code organization is about.
 
-On a narrow screen, where the rail is a strip of chips, the files are a flat list of whole paths, the
-folders a path shares with the one before it grayed out.
+Each file and folder keeps to one line: a long name is cut with `…`, and its tooltip holds the whole
+path. As you scroll, the file at the top of the screen is marked, its row highlighted and the mark of
+the part you read ringed, and the rail scrolls to keep that row in sight.
+
+On a narrow screen, where the rail is a strip of chips, the files are a list of whole paths under
+the strip, one per line, the folders a path shares with the one before it grayed out. A path too
+long for its line is cut at the front, so the file's name always shows. The list is kept short and
+scrolls on its own, following the file you read.
 
 ### Notifications
 

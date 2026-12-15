@@ -75,27 +75,48 @@
   .tree .pt-layer .t {
     font-size: 13px;
   }
-  /* The Files index is a flat list of paths here, one chip each, the folders a path shares with
-     the one before grayed out. */
+  /* The Files index is a list of whole paths here, one per line under the strip, the folders a
+     path shares with the one before grayed out. It scrolls on its own, so it stays short. */
+  .tree:has(.rail-files) {
+    flex-wrap: wrap;
+  }
+  .tree .rail-files {
+    display: block;
+    flex: 1 0 100%;
+    max-height: 40vh;
+    overflow-y: auto;
+    margin-top: 4px;
+    border-top: 1px solid var(--ink);
+    padding-top: 4px;
+  }
+  /* No folders here, so no file is folded away. */
   .tree .rail-files .dir-row {
     display: none;
   }
-  .tree .rail-files .file-row {
-    max-width: min(24rem, 80vw);
-    border: 1px solid var(--ink);
-    padding: 4px 10px;
-    box-shadow: 1px 1px 0 var(--shadow);
+  .tree .rail-files .file-row,
+  .tree .rail-files .folded-away {
+    display: flex;
+    padding: 3px 8px;
   }
+  /* A path keeps to one line, cut at the front, so the file's name always shows. */
   .tree .rail-files .fp {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: flex;
   }
   .tree .rail-files .dirs {
     position: static;
+    flex: 0 1 auto;
     width: auto;
+    min-width: 0;
     height: auto;
     clip-path: none;
+    text-overflow: ellipsis;
+    direction: rtl;
+  }
+  .tree .rail-files .base {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tree .rail-files .same {
     color: var(--fg-dim);
@@ -103,6 +124,7 @@
   }
   /* The switch sits level with the chips beside it. */
   .rail-view {
+    flex-wrap: nowrap;
     padding: 0 6px;
   }
   .tree a[aria-current] {

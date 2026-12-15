@@ -30,7 +30,15 @@ test('the Files index lists the changed files over the same layers, and goes to 
   if (testInfo.project.name !== 'mobile') {
     await expect(page.locator('nav.rail .rail-files .dir-row')).toHaveText(['assets/', 'bin/', 'src/'])
   }
-  // A file goes to its first card; a mark goes to that layer's part of it, here in Other changes.
+  // A file goes to its first card, which takes the focus and is marked as the file being read; a
+  // mark goes to that layer's part of it, here in Other changes.
+  await fileRow(page, 'src/app.ts').locator('a.fl').click()
+  await expect(page).toHaveURL(/#file:src\/app\.ts$/)
+  await expect(page.locator('#file-src_app_ts')).toBeFocused()
+  await expect(page.locator('nav.rail .rail-files [aria-current]')).toHaveAttribute(
+    'href',
+    '#file-src_app_ts'
+  )
   await fileRow(page, 'src/gone.ts').locator('a.fl').click()
   await expect(page).toHaveURL(/#file:src\/gone\.ts$/)
   await expect.poll(() => onScreen(page, page.locator('#file-src_gone_ts'))).toBe(true)
@@ -40,7 +48,7 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await expect.poll(() => onScreen(page, page.locator('#file-src_app_ts-other'))).toBe(true)
   // A file with no chunk on the canvas, a binary one here, is listed with nothing to go to.
   await expect(
-    page.locator('nav.rail .rail-files span.fl[title="no chunk to show on this canvas"]')
+    page.locator('nav.rail .rail-files span.fl[title$=": no chunk to show on this canvas"]')
   ).toHaveCount(2)
 
   // Marking a part reviewed shows on the file's mark, and the file is reviewed once every part
@@ -53,6 +61,33 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await page.locator('nav.rail .rail-view [data-view="layers"]').click()
   await expect(files(page)).toHaveCount(0)
   await expect(page.locator('nav.rail a[aria-current="location"]')).toHaveCount(1)
+})
+
+test('a folder in the Files index folds its files, and stays folded as the review goes on', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  // A phone lists the files without their folders.
+  test.skip(testInfo.project.name === 'mobile')
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  const src = page.locator('nav.rail .rail-files button[data-dir="src/"]')
+  await expect(src).toHaveAttribute('aria-expanded', 'true')
+  await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  await src.click()
+  await expect(src).toHaveAttribute('aria-expanded', 'false')
+  await expect(fileRow(page, 'src/app.ts')).toBeHidden()
+  await expect(fileRow(page, 'src/new.ts')).toBeHidden()
+  // A mark of progress draws the rail again; the folder stays folded, and keeps the keyboard.
+  await src.focus()
+  await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  await expect(src).toHaveAttribute('aria-expanded', 'false')
+  await expect(fileRow(page, 'src/app.ts')).toBeHidden()
+  await src.focus()
+  await page.keyboard.press('Enter')
+  await expect(src).toHaveAttribute('aria-expanded', 'true')
+  await expect(src).toBeFocused()
+  await expect(fileRow(page, 'src/app.ts')).toBeVisible()
 })
 
 test.describe('one layer at a time', () => {
@@ -81,7 +116,7 @@ test.describe('reading by attention points', () => {
   test('the Files index takes the page out of the points into its layers, and back', async ({
     page,
     reviewUrl,
-  }) => {
+  }, testInfo) => {
     await page.goto(reviewUrl)
     await expect(page.locator('[data-lens]')).toHaveCount(1)
     await expect(page.locator('nav.rail .rail-view button')).toHaveText([
@@ -89,6 +124,16 @@ test.describe('reading by attention points', () => {
       'Layers',
       'Files',
     ])
+    if (testInfo.project.name !== 'mobile') {
+      // The three labels nearly fill the rail: none runs past its edge, even in a wider font.
+      await page.addStyleTag({ content: '.rail-view button { font-size: 15px }' })
+      const rail = await page.locator('nav.rail').boundingBox()
+      for (const button of await page.locator('nav.rail .rail-view button').all()) {
+        const box = await button.boundingBox()
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((rail?.x ?? 0) + (rail?.width ?? 0))
+      }
+      await page.addStyleTag({ content: '.rail-view button { font-size: 12px }' })
+    }
     await page.locator('nav.rail .rail-view [data-view="files"]').click()
     await expect(page.locator('[data-lens]')).toHaveCount(0)
     await expect(files(page)).toBeVisible()
@@ -123,7 +168,7 @@ test.describe('reading by attention points', () => {
   })
 })
 
-test('on a phone the Files index is a flat list of paths, the folders a path repeats grayed out', async ({
+test('on a phone the Files index is a short list of paths, one per line, the folders a path repeats grayed out', async ({
   page,
   reviewUrl,
 }, testInfo) => {
@@ -138,6 +183,16 @@ test('on a phone the Files index is a flat list of paths, the folders a path rep
   // The first file of a folder shows its folders in full.
   await expect(fileRow(page, 'src/app.test.ts').locator('.same')).toHaveCount(0)
   await expect(fileRow(page, 'src/app.test.ts').locator('.dirs')).toBeVisible()
+  // One path per line, each on a single line, under the strip, in a list kept short that scrolls
+  // on its own.
+  const first = await fileRow(page, 'src/app.test.ts').boundingBox()
+  const next = await app.boundingBox()
+  expect(next?.x).toBe(first?.x)
+  expect(next?.y).toBeGreaterThan(first?.y ?? Infinity)
+  expect(next?.height).toBeLessThan(30)
+  const list = await files(page).evaluate(el => [getComputedStyle(el).overflowY, el.clientHeight])
+  expect(list[0]).toBe('auto')
+  expect(list[1]).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) * 0.4 + 1)
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   )

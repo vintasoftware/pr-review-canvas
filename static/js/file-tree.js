@@ -27,11 +27,11 @@ import { openPoints } from './points.js'
  */
 
 /**
- * A row of the tree: a folder, or a chain of folders with one child each, as one row (`src/git/`);
- * or a file. `depth` is how far the row is indented. A file's `dirs` is its folder path, split into
+ * A row of the tree: a folder, or a chain of folders with one child each, as one row (`src/git/`),
+ * with its whole `path`; or a file. `depth` is how far the row is indented. A file's `dirs` is its folder path, split into
  * `same`, the leading folders it shares with the file listed before it, and `rest`, so a flat list
  * of paths can gray out what repeats.
- * @typedef {{ kind: 'dir', label: string, depth: number }
+ * @typedef {{ kind: 'dir', label: string, path: string, depth: number }
  *   | { kind: 'file', file: ChangedFile, depth: number, dirs: { same: string, rest: string } }} TreeRow
  */
 
@@ -123,9 +123,9 @@ export function fileTreeRows(files) {
   }
   /** @type {TreeRow[]} */
   const rows = []
-  let before = /** @type {string[]} */ ([])
-  /** @param {Folder} folder @param {number} depth */
-  const walk = (folder, depth) => {
+  let before = ''
+  /** @param {Folder} folder @param {number} depth @param {string} above the path of `folder` */
+  const walk = (folder, depth, above) => {
     for (const name of [...folder.dirs.keys()].sort(byName)) {
       let label = `${name}/`
       let node = /** @type {Folder} */ (folder.dirs.get(name))
@@ -133,25 +133,34 @@ export function fileTreeRows(files) {
         label += `${only[0]}/`
         node = only[1]
       }
-      rows.push({ kind: 'dir', label, depth })
-      walk(node, depth + 1)
+      rows.push({ kind: 'dir', label, path: `${above}${label}`, depth })
+      walk(node, depth + 1, `${above}${label}`)
     }
     for (const file of [...folder.files].sort((a, b) => byName(a.path, b.path))) {
-      const dirs = file.path.split('/').slice(0, -1)
-      let shared = 0
-      while (shared < dirs.length && dirs[shared] === before[shared]) shared++
-      const join = (/** @type {string[]} */ parts) => parts.map(part => `${part}/`).join('')
-      rows.push({
-        kind: 'file',
-        file,
-        depth,
-        dirs: { same: join(dirs.slice(0, shared)), rest: join(dirs.slice(shared)) },
-      })
-      before = dirs
+      const same = sharedFolders(before, file.path)
+      const dirs = file.path.slice(0, file.path.lastIndexOf('/') + 1)
+      rows.push({ kind: 'file', file, depth, dirs: { same, rest: dirs.slice(same.length) } })
+      before = file.path
     }
   }
-  walk(root, 0)
+  walk(root, 0, '')
   return rows
+}
+
+/**
+ * The leading folders two paths share, whole folders only, as a path prefix (`src/git/`), or ''.
+ * @param {string} a
+ * @param {string} b
+ */
+export function sharedFolders(a, b) {
+  const x = a.split('/').slice(0, -1)
+  const y = b.split('/').slice(0, -1)
+  let n = 0
+  while (n < x.length && x[n] === y[n]) n++
+  return x
+    .slice(0, n)
+    .map(name => `${name}/`)
+    .join('')
 }
 
 /**

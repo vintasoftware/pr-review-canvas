@@ -719,7 +719,8 @@
     padding-left: 20px;
   }
   /* Where you are has its own color, apart from the link color. */
-  .tree a[aria-current] {
+  .tree a[aria-current],
+  .tree .rail-files .file-row:has(.mk[aria-current]) {
     background: var(--here-bg);
     box-shadow: inset 3px 0 0 var(--here);
   }
@@ -829,8 +830,7 @@
 
   @media (width <= 1000px) {
     /* The rail is a strip of chips at this width; the current one is underlined, not filled. */
-    .tree a,
-    .tree .rail-files .file-row {
+    .tree a {
       margin: 0;
       border-radius: var(--r);
     }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact } from '../../src/testing/synthetic.js'
-import { changedFiles, fileReviewed, fileTreeRows } from './file-tree.js'
+import { changedFiles, fileReviewed, fileTreeRows, sharedFolders } from './file-tree.js'
 
 const artifact = syntheticArtifact()
 const state = emptyState('2026-09-10T12:00:00.000Z')
@@ -150,5 +150,16 @@ describe('fileTreeRows', () => {
 
   it('draws nothing for no files', () => {
     expect(fileTreeRows([])).toEqual([])
+  })
+})
+
+describe('sharedFolders', () => {
+  it('gives the whole leading folders two paths share', () => {
+    expect(sharedFolders('src/legacy/old.ts', 'src/lib/new.ts')).toBe('src/')
+    expect(sharedFolders('src/git/a.ts', 'src/git/b.ts')).toBe('src/git/')
+    // A folder name that only starts the same is not shared.
+    expect(sharedFolders('src/gitx/a.ts', 'src/git/a.ts')).toBe('src/')
+    expect(sharedFolders('old/a.ts', 'new/a.ts')).toBe('')
+    expect(sharedFolders('README.md', 'src/README.md')).toBe('')
   })
 })
