@@ -1,14 +1,16 @@
 // @ts-check
 // The rail: the overview, the layers with their progress and size, and the Other layer; in the
-// one-point view, the attention points under their layers, with the switch between the two views.
-// It reads the diff's sizes from the render context `layers.js` keeps.
+// one-point view, the attention points under their layers; in the Files index, the changed files as
+// a folder tree. A switch at the head of the rail's group moves between them. It reads the diff's
+// sizes and files from the render context `layers.js` keeps.
 /** @typedef {import('./contract-types.js').Layer} Layer */
 /** @typedef {import('./contract-types.js').PrState} PrState */
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
 import { cssEscape } from './anchors.js'
 import { diffstatHtml, layerChanges } from './diffstat.js'
 import { esc } from './dom.js'
-import { titleHtml } from './markdown.js'
+import { changedFiles, fileProgress, fileTreeRows } from './file-tree.js'
+import { titleHtml, titleText } from './markdown.js'
 import { layerAnchorId } from './keys.js'
 import { fileCount, getRenderContext } from './layers.js'
 import { levelIconHtml } from './point-level.js'
@@ -26,14 +28,139 @@ export function dotColor(index) {
 }
 
 /**
- * The switch at the head of the rail, for a canvas with points: the one-point view's attention
- * points, or the layers, in the layer view **Show layers** chooses. The one shown is pressed.
- * @param {boolean} points
+ * What the rail lists: the one-point view's attention points, the layers, or the Files index.
+ * @typedef {'points' | 'layers' | 'files'} RailList
  */
-function railViewSwitchHtml(points) {
-  const option = (/** @type {string} */ view, /** @type {string} */ label, /** @type {boolean} */ on) =>
-    `<button type="button" data-act="layer-view" data-view="${view}" aria-pressed="${on}">${label}</button>`
-  return `<div class="rail-view" role="group" aria-label="Read by">${option('points', 'Attention points', points)}${option('layers', 'Layers', !points)}</div>`
+
+/**
+ * The switch at the head of the rail: the one-point view's attention points, offered on a page that
+ * reads by them, for a canvas with points; the layers, in the layer view **Show layers** chooses; and
+ * the changed files, an index into those layers. The one shown is pressed.
+ * @param {RailList} shown
+ * @param {boolean} points whether the switch offers the attention points
+ */
+function railViewSwitchHtml(shown, points) {
+  /** @type {Array<[RailList, string]>} */
+  const options = [
+    ['points', 'Attention points'],
+    ['layers', 'Layers'],
+    ['files', 'Files'],
+  ]
+  const buttons = options
+    .filter(([view]) => points || view !== 'points')
+    .map(
+      ([view, label]) =>
+        `<button type="button" data-act="layer-view" data-view="${view}" aria-pressed="${view === shown}">${label}</button>`
+    )
+    .join('')
+  return `<div class="rail-view" role="group" aria-label="Read by">${buttons}</div>`
+}
+
+/** What each status mark stands for, as its letter says it and as it is read out. */
+const STATUS_MARKS = /** @type {const} */ ({
+  added: 'A',
+  modified: 'M',
+  deleted: 'D',
+  renamed: 'R',
+  binary: 'B',
+})
+
+/**
+ * The open points of a file as one icon, the level that asks most of the reader, named with their
+ * count.
+ * @param {ReadonlyArray<import('./contract-types.js').Point>} points
+ */
+function filePointsHtml(points) {
+  if (points.length === 0) {
+    return ''
+  }
+  const level = points.some(p => p.level === 'decide')
+    ? 'decide'
+    : points.some(p => p.level === 'check')
+      ? 'check'
+      : 'fyi'
+  return levelIconHtml(level, `${points.length} open attention ${points.length === 1 ? 'point' : 'points'}`)
+}
+
+/**
+ * A file's path as the row shows it: the name alone in the tree, under its folders; the whole path
+ * on a narrow screen, its folders shared with the file before grayed out. The folders stay in the
+ * link for a screen reader either way. A rename shows the old path first, `old → new`, cut to the
+ * old name when the file stayed in its folder.
+ * @param {import('./file-tree.js').ChangedFile} file
+ * @param {{ same: string, rest: string }} dirs
+ */
+function filePathHtml(file, dirs) {
+  const slash = file.path.lastIndexOf('/')
+  const folder = file.path.slice(0, slash + 1)
+  const name = file.path.slice(slash + 1)
+  const oldPath = file.entry?.oldPath
+  let old = ''
+  if (oldPath !== undefined) {
+    const oldSlash = oldPath.lastIndexOf('/')
+    const oldFolder = oldPath.slice(0, oldSlash + 1)
+    const oldName = oldPath.slice(oldSlash + 1)
+    old =
+      oldFolder === folder
+        ? `<span class="old">${oldFolder === '' ? '' : `<span class="dirs">${esc(oldFolder)}</span>`}${esc(oldName)} &rarr; </span>`
+        : `<span class="old">${esc(oldPath)} &rarr; </span>`
+  }
+  const same = dirs.same === '' ? '' : `<span class="same">${esc(dirs.same)}</span>`
+  const folders = folder === '' ? '' : `<span class="dirs">${same}${esc(dirs.rest)}</span>`
+  return `<span class="fp">${old}${folders}<span class="base">${esc(name)}</span></span>`
+}
+
+/**
+ * The rail's Files index: the changed files as a folder tree. Each file shows its status, goes to
+ * its first card through its `#file:` link, and carries a mark per layer that holds a part of it,
+ * in the layer's stripe color, filled once that part is reviewed, which goes to that part. A file
+ * the diff changes without a chunk, such as a pure rename, has no card to go to.
+ * @param {ReviewArtifact} artifact
+ * @param {PrState} state
+ * @param {ReadonlyArray<import('./contract-types.js').FileEntry>} files
+ */
+function railFilesHtml(artifact, state, files) {
+  const rows = fileTreeRows(changedFiles(artifact, files, state))
+    .map(row => {
+      const indent = ` style="--depth:${row.depth}"`
+      if (row.kind === 'dir') {
+        return `<li class="dir-row"${indent}><span class="dn">${esc(row.label)}</span></li>`
+      }
+      const { file } = row
+      const status = file.entry?.status
+      const mark =
+        status === undefined
+          ? '<span class="st"></span>'
+          : `<span class="st ${status}" title="${status}"><span aria-hidden="true">${STATUS_MARKS[status]}</span><span class="sr">${status} </span></span>`
+      const progress = fileProgress(file)
+      const reviewed = progress === 'done' ? '<span class="sr">, reviewed</span>' : ''
+      const inner = `${mark}${filePathHtml(file, row.dirs)}${filePointsHtml(file.points)}${reviewed}`
+      const first = file.parts[0]
+      const link =
+        first === undefined
+          ? `<span class="fl" title="no chunk to show on this canvas">${inner}</span>`
+          : `<a class="fl" href="#file:${esc(file.path)}">${inner}</a>`
+      const marks = file.parts
+        .map(part => {
+          const name =
+            part.index === null
+              ? `${titleText(part.layer.title)}, ignored`
+              : `Layer ${part.index + 1} · ${titleText(part.layer.title)}`
+          const done = part.reviewed
+          const label = `${name}${done ? ', reviewed' : ''}`
+          const color = part.index === null ? '' : ` style="--dc:${dotColor(part.index)}"`
+          return `<a class="mk${part.index === null ? ' other' : ''}${done ? ' on' : ''}" href="#${esc(part.cardId)}"${color} title="${esc(label)}" aria-label="${esc(label)}"></a>`
+        })
+        .join('')
+      const classes = [
+        'file-row',
+        ...(progress === 'done' ? ['is-reviewed'] : []),
+        ...(progress === null ? ['ignored'] : []),
+      ]
+      return `<li class="${classes.join(' ')}"${indent}>${link}${marks === '' ? '' : `<span class="marks">${marks}</span>`}</li>`
+    })
+    .join('')
+  return `<ul class="rail-files">${rows}</ul>`
 }
 
 /**
@@ -55,21 +182,22 @@ function railPointsHtml(artifact, state, current) {
       return `<li${handled}>${link(`${levelIconHtml(stop.point.level, null)}<span class="t">${titleHtml(stop.point.title)}</span>`)}</li>`
     })
     .join('')
-  return `<li class="grp">${railViewSwitchHtml(true)}<ul class="rail-points">${items}</ul></li>`
+  return `<li class="grp">${railViewSwitchHtml('points', true)}<ul class="rail-points">${items}</ul></li>`
 }
 
 /**
  * With a render context, each layer shows the lines it adds and removes. `points` draws, in place
- * of the layers, the attention points the one-point view walks. `switchable`, on a page that reads
- * by attention points, heads the rail's group of a canvas with points with the switch between the
- * two.
+ * of the layers, the attention points the one-point view walks; `files` draws the Files index. The
+ * switch heads the rail's group; `switchable`, on a page that reads by attention points, offers the
+ * points in it on a canvas with points. The Files index marks no place but the overview: the
+ * scrollspy follows the layers, which it does not list.
  * @param {ReviewArtifact} artifact
  * @param {PrState} state
- * @param {{ activeId?: string, points?: boolean, switchable?: boolean }} [opts]
+ * @param {{ activeId?: string, points?: boolean, files?: boolean, switchable?: boolean }} [opts]
  * @returns {string}
  */
 export function railInnerHtml(artifact, state, opts = {}) {
-  const active = opts.activeId ?? 'overview'
+  const active = opts.activeId ?? (opts.files === true ? '' : 'overview')
   const ctx = getRenderContext()
   const current = /** @param {string} id */ id => (id === active ? ' aria-current="location"' : '')
   const semantic = artifact.layers.filter(l => l.kind !== 'other')
@@ -102,22 +230,24 @@ export function railInnerHtml(artifact, state, opts = {}) {
   if (opts.points === true && hasPoints) {
     return `<ul class="tree">${overview}${railPointsHtml(artifact, state, current)}</ul>`
   }
-  const heading =
-    hasPoints && opts.switchable === true
-      ? railViewSwitchHtml(false)
-      : '<span class="lbl grp-lbl">Layers</span>'
-  return `<ul class="tree">${overview}<li class="grp">${heading}<ul class="layers">${items}</ul></li>${otherItem}</ul>`
+  const offersPoints = hasPoints && opts.switchable === true
+  if (opts.files === true) {
+    const files = railFilesHtml(artifact, state, ctx?.files ?? [])
+    return `<ul class="tree">${overview}<li class="grp">${railViewSwitchHtml('files', offersPoints)}${files}</li></ul>`
+  }
+  return `<ul class="tree">${overview}<li class="grp">${railViewSwitchHtml('layers', offersPoints)}<ul class="layers">${items}</ul></li>${otherItem}</ul>`
 }
 
 /**
- * `points` and `switchable` stay on the rail as attributes, so it is drawn again the same way.
+ * `points`, `files` and `switchable` stay on the rail as attributes, so it is drawn again the same
+ * way.
  * @param {ReviewArtifact} artifact
  * @param {PrState} state
- * @param {{ activeId?: string, points?: boolean, switchable?: boolean }} [opts]
+ * @param {{ activeId?: string, points?: boolean, files?: boolean, switchable?: boolean }} [opts]
  * @returns {string}
  */
 export function renderRail(artifact, state, opts = {}) {
-  const attrs = `${opts.points === true ? ' data-points' : ''}${opts.switchable === true ? ' data-switchable' : ''}`
+  const attrs = `${opts.points === true ? ' data-points' : ''}${opts.files === true ? ' data-files' : ''}${opts.switchable === true ? ' data-switchable' : ''}`
   return `<nav class="rail" aria-label="Review layers"${attrs}>${railInnerHtml(artifact, state, opts)}</nav>`
 }
 
@@ -137,6 +267,7 @@ export function refreshRail(root, artifact, state) {
   rail.innerHTML = railInnerHtml(artifact, state, {
     ...(active === undefined ? {} : { activeId: active }),
     points: rail.hasAttribute('data-points'),
+    files: rail.hasAttribute('data-files'),
     switchable: rail.hasAttribute('data-switchable'),
   })
   // The keyboard stays where it was, on the switch it pressed or the link it followed.

@@ -79,6 +79,18 @@ export function fileAnchorId(key) {
 }
 
 /**
+ * The id of a file's card in one layer. A file split across layers has a card in each: the first
+ * one in layer order carries the file's own id, the one a `#file:` link goes to, and every other
+ * card adds its layer's key.
+ * @param {string} key
+ * @param {string} layerKey
+ * @param {boolean} first
+ */
+export function fileCardAnchorId(key, layerKey, first) {
+  return first ? fileAnchorId(key) : `${fileAnchorId(key)}-${layerKey}`
+}
+
+/**
  * @param {string} key
  * @param {number} n
  */

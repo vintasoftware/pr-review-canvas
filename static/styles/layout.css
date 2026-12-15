@@ -24,11 +24,8 @@
   overflow: auto;
   padding: 14px 1px 16px 0;
 }
-.grp-lbl {
-  padding: 14px 14px 6px;
-}
-/* The switch between the one-point view and the layers, at the head of the rail's group: two
-   labels, the one shown underlined. */
+/* The switch at the head of the rail's group, between the one-point view, the layers and the
+   files: labels, the one shown underlined. */
 .rail-view {
   display: flex;
   gap: 14px;
@@ -150,6 +147,111 @@
 }
 .tree .other a {
   color: var(--fg-muted);
+}
+/* The Files index: the changed files as a folder tree, each row indented by its `--depth`, with its
+   status, its open points and a mark per layer that holds a part of it. Three classes deep, so the
+   rail's own link rules, the skins' too, leave its rows alone. */
+/* Each row holds the text kept for a screen reader, so it stays inside the row and never widens
+   the page from a strip that scrolls sideways. */
+.tree .rail-files li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 14px 2px calc(14px + var(--depth, 0) * 12px);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.tree .rail-files .dir-row {
+  color: var(--fg-muted);
+  padding-top: 4px;
+}
+.tree .rail-files .dn {
+  overflow-wrap: anywhere;
+}
+.tree .rail-files .fl {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  padding: 2px 0;
+  box-shadow: none;
+  color: var(--fg);
+  font-size: inherit;
+  text-decoration: none;
+}
+.tree .rail-files a.fl:hover .base {
+  text-decoration: underline;
+}
+.tree .rail-files .fp {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The tree shows a file's name under its folders: the folders stay in the link for a screen
+   reader, as `.sr` keeps them. The flat list on a narrow screen shows them. */
+.tree .rail-files .dirs {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tree .rail-files .old {
+  color: var(--fg-muted);
+}
+.tree .rail-files .st {
+  flex: 0 0 1.2em;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--fg-muted);
+}
+.tree .rail-files .st.added {
+  color: var(--ok);
+}
+.tree .rail-files .st.deleted {
+  color: var(--bad);
+}
+.tree .rail-files .st.renamed {
+  color: var(--accent);
+}
+.tree .rail-files .is-reviewed .fl,
+.tree .rail-files .ignored .fl {
+  color: var(--fg-muted);
+}
+.tree .rail-files .marks {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+/* A layer's mark is its rail dot, smaller: a ring in the layer's color, filled once that part of
+   the file is reviewed. The Other layer's is a dashed gray ring. */
+.tree .rail-files .mk {
+  --dc: var(--fg-dim);
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 3px, var(--dc) 3px 5px, transparent 5px);
+}
+.tree .rail-files .mk.on {
+  background: radial-gradient(circle, var(--dc) 0 5px, transparent 5px);
+}
+.tree .rail-files .mk.other {
+  background: radial-gradient(circle, transparent 0 3px, var(--fg-dim) 3px 4px, transparent 4px);
+}
+.tree .rail-files .mk:hover {
+  outline: 1px solid var(--dc);
 }
 main {
   min-width: 0;

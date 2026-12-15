@@ -20,7 +20,7 @@ import { renderDiff } from './diff-renderer.js'
 import { chevronHtml, detailsSummaryHtml, esc, scrollIntoViewSafe } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
 import { hunkForLine } from './hunks.js'
-import { fileAnchorId, layerAnchorId, pointAnchorId, reviewedId, sanitizeKey } from './keys.js'
+import { fileCardAnchorId, layerAnchorId, pointAnchorId, reviewedId, sanitizeKey } from './keys.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
 import { writtenOn } from './diff-identity.js'
 import { pendingForPath } from './pending.js'
@@ -472,7 +472,7 @@ export function renderFileCard(lf, entry, layer, ctx) {
   const collapsed = startCollapsed || cardReviewed || (collapsesAt(lf, foldLevel) && ctx.keepOpen !== true)
   const isFirst = !ctx.firstCardFor.has(key)
   ctx.firstCardFor.add(key)
-  const id = isFirst ? fileAnchorId(key) : `${fileAnchorId(key)}-${layer.key}`
+  const id = fileCardAnchorId(key, layer.key, isFirst)
   const pills = entry
     ? `<span class="pill add">+${entry.additions}</span><span class="pill del">&minus;${entry.deletions}</span>`
     : ''

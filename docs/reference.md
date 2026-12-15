@@ -903,12 +903,36 @@ link, **go to code**, `c`, a proposed comment) opens the stop that shows it; whe
 page moves to your layers, goes there, and a note says so. On a canvas with no point the view shows
 the overview and the layers, one at a time.
 
-On a canvas with points, a switch at the head of the rail moves between **Attention points** and
-**Layers**, and keeps the keyboard on the button you pressed. **Layers** shows the layer view **Show
-layers** chooses, all at once or one at a time. The switch changes the open page only; a reload
-opens on what the settings say. Turning **Read by attention points** on or off in the settings
-dialog moves the open page the same way, and the URL names where it lands. With **Read by attention
-points** off, a review shows its layers alone, with no switch.
+On a canvas with points, a switch at the head of the rail moves between **Attention points**,
+**Layers** and **Files** (see [Changed files](#changed-files)), and keeps the keyboard on the button
+you pressed. **Layers** shows the layer view **Show layers** chooses, all at once or one at a time.
+The switch changes the open page only; a reload opens on what the settings say. Turning **Read by
+attention points** on or off in the settings dialog moves the open page the same way, and the URL
+names where it lands. With **Read by attention points** off, or on a canvas with no point, a review
+shows its layers, and the switch offers **Layers** and **Files** alone.
+
+### Changed files
+
+**Files**, at the head of the rail next to **Layers**, lists the files the change touches as a folder
+tree, as GitHub's **Files changed** tab does: folders before files, each in name order, and a chain
+of folders with one child each as one row (`src/git/`). It is an index into the same page, not a
+reading mode of its own: the diff stays grouped by layer, in the layer view **Show layers** chooses,
+and **Files** from the attention points opens that view. Like the rest of the switch, it lasts until
+a reload. Each file shows:
+
+- Its status: `A` added, `M` modified, `D` deleted, `R` renamed, `B` binary. A rename shows as
+  `old → new`, with the old path whole when the file moved to another folder.
+- A mark per layer that holds a part of it, in that layer's color, filled once you marked that part
+  reviewed. A file can be split across layers, so it can carry several marks; one in **Other
+  changes** is a gray ring. A click on the file goes to its first part; a click on a mark goes to
+  that layer's part. One layer at a time shows the layer it goes to.
+- The icon of its open attention points' most demanding level, named with their count.
+- A file whose every part in a layer you marked reviewed reads dimmed, as does a file that only
+  **Other changes** holds. A file the diff changes without a chunk to show, such as a pure rename or
+  a binary file, is listed with nothing to go to.
+
+On a narrow screen, where the rail is a strip of chips, the files are a flat list of whole paths, the
+folders a path shares with the one before it grayed out.
 
 ### Notifications
 
