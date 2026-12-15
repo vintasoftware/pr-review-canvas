@@ -58,7 +58,7 @@ import { wireQuickQuestions } from './quick-questions.js'
 import { createGeneration } from './generate.js'
 import { canvasChanged, openRegenerateDialog } from './regenerate.js'
 import { createReviewSession } from './review-session.js'
-import { initScrollSpy } from './scroll-spy.js'
+import { initScrollSpy, showRailCurrent } from './scroll-spy.js'
 import { setSelfReview } from './self-review.js'
 import { setAuthorSignOffReason } from './signoff.js'
 import { openSettingsDialog } from './settings.js'
@@ -622,12 +622,14 @@ export class PrAppElement extends HTMLElement {
   }
 
   /**
-   * The view on screen changed: the rail lists what goes with it, and the scrollspy follows it.
+   * The view on screen changed: the rail lists what goes with it, with its current item in view,
+   * and the scrollspy follows it.
    * @param {import('./layer-views.js').PageView} view
    */
   viewShown(view) {
     qs('nav.rail', this)?.setAttribute('data-list', this.railList(view))
     this.redrawRail()
+    showRailCurrent(qs('nav.rail a[aria-current]', this))
     this.followRail()
   }
 

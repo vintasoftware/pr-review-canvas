@@ -176,6 +176,32 @@ test.describe('reading by attention points', () => {
     await expect(page.locator('nav.rail .rail-points')).toBeVisible()
   })
 
+  test('on a phone, a switch between lists brings the item being read into the strip', async ({
+    page,
+    reviewUrl,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile')
+    // Narrow enough that the strip of chips scrolls sideways.
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto(reviewUrl)
+    const strip = page.locator('nav.rail .tree')
+    const inStrip = async () => {
+      const box = await strip.boundingBox()
+      const chip = await page.locator('nav.rail a[aria-current]').boundingBox()
+      return (
+        box !== null && chip !== null && chip.x >= box.x - 1 && chip.x + chip.width <= box.x + box.width + 1
+      )
+    }
+    // The last stop is the last layer's, far along the strip; every layer is a stop too.
+    await page.locator('nav.rail .rail-points li.pt-layer a').last().click()
+    await expect.poll(inStrip).toBe(true)
+    await page.locator('nav.rail .rail-view [data-view="layers"]').click()
+    await expect.poll(inStrip).toBe(true)
+    await page.locator('nav.rail .rail-view [data-view="points"]').click()
+    await expect(page.locator('nav.rail .rail-points')).toBeVisible()
+    await expect.poll(inStrip).toBe(true)
+  })
+
   test('back from the Files index, the points open in the layer being read', async ({
     page,
     reviewUrl,
