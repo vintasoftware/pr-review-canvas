@@ -16,7 +16,7 @@ import { wireFoldReveal } from './code-folds.js'
 import { chosenDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { renderHeader } from './header.js'
-import { setPendingOnHost, setViewer } from './host.js'
+import { setHost, setPendingOnHost, setViewer } from './host.js'
 import { carriedOverBarHtml } from './empty-state.js'
 import { askTargetFor, nextUnreviewedTarget, padUnderStickyBar, wireReview } from './interactions.js'
 import { renderChatShell, wireChat } from './chat.js'
@@ -403,6 +403,8 @@ afterEach(() => {
   }
   setRenderContext(null)
   setStartCollapsed(false)
+  setHost(undefined)
+  setPendingOnHost(false)
   // A test that picks the points' density leaves the page without one, as compactPoints off does.
   delete document.documentElement.dataset['points']
 })
@@ -2232,7 +2234,54 @@ describe('capability gating and sign-off', () => {
     expect(root.querySelector('.toast a')?.getAttribute('href')).toContain('pullrequestreview-7001')
   })
 
+  it('keeps the summary to post again when GitHub takes the comments and not the verdict', async () => {
+    const warning = 'Your comments are posted, but your verdict is not: HTTP 502.'
+    /** @type {Array<string | undefined>} */
+    const bodies = []
+    const { root } = setup({
+      state: { ...BASE, reviewed: { 'layer:run-path': true } },
+      fetchReviewBody: async () => ({ headSha: HEAD, body: 'ship it', unreviewed: [], pending: 1 }),
+      api: {
+        postReview: async (_pr, input) => {
+          bodies.push(input.body)
+          const first = bodies.length === 1
+          return {
+            review: {
+              id: 7001,
+              state: first ? 'COMMENTED' : 'APPROVED',
+              url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7001',
+              submittedAt: null,
+            },
+            submitted: first ? 1 : 0,
+            comments: [],
+            warnings: first ? [warning] : [],
+            state: BASE,
+          }
+        },
+      },
+    })
+    click(root, '#approve')
+    await flush()
+    const area = root.querySelector('#signoff-dialog textarea')
+    if (!(area instanceof HTMLTextAreaElement)) throw new Error('no summary box')
+    area.value = 'my own summary'
+    click(root, '[data-act="signoff-post"]')
+    await flush()
+    expect(root.querySelector('.signoff-result')?.textContent).toContain(warning)
+    const post = root.querySelector('[data-act="signoff-post"]')
+    expect(post?.hasAttribute('disabled')).toBe(false)
+    // The comments are out, so neither the note nor the button names them again.
+    expect(post?.textContent).toBe('post review')
+    expect(root.querySelector('.signoff-pending')?.textContent).toBe('')
+    expect(area.value).not.toBe(area.defaultValue)
+    click(root, '[data-act="signoff-post"]')
+    await flush()
+    expect(bodies).toEqual(['my own summary', 'my own summary'])
+    expect(root.querySelector('.toast')?.textContent).toBe('approved · see it on GitHub')
+  })
+
   it('announces the returned outcome when comments publish but approval fails', async () => {
+    setHost({ kind: 'gitlab', label: 'GitLab', webBase: 'https://gitlab.com' })
     const warning = 'Comments published, but approval failed. Approve the merge request in GitLab.'
     let submissions = 0
     const { root, session } = setup({
@@ -2265,7 +2314,7 @@ describe('capability gating and sign-off', () => {
     // region of its own, carries the receipt instead of a toast.
     expect(root.querySelector('#signoff-dialog')?.hasAttribute('open')).toBe(true)
     expect(root.querySelector('.signoff-result')?.textContent).toBe(
-      `review posted with 1 comment · see it on GitHub ${warning}`
+      `review posted with 1 comment · see it on GitLab ${warning}`
     )
     expect(root.querySelector('.toast')).toBeNull()
     const post = root.querySelector('[data-act="signoff-post"]')
@@ -2962,7 +3011,7 @@ describe('the pending review', () => {
   it("follows the viewer's drafts, which are the review GitHub holds", async () => {
     setViewer(true)
     try {
-      const { root } = setup()
+      const { root, session } = setup()
       const posts = () => root.querySelectorAll('[data-act="point-post"]').length
       const before = posts()
       expect(before).toBeGreaterThan(0)
@@ -2973,6 +3022,10 @@ describe('the pending review', () => {
       click(root, '[data-act="pending-delete"]')
       await flush()
       expect(posts()).toBe(before)
+      // A review of comments the page does not draw: a mark leaves it as it is.
+      setPendingOnHost(true)
+      await session.setDismissed('fp-2', true)
+      expect(posts()).toBe(0)
     } finally {
       setViewer(false)
     }

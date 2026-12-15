@@ -8,7 +8,7 @@ import type {
   StateResponse,
 } from '../contract/api.js'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
-import { HostCliError } from '../host/client.js'
+import { createHostClient, GH_CLI, HostCliError } from '../host/client.js'
 import { REVIEW_BODY_FOOTER } from '../review/review-body.js'
 import {
   createFakeGh,
@@ -1145,6 +1145,16 @@ describe('the pending review', () => {
   it('sends the drafts with a review begun on GitHub, and takes no single comment until then', async () => {
     const REVIEWS = 'repos/acme/widgets/pulls/42/reviews'
     const pending = fakePendingReview(HEAD_SHA)
+    // `gh` prints only GitHub's message: the reason is in the body.
+    const reason = 'user_id can only have one pending review per pull request'
+    const refusal = await createHostClient(GH_CLI, async () => ({
+      stdout: JSON.stringify({ message: 'Validation Failed', errors: [{ message: reason }] }),
+      stderr: 'gh: Validation Failed (HTTP 422)',
+      code: 1,
+      missingBinary: false,
+    }))
+      .post('repos/acme/widgets/pulls/42/comments', {})
+      .catch((err: unknown) => err)
     await pending.graphql('addPullRequestReviewThread', { path: 'src/app.ts', line: 5, body: 'on GitHub' })
     const gh = ghFor42({
       pending,
@@ -1156,14 +1166,7 @@ describe('the pending review', () => {
         ]),
       },
       postRoutes: {
-        'repos/acme/widgets/pulls/42/comments': ghPostError(
-          new HostCliError(
-            'gh',
-            'x',
-            'HTTP 422: user_id can only have one pending review per pull request',
-            1
-          )
-        ),
+        'repos/acme/widgets/pulls/42/comments': ghPostError(refusal as HostCliError),
         [`${REVIEWS}/7001/events`]: ghPost(() => POSTED_REVIEW),
       },
     })

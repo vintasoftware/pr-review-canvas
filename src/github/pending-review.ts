@@ -324,7 +324,8 @@ export async function submitReview(
   const drafts = await submit('COMMENT', '')
   try {
     const verdict = await postReview(gh, repo, number, headSha, input)
-    return { ...verdict, comments: drafts.comments, warnings: drafts.warnings }
+    // The id is the review the comments are in: the local app finds them again by it.
+    return { ...verdict, id: drafts.id, comments: drafts.comments, warnings: drafts.warnings }
   } catch (err) {
     const why = err instanceof HostCliError ? err.stderr.trim() : String(err)
     const warning = `Your comments are posted, but your verdict is not: ${why}. Submit the review again to post the verdict.`

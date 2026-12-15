@@ -803,7 +803,7 @@ it('discards the pending review, and says why GitHub refuses a single comment wh
   const { call } = signedInViewer(
     {
       'repos/acme/widgets/issues/42/comments': new Error(
-        'HTTP 422: user_id can only have one pending review per pull request'
+        'HTTP 422: Validation Failed: user_id can only have one pending review per pull request'
       ),
     },
     { pending }

@@ -1235,7 +1235,8 @@ review:
   review on GitHub that you did not submit, the dialog says how many comments it already has, and
   the drafts are added to it one by one before it goes out. When that fails midway, GitHub keeps the
   added drafts unsubmitted, and the next try adds only the rest. If that review began before the
-  last push, a verdict goes out as a second review, on the head.
+  last push, a verdict goes out as a second review, on the head. When only the verdict fails, the
+  dialog says so and keeps your summary to submit again.
 - **GitLab:** the inline comments and summary are staged as draft notes and published in one batch.
   Finish or discard any review already pending in GitLab first. Approval is a separate call; if it
   fails after publication, the comments stay published and the page asks you to approve in GitLab.

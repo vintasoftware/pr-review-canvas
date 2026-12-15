@@ -197,7 +197,16 @@ export function fillSignoffDialog(dialog, preview) {
   if (target !== null) {
     target.textContent = `on commit ${preview.headSha.slice(0, 7)}`
   }
-  // The drafts go out with the review, so the dialog says so before anything is posted.
+  fillSignoffPending(dialog, preview)
+  return dialog
+}
+
+/**
+ * Says which comments go out with the review, before anything is posted.
+ * @param {HTMLDialogElement} dialog
+ * @param {Pick<ReviewBodyResponse, 'pending' | 'hostReview'>} preview
+ */
+export function fillSignoffPending(dialog, preview) {
   const onHost = preview.hostReview?.comments ?? 0
   const total = preview.pending + onHost
   const pending = dialog.querySelector('.signoff-pending')
@@ -216,7 +225,6 @@ export function fillSignoffDialog(dialog, preview) {
   if (post !== null) {
     post.textContent = total > 0 ? `post review · ${pendingLabel(total)}` : 'post review'
   }
-  return dialog
 }
 
 /**

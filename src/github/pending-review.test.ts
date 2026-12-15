@@ -118,7 +118,8 @@ describe('submitReview', () => {
       },
     })
     const sent = await submitReview(gh, TEST_REPO, 42, HEAD_SHA, { review }, { event: 'APPROVE', body: 'a' })
-    expect(sent).toMatchObject({ id: 7002, state: 'APPROVED' })
+    // The verdict, under the id of the review that holds the comments.
+    expect(sent).toMatchObject({ id: 7001, state: 'APPROVED' })
     expect(gh.calls.filter(c => c.kind === 'post').map(c => c.body)).toEqual([
       { event: 'COMMENT', body: '' },
       { event: 'APPROVE', body: 'a', commit_id: HEAD_SHA },
