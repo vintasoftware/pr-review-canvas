@@ -160,8 +160,9 @@ Check each one on GitHub after posting.
 6. Write a draft as one account, sign out, and sign in as the other in the same tab. The
    draft and the marks are not there, and a review submitted now carries no comments. Sign back
    in as the first account: the draft is back.
-7. With a draft open, post a comment on the pull request from the local app. GitHub refuses it
-   (#173); the viewer's own single comment is refused with the hint to finish the review first.
+7. With a draft open, the viewer's attention points offer only **add to review**. Open the pull
+   request in the local app: its points and line comments do too. Add a draft there and sign off:
+   the dialog counts the viewer's draft, and both arrive on GitHub inside one review.
 
 ## New commits on the pull request
 

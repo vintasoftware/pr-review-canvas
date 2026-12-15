@@ -49,6 +49,8 @@ export const CommentsPayloadSchema = z.object({
   reviewComments: z.array(ReviewCommentSchema),
   issueComments: z.array(IssueCommentSchema),
   reviews: z.array(ReviewSummarySchema).optional(),
+  /** Whether the reader has a pending review on GitHub, which then takes no single comment from them. */
+  pendingReview: z.boolean().optional(),
 })
 export type CommentsPayload = z.infer<typeof CommentsPayloadSchema>
 

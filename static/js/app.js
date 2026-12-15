@@ -65,7 +65,7 @@ import { openSettingsDialog } from './settings.js'
 import { wireAppearanceCommands } from './appearance-commands.js'
 import { readSkin } from './skin.js'
 import { readTheme } from './theme.js'
-import { currentHost, hostLabel, isViewer, setHost, setViewer } from './host.js'
+import { currentHost, hostLabel, isViewer, setHost, setPendingOnHost, setViewer } from './host.js'
 
 /** @typedef {import('./contract-types.js').ReviewKey} ReviewKey */
 /** @typedef {import('./contract-types.js').ReviewBootstrap} Bootstrap */
@@ -361,6 +361,7 @@ export class PrAppElement extends HTMLElement {
     // The renderers read this while they build the cards, so it is set before the first one.
     setChatEnabled(chatEnabled)
     setMentionCanvas(bundle.mentionCanvas)
+    setPendingOnHost(bundle.comments.pendingReview)
     if (drawn !== null) {
       const { artifact, files, on } = drawn
       // The server says whether this reader resolves points here: the author, on the current head's canvas.

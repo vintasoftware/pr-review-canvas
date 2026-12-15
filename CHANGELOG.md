@@ -14,6 +14,15 @@
   its comment. Before, the comment named both pull requests, so every import refused it. A comment
   shared that way by an earlier version is still refused, and so is resolving over it: generate the
   canvas again to replace it.
+- Sign-off works while you have a review on GitHub that you began on its page and did not submit: your
+  drafts are added to that review, and it goes out with your verdict. The dialog says how many
+  comments it already has. Before, GitHub refused the sign-off with a 422.
+- While you have such a review, comments on a line offer only the review, since GitHub takes no
+  single comment until it is out. Before, **post to github** failed with GitHub's raw error.
+- Adding an attention point to the review no longer leaves the menu of **ask** open in the corner of
+  the page.
+- When GitHub refuses something you post, the error gives GitHub's reason. Before, it said only
+  "Validation Failed (HTTP 422)".
 
 ## 0.12.1
 
