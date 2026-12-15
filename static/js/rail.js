@@ -153,7 +153,8 @@ function railFilesHtml(artifact, state, files) {
       const classes = [
         'file-row',
         ...(reviewed === true ? ['is-reviewed'] : []),
-        ...(reviewed === null ? ['ignored'] : []),
+        // Only Other changes holds it. A file no layer holds, such as a move, keeps its full weight.
+        ...(reviewed === null && file.parts.length > 0 ? ['ignored'] : []),
       ]
       return `<li class="${classes.join(' ')}"${indent}>${link}${marks === '' ? '' : `<span class="marks">${marks}</span>`}</li>`
     })

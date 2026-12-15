@@ -272,9 +272,10 @@ describe('rail', () => {
       '1 open attention point'
     )
     expect(row('src/new.ts')?.querySelector('.lv')).toBeNull()
-    // A file held only by the Other layer reads as ignored; one with no chunk has nothing to go to.
+    // A file held only by the Other layer reads as ignored; one with no chunk has nothing to go to, at full strength.
     expect(row('src/new.ts')?.className).toBe('file-row ignored')
     const binary = document.querySelector('.rail-files li:nth-child(2)')
+    expect(binary?.className).toBe('file-row')
     expect(binary?.querySelector('a')).toBeNull()
     expect(binary?.querySelector('.fl')?.getAttribute('title')).toBe('no chunk to show on this canvas')
     setRenderContext(null)
