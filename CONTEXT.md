@@ -70,8 +70,8 @@ _Avoid_: Test coverage, approval
 **Pending review**:
 A review the reviewer is still writing: comments anchored to lines, seen by nobody else, until one
 submission sends them together with a verdict. Discarding it withdraws nothing, because nothing was
-ever sent. The local app keeps it in the review state; the viewer keeps it as the reviewer's pending
-review on GitHub.
+ever sent. The local app keeps it in the review state, and adds it to the reviewer's pending review on
+GitHub, when there is one, as it submits; the viewer keeps it as that review on GitHub.
 _Avoid_: Draft pull request, unsaved comment, queued request
 
 **Local review app**:

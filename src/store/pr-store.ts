@@ -24,10 +24,13 @@ export interface PrStore {
   readComments(number: number): Promise<CommentsPayload | null>
   /** Fetch and replace the complete snapshot under the same lock as posted updates. */
   refreshComments(number: number, fetch: () => Promise<FetchCommentsResult>): Promise<FetchCommentsResult>
-  /** Acquire the cache lock before posting, then merge the returned comments. */
+  /**
+   * Acquire the cache lock before posting, then merge the returned comments. `reviewed` says a
+   * review went out, so the reviewer has none pending on the host any more.
+   */
   postComments<T>(
     number: number,
-    post: () => Promise<{ result: T; comments: ReadonlyArray<PostCommentResult> }>
+    post: () => Promise<{ result: T; comments: ReadonlyArray<PostCommentResult>; reviewed?: true }>
   ): Promise<T>
   /** The last attachment scan, so an unchanged PR is not scanned again. */
   readDiscovery(number: number): Promise<DiscoveryCache | null>
@@ -87,10 +90,10 @@ export function createPrStore(repoRoot: string, worktree: string | null): PrStor
       }),
     postComments: (number, post) =>
       withCommentsLock(number, async () => {
-        const { result, comments: posted } = await post()
+        const { result, comments: posted, reviewed } = await post()
         const comments = await readComments(number)
         // With no cache, the next page load must fetch the complete forge conversation.
-        if (comments === null || posted.length === 0) return result
+        if (comments === null) return result
         const reviewComments = new Map(comments.reviewComments.map(c => [c.id, c]))
         const issueComments = new Map(comments.issueComments.map(c => [c.id, c]))
         for (const entry of posted) {
@@ -101,6 +104,7 @@ export function createPrStore(repoRoot: string, worktree: string | null): PrStor
           ...comments,
           reviewComments: [...reviewComments.values()],
           issueComments: [...issueComments.values()],
+          ...(reviewed ? { pendingReview: false } : {}),
         })
         return result
       }),

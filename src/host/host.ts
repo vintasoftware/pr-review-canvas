@@ -15,7 +15,7 @@ import { fetchComments } from '../github/comments.js'
 import { postComment } from '../github/post-comment.js'
 import type { PendingComment } from '../contract/pending.js'
 import type { ReviewEvent } from '../contract/reviews.js'
-import { postReview } from '../github/post-review.js'
+import { pendingOnGithub, submitLocalReview } from '../github/pending-review.js'
 import { fetchPrMeta, findOpenPull } from '../github/pr.js'
 import type { PrMeta } from './pr.js'
 import { gitlabAttachments } from '../gitlab/attachments.js'
@@ -90,8 +90,8 @@ export interface Host {
   ): Promise<PostCommentResult>
   /**
    * Submits the review, with the comments the reviewer had waiting. GitHub takes them in the one
-   * call that creates the review; GitLab stages and batch-publishes draft notes, which is why the
-   * diff is passed here too.
+   * call that creates the review, or in the review the reviewer has pending there; GitLab stages
+   * and batch-publishes draft notes, which is why the diff is passed here too.
    */
   postReview(
     client: HostClient,
@@ -101,6 +101,13 @@ export interface Host {
     input: { event: ReviewEvent; body: string; comments?: ReadonlyArray<PendingComment> },
     diff: Derived
   ): Promise<PostedReview>
+  /** What `postReview` would send besides `drafts`: a review the reviewer began on the host's page. */
+  pendingReview(
+    client: HostClient,
+    repo: Repo,
+    number: number,
+    drafts: ReadonlyArray<PendingComment>
+  ): Promise<{ comments: number; url: string } | null>
   probeCapabilities(client: HostClient, repo: Repo): Promise<Capabilities>
   canvasCommentLimit: number
   shareCanvas(client: HostClient, repo: Repo, number: number, body: string): Promise<IssueComment>
@@ -126,7 +133,8 @@ export const GITHUB_HOST: Host = {
   findOpenPr: findOpenPull,
   fetchComments,
   postComment,
-  postReview,
+  postReview: submitLocalReview,
+  pendingReview: pendingOnGithub,
   probeCapabilities,
   canvasCommentLimit: GITHUB_COMMENT_LIMIT,
   shareCanvas: shareGithubCanvas,
@@ -157,6 +165,8 @@ export function gitlabHost(hostname: string): Host {
       postGitlabComment(client, repo, number, headSha, input, { webBase, ...diff }),
     postReview: (client, repo, number, headSha, input, diff) =>
       postGitlabReview(client, repo, number, headSha, input, webBase, diff),
+    // GitLab's submission refuses to run while the reviewer has drafts there.
+    pendingReview: () => Promise.resolve(null),
     probeCapabilities: probeGitlabCapabilities,
     canvasCommentLimit: 1_000_000,
     shareCanvas: (client, repo, number, body) => shareGitlabCanvas(client, repo, number, body, webBase),

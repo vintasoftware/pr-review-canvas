@@ -5,7 +5,7 @@
 import { askButtonHtml } from './ask.js'
 import { sendCommandsHtml, viewCommentHtml } from './comment-link.js'
 import { esc, wideCellHtml } from './dom.js'
-import { hostLabel } from './host.js'
+import { hostLabel, isPendingOnHost } from './host.js'
 import { lineLink } from './links.js'
 import { pendingCommentHtml, pendingForPoint, pendingRange } from './pending.js'
 import { layerAnchorId, pointAnchorId } from './keys.js'
@@ -345,6 +345,7 @@ function pointSignature(p, status, ctx) {
     settlement?.reason ?? null,
     settlement?.commentUrl ?? null,
     canSettle(),
+    isPendingOnHost(),
   ])
 }
 

@@ -31,9 +31,9 @@ import {
   discardReview,
   editDraft,
   type PendingReview,
+  pendingReviewRefusal,
   readPendingReview,
   submitReview as submitPending,
-  VerdictNotPosted,
 } from '../src/github/pending-review.js'
 import { type MarkSources, marksFrom } from '../src/review/carry-marks.js'
 import {
@@ -186,14 +186,8 @@ const isNotFound = (err: unknown): boolean => /HTTP 404/.test(githubMessage(err)
 function writeError(err: unknown): AppError {
   if (err instanceof AppError) return err
   const message = err instanceof Error ? err.message : String(err)
-  if (/one pending review/.test(message)) {
-    return new AppError(
-      'GITHUB_API_ERROR',
-      'You have a review in progress on GitHub, so GitHub takes no single comment',
-      422,
-      'add this to your review, or finish or discard the review first'
-    )
-  }
+  const refusal = pendingReviewRefusal(message)
+  if (refusal !== null) return refusal
   if (/HTTP 401/.test(message)) {
     return new AppError('GH_UNAUTHENTICATED', 'sign in with GitHub to post', 401, 'sign in again')
   }
@@ -544,7 +538,8 @@ export function createViewerApi(
     const stored = withDrafts(key, await store.read(key))
     const common = {
       pr,
-      comments,
+      // The comments are cached, while the review was just read.
+      comments: { ...comments, pendingReview: (reviews.get(key)?.review ?? null) !== null },
       capabilities: capabilitiesFor(reader),
       selfReview: false,
       authorSignOffReason: authorSignOffReason(reader, pr, 'pull request'),
@@ -778,18 +773,9 @@ export function createViewerApi(
       })
     } catch (err) {
       await readReview(who, pr).catch(() => undefined)
-      if (err instanceof VerdictNotPosted) {
-        throw new AppError(
-          'GITHUB_API_ERROR',
-          `Your comments are posted, but your verdict is not: ${githubMessage(err.cause)}`,
-          502,
-          'submit the review again to post the verdict'
-        )
-      }
       throw writeError(err)
     }
-    const { comments: reviewComments, warnings, ...review } = posted.review
-    const sent = [...(posted.drafts?.comments ?? []), ...reviewComments]
+    const { comments: sent, warnings, ...review } = posted
     // A draft keeps its id on GitHub once posted, so the points it came from read as posted.
     const restOf = new Map([...pending.restIds].map(([id, rest]) => [rest, id]))
     const fromPoints = sent.flatMap(c => {
@@ -803,7 +789,7 @@ export function createViewerApi(
       submitted,
       state: stateBody(key, await store.update(key, s => ({ ...s }))).state,
       comments: sent,
-      warnings: [...(posted.drafts?.warnings ?? []), ...warnings],
+      warnings,
     })
   }
 

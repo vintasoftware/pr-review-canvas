@@ -27,6 +27,7 @@ import {
   type VendorRoots,
 } from '../server/context.js'
 import { createFakeRunner } from './fake-runner.js'
+import { fakePendingReview } from './github-pending.js'
 
 export interface FakeGitOptions {
   refs?: Record<string, string>
@@ -267,8 +268,10 @@ export interface FakeGhOptions {
   rawRoutes?: Record<string, CliResponse | Error>
   /** `path` → what a POST answers. */
   postRoutes?: Record<string, FakePostRoute>
-  /** GraphQL pages in call order. */
+  /** GraphQL pages in call order, apart from the calls about the reader's pending review. */
   graphql?: Array<unknown | Error>
+  /** The reader's pending review; they have none when unset. */
+  pending?: ReturnType<typeof fakePendingReview>
   auth?: { installed: boolean; authenticated: boolean; detail: string }
   /** What `gh auth token` answers; null means no login. */
   token?: string | null
@@ -285,6 +288,7 @@ export interface FakeGh extends HostClient {
 
 export function createFakeGh(options: FakeGhOptions = {}): FakeGh {
   const calls: FakeGh['calls'] = []
+  const pending = options.pending ?? fakePendingReview('')
   let gqlCall = 0
   return {
     calls,
@@ -327,6 +331,9 @@ export function createFakeGh(options: FakeGhOptions = {}): FakeGh {
     },
     graphql: async (query, variables) => {
       calls.push({ kind: 'graphql', path: query.slice(0, 20), params: variables })
+      if (/states: PENDING|PullRequestReview/.test(query)) {
+        return pending.graphql(query, variables)
+      }
       const page = options.graphql?.[gqlCall++]
       if (page === undefined) {
         throw new HostCliError('gh', 'graphql', 'no more pages', 1)

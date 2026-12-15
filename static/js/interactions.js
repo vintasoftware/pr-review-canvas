@@ -31,7 +31,7 @@ import {
 import { commentHtml, setThreadCollapsed, threadRowHtml } from './diff-decorations.js'
 import { conversationHtml } from './overview.js'
 import { flash, scrollIntoViewSafe } from './dom.js'
-import { hostLabel, isViewer } from './host.js'
+import { currentHost, hostLabel, isPendingOnHost, isViewer, setPendingOnHost } from './host.js'
 import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
 import { refreshProgress } from './header.js'
@@ -89,6 +89,7 @@ import { initLayoutSwitch, TOO_NARROW } from './layout-switch.js'
 import { confineTextSelection, lineRefFromEvent, markSelection, selectionReducer } from './selection.js'
 import {
   fillSignoffDialog,
+  fillSignoffPending,
   openSignoffDialog,
   showSignoffError,
   setSignoffFolds,
@@ -325,11 +326,17 @@ export function wireReview(root, session, opts = {}) {
     return layer === undefined ? state.reviewed[id] === true : layerProgress(layer, state) === 'done'
   }
 
+  /** Whether a comment on a line can only join a review: one kept here, or one GitHub holds. */
+  const reviewOpen = () => pendingCount(session.state) > 0 || isPendingOnHost()
+
   let drawnPending = session.pending
   let drawnComments = session.submittedComments
   let drawnIssues = session.issueComments
   /** Draws everything the local state decides, after it changed. */
   const onState = (/** @type {PrState} */ state) => {
+    // The viewer's drafts are the review GitHub holds, which comes and goes with them. A mark changes
+    // none of them, and the review can also hold comments the page does not draw.
+    if (isViewer() && pendingCount(state) !== drawnPending.length) setPendingOnHost(pendingCount(state) > 0)
     updateRenderState(state)
     if (session.issueComments !== null && session.issueComments !== drawnIssues) {
       const conversation = root.querySelector('.pr-conversation')
@@ -402,7 +409,7 @@ export function wireReview(root, session, opts = {}) {
     refreshReviewPanel(root, state, { on: session, points: session.artifact.points })
     // A draft about a point the author resolved since says so, wherever it is drawn.
     refreshResolvedDrafts(root, state)
-    refreshComposerCommands(root, state.pending.length > 0)
+    refreshComposerCommands(root, reviewOpen())
     opts.chat?.()?.refreshProposed()
     applyCapabilityGating(root, session.capabilities)
   }
@@ -601,7 +608,7 @@ export function wireReview(root, session, opts = {}) {
    */
   const openComposer = (anchor, options, shape) => {
     closeComposers(root)
-    options = { ...options, pendingActive: pendingCount(session.state) > 0 }
+    options = { ...options, pendingActive: reviewOpen() }
     const node =
       shape === 'row' ? rowFrom(doc, composerRowHtml(options)) : nodeFrom(doc, composerHtml(options))
     if (node === null) {
@@ -853,7 +860,11 @@ export function wireReview(root, session, opts = {}) {
           event,
           body === '' ? undefined : body
         )
-        if (editor) editor.defaultValue = submittedText
+        // GitHub took the comments and not the verdict, so the summary is still only here and the
+        // dialog keeps it to post again. GitLab took the summary, and approval is given there.
+        const verdictLeft =
+          currentHost().kind === 'github' && event !== 'COMMENT' && review.state === 'COMMENTED'
+        if (editor && !verdictLeft) editor.defaultValue = submittedText
         const verdict =
           review.state === 'APPROVED'
             ? 'approved'
@@ -867,7 +878,7 @@ export function wireReview(root, session, opts = {}) {
           for (const warning of warnings) {
             dialog.querySelector('.signoff-result')?.append(document.createTextNode(` ${warning}`))
           }
-          return true
+          return !verdictLeft
         }
         // The page behind already shows what the review changed, so the dialog gets out of the way,
         // and so does a pane floating over the page, which would cover the receipt.
@@ -881,6 +892,8 @@ export function wireReview(root, session, opts = {}) {
     if (posted === true) {
       setDisabledReason(button, 'This review has already been posted')
       button.textContent = 'posted'
+    } else if (posted === false) {
+      fillSignoffPending(dialog, { pending: 0 })
     }
   }
 

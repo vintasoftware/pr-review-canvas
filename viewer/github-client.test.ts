@@ -270,10 +270,10 @@ it('keeps anonymous answers across pages in the tab storage, and ignores one it 
 
 it('reports a refused write and a refused GraphQL request with GitHub status', async () => {
   const { fetchImpl } = scripted([
-    () => new Response('{"message":"Validation Failed"}', { status: 422 }),
+    () => new Response('{"message":"Validation Failed","errors":[{"message":"no"}]}', { status: 422 }),
     () => new Response('{"message":"Bad gateway"}', { status: 502 }),
   ])
   const gh = createBrowserGithub({ fetchImpl, storage: null, token: () => Promise.resolve('ghu_1') })
-  await expect(gh.post('repos/a/b/pulls/1/comments', {})).rejects.toThrow(/HTTP 422: Validation Failed/)
+  await expect(gh.post('repos/a/b/pulls/1/comments', {})).rejects.toThrow(/HTTP 422: Validation Failed: no/)
   await expect(gh.graphql('query { viewer { login } }', {})).rejects.toThrow(/HTTP 502: Bad gateway/)
 })
