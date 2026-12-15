@@ -165,17 +165,20 @@ export function execCliIn(env: NodeJS.ProcessEnv): CliExec {
 }
 
 const RefusalSchema = z.object({
-  errors: z.array(z.union([z.string(), z.object({ message: z.string() }).transform(e => e.message)])),
+  errors: z.array(
+    z.union([z.string(), z.object({ message: z.string().default('') }).transform(e => e.message)])
+  ),
 })
 
 /**
  * GitHub's reasons for a refused write, as `: reason` each. It lists them apart from its `message`,
- * which is only "Validation Failed", and `gh` prints that message alone.
+ * which is only "Validation Failed", and `gh` prints that message alone. A reason can be a code with
+ * no text, which is left out.
  */
 export function refusalReasons(body: string): string {
   try {
     const { errors } = RefusalSchema.parse(JSON.parse(body))
-    return errors.map(reason => `: ${reason}`).join('')
+    return errors.map(reason => reason && `: ${reason}`).join('')
   } catch {
     return ''
   }

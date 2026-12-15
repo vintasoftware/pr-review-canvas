@@ -131,7 +131,10 @@ describe.each<{ spec: HostCliSpec; env: Record<string, string> }>([
         fakeExec(() => ({ code: 1, stdout, stderr: `${cli}: Validation Failed (HTTP 422)\n` })).exec
       ).post('repos/x/y/pulls/1/comments', {})
     const printed = `${cli}: Validation Failed (HTTP 422)`
-    for (const errors of [[{ field: 'user_id', message: reason }], [reason]]) {
+    for (const errors of [
+      [{ code: 'custom', field: 'user_id', message: reason }, { code: 'missing_field' }],
+      [reason],
+    ]) {
       await expect(refused(JSON.stringify({ message: 'Validation Failed', errors }))).rejects.toMatchObject({
         stderr: `${printed}: ${reason}`,
       })
