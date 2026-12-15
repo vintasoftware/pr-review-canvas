@@ -11,7 +11,7 @@ import {
   withMarkdownTitles,
 } from '../../src/testing/synthetic.js'
 import { setRenderContext } from './layers.js'
-import { applyFolds, dotColor, refreshRail, renderRail } from './rail.js'
+import { applyFolds, dotColor, fileNameHtml, refreshRail, renderRail } from './rail.js'
 
 const NOW = new Date('2026-09-10T12:00:00.000Z')
 const artifact = syntheticArtifact()
@@ -251,7 +251,7 @@ describe('rail', () => {
     // The tree shows the name, its folders kept for a screen reader; a rename shows its new name.
     expect(row('src/app.ts')?.querySelector('.fl')?.textContent).toBe('modified src/app.ts')
     expect(row('src/new-name.ts')?.querySelector('.fp')?.innerHTML).toBe(
-      '<span class="dirs"><bdi><span class="same">src/</span></bdi></span><span class="base">new-name.ts</span>'
+      '<span class="dirs"><bdi><span class="same">src/</span></bdi></span><span class="base"><span class="bh">new-name</span><span class="bt">.ts</span></span>'
     )
     // A mark per layer that holds a part of the file, in the layer's color, going to that part.
     const marks = (/** @type {string} */ path) =>
@@ -336,7 +336,7 @@ describe('rail', () => {
     document.body.innerHTML = renderRail(canvas, state, { list: 'files' })
     const link = document.querySelector('a[href="#file:src/lib/new-name.ts"]')
     expect(link?.querySelector('.fp')?.innerHTML).toBe(
-      '<span class="dirs"><bdi>src/lib/</bdi></span><span class="base">new-name.ts</span>'
+      '<span class="dirs"><bdi>src/lib/</bdi></span><span class="base"><span class="bh">new-name</span><span class="bt">.ts</span></span>'
     )
     expect(link?.getAttribute('title')).toBe('src/lib/new-name.ts, renamed from src/legacy/old-name.ts')
     expect(link?.textContent).toBe('renamed src/lib/new-name.ts, from src/legacy/old-name.ts')
@@ -404,7 +404,7 @@ describe('rail', () => {
       '1 open attention point'
     )
     expect(document.querySelector('.rail-files li:last-child .fp')?.innerHTML).toBe(
-      '<span class="base">new-name.ts</span>'
+      '<span class="base"><span class="bh">new-name</span><span class="bt">.ts</span></span>'
     )
     setRenderContext(null)
   })
@@ -427,7 +427,9 @@ describe('rail', () => {
     document.body.innerHTML = renderRail(top, state, { list: 'files' })
     const readme = document.querySelector('a[href="#file:README.md"]')
     expect(readme?.closest('li')?.getAttribute('style')).toBe('--depth:0')
-    expect(readme?.querySelector('.fp')?.innerHTML).toBe('<span class="base">README.md</span>')
+    expect(readme?.querySelector('.fp')?.innerHTML).toBe(
+      '<span class="base"><span class="bh">README</span><span class="bt">.md</span></span>'
+    )
     // Without the diff no status is known: the place for it stays empty.
     expect(readme?.querySelector('.st')?.outerHTML).toBe('<span class="st"></span>')
     expect(document.querySelectorAll('.rail-files .fl').length).toBe(6)
@@ -447,5 +449,35 @@ describe('rail', () => {
       ])
       expect(document.querySelector('.layers')).not.toBeNull()
     }
+  })
+})
+
+describe('fileNameHtml', () => {
+  /** The part that always shows. */
+  const kept = (/** @type {string} */ name) => {
+    document.body.innerHTML = fileNameHtml(name)
+    return [document.querySelector('.bh')?.textContent, document.querySelector('.bt')?.textContent ?? null]
+  }
+
+  it('keeps the extension and the dotted parts before it, up to twelve characters, for the end', () => {
+    // What tells a test from its module stays in sight.
+    expect(kept('tracked-file-upload.test.ts')).toEqual(['tracked-file-upload', '.test.ts'])
+    expect(kept('tracked-file-upload.ts')).toEqual(['tracked-file-upload', '.ts'])
+    expect(kept('migration.integration.test.ts')).toEqual(['migration.integration', '.test.ts'])
+    expect(kept('vercel-deploy-reusable.yml')).toEqual(['vercel-deploy-reusable', '.yml'])
+    // A dot that starts the name is not an extension.
+    expect(kept('.env.example')).toEqual(['.env', '.example'])
+    expect(kept('.gitignore')).toEqual(['.gitignore', null])
+  })
+
+  it('cuts a name with no extension short enough at its end', () => {
+    expect(kept('Makefile')).toEqual(['Makefile', null])
+    expect(kept('photo.some-long-extension')).toEqual(['photo.some-long-extension', null])
+  })
+
+  it('escapes the name', () => {
+    expect(fileNameHtml('a<b>.ts')).toBe(
+      '<span class="base"><span class="bh">a&lt;b&gt;</span><span class="bt">.ts</span></span>'
+    )
   })
 })

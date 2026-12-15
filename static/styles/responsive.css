@@ -98,10 +98,8 @@
     display: flex;
     padding: 3px 8px;
   }
-  /* A path keeps to one line, cut at the front, so the file's name always shows. */
-  .tree .rail-files .fp {
-    display: flex;
-  }
+  /* A path keeps to one line: its folders give way first, cut at the front, so the file's name
+     shows; a name too long for the line alone is cut in its middle, as in the tree. */
   .tree .rail-files .dirs {
     position: static;
     flex: 0 1 auto;
@@ -115,8 +113,6 @@
   .tree .rail-files .base {
     flex: 0 0 auto;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .tree .rail-files .same {
     color: var(--fg-dim);

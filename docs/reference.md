@@ -936,13 +936,15 @@ a reload. Each file shows:
   a binary file, is listed with nothing to go to, at full strength, since a move is what a change of
   code organization is about.
 
-Each file and folder keeps to one line: a long name is cut with `…`, and its tooltip holds the whole
-path. As you scroll, the file at the top of the screen is marked, its row highlighted and the mark of
+Each file and folder keeps to one line, and its tooltip holds the whole path. A long file name is cut
+in the middle, so its ending, the extension and what tells `upload.test.ts` from `upload.ts`, always
+shows: `tracked-file-up….test.ts`. A long folder name is cut at its end. As you scroll, the file at the top of the screen is marked, its row highlighted and the mark of
 the part you read ringed, and the rail scrolls to keep that row in sight.
 
 On a narrow screen, where the rail is a strip of chips, the files are a list of whole paths under
 the strip, one per line, the folders a path shares with the one before it grayed out. A path too
-long for its line is cut at the front, so the file's name always shows. The list is kept short and
+long for its line is cut at the front, so the file's name shows, and a name too long alone is cut in
+its middle, as in the tree. The list is kept short and
 scrolls on its own, following the file you read.
 
 ### Notifications

@@ -197,13 +197,23 @@
 .tree .rail-files .folded-away {
   display: none;
 }
-/* Every row keeps to one line: a long name is cut, whole in the tooltip. */
+/* Every row keeps to one line, whole in the tooltip: a folder is cut at its end; a file's name in
+   the middle, its start taking the `…` and its ending, the extension, always shown. */
+.tree .rail-files .fp,
+.tree .rail-files .base {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
 .tree .rail-files .dl,
-.tree .rail-files .fp {
+.tree .rail-files .bh {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tree .rail-files .bt {
+  flex: 0 0 auto;
 }
 .tree .rail-files .fl {
   display: flex;

@@ -90,6 +90,28 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   await expect(fileRow(page, 'src/app.ts')).toBeVisible()
 })
 
+test('a file name too long for its row is cut in the middle, its ending kept', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  // Squeeze the rows, as a long name in the rail would be.
+  await page.addStyleTag({ content: '.tree .rail-files .fl { max-width: 70px }' })
+  const cut = await fileRow(page, 'src/app.test.ts').evaluate(li => {
+    const row = li.querySelector('.fl')?.getBoundingClientRect()
+    const head = li.querySelector('.bh')
+    const tail = li.querySelector('.bt')
+    return {
+      headCut: head !== null && head.scrollWidth > head.clientWidth,
+      tailShown: tail !== null && row !== undefined && tail.getBoundingClientRect().right <= row.right + 0.5,
+      tail: tail?.textContent,
+      read: li.querySelector('.fl')?.textContent,
+    }
+  })
+  expect(cut).toEqual({ headCut: true, tailShown: true, tail: '.test.ts', read: 'modified src/app.test.ts' })
+})
+
 test.describe('one layer at a time', () => {
   test.use({ settings: { layerView: 'one' } })
 

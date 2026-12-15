@@ -87,17 +87,38 @@ function filePointsHtml(points) {
 
 /**
  * A file's path as the row shows it, on one line: the name alone in the tree, under its folders;
- * the whole path in the narrow list, cut at the front so the name always shows, the folders it
+ * the whole path in the narrow list, cut at the front so the name shows first, the folders it
  * shares with the file before grayed out. The folders stay in the link for a screen reader either
  * way, isolated so the narrow list can cut them from the front.
  * @param {string} path
  * @param {{ same: string, rest: string }} dirs
  */
 function filePathHtml(path, dirs) {
-  const name = path.slice(path.lastIndexOf('/') + 1)
   const same = dirs.same === '' ? '' : `<span class="same">${esc(dirs.same)}</span>`
   const folders = `${same}${esc(dirs.rest)}`
-  return `<span class="fp">${folders === '' ? '' : `<span class="dirs"><bdi>${folders}</bdi></span>`}<span class="base">${esc(name)}</span></span>`
+  return `<span class="fp">${folders === '' ? '' : `<span class="dirs"><bdi>${folders}</bdi></span>`}${fileNameHtml(path.slice(path.lastIndexOf('/') + 1))}</span>`
+}
+
+/** The longest ending of a file name that always shows. */
+const NAME_TAIL = 12
+
+/**
+ * A file's name, cut in the middle when it is too long for its line: its ending always shows, so
+ * the extension and what tells `a.test.ts` from `a.ts` stay in sight, and the start takes the
+ * `…`. The ending is the longest one of at most `NAME_TAIL` characters that starts at a dot, not
+ * counting a dot that starts the name; a name with none is cut at its end.
+ * @param {string} name
+ */
+export function fileNameHtml(name) {
+  let cut = -1
+  for (let dot = name.indexOf('.', 1); dot !== -1; dot = name.indexOf('.', dot + 1)) {
+    if (name.length - dot <= NAME_TAIL) {
+      cut = dot
+      break
+    }
+  }
+  const head = `<span class="bh">${esc(cut === -1 ? name : name.slice(0, cut))}</span>`
+  return `<span class="base">${head}${cut === -1 ? '' : `<span class="bt">${esc(name.slice(cut))}</span>`}</span>`
 }
 
 /**
