@@ -334,8 +334,9 @@ Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
   on, as GitHub posts it; the local app instead refuses the review until the draft is moved. A
   draft on a whole file, which only GitHub's page writes, is counted and goes out with the review,
   but the page does not draw it.
-- While the reader has a pending review on GitHub, GitHub takes no single comment or review from
-  them, the local app's included (#173): submit or discard the review first.
+- While the reader has a pending review on GitHub, GitHub takes no single comment from them, so the
+  page offers only the review. The local app does the same, and its sign-off submits that review
+  with the local drafts added.
 - On an outdated canvas, posting is off until the author publishes a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.

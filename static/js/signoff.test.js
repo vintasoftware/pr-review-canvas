@@ -111,6 +111,26 @@ describe('the sign-off dialog', () => {
     expect(dialog.querySelector('.signoff-target')?.textContent).toBe('on commit aaaaaaa')
   })
 
+  it('says what a review begun on GitHub sends too, next to the drafts kept here', () => {
+    const dialog = openSignoffDialog(root(), { event: 'COMMENT' })
+    const preview = { headSha: 'a'.repeat(40), body: 'x', unreviewed: [] }
+    const url = 'https://github.com/acme/widgets/pull/42#pullrequestreview-7001'
+    fillSignoffDialog(dialog, { ...preview, pending: 1, hostReview: { comments: 2, url } })
+    const note = dialog.querySelector('.signoff-pending')
+    expect(note?.textContent).toBe(
+      '1 pending comment will be posted with this review. Your review on GitHub already has 2 comments, which go out too. see it on GitHub'
+    )
+    expect(note?.querySelector('a')?.getAttribute('href')).toBe(url)
+    expect(dialog.querySelector('[data-act="signoff-post"]')?.textContent).toBe(
+      'post review · 3 pending comments'
+    )
+    fillSignoffDialog(dialog, { ...preview, pending: 0, hostReview: { comments: 1, url } })
+    expect(note?.textContent).toBe(
+      'Your review on GitHub already has 1 comment, which goes out too. see it on GitHub'
+    )
+    expect(note?.classList.contains('has-pending')).toBe(true)
+  })
+
   it('shows the link to the review it posted, and clears it when reopened', () => {
     const dialog = openSignoffDialog(root(), { event: 'APPROVE' })
     showSignoffResult(

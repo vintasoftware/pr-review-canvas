@@ -200,6 +200,11 @@ export interface ReviewBodyResponse {
   body: string
   /** How many pending comments would go out with the review. */
   pending: number
+  /**
+   * What the reviewer's pending review on GitHub sends besides those. Only the local app sets it:
+   * the viewer's drafts are that review, so `pending` counts them.
+   */
+  hostReview?: { comments: number; url: string }
   /** The titles of the layers that still need a look; approve is refused while this is not empty. */
   unreviewed: string[]
 }

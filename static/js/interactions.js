@@ -31,7 +31,7 @@ import {
 import { commentHtml, setThreadCollapsed, threadRowHtml } from './diff-decorations.js'
 import { conversationHtml } from './overview.js'
 import { flash, scrollIntoViewSafe } from './dom.js'
-import { hostLabel, isViewer } from './host.js'
+import { hostLabel, isPendingOnHost, isViewer, setPendingOnHost } from './host.js'
 import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
 import { refreshProgress } from './header.js'
@@ -325,11 +325,16 @@ export function wireReview(root, session, opts = {}) {
     return layer === undefined ? state.reviewed[id] === true : layerProgress(layer, state) === 'done'
   }
 
+  /** Whether a comment on a line can only join a review: one kept here, or one GitHub holds. */
+  const reviewOpen = () => pendingCount(session.state) > 0 || isPendingOnHost()
+
   let drawnPending = session.pending
   let drawnComments = session.submittedComments
   let drawnIssues = session.issueComments
   /** Draws everything the local state decides, after it changed. */
   const onState = (/** @type {PrState} */ state) => {
+    // The viewer's drafts are the review GitHub holds, which comes and goes with them.
+    if (isViewer()) setPendingOnHost(pendingCount(state) > 0)
     updateRenderState(state)
     if (session.issueComments !== null && session.issueComments !== drawnIssues) {
       const conversation = root.querySelector('.pr-conversation')
@@ -402,7 +407,7 @@ export function wireReview(root, session, opts = {}) {
     refreshReviewPanel(root, state, { on: session, points: session.artifact.points })
     // A draft about a point the author resolved since says so, wherever it is drawn.
     refreshResolvedDrafts(root, state)
-    refreshComposerCommands(root, state.pending.length > 0)
+    refreshComposerCommands(root, reviewOpen())
     opts.chat?.()?.refreshProposed()
     applyCapabilityGating(root, session.capabilities)
   }
@@ -601,7 +606,7 @@ export function wireReview(root, session, opts = {}) {
    */
   const openComposer = (anchor, options, shape) => {
     closeComposers(root)
-    options = { ...options, pendingActive: pendingCount(session.state) > 0 }
+    options = { ...options, pendingActive: reviewOpen() }
     const node =
       shape === 'row' ? rowFrom(doc, composerRowHtml(options)) : nodeFrom(doc, composerHtml(options))
     if (node === null) {

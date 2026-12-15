@@ -1,13 +1,16 @@
 // The reviewer's pending review on GitHub: the drafts GitHub keeps for them, which no one else sees
 // and which notify no one until the review is submitted. A person has at most one per pull
 // request, whether they started it here or on GitHub's own page, and while it exists GitHub refuses
-// them a single comment or a new review. The viewer keeps its drafts here.
+// them a single comment or a new review. The viewer keeps its drafts here; the local app keeps its
+// own on the machine and adds them here when it submits.
 import { z } from 'zod'
+import { sameAnchoredComment } from '../../static/js/comment-link.js'
 import type { PendingComment } from '../contract/pending.js'
 import type { ReviewEvent } from '../contract/reviews.js'
 import type { Repo, Side } from '../contract/review-artifact.js'
 import type { PostedReview } from '../host/host.js'
-import type { HostClient } from '../host/client.js'
+import { type HostClient, HostCliError } from '../host/client.js'
+import { AppError } from '../server/app-error.js'
 import { GhReviewSchema, postReview, withComments } from './post-review.js'
 import { ghSide } from './post-comment.js'
 
@@ -20,7 +23,9 @@ const PendingPageSchema = z.object({
       id: z.string(),
       headRefOid: z.string(),
       reviews: z.object({
-        nodes: z.array(z.object({ id: z.string(), databaseId: z.number().int(), commit: CommitSchema })),
+        nodes: z.array(
+          z.object({ id: z.string(), databaseId: z.number().int(), url: z.string(), commit: CommitSchema })
+        ),
       }),
       reviewThreads: z.object({
         pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
@@ -63,7 +68,7 @@ const PENDING_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
     pullRequest(number: $number) {
       id
       headRefOid
-      reviews(states: PENDING, first: 1) { nodes { id databaseId commit { oid } } }
+      reviews(states: PENDING, first: 1) { nodes { id databaseId url commit { oid } } }
       reviewThreads(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
@@ -81,7 +86,7 @@ export interface PendingReview {
   /** The pull request's node id, which a new draft names. */
   prId: string
   /** The reader's pending review, or null when they have none. */
-  review: { id: string; databaseId: number; commitSha: string | null } | null
+  review: { id: string; databaseId: number; url: string; commitSha: string | null } | null
   /** Its drafts on a line, as the page draws them. */
   drafts: PendingComment[]
   /** Each draft's REST id, by its node id: a submitted draft keeps it as the comment's id. */
@@ -126,7 +131,12 @@ export async function readPendingReview(
     out.review =
       review === undefined
         ? null
-        : { id: review.id, databaseId: review.databaseId, commitSha: review.commit?.oid ?? null }
+        : {
+            id: review.id,
+            databaseId: review.databaseId,
+            url: review.url,
+            commitSha: review.commit?.oid ?? null,
+          }
     for (const t of pr.reviewThreads.nodes) {
       for (const c of t.comments.nodes) {
         out.threadOf.set(c.databaseId, t.id)
@@ -232,15 +242,65 @@ export async function discardReview(gh: HostClient, reviewId: string): Promise<v
   )
 }
 
-/** The verdict that refused to land after the drafts went out, so a retry posts only the verdict. */
-export class VerdictNotPosted extends Error {}
+/**
+ * GitHub's refusal of a single comment while the reviewer has a pending review, worded for the
+ * page. Null for any other failure.
+ */
+export function pendingReviewRefusal(message: string): AppError | null {
+  if (!/one pending review/.test(message)) return null
+  return new AppError(
+    'GITHUB_API_ERROR',
+    'You have a review in progress on GitHub, so GitHub takes no single comment',
+    422,
+    'add this to your review, or finish or discard the review first'
+  )
+}
+
+/** The comments of `list` that `held` lacks, by their lines and text. */
+const missingFrom = (held: ReadonlyArray<PendingComment>, list: ReadonlyArray<PendingComment>) =>
+  list.filter(c => !held.some(h => sameAnchoredComment(h, c)))
+
+/**
+ * What the reviewer's pending review on GitHub sends besides the local app's `drafts`, or null when
+ * it adds nothing. A submission that failed midway left some of `drafts` in it, which count once.
+ */
+export async function pendingOnGithub(
+  gh: HostClient,
+  repo: Repo,
+  number: number,
+  drafts: ReadonlyArray<PendingComment>
+): Promise<{ comments: number; url: string } | null> {
+  const pending = await readPendingReview(gh, repo, number, '')
+  const comments = missingFrom(drafts, pending.drafts).length + pending.fileDrafts
+  return pending.review === null || comments === 0 ? null : { comments, url: pending.review.url }
+}
+
+/**
+ * Submits the local app's review. When the reviewer has a pending review on GitHub, the local
+ * drafts join it and it goes out. A retry adds only the drafts a failed attempt did not.
+ */
+export async function submitLocalReview(
+  gh: HostClient,
+  repo: Repo,
+  number: number,
+  headSha: string,
+  input: { event: ReviewEvent; body: string; comments?: ReadonlyArray<PendingComment> }
+): Promise<PostedReview> {
+  const pending = await readPendingReview(gh, repo, number, '')
+  if (pending.review === null) return postReview(gh, repo, number, headSha, input)
+  for (const draft of missingFrom(pending.drafts, input.comments ?? [])) {
+    await addDraft(gh, pending.prId, draft)
+  }
+  return submitReview(gh, repo, number, headSha, pending, { event: input.event, body: input.body })
+}
 
 /**
  * Submits the reader's review. With no pending review, it is a new review of `headSha`. Submitting
  * a pending review keeps the commit it was started on, while GitHub's own page puts a verdict on
  * the head; so a verdict on a review started before the last push goes out in two reviews: the
  * drafts as a comment, as GitHub holds them, then the verdict and body on the head. Nothing is
- * deleted on the way. When the second fails, `VerdictNotPosted` says the drafts are out.
+ * deleted on the way. When the second fails, the answer is the first with a warning: its comments
+ * are out, so only the verdict is left to submit again.
  */
 export async function submitReview(
   gh: HostClient,
@@ -249,9 +309,8 @@ export async function submitReview(
   headSha: string,
   pending: Pick<PendingReview, 'review'>,
   input: { event: ReviewEvent; body: string }
-): Promise<{ review: PostedReview; drafts: PostedReview | null }> {
-  if (pending.review === null)
-    return { review: await postReview(gh, repo, number, headSha, input), drafts: null }
+): Promise<PostedReview> {
+  if (pending.review === null) return postReview(gh, repo, number, headSha, input)
   const submit = async (event: ReviewEvent, body: string) => {
     const raw = await gh.post(
       `repos/${repo.owner}/${repo.name}/pulls/${number}/reviews/${pending.review!.databaseId}/events`,
@@ -260,12 +319,15 @@ export async function submitReview(
     return withComments(gh, repo, number, GhReviewSchema.parse(raw), true)
   }
   if (input.event === 'COMMENT' || pending.review.commitSha === headSha) {
-    return { review: await submit(input.event, input.body), drafts: null }
+    return submit(input.event, input.body)
   }
   const drafts = await submit('COMMENT', '')
   try {
-    return { review: await postReview(gh, repo, number, headSha, input), drafts }
+    const verdict = await postReview(gh, repo, number, headSha, input)
+    return { ...verdict, comments: drafts.comments, warnings: drafts.warnings }
   } catch (err) {
-    throw new VerdictNotPosted(err instanceof Error ? err.message : String(err), { cause: err })
+    const why = err instanceof HostCliError ? err.stderr.trim() : String(err)
+    const warning = `Your comments are posted, but your verdict is not: ${why}. Submit the review again to post the verdict.`
+    return { ...drafts, warnings: [...drafts.warnings, warning] }
   }
 }

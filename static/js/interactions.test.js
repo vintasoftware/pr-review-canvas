@@ -16,6 +16,7 @@ import { wireFoldReveal } from './code-folds.js'
 import { chosenDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { renderHeader } from './header.js'
+import { setPendingOnHost, setViewer } from './host.js'
 import { carriedOverBarHtml } from './empty-state.js'
 import { askTargetFor, nextUnreviewedTarget, padUnderStickyBar, wireReview } from './interactions.js'
 import { renderChatShell, wireChat } from './chat.js'
@@ -2940,6 +2941,41 @@ describe('the pending review', () => {
     expect(root.querySelector('.composer-box [data-act="composer-queue"]')?.textContent).toBe(
       'add review comment'
     )
+  })
+
+  it('offers only the review while GitHub holds one, and single comments again once it is out', async () => {
+    setPendingOnHost(true)
+    const { root, session } = setup()
+    const point = () => root.querySelector('li[data-point="p-1"]')
+    expect(point()?.querySelector('[data-act="point-queue"]')).not.toBeNull()
+    expect(point()?.querySelector('[data-act="point-post"]')).toBeNull()
+    write(root, 'a comment')
+    expect(root.querySelector('tr.composer [data-act="composer-post"]')).toBeNull()
+    expect(root.querySelector('tr.composer [data-act="composer-queue"]')?.textContent).toBe(
+      'add review comment'
+    )
+    await session.postReview('COMMENT', 'a look')
+    expect(point()?.querySelector('[data-act="point-post"]')).not.toBeNull()
+    expect(root.querySelector('tr.composer [data-act="composer-post"]')).not.toBeNull()
+  })
+
+  it("follows the viewer's drafts, which are the review GitHub holds", async () => {
+    setViewer(true)
+    try {
+      const { root } = setup()
+      const posts = () => root.querySelectorAll('[data-act="point-post"]').length
+      const before = posts()
+      expect(before).toBeGreaterThan(0)
+      write(root, 'a comment')
+      click(root, 'tr.composer [data-act="composer-queue"]')
+      await flush()
+      expect(posts()).toBe(0)
+      click(root, '[data-act="pending-delete"]')
+      await flush()
+      expect(posts()).toBe(before)
+    } finally {
+      setViewer(false)
+    }
   })
 
   it('shows the submitted point as a posted thread and link without reloading', async () => {

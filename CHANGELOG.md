@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Sign-off works while you have a review on GitHub that you began on its page and did not submit: your
+  drafts are added to that review, and it goes out with your verdict. The dialog says how many
+  comments it already has. Before, GitHub refused the sign-off with a 422.
+- While you have such a review, comments on a line offer only the review, since GitHub takes no
+  single comment until it is out. Before, **post to github** failed with GitHub's raw error.
+
 ## 0.12.1
 
 Changes since 0.12.0.

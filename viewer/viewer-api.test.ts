@@ -736,17 +736,23 @@ it('puts a verdict on the head in a second review when the pending review began 
     })
   }
 
-  const failed = await call('POST', '/api/prs/42/review', { event: 'REQUEST_CHANGES', body: 'Not yet.' })
+  expect(((await call('GET', '/api/prs/42')).body as PrBundle).comments.pendingReview).toBe(true)
+  const sent = await call('POST', '/api/prs/42/review', { event: 'REQUEST_CHANGES', body: 'Not yet.' })
   // The drafts went out as a comment, as GitHub held them; the verdict did not.
-  expect(failed).toMatchObject({
-    status: 502,
-    body: { error: { message: expect.stringMatching(/^Your comments are posted, but your verdict is not/) } },
+  expect(sent).toMatchObject({
+    status: 201,
+    body: {
+      warnings: expect.arrayContaining([
+        expect.stringMatching(/^Your comments are posted, but your verdict is not/),
+      ]),
+    },
   })
   expect(posts.map(p => p.body)).toEqual([
     { event: 'COMMENT', body: '' },
     { event: 'REQUEST_CHANGES', body: 'Not yet.', commit_id: HEAD_SHA },
   ])
   expect(pending.github.review).toBeNull()
+  expect(((await call('GET', '/api/prs/42')).body as PrBundle).comments.pendingReview).toBe(false)
 })
 
 it('shows a draft GitHub keeps on an earlier commit as written on an earlier diff, and sends it as it is', async () => {

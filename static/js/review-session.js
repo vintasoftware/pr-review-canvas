@@ -11,6 +11,7 @@
 /** @typedef {import('./contract-types.js').ReviewSummary} ReviewSummary */
 /** @typedef {import('./contract-types.js').ReviewComment} ReviewComment */
 import { marksOn } from './diff-identity.js'
+import { setPendingOnHost } from './host.js'
 import {
   addPending,
   deletePending,
@@ -439,6 +440,8 @@ export function createReviewSession(options) {
           mergeBaseSha: options.mergeBaseSha,
         })
         submittedComments = [...submittedComments, ...answer.comments]
+        // A review pending on GitHub went out with this one.
+        setPendingOnHost(false)
         return answer
       })
     },
