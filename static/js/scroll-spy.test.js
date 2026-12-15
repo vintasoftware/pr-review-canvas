@@ -20,8 +20,9 @@ beforeEach(() => {
     <a href="#overview" aria-current="location">Overview</a>
     <a href="#layer-auth">Auth</a><a href="#layer-storage">Storage</a>
     <a href="#layer-other">Other</a></nav>
-    <main><section id="overview"></section><section id="layer-auth"></section>
-    <section id="layer-storage"></section><section id="layer-other"></section></main>`
+    <main><section id="overview"></section><pr-layer><section id="layer-auth"></section></pr-layer>
+    <pr-layer><section id="layer-storage"></section></pr-layer>
+    <pr-layer><section id="layer-other"></section></pr-layer></main>`
   for (const section of document.querySelectorAll('main section')) {
     vi.spyOn(section, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(240, tops[section.id], 800, 400)
@@ -105,18 +106,27 @@ describe('initScrollSpy', () => {
     expect(selected()).toEqual(['#overview'])
   })
 
-  it('skips rail links that name no section, and follows the ones that do', () => {
+  it('follows the page whatever the rail lists, marking nothing while it lists no link to the section read', () => {
+    // The Files index lists the overview and no layer: reading a layer marks nothing.
     const rail = document.querySelector('nav.rail')
-    rail?.insertAdjacentHTML('afterbegin', '<a href="#">Top</a><a href="#layer-gone">Gone</a><a>No href</a>')
+    if (rail === null) {
+      throw new Error('missing rail')
+    }
+    rail.innerHTML =
+      '<a href="#overview" aria-current="location">Overview</a><a href="#file:src/a.ts">a.ts</a>'
     spy = initScrollSpy(document.body)
     expect(selected()).toEqual(['#overview'])
     tops = { overview: -700, 'layer-auth': -140, 'layer-storage': 660, 'layer-other': 1460 }
     scroll()
+    expect(selected()).toEqual([])
+    // Back to the layers, the same scrollspy marks the layer being read.
+    rail.innerHTML = '<a href="#overview">Overview</a><a href="#layer-auth">Auth</a>'
+    scroll()
     expect(selected()).toEqual(['#layer-auth'])
   })
 
-  it('marks nothing when the rail names no section at all', () => {
-    document.body.innerHTML = '<nav class="rail"><a href="#gone">Gone</a></nav><main></main>'
+  it('marks nothing on a page with no section', () => {
+    document.body.innerHTML = '<nav class="rail"><a href="#overview">Overview</a></nav><main></main>'
     spy = initScrollSpy(document.body)
     scroll()
     expect(selected()).toEqual([])

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact } from '../../src/testing/synthetic.js'
-import { changedFiles, fileProgress, fileTreeRows } from './file-tree.js'
+import { changedFiles, fileReviewed, fileTreeRows } from './file-tree.js'
 
 const artifact = syntheticArtifact()
 const state = emptyState('2026-09-10T12:00:00.000Z')
@@ -59,24 +59,24 @@ describe('changedFiles', () => {
   })
 })
 
-describe('fileProgress', () => {
+describe('fileReviewed', () => {
   /** @param {Record<string, true>} reviewed */
-  const progressOf = (reviewed, path = 'src/app.ts') => {
+  const reviewedOf = (reviewed, path = 'src/app.ts') => {
     const file = changedFiles(artifact, artifact.files, { ...state, reviewed }).find(f => f.path === path)
-    return file === undefined ? undefined : fileProgress(file)
+    return file === undefined ? undefined : fileReviewed(file)
   }
 
   it('counts the parts in semantic layers, never the Other layer', () => {
-    expect(progressOf({})).toBe('none')
-    expect(progressOf({ 'layer:other/file:src_app_ts': true })).toBe('none')
-    expect(progressOf({ 'layer:run-path/file:src_app_ts': true })).toBe('done')
-    expect(progressOf({ 'layer:run-path': true })).toBe('done')
+    expect(reviewedOf({})).toBe(false)
+    expect(reviewedOf({ 'layer:other/file:src_app_ts': true })).toBe(false)
+    expect(reviewedOf({ 'layer:run-path/file:src_app_ts': true })).toBe(true)
+    expect(reviewedOf({ 'layer:run-path': true })).toBe(true)
     // A file held only by the Other layer, or by none, is neither reviewed nor not.
-    expect(progressOf({ 'layer:other/file:src_gone_ts': true }, 'src/gone.ts')).toBeNull()
-    expect(progressOf({}, 'assets/logo.png')).toBeNull()
+    expect(reviewedOf({ 'layer:other/file:src_gone_ts': true }, 'src/gone.ts')).toBeNull()
+    expect(reviewedOf({}, 'assets/logo.png')).toBeNull()
   })
 
-  it('is partial while some of a file’s parts in semantic layers are reviewed', () => {
+  it('waits for every part of a file split across semantic layers', () => {
     const [first] = artifact.layers
     if (first === undefined) throw new Error('the synthetic canvas has layers')
     const split = {
@@ -91,13 +91,17 @@ describe('fileProgress', () => {
         },
       ],
     }
-    const reviewed = { 'layer:more/file:src_app_ts': /** @type {const} */ (true) }
-    const app = changedFiles(split, split.files, { ...state, reviewed }).find(f => f.path === 'src/app.ts')
-    expect(app?.parts.map(p => [p.layer.key, p.index, p.cardId])).toEqual([
+    /** @param {Record<string, true>} reviewed */
+    const app = reviewed =>
+      changedFiles(split, split.files, { ...state, reviewed }).find(f => f.path === 'src/app.ts')
+    expect(app({})?.parts.map(p => [p.layer.key, p.index, p.cardId])).toEqual([
       ['run-path', 0, 'file-src_app_ts'],
       ['more', 1, 'file-src_app_ts-more'],
     ])
-    expect(app === undefined ? undefined : fileProgress(app)).toBe('partial')
+    const half = app({ 'layer:more/file:src_app_ts': true })
+    expect(half === undefined ? undefined : fileReviewed(half)).toBe(false)
+    const both = app({ 'layer:more/file:src_app_ts': true, 'layer:run-path': true })
+    expect(both === undefined ? undefined : fileReviewed(both)).toBe(true)
   })
 })
 

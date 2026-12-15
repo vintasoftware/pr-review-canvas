@@ -929,7 +929,7 @@ a reload. Each file shows:
 - The icon of its open attention points' most demanding level, named with their count.
 - A file whose every part in a layer you marked reviewed reads dimmed, as does a file that only
   **Other changes** holds. A file the diff changes without a chunk to show, such as a pure rename or
-  a binary file, is listed with nothing to go to.
+  a binary file, is listed dimmed with nothing to go to.
 
 On a narrow screen, where the rail is a strip of chips, the files are a flat list of whole paths, the
 folders a path shares with the one before it grayed out.

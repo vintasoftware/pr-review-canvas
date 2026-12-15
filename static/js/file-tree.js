@@ -8,7 +8,8 @@
 /** @typedef {import('./contract-types.js').Point} Point */
 /** @typedef {import('./contract-types.js').PrState} PrState */
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
-import { fileCardAnchorId, reviewedId, sanitizeKey } from './keys.js'
+import { reviewedId } from './keys.js'
+import { buildNavOrder } from './nav.js'
 import { openPoints } from './points.js'
 
 /**
@@ -39,8 +40,8 @@ import { openPoints } from './points.js'
  */
 
 /**
- * Every file the diff changes, with what the page holds of it. The cards are matched the way
- * `renderLayers` draws them: a file's first card in layer order carries the file's own id.
+ * Every file the diff changes, with what the page holds of it: its cards come from the page order
+ * `nav.js` walks, which decides each card's id.
  * @param {ReviewArtifact} artifact
  * @param {ReadonlyArray<FileEntry>} files the diff on screen; without it, the files the layers hold
  * @param {PrState} state
@@ -52,26 +53,24 @@ export function changedFiles(artifact, files, state) {
   for (const entry of files) {
     byPath.set(entry.path, { path: entry.path, entry, parts: [], points: [] })
   }
-  /** @type {Set<string>} */
-  const carded = new Set()
-  let index = 0
-  for (const layer of artifact.layers) {
-    const semantic = layer.kind !== 'other'
-    for (const lf of layer.files) {
-      const file = byPath.get(lf.path) ?? { path: lf.path, entry: undefined, parts: [], points: [] }
-      byPath.set(lf.path, file)
-      const key = file.entry?.key ?? sanitizeKey(lf.path)
-      file.parts.push({
-        layer,
-        index: semantic ? index : null,
-        cardId: fileCardAnchorId(key, layer.key, !carded.has(key)),
-        reviewed:
-          state.reviewed[reviewedId(layer.key, lf.path)] === true ||
-          state.reviewed[reviewedId(layer.key)] === true,
-      })
-      carded.add(key)
+  const layers = new Map(artifact.layers.map(layer => [layer.key, layer]))
+  const semantic = artifact.layers.filter(layer => layer.kind !== 'other')
+  for (const item of buildNavOrder(artifact)) {
+    const layer = item.kind === 'file' ? layers.get(item.layerKey) : undefined
+    if (item.kind !== 'file' || layer === undefined) {
+      continue
     }
-    if (semantic) index++
+    const index = semantic.indexOf(layer)
+    const file = byPath.get(item.path) ?? { path: item.path, entry: undefined, parts: [], points: [] }
+    byPath.set(item.path, file)
+    file.parts.push({
+      layer,
+      index: index === -1 ? null : index,
+      cardId: item.id,
+      reviewed:
+        state.reviewed[reviewedId(layer.key, item.path)] === true ||
+        state.reviewed[reviewedId(layer.key)] === true,
+    })
   }
   for (const point of openPoints(artifact.points, state)) {
     byPath.get(point.path)?.points.push(point)
@@ -82,17 +81,13 @@ export function changedFiles(artifact, files, state) {
 /**
  * Whether the reader reviewed a file: every part of it in a semantic layer. The Other layer's parts
  * never count, as they never count for a layer's progress; a file held only there, or by no layer,
- * is neither reviewed nor not.
+ * is neither reviewed nor not, which is null.
  * @param {ChangedFile} file
- * @returns {'done' | 'partial' | 'none' | null}
+ * @returns {boolean | null}
  */
-export function fileProgress(file) {
+export function fileReviewed(file) {
   const parts = file.parts.filter(part => part.index !== null)
-  if (parts.length === 0) {
-    return null
-  }
-  const done = parts.filter(part => part.reviewed).length
-  return done === parts.length ? 'done' : done > 0 ? 'partial' : 'none'
+  return parts.length === 0 ? null : parts.every(part => part.reviewed)
 }
 
 /**
