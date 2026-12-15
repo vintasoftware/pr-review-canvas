@@ -1,7 +1,8 @@
 // @ts-check
 // The page order of layers and file cards, for the rail, scrollspy, and the j/k n/p keys. Other
-// comes last with its files, as the validator requires. It is where each file card's id is decided:
-// layers.js renders the ids this order names, and the rail's Files index links to them.
+// comes last with its files, as the validator requires. It names each file card's id by the rule
+// layers.js renders with (fileCardAnchorId, the first card in this order taking the file's own id),
+// and a test in nav.test.js holds the two to the same ids; the rail's Files index links to them.
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
 import { fileCardAnchorId, layerAnchorId, sanitizeKey } from './keys.js'
 
