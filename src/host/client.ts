@@ -165,6 +165,7 @@ export function execCliIn(env: NodeJS.ProcessEnv): CliExec {
 }
 
 const RefusalSchema = z.object({
+  message: z.string(),
   errors: z.array(
     z.union([z.string(), z.object({ message: z.string().default('') }).transform(e => e.message)])
   ),
@@ -173,7 +174,7 @@ const RefusalSchema = z.object({
 /**
  * GitHub's reasons for a refused write, as `: reason` each. It lists them apart from its `message`,
  * which is only "Validation Failed", and `gh` prints that message alone. A reason can be a code with
- * no text, which is left out.
+ * no text, which is left out. A GraphQL answer has no `message`, and the CLI prints its errors itself.
  */
 export function refusalReasons(body: string): string {
   try {
@@ -210,6 +211,13 @@ export function createHostClient(spec: HostCliSpec, exec: CliExec = execCli): Ho
     }
     return r
   }
+  const post: HostClient['post'] = async (path, body, method = 'POST') => {
+    // The payload goes over stdin, so no comment text ever appears in an argument list. The
+    // content type is named because `glab` does not infer it and GitLab answers 415 without it.
+    const args = ['api', '--method', method, path, '--input', '-', '-H', 'Content-Type: application/json']
+    const { stdout } = await run(path, args, JSON.stringify(body))
+    return stdout.trim() === '' ? null : (JSON.parse(stdout) as unknown)
+  }
   return {
     api: async (path, params = {}) => {
       // `api` switches to POST as soon as a field is given; these are reads, so pin GET. `-f`
@@ -223,19 +231,9 @@ export function createHostClient(spec: HostCliSpec, exec: CliExec = execCli): Ho
     },
     apiWithHeaders: async path =>
       parseIncludedResponse((await run(path, ['api', '-i', '--method', 'GET', path])).stdout),
-    post: async (path, body, method = 'POST') => {
-      // The payload goes over stdin, so no comment text ever appears in an argument list. The
-      // content type is named because `glab` does not infer it and GitLab answers 415 without it.
-      const args = ['api', '--method', method, path, '--input', '-', '-H', 'Content-Type: application/json']
-      const { stdout } = await run(path, args, JSON.stringify(body))
-      return stdout.trim() === '' ? null : (JSON.parse(stdout) as unknown)
-    },
+    post,
     graphql: async (query, variables) => {
-      const args = ['api', 'graphql', '-f', `query=${query}`]
-      for (const [k, v] of Object.entries(variables)) {
-        args.push(typeof v === 'number' ? '-F' : '-f', `${k}=${v}`)
-      }
-      const body = JSON.parse((await run('graphql', args)).stdout) as {
+      const body = (await post('graphql', { query, variables })) as {
         data?: unknown
         errors?: Array<{ message: string }>
       }
