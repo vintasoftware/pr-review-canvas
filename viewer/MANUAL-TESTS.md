@@ -30,7 +30,7 @@ With the default build (`pnpm viewer:dev` with `viewer/.env.local` filled in):
 3. Sign in. The page comes back to #110 and opens it. Every request to `api.github.com` carries an
    `Authorization` header.
 4. Revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and refresh. The page
-   goes back to the sign-in page and says GitHub no longer accepts the sign-in; no request went
+   goes back to the sign-in page and says the GitHub sign-in ended; no request went
    out without a token.
 5. Stop the dev server, move `viewer/.env.local` aside, and run `pnpm viewer:dev` and
    `pnpm viewer:build`. Both stop with an error naming `VITE_GITHUB_CLIENT_ID`. Put the file back.
@@ -99,13 +99,13 @@ out.
 5. Sign in on two tabs. Before signing out, copy the cookie's value and, from the Network tab, the
    access token a request to `api.github.com` sends. Sign out on one tab. The page goes back to
    asking for sign-in (with sign-in off, the strip goes back to reading anonymously), and a reload
-   stays signed out. A minute later, the other tab, at its next action, says GitHub no longer
-   accepts the sign-in, and GitHub answers 401 to the copied token. The copied cookie gets
+   stays signed out. A minute later, the other tab, at its next action, says the GitHub sign-in
+   ended, and GitHub answers 401 to the copied token. The copied cookie gets
    nothing better: `/__auth/session` answers it the same revoked token (`curl -X POST -H 'Origin:
 http://127.0.0.1:4174' -H 'content-type: application/json' -H
 'Cookie: __Host-pr-review-viewer-session=<value>' -d '{}' http://127.0.0.1:4174/__auth/session`).
 6. With sign-in off, revoke the app in GitHub (Settings, Applications, Authorized GitHub Apps) and
-   reload. The strip says GitHub no longer accepts the sign-in, and the page carries on
+   reload. The strip says the GitHub sign-in ended, and the page carries on
    anonymously.
 
 ## Reading a private repository

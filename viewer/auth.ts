@@ -35,7 +35,7 @@ const LOCK = 'pr-review-viewer:auth'
 const PENDING_KEY = 'pr-review-viewer:auth-pending'
 /** A sign-in not finished within this long is dropped. */
 const PENDING_MS = 10 * 60 * 1000
-/** A token this close to expiring is renewed before use; below the service's own margin. */
+/** A token this close to expiring is renewed before use; the service renews at the same margin. */
 const REFRESH_MARGIN_MS = 60 * 1000
 const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize'
 /**

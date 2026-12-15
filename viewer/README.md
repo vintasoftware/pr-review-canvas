@@ -279,8 +279,18 @@ curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: appli
 
 They answer `{"error":"origin_not_allowed"}` and `{"error":"signed_out"}`. A 500 instead means the
 function has no binding to the Worker: wrangler deploys the site without it when it cannot read
-`viewer/wrangler.toml`. Then follow "Built page" in `MANUAL-TESTS.md` on the
-hosted site.
+`viewer/wrangler.toml`.
+
+Then check that the rate limit counts each address apart, which needs the reader's address to
+reach the Worker through the binding. From one network, send 101 code exchanges within a minute:
+
+```bash
+for i in $(seq 101); do curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{"code":"x","codeVerifier":"x","redirectUri":"https://pr-viewer.vinta.dev/"}' https://pr-viewer.vinta.dev/__auth/token; echo; done | tail -1
+```
+
+The last answers `{"error":"rate_limited"}`, while the same request from another network, such as
+a phone's, still answers `{"error":"bad_verification_code"}`. If both are limited, every reader
+shares one limit. Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
 
 ## Limits
 

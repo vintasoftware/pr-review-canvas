@@ -58,7 +58,7 @@ test.describe('with sign-in required', () => {
     await signedIn()
     github.routes['repos/acme/widgets/pulls/42'] = ghStatus(401, 'Bad credentials')
     await open('acme/widgets/42')
-    await expect(page.getByRole('alert')).toHaveText('GitHub no longer accepts your sign-in. Sign in again.')
+    await expect(page.getByRole('alert')).toHaveText('Your GitHub sign-in ended. Sign in again.')
     await expect(page.getByRole('button', { name: 'sign in with GitHub' })).toBeVisible()
     expect(github.requests.every(r => r.authorization !== null)).toBe(true)
   })
@@ -332,11 +332,13 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await signedIn()
   github.comment(canvasComment())
   await open('acme/widgets/42')
+  const dismiss = page.locator('section.layer li.finding [data-act="point-dismiss"]').first()
+  await expect(dismiss).toBeVisible()
   await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
   // The login is asked once per token: no mark waits on GitHub before it is stored.
   const askedLogin = () => github.requests.filter(r => r.path === 'user').length
   const loginAsks = askedLogin()
-  await page.locator('section.layer li.finding [data-act="point-dismiss"]').first().click()
+  await dismiss.click()
   await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
   await page.locator('[data-act="thread-hide"]').first().click()
   await expect(page.getByText('1 hidden thread')).toBeVisible()

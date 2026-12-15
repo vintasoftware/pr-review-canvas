@@ -67,7 +67,7 @@ function browser() {
         return new Response(null, { status: 204 })
       }
       if (sent === null || sent !== service.cookie) return json(401, { error: 'signed_out' })
-      return tokenAnswer(sent.expiresAt - 2 * 60 * 1000 > clock ? sent : issue())
+      return tokenAnswer(sent.expiresAt - 60 * 1000 > clock ? sent : issue())
     }) as typeof fetch,
   }
   return {

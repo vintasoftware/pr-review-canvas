@@ -31,10 +31,11 @@ const COOKIE = '__Host-pr-review-viewer-session'
 /** The longest a session lasts without signing in again. Renewals do not extend it. */
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000
 /**
- * An access token this close to expiring is renewed. Above the page's own margin (viewer/auth.ts),
- * so a page that asks for a new token always gets one.
+ * An access token this close to expiring is renewed: the page's own margin (viewer/auth.ts).
+ * Renewing ends the old token at GitHub, so the service renews only once every tab holding it is
+ * inside that margin too, and asks for the new one before its next request.
  */
-const RENEW_MS = 2 * 60 * 1000
+const RENEW_MS = 60 * 1000
 
 /** What the cookie holds. Times are epoch milliseconds; `expiresAt` is null for a token that does not expire. */
 interface Session {
@@ -204,8 +205,8 @@ async function revoke(accessToken: string, env: AuthEnv, fetchImpl: typeof fetch
  * Every route is `POST` with a JSON body, from an allowed origin:
  *
  * - `/token` with `{ code, codeVerifier, redirectUri }` after GitHub redirects back: sets the cookie.
- * - `/session` with `{}`: the cookie's access token, renewed first when it has under two minutes
- *   left. 401 with no session, or once the sign-in is seven days old.
+ * - `/session` with `{}`: the cookie's access token, renewed first when it has a minute left or
+ *   less. 401 with no session, or once the sign-in is seven days old.
  * - `/revoke` with `{}` at sign-out: revokes the token on GitHub and drops the cookie; 204.
  *
  * `/token` and `/session` answer `{ accessToken, expiresIn }`, in seconds, or `{ error }` with

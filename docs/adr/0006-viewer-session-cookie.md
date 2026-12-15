@@ -33,7 +33,7 @@ Path=/`. Its value is the access token, the refresh token, the token's expiry an
   sealed value, so a copied cookie stops working on that date too.
 - **Routes.** All are `POST` with a JSON body, and the `Origin` must be the viewer's. `/token`
   trades the code and PKCE verifier and sets the cookie. `/session` answers the access token, and
-  renews the pair first when the token has under two minutes left. `/revoke` revokes the token on
+  renews the pair first when the token has a minute left or less, the margin at which the page asks: renewing ends the old access token at GitHub, so no tab may still be using it. `/revoke` revokes the token on
   GitHub, which ends its refresh token too, and drops the cookie. `/token` and `/session` answer the
   access token and its lifetime, never the refresh token.
 - **The page** asks `/session` on load. Before the token expires it asks again, and every tab makes
@@ -63,8 +63,10 @@ request to it over a service binding. The Pages project's `viewer/wrangler.toml`
 
 ## Consequences
 
-- One sign-in serves every tab of the browser. It ends after seven days, at sign-out, or when
-  GitHub revokes the app. Sign-out ends it in every tab, each one at its next call to GitHub.
+- One sign-in serves every tab of the browser. It ends after seven days or at sign-out, and
+  sign-out ends it in every tab, each one at its next call to GitHub. A reader who revokes the app
+  on GitHub keeps a cookie that still opens: until the token's renewal fails, up to eight hours,
+  each load signs in and then says the sign-in ended, and signing in again replaces it.
 - A restored or duplicated tab shares the browser's session instead of carrying a copy of it.
 - The page asks GitHub for the reader's login once per token, so storing a review mark waits on no
   request. A tab that only makes marks notices a revoked token at its next request to GitHub.

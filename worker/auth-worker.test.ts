@@ -100,7 +100,7 @@ it('answers the access token from the cookie without calling GitHub or writing t
   expect(gh.sent).toEqual([])
 })
 
-it('renews a token with under two minutes left, keeping the sign-in deadline', async () => {
+it('renews a token with a minute left, keeping the sign-in deadline', async () => {
   const cookie = await signIn()
   vi.setSystemTime(Date.now() + 28800 * 1000 - 60_000)
   const gh = github({ body: { ...TOKENS, access_token: 'ghu_new', refresh_token: 'ghr_new' } })

@@ -1,8 +1,9 @@
 // The static viewer as a reader gets it: the production build (build.setup.ts) served under the
-// headers Cloudflare Pages sends, with GitHub's API, GitHub's sign-in page, and the auth service
-// at /__auth answered inside the browser. Nothing leaves the machine: a request to any other host fails the
+// headers Cloudflare Pages sends, with GitHub's API and GitHub's sign-in page answered inside the
+// browser. /__auth is the real auth service (worker/auth-worker.ts), with GitHub faked behind it,
+// so the browser keeps its real cookie. Nothing leaves the machine: a request to any other host fails the
 // test.
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -26,6 +27,7 @@ import {
   SYNTHETIC_DIFF,
 } from '../../src/testing/synthetic.js'
 import { viewerHeaders } from '../../viewer/headers.js'
+import { type AuthEnv, handleAuth } from '../../worker/auth-worker.js'
 
 export { expect } from '@playwright/test'
 
@@ -245,18 +247,47 @@ export class FakeGithub {
   }
 }
 
-/** The GitHub App sign-in, as GitHub's authorize page and the auth service run it. */
+/**
+ * The GitHub App sign-in: GitHub's authorize page, and the real auth service with GitHub's token
+ * and revoke endpoints faked behind it.
+ */
 export class FakeSignIn {
-  /** The PKCE challenge GitHub was sent, and the verifier the auth service received. */
+  /** The PKCE challenge GitHub was sent, and the verifier the auth service sent GitHub. */
   challenge: string | null = null
   verifier: string | null = null
   token = 'ghu_viewer_e2e'
   /** What GitHub's authorize page does: send a code back, or report the reader declined. */
   outcome: 'approve' | 'deny' = 'approve'
-  /** Whether the browser holds a session cookie: one for every tab, as the real cookie is. */
-  session = false
-  /** The tokens sign-out asked the service to revoke. */
+  /** The tokens the auth service asked GitHub to revoke. */
   revoked: string[] = []
+  readonly #env: AuthEnv
+
+  constructor(origins: string[]) {
+    this.#env = {
+      GITHUB_CLIENT_ID: CLIENT_ID,
+      GITHUB_CLIENT_SECRET: 'secret-e2e',
+      COOKIE_KEY: randomBytes(32).toString('base64'),
+      ALLOWED_ORIGINS: origins.join(','),
+    }
+  }
+
+  /** GitHub's token endpoint and token revocation, as the auth service calls them. */
+  readonly #github = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, string | undefined>
+    if (init?.method === 'DELETE') {
+      this.revoked.push(body['access_token'] ?? '')
+      return new Response(null, { status: 204 })
+    }
+    this.verifier = body['code_verifier'] ?? null
+    return Response.json(
+      body['code'] === 'code-e2e'
+        ? { access_token: this.token, expires_in: 28_800, refresh_token: 'ghr_e2e' }
+        : { error: 'bad_verification_code' }
+    )
+  }) as typeof fetch
+
+  /** The auth service's answer to `request`, sent to the viewer's origin. */
+  #auth = (request: Request) => handleAuth(request, this.#env, this.#github)
 
   async authorize(route: Route): Promise<void> {
     const url = new URL(route.request().url())
@@ -269,31 +300,42 @@ export class FakeSignIn {
     await route.fulfill({ status: 302, headers: { location: back.href } })
   }
 
-  /** The auth service at /__auth on the viewer's origin (worker/auth-worker.ts). */
+  /** `/__auth/*` on the viewer's origin. */
   async service(route: Route): Promise<void> {
     const request = route.request()
-    const path = new URL(request.url()).pathname
-    const json = (status: number, body: unknown) =>
-      route.fulfill({ status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    if (path === '/__auth/revoke') {
-      if (this.session) this.revoked.push(this.token)
-      this.session = false
-      await route.fulfill({ status: 204 })
-      return
-    }
-    if (path === '/__auth/token') {
-      const body = request.postDataJSON() as { code?: string; codeVerifier?: string }
-      this.verifier = body.codeVerifier ?? null
-      this.session = body.code === 'code-e2e'
-    }
-    await (this.session
-      ? json(200, { accessToken: this.token, expiresIn: 28_800 })
-      : path === '/__auth/token'
-        ? json(400, { error: 'bad_verification_code' })
-        : json(401, { error: 'signed_out' }))
+    const init = { method: request.method(), headers: await request.allHeaders(), body: request.postData() }
+    const res = await this.#auth(new Request(request.url(), init))
+    await route.fulfill({
+      status: res.status,
+      headers: Object.fromEntries(res.headers),
+      body: await res.text(),
+    })
   }
 
-  /** Whether the verifier the service got hashes to the challenge GitHub got, as PKCE requires. */
+  /** The session cookie a sign-in on `origin` leaves in the browser. */
+  async cookie(origin: string) {
+    const res = await this.#auth(
+      new Request(`${origin}/__auth/token`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ code: 'code-e2e', codeVerifier: 'v'.repeat(43), redirectUri: `${origin}/` }),
+      })
+    )
+    const [pair = ''] = (res.headers.get('set-cookie') ?? '').split('; ')
+    const at = pair.indexOf('=')
+    const [name, value] = [pair.slice(0, at), pair.slice(at + 1)]
+    return {
+      name,
+      value,
+      domain: '127.0.0.1',
+      path: '/',
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Strict' as const,
+    }
+  }
+
+  /** Whether the verifier the service sent GitHub hashes to the challenge GitHub got, as PKCE requires. */
   verifierMatches(): boolean {
     if (this.challenge === null || this.verifier === null) return false
     const digest = createHash('sha256').update(this.verifier).digest('base64url')
@@ -363,15 +405,15 @@ export const test = base.extend<
     check()
   },
   // After `github`, so these routes win over its catch-all.
-  signIn: async ({ page, github: _github }, use) => {
-    const signIn = new FakeSignIn()
+  signIn: async ({ page, github: _github, viewerOrigins }, use) => {
+    const signIn = new FakeSignIn(Object.values(viewerOrigins))
     await page.route('https://github.com/login/oauth/authorize**', route => signIn.authorize(route))
     await page.context().route('**/__auth/*', route => signIn.service(route))
     await use(signIn)
   },
-  signedIn: async ({ signIn }, use) => {
+  signedIn: async ({ page, signIn, viewerOrigins, build }, use) => {
     await use(async () => {
-      signIn.session = true
+      await page.context().addCookies([await signIn.cookie(viewerOrigins[build])])
     })
   },
   /** Opens the viewer, on `pr` when given. */
