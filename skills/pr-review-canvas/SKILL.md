@@ -180,6 +180,13 @@ For PR/MR runs, publish creates or updates your canvas comment using the host CL
 the canvas any other way. Always inspect `sharing.status`: local validation success does not mean
 remote sharing succeeded.
 
+Publish also prints one `coverage:` line on stderr, such as `coverage: 3 files from lcov (1 stale)`
+or `coverage: none (no report found)`, and puts the same facts in the result's `coverage` field.
+Publish only reads the coverage reports the checkout already has: do not run the tests to make one
+unless the user asks. When the comment had to leave coverage out to fit, that line says so; pass
+`--keep-coverage` only when the user asks for all of it, since a comment over the size limit then
+falls back to a ZIP to upload by hand.
+
 For a local run there is nothing to share: `sharing.status` is `"local"`. Report `reviewUrl` and
 tell the user to run `pr-review serve` in the project to read the canvas (or `pr-review open`,
 when a server already runs for another project).
@@ -212,6 +219,9 @@ and opens it, or adds the project when one already runs) and inspect `sharing`:
   drag the ZIP into the editor, wait for upload to finish, and save. Replace any older canvas
   attachment link. Include these instructions in your final response; the local canvas is ready,
   but reviewers still need the upload. Do not regenerate the model to repair a sharing failure.
+
+In every run, relay publish's `coverage:` line as it printed it, so the user knows whether the
+canvas shows test coverage and why not when it does not.
 
 For a local run, `sharing.status` is `"local"` and there is nothing to share. Give the user
 `reviewUrl` (`http://localhost:<port>/r/<owner>/<repo>/review/branch` or `.../review/uncommitted`)

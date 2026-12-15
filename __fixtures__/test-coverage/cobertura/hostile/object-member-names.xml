@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<coverage>
+  <toString polluted="yes"/>
+  <packages><package><classes>
+    <class filename="a.py" constructor="x" prototype="y" __proto__="z"><lines><line number="1" hits="1" hasOwnProperty="z" valueOf="w"/></lines></class>
+    <hasOwnProperty><class filename="b.py"><lines><line number="1" hits="1"/></lines></class></hasOwnProperty>
+  </classes></package></packages>
+</coverage>

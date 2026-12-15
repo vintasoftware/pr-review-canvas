@@ -7,6 +7,7 @@ import {
   DEFAULT_PROJECT_CONFIG,
   loadProjectConfig,
   mergeProjectConfig,
+  PROJECT_CONFIG_FILE,
   ProjectConfigSchema,
 } from './project-config.js'
 import { DEFAULT_TEST_PATTERNS } from './review/test-paths.js'
@@ -52,6 +53,7 @@ describe('mergeProjectConfig', () => {
       chat: { enabled: false },
       canvas: { keepForIdenticalDiff: true, incremental: true },
       sharing: { canvasComment: true, mentionCanvas: true, viewerLink: false },
+      coverage: { enabled: true },
     })
     expect(ProjectConfigSchema.parse(config)).toEqual(config)
     const allCaps = Object.fromEntries(Object.keys(TEXT_CAPS).map(k => [k, 1]))
@@ -107,6 +109,33 @@ describe('mergeProjectConfig', () => {
     expect(() => mergeProjectConfig({ canvas: { keepForIdenticalDiff: 'no' } })).toThrow(
       'canvas.keepForIdenticalDiff'
     )
+  })
+
+  it('reads the coverage settings: on, with the report paths found by looking, unless named', () => {
+    expect(mergeProjectConfig({}).config.coverage).toEqual({ enabled: true })
+    expect(mergeProjectConfig({ coverage: {} }).config.coverage).toEqual({ enabled: true })
+    expect(mergeProjectConfig({ coverage: { enabled: false } }).config.coverage).toEqual({ enabled: false })
+    const named = mergeProjectConfig({
+      coverage: { reports: ['frontend/coverage/lcov.info', 'backend/coverage.xml'] },
+    })
+    expect(named).toEqual({
+      config: expect.objectContaining({
+        coverage: { enabled: true, reports: ['frontend/coverage/lcov.info', 'backend/coverage.xml'] },
+      }),
+      warnings: [],
+    })
+    expect(() => mergeProjectConfig({ coverage: { enabled: 'yes' } })).toThrow(
+      /is invalid: coverage\.enabled/
+    )
+    expect(() => mergeProjectConfig({ coverage: { reports: [''] } })).toThrow(/is invalid: coverage\.reports/)
+  })
+
+  it('warns that an empty coverage.reports list reads no report', () => {
+    const { config, warnings } = mergeProjectConfig({ coverage: { reports: [] } })
+    expect(config.coverage).toEqual({ enabled: true, reports: [] })
+    expect(warnings).toEqual([
+      `${PROJECT_CONFIG_FILE}: "coverage.reports" is empty, so no coverage report is read`,
+    ])
   })
 
   it('reads the sharing settings, defaulting the comment and mentions to on and the viewer link to off', () => {

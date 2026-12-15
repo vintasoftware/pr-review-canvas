@@ -1,9 +1,10 @@
-import { buildCanvasComment, readCanvasComment } from '../src/canvas/comment.js'
+import { buildCanvasComment, readCanvasComment, sharedCoverageOf } from '../src/canvas/comment.js'
 import { buildCanvasZipName } from '../src/canvas/name.js'
 import { buildCanvasZip, readCanvasZip } from '../src/canvas/zip.js'
 import type { PrBundle, StateResponse } from '../src/contract/api.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
-import type { SettleResponse } from '../src/contract/self-review.js'
+import type { CanvasCoverage } from '../src/contract/coverage.js'
+import type { SettleResponse, SharedCoverage } from '../src/contract/self-review.js'
 import { VIEWER_REVIEW_BODY_FOOTER } from '../src/review/review-body.js'
 import { tallyCanvas } from '../src/review/self-review.js'
 import { createStateStore } from '../src/store/state-store.js'
@@ -42,13 +43,24 @@ function manifest(over: Partial<CanvasManifest> = {}): CanvasManifest {
   }
 }
 
-/** The canvas comment `pr-review publish` posts for a canvas of `m`, linking `viewerUrl` if given. */
-function canvasComment(m: CanvasManifest, id = 3001, viewerUrl?: string) {
+/**
+ * The canvas comment `pr-review publish` posts for a canvas of `m`, linking `viewerUrl` and
+ * carrying `coverage` if given, with the note `shared` gives.
+ */
+function canvasComment(
+  m: CanvasManifest,
+  id = 3001,
+  {
+    viewerUrl,
+    coverage = null,
+    shared,
+  }: { viewerUrl?: string; coverage?: CanvasCoverage | null; shared?: SharedCoverage } = {}
+) {
   const artifact = {
     ...publishedSyntheticArtifact(),
     pr: { ...publishedSyntheticArtifact().pr, headSha: m.headSha, number: m.prNumber ?? 42 },
   }
-  const bytes = buildCanvasZip(m, artifact)
+  const bytes = buildCanvasZip(m, artifact, coverage)
   // Named for acme/widgets, as discovery requires, whatever repository the manifest names.
   const name = buildCanvasZipName({
     repo: { owner: 'acme', name: 'widgets' },
@@ -60,7 +72,7 @@ function canvasComment(m: CanvasManifest, id = 3001, viewerUrl?: string) {
   return {
     id,
     user: { login: 'octocat' },
-    body: buildCanvasComment(zip, tallyCanvas(artifact), 1_000_000, viewerUrl),
+    body: buildCanvasComment(zip, tallyCanvas(artifact), 1_000_000, viewerUrl, shared),
     created_at: '2026-11-18T11:00:00Z',
     html_url: `https://github.com/acme/widgets/pull/42#issuecomment-${id}`,
   }
@@ -185,6 +197,7 @@ it('shows the canvas comment of the head as a ready canvas over the diff GitHub 
   expect(bundle.capabilities.canComment).toBe(false)
   expect(bundle.chat.enabled).toBe(false)
   expect(bundle.skillCommand).toBe('/pr-review-canvas 42 --force')
+  expect(bundle.coverage).toBeNull()
   expect(bundle.warnings).toEqual([])
 
   const patches = (await call('GET', '/api/prs/42/patches')).body as { patches: Record<string, string> }
@@ -873,6 +886,28 @@ it('warns when the pending review cannot be read, and still shows the pull reque
   expect((await call('GET', '/api/prs/42')).status).toBe(200)
 })
 
+it('serves the coverage a canvas comment carries, and leaves out one it cannot use', async () => {
+  const coverage: CanvasCoverage = {
+    version: 1,
+    collectedAt: '2026-11-18T09:00:00.000Z',
+    tools: ['lcov'],
+    reports: ['lcov.info'],
+    files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1] } },
+  }
+  const shared = viewer({ comments: [canvasComment(manifest(), 3001, { coverage })] })
+  const bundle = (await shared.call('GET', '/api/prs/42')).body as PrBundle
+  expect(bundle.coverage).toEqual(coverage)
+  expect(bundle.warnings).toEqual([])
+
+  const invalid = { ...coverage, version: 2 } as unknown as CanvasCoverage
+  const broken = viewer({ comments: [canvasComment(manifest(), 3002, { coverage: invalid })] })
+  const without = (await broken.call('GET', '/api/prs/42')).body as PrBundle
+  expect([without.status, without.coverage]).toEqual(['ready', null])
+  expect(without.warnings).toEqual([
+    'the canvas comment at https://github.com/acme/widgets/pull/42#issuecomment-3002: coverage.json was left out because it is not valid coverage',
+  ])
+})
+
 it('skips a canvas comment it cannot read, and says why', async () => {
   const unreadable = { ...canvasComment(manifest(), 3010) }
   unreadable.body = unreadable.body.replace(/\n([A-Za-z0-9+/]{8})/, '\nAAAAAAAA')
@@ -1138,7 +1173,9 @@ describe('self-review', () => {
   function authorViewer(writes: Record<string, unknown> = {}, extra: Parameters<typeof fakeGithub>[0] = {}) {
     return viewer({
       // Whoever posted the comment wrote its link: the author's revision links this viewer instead.
-      comments: [canvasComment(manifest(), 3001, 'https://look-alike.example/?pr=acme/widgets/42')],
+      comments: [
+        canvasComment(manifest(), 3001, { viewerUrl: 'https://look-alike.example/?pr=acme/widgets/42' }),
+      ],
       signedIn: true,
       ...extra,
       routes: { user: { login: 'octocat' }, ...extra.routes },
@@ -1151,7 +1188,8 @@ describe('self-review', () => {
     const text = (post?.body as { body?: string } | undefined)?.body ?? ''
     const embedded = readCanvasComment(text)
     if (embedded === null) throw new Error('no canvas in the shared comment')
-    return { text, artifact: readCanvasZip(embedded.bytes).artifact }
+    const { artifact, coverage } = readCanvasZip(embedded.bytes)
+    return { text, artifact, coverage }
   }
 
   it('lets the author resolve and reopen a point, sharing the canvas comment again with a link to this viewer', async () => {
@@ -1180,6 +1218,26 @@ describe('self-review', () => {
     const reopened = await call('PUT', `/api/prs/42/points/${OTHER}/settled`, { settled: false, ...PAGE })
     expect(reopened).toMatchObject({ status: 200, body: { settled: {} } })
     expect(sharedCanvas(posts[1]).artifact.settled).toEqual({})
+  })
+
+  it("keeps the comment's coverage, and its note on what was left out, in the author's revision", async () => {
+    const coverage: CanvasCoverage = {
+      version: 1,
+      collectedAt: '2026-11-18T09:00:00.000Z',
+      tools: ['lcov'],
+      reports: ['lcov.info'],
+      files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2], states: 'c', hits: [1] } },
+      trimmed: 'tests',
+    }
+    const { call, posts } = authorViewer(
+      {},
+      { comments: [canvasComment(manifest(), 3001, { coverage, shared: 'trimmed' })] }
+    )
+    await call('GET', '/api/prs/42')
+    await call('PUT', `/api/prs/42/points/${OTHER}/settled`, { settled: true, reason: 'Covered', ...PAGE })
+    const revised = sharedCanvas(posts[0])
+    expect(revised.coverage).toEqual(coverage)
+    expect(sharedCoverageOf(revised.text)).toBe('trimmed')
   })
 
   it('runs revisions one at a time, so the comment shared last holds both', async () => {

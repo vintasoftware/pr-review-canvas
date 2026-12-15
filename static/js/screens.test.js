@@ -49,6 +49,7 @@ function bundle(over = {}) {
     artifact,
     canvas: { headSha: artifact.pr.headSha, source: 'local', manifest: null },
     skillCommand: '/pr-review-canvas 42 --force',
+    coverage: null,
     comments: {
       fetchedAt: NOW.toISOString(),
       headSha: artifact.pr.headSha,
@@ -216,6 +217,32 @@ describe('header', () => {
       'skin: olive',
       'theme: dark',
     ])
+  })
+
+  it('shows the coverage pill with the canvas on screen, and none without coverage or a canvas', () => {
+    const options = {
+      host: 'localhost:3010',
+      theme: /** @type {const} */ ('auto'),
+      skin: /** @type {const} */ ('terminal'),
+      now: NOW,
+    }
+    /** @type {import('./contract-types.js').CanvasCoverage} */
+    const coverage = {
+      version: 1,
+      collectedAt: '2026-09-10T11:00:00.000Z',
+      tools: ['lcov'],
+      reports: ['lcov.info'],
+      files: { 'src/app.ts': { source: 'report', status: 'ok', lines: [2, 2], states: 'cu', hits: [1, 0] } },
+    }
+    document.body.innerHTML = renderHeader(bundle({ coverage }), options)
+    expect(document.querySelector('.meta .pill.cov-pill')?.textContent).toBe('coverage 1/2')
+    document.body.innerHTML = renderHeader(bundle(), options)
+    expect(document.querySelector('.cov-pill')).toBeNull()
+    document.body.innerHTML = renderHeader(
+      bundle({ coverage, status: 'missing', artifact: undefined }),
+      options
+    )
+    expect(document.querySelector('.cov-pill')).toBeNull()
   })
 
   it('renders brand, commands, title, meta, risk line, progress, and the sign-off gate for a ready bundle', () => {

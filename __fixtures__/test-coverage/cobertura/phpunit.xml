@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage line-rate="0.71428571428571" branch-rate="0" lines-covered="5" lines-valid="7" branches-covered="0" branches-valid="0" complexity="" version="0.4" timestamp="1796738400">
+  <sources>
+    <source>/home/dev/shop/src</source>
+  </sources>
+  <packages>
+    <package name="Cart.php" line-rate="0.71428571428571" branch-rate="0" complexity="4">
+      <classes>
+        <class name="Shop\Cart" filename="Cart.php" line-rate="0.71428571428571" branch-rate="0" complexity="4">
+          <methods>
+            <method name="add" signature="string $name, int $price" line-rate="0.66666666666667" branch-rate="0" complexity="2">
+              <lines>
+                <line number="12" hits="3"/>
+                <line number="13" hits="0"/>
+                <line number="15" hits="3"/>
+              </lines>
+            </method>
+            <method name="total" signature="" line-rate="1" branch-rate="0" complexity="1">
+              <lines>
+                <line number="20" hits="2"/>
+                <line number="21" hits="2"/>
+              </lines>
+            </method>
+            <method name="clear" signature="" line-rate="0.5" branch-rate="0" complexity="1">
+              <lines>
+                <line number="26" hits="0"/>
+                <line number="27" hits="1"/>
+              </lines>
+            </method>
+          </methods>
+          <lines>
+            <line number="12" hits="3"/>
+            <line number="13" hits="0"/>
+            <line number="15" hits="3"/>
+            <line number="20" hits="2"/>
+            <line number="21" hits="2"/>
+            <line number="26" hits="0"/>
+            <line number="27" hits="1"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>

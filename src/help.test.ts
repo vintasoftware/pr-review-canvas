@@ -14,6 +14,7 @@ const WHOLE = [
   '--harness claude-code|codex|other',
   '--base <ref> --head <ref>',
   '--allow-stale',
+  '--keep-coverage',
   '--json',
   '{ "error": { code, message, hint } }',
   'review/uncommitted',

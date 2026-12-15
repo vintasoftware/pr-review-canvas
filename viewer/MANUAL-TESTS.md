@@ -238,6 +238,16 @@ http://127.0.0.1:4174`, and publish a canvas. The canvas comment on the pull req
    the viewer and resolve a point. The revised comment links `http://127.0.0.1:4174/?pr=…`, the
    viewer it was revised from, not example.com.
 
+## Test coverage
+
+In the test repository, run its tests with a coverage report (for example LCOV) before publishing.
+
+1. Publish a canvas. The viewer shows the dots at the right of the added lines the tests ran in part or not at all,
+   and the `coverage N/M` pill in the header, as `pr-review serve` does.
+2. Publish a canvas whose coverage, test names included, is too large for the comment. The comment
+   ends with the line saying what was left out, and the viewer opens the canvas with what is left.
+3. Open a pull request whose canvas has no coverage. The page shows no dot and no pill.
+
 ## The built page and its headers
 
 Run `pnpm viewer:build` and `pnpm viewer:preview` (with the dev server stopped), then open

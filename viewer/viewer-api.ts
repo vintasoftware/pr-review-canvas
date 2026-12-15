@@ -58,15 +58,22 @@ import {
 import { AppError } from '../src/server/app-error.js'
 import type { StateStore } from '../src/store/state-store.js'
 import type { Derived, DiffedCommit } from '../src/store/derived-store.js'
-import { buildCanvasComment, readCanvasComment, viewerPrUrl, viewerUrlOf } from '../src/canvas/comment.js'
+import {
+  buildCanvasComment,
+  readCanvasComment,
+  sharedCoverageOf,
+  viewerPrUrl,
+  viewerUrlOf,
+} from '../src/canvas/comment.js'
 import { parseCanvasZipName, rankCandidates, sameRepo } from '../src/canvas/name.js'
 import { isLargePr } from '../src/contract/large-pr.js'
 import { buildSkillCommand } from '../src/review/skill-command.js'
 import { explainsHead, sameDiff } from '../static/js/diff-identity.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
+import type { CanvasCoverage } from '../src/contract/coverage.js'
 import type { CommentsPayload, IssueComment } from '../src/contract/comments.js'
 import type { Pr, ReviewArtifact, Settlement } from '../src/contract/review-artifact.js'
-import { SettleInputSchema, type SettleResponse } from '../src/contract/self-review.js'
+import { SettleInputSchema, type SettleResponse, type SharedCoverage } from '../src/contract/self-review.js'
 import type { PrState } from '../src/contract/state.js'
 import { readCanvasZip, zipCanvas } from '../src/canvas/zip.js'
 import { GITHUB_COMMENT_LIMIT, shareGithubCanvas } from '../src/github/canvas-comment.js'
@@ -210,9 +217,36 @@ function viewerReviewBody(input: Omit<ReviewBodyInput, 'mentionCanvas' | 'footer
 interface SharedCanvas {
   manifest: CanvasManifest
   artifact: ReviewArtifact
+  coverage: CanvasCoverage | null
   commentUrl: string
   /** This viewer's page for the pull request, linked by the author's revision when the comment links one. */
   viewerUrl?: string
+  /** What the comment says it left out of the canvas's coverage, so the author's revision says it too. */
+  coverageNote?: SharedCoverage
+}
+
+/**
+ * The canvas comment for the author's revision of `canvas`: the coverage the comment carried goes
+ * with it, and so does the note on what was left out. Should the revision no longer fit with its
+ * coverage, it goes without, as publish shares one.
+ */
+function revisedCanvasComment(canvas: SharedCanvas, revised: ReviewArtifact, number: number): string {
+  const build = (coverage: CanvasCoverage | null, note: SharedCoverage | undefined) =>
+    buildCanvasComment(
+      zipCanvas(canvas.manifest, revised, number, coverage),
+      tallyCanvas(revised),
+      GITHUB_COMMENT_LIMIT,
+      canvas.viewerUrl,
+      note
+    )
+  if (canvas.coverage === null) {
+    return build(null, canvas.coverageNote)
+  }
+  try {
+    return build(canvas.coverage, canvas.coverageNote)
+  } catch {
+    return build(null, 'dropped')
+  }
 }
 
 interface Loaded {
@@ -385,17 +419,23 @@ export function createViewerApi(
         warnings.push(`the canvas comment at ${comment.url} is for a commit GitHub does not have; skipped`)
         continue
       }
+      if (contents.coverageWarning !== undefined) {
+        warnings.push(`the canvas comment at ${comment.url}: ${contents.coverageWarning}`)
+      }
       // A comment that links the viewer keeps a link, to this viewer: the link's text came from
       // whoever posted the comment, and the author's revision posts it under the author's name.
       const viewerUrl =
         deps.pageUrl !== undefined && viewerUrlOf(comment.body) !== undefined
           ? viewerPrUrl(deps.pageUrl, repo, target.number)
           : undefined
+      const coverageNote = sharedCoverageOf(comment.body)
       return {
         manifest: contents.manifest,
         artifact: contents.artifact,
+        coverage: contents.coverage ?? null,
         commentUrl: comment.url,
         ...(viewerUrl === undefined ? {} : { viewerUrl }),
+        ...(coverageNote === undefined ? {} : { coverageNote }),
       }
     }
     return null
@@ -549,6 +589,7 @@ export function createViewerApi(
       mentionCanvas: true,
       // The command the local app shows: a canvas of the head itself is written again with --force.
       skillCommand: buildSkillCommand(target.number, { force: canvas?.manifest.headSha === pr.headSha }),
+      coverage: canvas?.coverage ?? null,
       warnings,
     }
 
@@ -922,12 +963,7 @@ export function createViewerApi(
         }
       }
       const revised = withSettlement(canvas.artifact, fingerprint, settlement, now().toISOString())
-      const text = buildCanvasComment(
-        zipCanvas(canvas.manifest, revised, target.number),
-        tallyCanvas(revised),
-        GITHUB_COMMENT_LIMIT,
-        canvas.viewerUrl
-      )
+      const text = revisedCanvasComment(canvas, revised, target.number)
       const shared = await shareGithubCanvas(gh, pr.repo, target.number, text).catch((err: unknown) => {
         throw writeError(err)
       })

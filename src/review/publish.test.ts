@@ -86,6 +86,7 @@ describe('publish', () => {
       reviewJsonPath: path.join(canvasDir, 'review.json'),
       attempts: 1,
       reviewUrl: 'http://localhost:3010/r/acme/widgets/review/42',
+      coverage: { files: 0, reason: 'no report found' },
     })
     const context = await readContext(canvasDir)
     const stored = ReviewArtifactSchema.parse(JSON.parse(await readFile(result.reviewJsonPath, 'utf8')))

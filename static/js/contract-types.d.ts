@@ -35,6 +35,12 @@ export type {
   GenerationSkill,
   GenerationSkillResponse,
 } from '../../src/contract/generation.js'
+export type {
+  CanvasCoverage,
+  CoverageState,
+  FileCoverage,
+  MeasuredFileCoverage,
+} from '../../src/contract/coverage.js'
 export type { ReviewKey } from '../../src/contract/review-key.js'
 export type {
   CanvasSharing,

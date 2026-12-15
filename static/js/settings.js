@@ -219,6 +219,12 @@ export function settingsDialogHtml(data, agents, tab = 'reading') {
       '<div class="field field-check"><label for="set-full-width-text">Full-width text</label>' +
       `<input id="set-full-width-text" type="checkbox"${settings.fullWidthText ? ' checked' : ''}></div>` +
       '<p class="muted small">The overview summary, each layer\'s rationale, and the PR description fill the width of their panel, diagrams included. Off, their lines stop at 100 characters.</p>' +
+      '<div class="field field-check"><label for="set-show-coverage">Show test coverage dots on added lines</label>' +
+      `<input id="set-show-coverage" type="checkbox"${settings.showCoverage ? ' checked' : ''}></div>` +
+      '<p class="muted small">When publish found a coverage report, an added line the tests ran only in part gets a half-filled dot at the right of its code, and one they did not run an empty dot. Click a dot for its details. The <b>coverage</b> pill in the header switches them too.</p>' +
+      '<div class="field field-check"><label for="set-show-covered-lines">Mark covered lines too</label>' +
+      `<input id="set-show-covered-lines" type="checkbox"${settings.showCoveredLines ? ' checked' : ''}></div>` +
+      '<p class="muted small">Gives the lines the tests ran a filled dot as well. Off, only the gaps in the coverage are marked.</p>' +
       '<div class="field"><label for="set-point-colors">Point colors</label>' +
       `<select id="set-point-colors">${optionsHtml(POINT_COLORS, settings.pointColors, POINT_COLORS_LABELS)}</select></div>` +
       '<p class="muted small">The colors of the attention point icons. The shapes say the level in both: a diamond to decide, a checked box to check, an i for context.</p>' +
@@ -388,6 +394,8 @@ export function readSettingsForm(/** @type {ParentNode} */ dialog) {
   const startCollapsed = qs('#set-start-collapsed', dialog)
   const compactPoints = qs('#set-compact-points', dialog)
   const fullWidthText = qs('#set-full-width-text', dialog)
+  const showCoverage = qs('#set-show-coverage', dialog)
+  const showCoveredLines = qs('#set-show-covered-lines', dialog)
   const checkoutEnabled = qs('#set-checkout-enabled', dialog)
   const checkoutIdle = qs('#set-checkout-idle', dialog)
   const checkoutSweep = qs('#set-checkout-sweep', dialog)
@@ -419,6 +427,12 @@ export function readSettingsForm(/** @type {ParentNode} */ dialog) {
   }
   if (fullWidthText instanceof HTMLInputElement) {
     input.fullWidthText = fullWidthText.checked
+  }
+  if (showCoverage instanceof HTMLInputElement) {
+    input.showCoverage = showCoverage.checked
+  }
+  if (showCoveredLines instanceof HTMLInputElement) {
+    input.showCoveredLines = showCoveredLines.checked
   }
   if (kindBoxes.length > 0) {
     input.hideInlineKinds = kindBoxes

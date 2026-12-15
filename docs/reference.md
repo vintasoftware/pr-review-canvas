@@ -101,7 +101,7 @@ These commands support custom generation workflows. The bundled
 ```text
 pr-review prepare (--pr <n> | --branch | --uncommitted | --base <ref> --head <ref>) [--base <ref>] [--force]
 pr-review validate <model.json|review.json> --canvas <dir> [--human] [--fix]
-pr-review publish <canvasDir> --agent <id> [--model <id>] --harness claude-code|codex|other [--allow-stale]
+pr-review publish <canvasDir> --agent <id> [--model <id>] --harness claude-code|codex|other [--allow-stale] [--keep-coverage]
 ```
 
 `validate` and `publish` use the data directory that holds their canvas dir (`--canvas` and
@@ -224,6 +224,12 @@ Check the `sharing` result even when the process exits successfully:
   the run, so nothing was posted. The canvas is
   saved locally and opens with `pr-review serve`; `pr-review export` makes a ZIP when you want to
   hand it over another way.
+
+A canvas with [test coverage](#test-coverage) carries it in the same ZIP. When the coverage
+would take more than a quarter of the host's comment size limit, the comment leaves out its test
+names, and if it is still too large, the coverage itself; a line under the comment says which.
+`publish --keep-coverage` keeps all of it, and a comment that is then over the limit becomes the
+fallback ZIP above.
 
 ### Turning sharing off
 
@@ -460,6 +466,8 @@ within one path segment.
 | `sharing.canvasComment`         | `true`                                                                      | Set to `false` to keep canvases local: `publish` posts no PR/MR comment; see [turning sharing off](#turning-sharing-off)                                                                                                                                                                                                                                                                                                                                                                                           |
 | `sharing.mentionCanvas`         | `true`                                                                      | Set to `false` to keep the canvas out of what the review page posts                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `sharing.viewerLink`            | `false`                                                                     | The [static viewer](#linking-the-static-viewer) the canvas comment links to on GitHub pull requests: its `https` address, or `false` for none                                                                                                                                                                                                                                                                                                                                                                      |
+| `coverage.enabled`              | `true`                                                                      | Set to `false` to keep coverage out of canvases: `publish` reads no report; see [test coverage](#test-coverage)                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `coverage.reports`              | Unset                                                                       | Report paths or globs, relative to the repository root. Unset, `publish` looks for `coverage/lcov.info`, `lcov.info`, `coverage.xml`, and `coverage.json` at the root and one folder down                                                                                                                                                                                                                                                                                                                          |
 | `prompts`                       | Bundled templates                                                           | See [prompt templates](#prompt-templates) for supported keys and behavior                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 Generation's numeric options and text caps must be positive integers. A key not listed here, such
@@ -624,6 +632,8 @@ empty file reads as the defaults.
 | `hideInline`           | `false`   | `true` hides the inline items; see [Hiding inline items](#hiding-inline-items)   |
 | `hideInlineKinds`      | all four  | One or more of `points`, `comments`, `pending`, `annotations`                    |
 | `hiddenItemClick`      | `reveal`  | `reveal` shows only the item gone to; `show-all` turns `hideInline` off          |
+| `showCoverage`         | `true`    | `false` hides the [coverage dots](#test-coverage)                                |
+| `showCoveredLines`     | `false`   | `true` gives covered lines a [coverage dot](#test-coverage) too                  |
 | `chatAgent`            | `claude`  | `claude`, `codex` (2)                                                            |
 | `chatModel`            | `null`    | A model ID, or `null` for the agent's default (1) (2)                            |
 | `chatTimeoutSec`       | `600`     | Integer seconds, 30–3600                                                         |
@@ -1307,6 +1317,73 @@ applies**, and **Review progress carried over**. The browser remembers a dismiss
 commits it names, so it stays closed after a reload and shows again when the head or the canvas
 moves. The stale screen still says the canvas is outdated before it opens the older canvas, posting
 from it stays disabled, and **regenerate** stays in the header.
+
+## Test coverage
+
+`publish` reads the coverage reports the checkout already has and marks which added lines the
+tests ran. It never runs the tests: make the report first, in a CI step, a hook, or a line of the
+rulebook that asks for it. A canvas published without a report shows no coverage. See
+[ADR 0006](adr/0006-coverage-travels-with-the-canvas.md) for why.
+
+**On the page.** A dot at the right of an added line's code gives its state:
+
+- Half-filled amber, **partly covered**: the line ran, but some of its branches did not (`b1/2` in its title),
+  or it starts a function or class whose body ran only in part (`f3/8`).
+- Empty red, **not covered**: no test ran the line.
+- Filled green, **covered**: the tests ran the line, and every branch on it. These dots show only
+  with **Mark covered lines too** in the settings dialog (`showCoveredLines` in `settings.yml`), so
+  by default the dots mark the gaps.
+
+A report counts a statement that spans lines on its first line; the other lines of the statement
+get the same dot. The dot's title gives the state, how many times the line ran, and, when the
+report names tests, how many ran it; a screen reader reads the same words after the line number.
+A click on the dot opens what is known of the line: its state, its report, and the tests that ran
+it when the report names them. A test in a file the pull request changes links to that file. The
+header's `coverage N/M` pill counts the lines covered or partly covered out of all the measured
+lines, and its title says which tools wrote the reports and when. Click the pill, or clear **Show
+test coverage dots on added lines** in the settings dialog, to hide the dots (`showCoverage` in
+`settings.yml`). The static viewer keeps both choices in the browser.
+
+A file changed after the tests ran has no dots and the note `coverage is from different code`
+on its header. `publish` checks this per file: the file in the checkout must match the head
+commit, and the report must be newer than the file. In an
+[incremental canvas](#incremental-canvases), a file this publish's reports do not list keeps the
+dots of the basis canvas when the file is the same at both commits; its dot's title says it
+comes from an earlier commit's test run.
+
+**Reports.** `coverage.reports` in the [project config](#project-config) names them; unset,
+`publish` reads every `coverage/lcov.info`, `lcov.info`, `coverage.xml`, and `coverage.json` it
+finds at the root and one folder down. It tells the format from the content:
+
+| Format           | Written by                                                    | Test names         |
+| ---------------- | ------------------------------------------------------------- | ------------------ |
+| LCOV             | Vitest, Jest, nyc, and c8 (`lcov` reporter)                   | No                 |
+| Cobertura XML    | coverage.py (`coverage xml`), Istanbul (`cobertura` reporter) | No                 |
+| coverage.py JSON | coverage.py (`coverage json`)                                 | Yes, with contexts |
+
+To get test names from pytest, record a context per test, then write the JSON with them:
+
+```bash
+pytest --cov --cov-context=test
+coverage json --show-contexts
+```
+
+Reports join per file, so a frontend LCOV and a backend Cobertura report can feed one canvas. A
+report over 50 MB, or in none of these formats, is skipped. A Cobertura report with a DTD or
+entity declarations is refused; the bare `<!DOCTYPE>` that Istanbul writes is allowed.
+
+**What `publish` reports.** One line on stderr, such as
+`coverage: 3 files from lcov (1 stale, 2 carried)` or `coverage: none (no report found)`, and a
+`coverage` field in its JSON result: `files`, `stale`, `carried`, `tools`, and `shared` (`full`,
+`trimmed`, or `dropped`), or `files: 0` with a `reason`. Reports that could not be used are listed
+in `skipped` with why.
+
+**Storage and sharing.** The coverage is stored as `coverage.json` beside `review.json`, with only
+the added lines of changed files, and travels in the export ZIP and the canvas comment. It holds
+repository paths, line numbers, run counts, and test names; never source code. Over 512 KB, the
+test names are left out, and if it is still over, no coverage is stored. An older pr-review imports
+the canvas without it. See [automatic sharing](#automatic-sharing-and-zip-fallback) for how it fits
+the comment.
 
 ## Incremental canvases
 

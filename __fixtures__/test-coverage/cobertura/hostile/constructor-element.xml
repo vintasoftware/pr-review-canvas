@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<coverage>
+  <packages><package><classes>
+    <class filename="a.py"><lines><line number="1" hits="1"/></lines></class>
+    <constructor><prototype polluted="yes"/></constructor>
+  </classes></package></packages>
+</coverage>

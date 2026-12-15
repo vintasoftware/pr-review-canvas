@@ -6,7 +6,10 @@ import { DEFAULT_SETTINGS, type SettingsResponse, SettingsSchema } from '../src/
 /** Kept under the key the first viewer used, so choices readers saved before survive. */
 const CHOICES_KEY = 'pr-review-viewer:appearance'
 
-/** What the header saves (skin, theme, diff layout, the inline switch), and the Reading tab. */
+/**
+ * What the header saves (skin, theme, diff layout, the inline switch, the coverage dots), and the
+ * Reading tab.
+ */
 export const ChoicesSchema = SettingsSchema.pick({
   skin: true,
   theme: true,
@@ -22,6 +25,8 @@ export const ChoicesSchema = SettingsSchema.pick({
   pointColors: true,
   hideInlineKinds: true,
   hiddenItemClick: true,
+  showCoverage: true,
+  showCoveredLines: true,
 })
 export type Choices = z.infer<typeof ChoicesSchema>
 

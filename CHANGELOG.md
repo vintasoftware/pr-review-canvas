@@ -70,6 +70,23 @@ Changes since 0.11.1.
   wrapped until the page loads again. Copy still copies the code as written. On a touch screen
   both commands sit above the code, so they cover none of it.
 
+### Test coverage
+
+- A dot at the right of an added line's code says whether the project's tests ran it:
+  half-filled amber for partly covered, empty red for not covered, and filled green for covered
+  when **Mark covered lines too** is on (`showCoveredLines`), so by default the dots mark the gaps.
+  Every line of a statement that spans lines gets its dot. Its title and the screen reader text
+  give the state, the run count, and how many tests ran the line; a click opens the line's state,
+  report, and the tests the report names, and Escape closes it. The header's `coverage N/M` pill
+  counts the lines and hides or shows the dots (`showCoverage` in `settings.yml`, or the settings
+  dialog). A file changed after the tests ran has no dots and says so on its header.
+- `publish` reads the LCOV, Cobertura XML, or coverage.py JSON reports the checkout already has,
+  and never runs the tests. `coverage.enabled` and `coverage.reports` in `pr-review.config.yml`
+  turn it off or name the reports. It prints a `coverage:` line and stores `coverage.json` with
+  the canvas, which the export ZIP and the canvas comment carry. To fit the comment it leaves out
+  test names, then the coverage; `publish --keep-coverage` keeps all of it. pytest names the
+  tests when run with `--cov-context=test` and written with `coverage json --show-contexts`.
+
 ### Fixes
 
 - After you switch the AI Chat agent, a question in a thread made with the other agent stays in

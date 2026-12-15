@@ -1,0 +1,30 @@
+"""A tiny cart used to produce coverage fixtures."""
+
+
+class Cart:
+    def __init__(self):
+        self.items = []
+
+    def add(self, name, price, qty=1):
+        if qty <= 0:
+            raise ValueError("qty must be positive")
+        self.items.append((name, price, qty))
+
+    def total(self, coupon=None):
+        amount = sum(price * qty for _, price, qty in self.items)
+        if coupon == "HALF":
+            amount = amount / 2
+        elif coupon == "TEN":
+            amount = amount - 10
+        return max(amount, 0)
+
+
+def describe(cart):
+    if not cart.items:
+        return "empty"
+    return f"{len(cart.items)} items"
+
+
+def never_called(x):
+    y = x * 2
+    return y  # pragma: no cover

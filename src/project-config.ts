@@ -85,6 +85,22 @@ export const PromptOverridesSchema = z
   .strict()
 export type PromptOverrides = z.infer<typeof PromptOverridesSchema>
 
+/**
+ * The coverage reports publish reads, to mark which added lines tests ran. Publish never runs the
+ * tests: the project makes the reports, and a canvas published without one shows no coverage.
+ */
+export const CoverageConfigSchema = z.object({
+  /** False: publish reads no report, and the canvas carries no coverage. */
+  enabled: z.boolean(),
+  /**
+   * Report paths or globs, relative to the repository root. Absent: publish looks for
+   * `coverage/lcov.info`, `lcov.info`, `coverage.xml` and `coverage.json`, at the root and one
+   * folder down.
+   */
+  reports: z.array(z.string().min(1)).optional(),
+})
+export type CoverageConfig = z.infer<typeof CoverageConfigSchema>
+
 export const ProjectConfigSchema = z.object({
   version: z.literal(1),
   rulebook: z.string().min(1).optional(),
@@ -123,6 +139,7 @@ export const ProjectConfigSchema = z.object({
   }),
   /** What publish and the review page put on the PR/MR. `.pr-review/settings.yml` can override both. */
   sharing: SharingSchema,
+  coverage: CoverageConfigSchema,
 })
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>
 
@@ -158,6 +175,9 @@ const PartialProjectConfigSchema = z.strictObject({
       viewerLink: ViewerLinkSchema.optional(),
     })
     .optional(),
+  coverage: z
+    .object({ enabled: z.boolean().optional(), reports: z.array(z.string().min(1)).optional() })
+    .optional(),
 })
 
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
@@ -175,6 +195,7 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   chat: { enabled: true },
   canvas: { keepForIdenticalDiff: true, incremental: true },
   sharing: { canvasComment: true, mentionCanvas: true, viewerLink: false },
+  coverage: { enabled: true },
 }
 
 /**
@@ -239,6 +260,10 @@ export function mergeProjectConfig(raw: unknown): { config: ProjectConfig; warni
       mentionCanvas: user.sharing?.mentionCanvas ?? DEFAULT_PROJECT_CONFIG.sharing.mentionCanvas,
       viewerLink: user.sharing?.viewerLink ?? DEFAULT_PROJECT_CONFIG.sharing.viewerLink,
     },
+    coverage: { enabled: user.coverage?.enabled ?? DEFAULT_PROJECT_CONFIG.coverage.enabled },
+  }
+  if (user.coverage?.reports !== undefined) {
+    config.coverage.reports = user.coverage.reports
   }
   if (user.rulebook !== undefined) {
     config.rulebook = user.rulebook
@@ -249,6 +274,9 @@ export function mergeProjectConfig(raw: unknown): { config: ProjectConfig; warni
   const warnings: string[] = []
   if (config.tests.patterns.length === 0) {
     warnings.push(`${PROJECT_CONFIG_FILE}: "tests.patterns" is empty, so no file counts as a test`)
+  }
+  if (config.coverage.reports?.length === 0) {
+    warnings.push(`${PROJECT_CONFIG_FILE}: "coverage.reports" is empty, so no coverage report is read`)
   }
   const ids = new Set<string>()
   for (const layer of config.layers) {

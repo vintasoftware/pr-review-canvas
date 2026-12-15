@@ -1,11 +1,42 @@
 // Sharing a stored canvas on its pull request as the author's canvas comment. Publish shares a new
 // canvas this way, and self-review shares the author's revision of it.
-import type { CanvasSharing } from '../contract/self-review.js'
+import { deflateSync } from 'fflate'
+import type { CanvasCoverage } from '../contract/coverage.js'
+import type { CanvasSharing, SharedCoverage } from '../contract/self-review.js'
 import { resolveSharing } from '../contract/settings.js'
 import type { AppContext } from '../server/context.js'
+import { trimTests } from '../test-coverage/encode.js'
 import { buildCanvasComment, viewerPrUrl } from './comment.js'
 import { tallyCanvas } from '../review/self-review.js'
-import { exportCanvas, zipStoredCanvas } from './export.js'
+import { exportCanvas, rezipWithCoverage, zipStoredCanvas } from './export.js'
+
+/**
+ * About what coverage adds to the comment: its compressed size as base64 takes 4 characters for
+ * every 3 bytes.
+ */
+export function sharedCoverageChars(coverage: CanvasCoverage): number {
+  return (deflateSync(new TextEncoder().encode(JSON.stringify(coverage)), { level: 6 }).length * 4) / 3
+}
+
+/**
+ * The coverage the comment carries: all of it when it takes at most a quarter of the host's
+ * limit, then the copy without test names, then none. Coverage never crowds out the canvas.
+ */
+export function fitCoverage(
+  coverage: CanvasCoverage,
+  limit: number
+): { coverage: CanvasCoverage | null; shared: SharedCoverage } {
+  const budget = limit / 4
+  if (sharedCoverageChars(coverage) <= budget) {
+    return { coverage, shared: 'full' }
+  }
+  // A copy of coverage that names no test is larger by its `trimmed` key, so it never fits here.
+  const trimmed = trimTests(coverage)
+  if (sharedCoverageChars(trimmed) <= budget) {
+    return { coverage: trimmed, shared: 'trimmed' }
+  }
+  return { coverage: null, shared: 'dropped' }
+}
 
 /**
  * Creates or updates the canvas comment, unless the config turns it off. A failure is returned, not
@@ -14,7 +45,8 @@ import { exportCanvas, zipStoredCanvas } from './export.js'
 export async function shareCanvasOnPr(
   ctx: AppContext,
   headSha: string,
-  number: number
+  number: number,
+  opts: { keepCoverage?: boolean | undefined } = {}
 ): Promise<CanvasSharing> {
   const sharing = resolveSharing(ctx.projectConfig.config.sharing, await ctx.settings.read())
   if (!sharing.canvasComment) {
@@ -26,13 +58,36 @@ export async function shareCanvasOnPr(
       ? viewerPrUrl(sharing.viewerLink, ctx.config.repo, number)
       : undefined
   try {
-    const { zip, artifact } = await zipStoredCanvas(ctx, headSha, number)
-    const body = buildCanvasComment(zip, tallyCanvas(artifact), ctx.config.host.canvasCommentLimit, viewerUrl)
+    const stored = await zipStoredCanvas(ctx, headSha, number)
+    const limit = ctx.config.host.canvasCommentLimit
+    const tally = tallyCanvas(stored.artifact)
+    let shared: SharedCoverage | undefined
+    let body: string
+    if (stored.coverage === null) {
+      body = buildCanvasComment(stored.zip, tally, limit, viewerUrl)
+    } else if (opts.keepCoverage === true) {
+      // Over the limit, this throws, and the export below keeps the whole coverage for an upload.
+      shared = 'full'
+      body = buildCanvasComment(stored.zip, tally, limit, viewerUrl)
+    } else {
+      const fitted = fitCoverage(stored.coverage, limit)
+      try {
+        shared = fitted.shared
+        body = buildCanvasComment(rezipWithCoverage(stored, fitted.coverage), tally, limit, viewerUrl, shared)
+      } catch {
+        // The canvas and its coverage together pass the limit: the canvas goes without it. Past
+        // the limit even then, this throws as a canvas with no coverage would.
+        shared = 'dropped'
+        body = buildCanvasComment(rezipWithCoverage(stored, null), tally, limit, viewerUrl, shared)
+      }
+    }
     const comment = await ctx.prs.postComments(number, async () => {
-      const shared = await ctx.config.host.shareCanvas(ctx.gh, ctx.config.repo, number, body)
-      return { result: shared, comments: [{ kind: 'issue', comment: shared }] }
+      const posted = await ctx.config.host.shareCanvas(ctx.gh, ctx.config.repo, number, body)
+      return { result: posted, comments: [{ kind: 'issue', comment: posted }] }
     })
-    return { status: 'shared', url: comment.url }
+    return shared === undefined
+      ? { status: 'shared', url: comment.url }
+      : { status: 'shared', url: comment.url, coverage: shared }
   } catch (err) {
     const exported = await exportCanvas(ctx, { headSha, prNumber: number })
     return {

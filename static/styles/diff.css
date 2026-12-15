@@ -53,6 +53,73 @@
   padding: 0 2px;
   user-select: none;
 }
+/* A coverage dot sits in the right padding of the new code, beside its first line, away from the
+   line number a click selects. Sticky, it stays in sight while a long line scrolls sideways. */
+.diff td.code:has(> .cov) {
+  padding-right: 26px;
+}
+.cov {
+  float: right;
+  position: sticky;
+  right: 8px;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin: 6px -18px 0 0;
+  border: 1.5px solid;
+  border-radius: 50%;
+  cursor: pointer;
+}
+/* A larger target than the dot, so a click needs no aim. */
+.cov::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.cov-c {
+  border-color: var(--cov-c);
+  background: var(--cov-c);
+}
+.cov-p {
+  border-color: var(--cov-p);
+  background: linear-gradient(to right, var(--cov-p) 50%, transparent 50%);
+}
+.cov-u {
+  border-color: var(--cov-u);
+}
+/* The showCoverage setting off: the dots go, and their spoken phrases with them. Covered lines
+   keep theirs only with showCoveredLines on, so the gaps stand out. */
+:root[data-coverage='off'] .cov,
+:root[data-coverage='off'] .cov-sr,
+:root:not([data-coverage-covered='on']) .cov-c,
+:root:not([data-coverage-covered='on']) .cov-sr[data-state='c'] {
+  display: none;
+}
+/* The tests that ran a line, opened from its dot and placed under it by coverage-popover.js. */
+.cov-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(480px, calc(100vw - 16px));
+  max-height: 50vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--ink);
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.cov-pop p {
+  margin: 0 0 4px;
+}
+.cov-pop-tests {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .diff .code {
   width: 100%;
 }
