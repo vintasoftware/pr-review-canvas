@@ -167,7 +167,10 @@ export function wireQuickQuestions(root, options) {
       return
     }
     clearTimer()
-    timer = setTimeout(() => open(el), delayMs)
+    timer = setTimeout(() => {
+      // A redraw may have taken the command away, and the menu would open in the window's corner.
+      if (el.isConnected) open(el)
+    }, delayMs)
   }
 
   /**
