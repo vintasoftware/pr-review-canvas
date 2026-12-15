@@ -99,9 +99,38 @@ function gh(extra: Parameters<typeof ghFor42>[0] = {}): FakeGh {
   })
 }
 
-async function withCanvas(forge: FakeGh = gh()): Promise<TestContext> {
-  const t = await makeTestContext({ git: gitFor42(), gh: forge })
-  await t.ctx.canvases.write(HEAD_SHA, syntheticArtifact(), MANIFEST, 42)
+/** The pull request on GitHub, whose comments every clone given this fake reads and writes. */
+function sharedGithub(now: () => Date) {
+  const comments = new Map<number, typeof CANVAS_COMMENT>()
+  const pull = { ...GH_PULL, head: { ...GH_PULL.head } }
+  const save = ghPost(body => {
+    const saved = { ...CANVAS_COMMENT, ...(body as object), updated_at: now().toISOString() }
+    comments.set(saved.id, saved)
+    return saved
+  })
+  const forge = gh({
+    routes: {
+      'repos/acme/widgets/pulls/42': ghHandler(() => pull),
+      'repos/acme/widgets/issues/42/comments': ghHandler(() => [...comments.values()]),
+    },
+    postRoutes: {
+      'repos/acme/widgets/issues/42/comments': save,
+      'repos/acme/widgets/issues/comments/6001': save,
+    },
+  })
+  return { forge, comments, pull }
+}
+
+async function withCanvas(
+  forge: FakeGh = gh(),
+  {
+    prNumber,
+    repo = TEST_REPO,
+    ...options
+  }: { prNumber: number | undefined; repo?: CanvasManifest['repo']; now?: () => Date } = { prNumber: 42 }
+): Promise<TestContext> {
+  const t = await makeTestContext({ git: gitFor42(), gh: forge, ...options })
+  await t.ctx.canvases.write(HEAD_SHA, syntheticArtifact(), { ...MANIFEST, repo }, prNumber)
   await t.ctx.derived.ensure({ headSha: HEAD_SHA, mergeBaseSha: BASE_SHA })
   return t
 }
@@ -183,8 +212,10 @@ describe('settling an attention point', () => {
   })
 
   it('follows the sharing switches: no canvas comment, and a reason without the canvas credit', async () => {
-    const forge = gh()
+    // With sharing off the comment is not replaced, so failing to read it stops nothing.
+    const forge = gh({ routes: { 'repos/acme/widgets/issues/42/comments': ghError(new Error('offline')) } })
     t = await withCanvas(forge)
+    await t.ctx.prs.writePr(42, syntheticArtifact().pr)
     t.ctx.projectConfig = {
       ...t.ctx.projectConfig,
       config: {
@@ -235,26 +266,97 @@ describe('settling an attention point', () => {
     ])
   })
 
-  it('keeps a settlement another clone shared since this page was drawn', async () => {
-    const elsewhere = gh()
-    t = await withCanvas(elsewhere)
-    t.ctx.now = () => new Date('2026-09-10T11:30:00.000Z')
-    await answer(await settle(t, '42', 'fp-2', { settled: true, reason: 'one' }))
-    const shared = sharedComment(elsewhere).text
-    await t.cleanup()
-    const forge = gh({
-      routes: { 'repos/acme/widgets/issues/42/comments': ghJson([{ ...CANVAS_COMMENT, body: shared }]) },
-      postRoutes: {
-        'repos/acme/widgets/issues/comments/6001': ghPost(body => ({
-          ...CANVAS_COMMENT,
-          ...(body as object),
-        })),
-      },
+  it.each([
+    ['generated for the pull request', { prNumber: 42 }],
+    ['of a branch review from before the pull request', { prNumber: undefined }],
+    ['imported with --force', { prNumber: 42, repo: { owner: 'acme', name: 'old-name' } }],
+  ])('keeps what another clone changed since, on a canvas %s', async (_name, stored) => {
+    let now = new Date('2026-09-10T12:00:00.000Z')
+    const { forge, comments } = sharedGithub(() => now)
+    t = await withCanvas(forge, { ...stored, now: () => now })
+    const elsewhere = await withCanvas(forge, { prNumber: 42, now: () => now })
+    const change = async (clone: TestContext, fingerprint: string, settled: boolean) => {
+      now = new Date(now.getTime() + 60_000)
+      return Object.keys(
+        (await answer(await settle(clone, '42', fingerprint, { settled, reason: 'r' }))).settled
+      )
+    }
+    try {
+      await change(t, 'fp-1', true)
+      // A collaborator's own canvas of the same commit, edited last, is not the one being replaced.
+      comments.set(6002, {
+        ...comments.get(6001)!,
+        id: 6002,
+        user: { login: 'reviewer' },
+        ...{ author_association: 'COLLABORATOR', updated_at: '2026-09-10T13:00:00.000Z' },
+      })
+      expect(await change(elsewhere, 'fp-2', true)).toEqual(['fp-1', 'fp-2'])
+      expect(await change(t, 'fp-3', true)).toEqual(['fp-1', 'fp-2', 'fp-3'])
+      expect(await change(elsewhere, 'fp-1', false)).toEqual(['fp-2', 'fp-3'])
+      expect(await change(t, 'fp-3', false)).toEqual(['fp-2'])
+      expect(Object.keys(sharedComment(forge).settled as object)).toEqual(['fp-2'])
+    } finally {
+      await elsewhere.cleanup()
+    }
+  })
+
+  describe('when the canvas comment holds the canvas of another commit', () => {
+    const NEXT = 'c'.repeat(40)
+    const OTHER_DIFF = SYNTHETIC_DIFF.replace('a() + b()', 'a() * c()')
+    const now = () => new Date('2026-09-10T12:00:00.000Z')
+
+    /** A clone holding a canvas of `sha`. `push` moves its remote's head on to `NEXT`. */
+    async function cloneAt(forge: FakeGh, sha: string, diff: string) {
+      const git = gitFor42()
+      const push = () =>
+        moveFakeHead(git, { headSha: NEXT, mergeBaseSha: BASE_SHA, diff, ahead: { [HEAD_SHA]: 1 } })
+      if (sha === NEXT) push()
+      const clone = await makeTestContext({ git, gh: forge, now })
+      const artifact = syntheticArtifact()
+      artifact.pr.headSha = sha
+      await clone.ctx.canvases.write(sha, artifact, { ...MANIFEST, headSha: sha }, 42)
+      return { clone, push }
+    }
+
+    it.each([
+      ['a page from before the push', OTHER_DIFF],
+      ['a page whose canvas was carried over to the head', SYNTHETIC_DIFF],
+    ])('refuses on %s, and leaves the canvas of the new head shared', async (_name, diff) => {
+      const { forge, comments, pull } = sharedGithub(now)
+      const here = await cloneAt(forge, HEAD_SHA, diff)
+      t = here.clone
+      expect((await createApp(t.ctx).request('/api/prs/42', { headers: SAME_ORIGIN })).status).toBe(200)
+      pull.head.sha = NEXT
+      here.push()
+      const { clone: elsewhere } = await cloneAt(forge, NEXT, diff)
+      try {
+        await answer(await settle(elsewhere, '42', 'fp-2', { settled: true, reason: 'r' }))
+      } finally {
+        await elsewhere.cleanup()
+      }
+      const shared = comments.get(6001)
+      const res = await settle(t, '42', 'fp-3', {
+        settled: true,
+        reason: 'r',
+        comment: true,
+        headSha: HEAD_SHA,
+      })
+      expect(res.status).toBe(409)
+      expect(await res.json()).toMatchObject({ error: { code: 'CANVAS_STALE' } })
+      expect([...comments.values()]).toEqual([shared])
+      expect(forge.calls.some(c => c.kind === 'post' && c.path.endsWith('/pulls/42/comments'))).toBe(false)
     })
-    t = await withCanvas(forge)
-    const body = await answer(await settle(t, '42', 'fp-3', { settled: true, reason: 'two' }))
-    expect(body.settled).toMatchObject({ 'fp-2': { reason: 'one' }, 'fp-3': { reason: 'two' } })
-    expect(sharedComment(forge).settled).toEqual(body.settled)
+
+    it('replaces the canvas of an earlier commit', async () => {
+      const { forge, comments, pull } = sharedGithub(now)
+      t = (await cloneAt(forge, HEAD_SHA, OTHER_DIFF)).clone
+      await answer(await settle(t, '42', 'fp-2', { settled: true, reason: 'r' }))
+      await t.cleanup()
+      pull.head.sha = NEXT
+      t = (await cloneAt(forge, NEXT, OTHER_DIFF)).clone
+      await answer(await settle(t, '42', 'fp-3', { settled: true, reason: 'r', headSha: NEXT }))
+      expect(comments.get(6001)?.body).toContain(`for commit ${NEXT}`)
+    })
   })
 
   it('writes nothing when the canvas comment cannot be read again', async () => {

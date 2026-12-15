@@ -4,10 +4,12 @@
 
 ### Fixes
 
-- Resolving or reopening a point on a pull request reads the canvas comment again first, so it keeps
-  a resolution made since in another clone or in the viewer. Before, it shared this machine's copy
-  over the comment and the other resolution was lost. When the comments cannot be read, nothing is
-  written and the page shows the error.
+- Resolving or reopening a point on a pull request reads your canvas comment again first, so it
+  keeps what you resolved or reopened on the same canvas since, in another clone or in the viewer.
+  Before, it shared this machine's copy over the comment and the other change was lost. A page left
+  open while you shared a canvas of a newer head from elsewhere says to reload, where it used to
+  replace that canvas with its own. When the comment cannot be read, nothing is written and the page
+  shows the error.
 
 ## 0.12.1
 

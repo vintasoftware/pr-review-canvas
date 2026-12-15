@@ -1,8 +1,14 @@
+import type { IssueComment } from '../contract/comments.js'
 import type { Repo } from '../contract/review-artifact.js'
 import { type CanvasTally, tallyMarkdown } from '../review/self-review.js'
 import type { CanvasZip } from './zip.js'
 
 export const CANVAS_COMMENT_MARKER = '<!-- pr-review-canvas:v1\n'
+
+/** The comment that sharing as `login` replaces: that login's own one holding a canvas. */
+export function ownCanvasComment(comments: readonly IssueComment[], login: string): IssueComment | undefined {
+  return comments.find(c => c.author === login && c.body.includes(CANVAS_COMMENT_MARKER))
+}
 
 /**
  * The static viewer's page for one pull request: the project's viewer address, `?pr=` added. The

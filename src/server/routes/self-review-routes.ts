@@ -5,6 +5,9 @@ import { Hono } from 'hono'
 import { SettleInputSchema, type SettledResponse, type SettleResponse } from '../../contract/self-review.js'
 import type { Pr, Settlement } from '../../contract/review-artifact.js'
 import { isLocalKey, type ReviewKey } from '../../contract/review-key.js'
+import { resolveSharing } from '../../contract/settings.js'
+import { ownCanvasComment, readCanvasComment } from '../../canvas/comment.js'
+import { importCanvas } from '../../canvas/import.js'
 import { shareCanvasOnPr } from '../../canvas/share.js'
 import { lookupCanvas } from '../../review/carry-over.js'
 import { isAuthor } from '../../../static/js/host.js'
@@ -46,6 +49,50 @@ async function currentCanvasSha(ctx: AppContext, key: ReviewKey, pr: Pr): Promis
   return found.headSha
 }
 
+/**
+ * Imports the author's canvas comment, which the next share replaces, when it is newer than the
+ * canvas stored here: another clone or the viewer may have revised it. With sharing off nothing is
+ * replaced, so nothing is read. `force`, because a canvas imported with --force from another
+ * repository is shared under that repository's name.
+ *
+ * A comment with another commit's canvas is replaced only while `canvasSha`, the canvas on screen,
+ * is still the one for the pull request's head, which is read again to tell.
+ */
+async function importOwnComment(
+  ctx: AppContext,
+  loader: PrLoader,
+  number: number,
+  pr: Pr,
+  canvasSha: string
+): Promise<void> {
+  if (!resolveSharing(ctx.projectConfig.config.sharing, await ctx.settings.read()).canvasComment) {
+    return
+  }
+  const { comments } = await loader.refreshComments(number)
+  const shared = readCanvasComment(ownCanvasComment(comments.issueComments, pr.author)?.body ?? '')
+  if (shared === null) {
+    return
+  }
+  const imported = await importCanvas(ctx, {
+    bytes: shared.bytes,
+    prNumber: number,
+    currentHead: pr,
+    force: true,
+  })
+  if (imported.headSha === canvasSha) {
+    return
+  }
+  const { pr: current } = await loader.load(number, { refresh: false })
+  if ((await currentCanvasSha(ctx, number, current)) !== canvasSha) {
+    throw new AppError(
+      'CANVAS_STALE',
+      `the ${ctx.config.host.noun} has a newer canvas, shared since this page was drawn`,
+      409,
+      'reload the page, then resolve its points'
+    )
+  }
+}
+
 /** One revision of a canvas at a time, so the comment shared last holds every settlement. */
 const reviseInTurn = oneAtATime<string>()
 
@@ -67,10 +114,8 @@ export function selfReviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     const canvasSha = await currentCanvasSha(ctx, key, pr)
     // Each revision of this canvas runs in turn, reading the review.json the one before it wrote.
     const answer = await reviseInTurn(canvasSha, async (): Promise<SettleResponse> => {
-      // Sharing replaces the canvas comment, so a settlement shared from elsewhere is imported first.
       if (!isLocalKey(key)) {
-        const { comments } = await loader.refreshComments(key)
-        await runDiscovery(ctx, pr, comments, { refresh: false })
+        await importOwnComment(ctx, loader, key, pr, canvasSha)
       }
       const artifact = await ctx.canvases.readArtifact(canvasSha)
       const point = artifact?.points.find(p => p.fingerprint === fingerprint)

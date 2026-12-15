@@ -1049,9 +1049,10 @@ A resolution is written into the canvas itself:
 - The point leaves every reader's open list and starts hidden. **show the N resolved** shows it
   collapsed where it is, with the author's reason and, when posted, a link to the comment. A
   reason posted as a comment does not mark the point posted, so a reopened point is open again.
-- The pull request's comments are read again first, so a point you resolved or reopened elsewhere
-  since, in another clone or in the viewer, stays that way. When they cannot be read, nothing is
-  written and the message says why.
+- Your canvas comment is read again first, so a point of the same canvas that you resolved or
+  reopened since, in another clone or in the viewer, stays that way. When it holds the canvas of a
+  newer head, shared from elsewhere, the point is not resolved and the message says to reload. When
+  it cannot be read, nothing is written and the message says why.
 - The canvas comment is shared again at once, with the new counts. A reviewer's page reads it back
   when it opens and every two minutes after while its tab is in view, hides the newly resolved
   points, updates the Conversation card, and says so. When one of them holds a draft in the
@@ -1060,7 +1061,8 @@ A resolution is written into the canvas itself:
   same commit, the page says to **refresh** and stops reading. The author's Conversation card updates
   immediately and stays current after reload.
   When sharing fails, the resolution stays in your local canvas and the message says why.
-  With [`canvasComment` off](#turning-sharing-off), nothing is shared and reviewers do not see it.
+  With [`canvasComment` off](#turning-sharing-off), the comment is neither read nor shared again, and
+  reviewers do not see the resolution.
 - **reopen** on the expanded point takes a resolution back and shares the canvas again. A posted comment
   stays on the forge.
 - A resolution follows the pull request to every later canvas, `--force` and canvases after a
