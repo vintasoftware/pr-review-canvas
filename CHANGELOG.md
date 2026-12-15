@@ -4,6 +4,16 @@
 
 ### Fixes
 
+- Resolving or reopening a point on a pull request reads your canvas comment again first, so it
+  keeps what you resolved or reopened on the same canvas since, in another clone or in the viewer.
+  Before, it shared this machine's copy over the comment and the other change was lost. A page left
+  open while you shared a newer canvas from elsewhere says to refresh, where it used to replace that
+  canvas with its own. When the comment cannot be read, nothing is written and the page shows the
+  error.
+- A canvas generated for one pull request and shared on another with the same head can be read from
+  its comment. Before, the comment named both pull requests, so every import refused it. A comment
+  shared that way by an earlier version is still refused, and so is resolving over it: generate the
+  canvas again to replace it.
 - Sign-off works while you have a review on GitHub that you began on its page and did not submit: your
   drafts are added to that review, and it goes out with your verdict. The dialog says how many
   comments it already has. Before, GitHub refused the sign-off with a 422.

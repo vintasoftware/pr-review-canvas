@@ -50,7 +50,8 @@ export interface CanvasZip {
 
 /**
  * The zip of a canvas and its manifest, named for it. `prNumber` stamps a canvas made before the
- * pull request existed, so the file name and the manifest name the PR.
+ * pull request existed, or for another one with the same head, so the file name, the manifest, and
+ * the canvas all name the PR: `readCanvasZip` refuses a canvas and a manifest that disagree.
  */
 export function zipCanvas(stored: CanvasManifest, artifact: ReviewArtifact, prNumber?: number): CanvasZip {
   const number = prNumber ?? stored.prNumber
@@ -64,7 +65,10 @@ export function zipCanvas(stored: CanvasManifest, artifact: ReviewArtifact, prNu
       prNumber: number,
       generatedAt: artifact.generatedAt,
     }),
-    bytes: buildCanvasZip(manifest, artifact),
+    bytes: buildCanvasZip(
+      manifest,
+      number === undefined ? artifact : { ...artifact, pr: { ...artifact.pr, number } }
+    ),
     headSha: manifest.headSha,
   }
   if (number !== undefined) {
