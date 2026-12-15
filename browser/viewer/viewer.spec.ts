@@ -30,7 +30,7 @@ test.describe('with sign-in required', () => {
     github.comment(canvasComment())
     await open('acme/widgets/42')
     await expect(
-      page.getByText('Open the canvas published on acme/widgets#42 once you sign in with GitHub')
+      page.getByText('Open the canvas shared on acme/widgets#42 once you sign in with GitHub')
     ).toBeVisible()
     await expect(page.getByText('Sign in with GitHub to open a pull request.')).toBeVisible()
     await expect(page.getByLabel('Pull request')).toHaveCount(0)
@@ -79,7 +79,7 @@ test('asks for a pull request and says which address it could not read', async (
   await expect(page).toHaveTitle('PR #42 · acme/widgets · review canvas')
 })
 
-test('opens the canvas comment the author published, under the CSP Pages sends', async ({
+test('opens the canvas comment the author shared, under the CSP Pages sends', async ({
   page,
   open,
   github,

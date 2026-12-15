@@ -1,6 +1,6 @@
 # Static viewer (proof of concept)
 
-A static page that opens the canvas published on a GitHub pull request, with nothing to install.
+A static page that opens the canvas shared on a GitHub pull request, with nothing to install.
 It is the first step of [ADR 0005](../docs/adr/0005-static-read-only-viewer.md). A reader signs in
 with a GitHub App before any pull request opens, so each reads on their own rate limit and can open
 the private repositories the app is installed on. A build with `VITE_REQUIRE_SIGN_IN=false` lets
@@ -304,7 +304,7 @@ Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
   each version of the file, the first time it shows. Answers are reused for five minutes, and the
   page's refresh command asks again. With sign-in off, anonymous reads are limited to 60 requests an
   hour per address, shared by everyone behind it, and GitHub counts a 304 against that too.
-  The page never asks on a timer: a canvas published after the page loaded shows on refresh, and
+  The page never asks on a timer: a canvas shared after the page loaded shows on refresh, and
   so do the author's resolutions.
 - A canvas names each hunk by its place in its file, as the author's `git diff` split it, and the
   viewer draws GitHub's diff. The two split the same way under git's default settings. When the
@@ -320,7 +320,7 @@ Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
     the review body's "Reviewed with the pr-review canvas viewer.", "from the pr-review
     canvas" on a posted attention point, and "from the pr-review canvas self-review" on the
     reason of a resolved one.
-- Marks follow a new canvas only along canvases this browser opened: a canvas published and
+- Marks follow a new canvas only along canvases this browser opened: a canvas shared and
   replaced before the reader opened it breaks the line, and the marks stay on the older canvas.
   Following them costs one more request, the diff of the canvas the marks were made on, once.
 - The Web Lock reaches the tabs of one browser on one viewer address. The local app, another
@@ -336,7 +336,7 @@ Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
   but the page does not draw it.
 - While the reader has a pending review on GitHub, GitHub takes no single comment or review from
   them, the local app's included (#173): submit or discard the review first.
-- On an outdated canvas, posting is off until the author publishes a canvas of the current head:
+- On an outdated canvas, posting is off until the author shares a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.
 - The page leaves out the local app's commands: regenerate, export zip, generating a canvas for
