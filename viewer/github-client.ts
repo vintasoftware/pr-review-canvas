@@ -1,7 +1,7 @@
 // The GitHub REST API from the browser: anonymous for a public repository, or with the reader's
 // GitHub App token once they sign in. It answers through the same HostClient interface the
 // server's gh client does, so the server's mappers (pull request, comments) run here unchanged.
-import { type CliResponse, type HostClient, HostCliError } from '../src/host/client.js'
+import { type CliResponse, type HostClient, HostCliError, refusalReasons } from '../src/host/client.js'
 import { RenewalPendingError } from './auth.js'
 
 export const GITHUB_API = 'https://api.github.com'
@@ -92,7 +92,7 @@ function apiError(path: string, res: Response, body: string, signedIn: boolean):
   let message = body
   try {
     const parsed = JSON.parse(body) as { message?: unknown }
-    if (typeof parsed.message === 'string') message = parsed.message
+    if (typeof parsed.message === 'string') message = parsed.message + refusalReasons(body)
   } catch {
     // Not JSON: keep the text.
   }

@@ -30,14 +30,19 @@ export function fakePendingReview(headSha: string) {
   let seq = 0
   const github = {
     headSha,
-    review: null as { id: string; databaseId: number; commit: { oid: string } } | null,
+    review: null as { id: string; databaseId: number; url: string; commit: { oid: string } } | null,
     threads: [] as FakeThread[],
     /** Each GraphQL call's first word after `mutation`/`query`, in order. */
     calls: [] as string[],
   }
   const comment = (body: string, replyTo: number | null = null): FakeComment => {
     seq += 1
-    github.review ??= { id: `PRR_${seq}`, databaseId: 7000 + seq, commit: { oid: github.headSha } }
+    github.review ??= {
+      id: `PRR_${seq}`,
+      databaseId: 7000 + seq,
+      url: `https://github.com/acme/widgets/pull/42#pullrequestreview-${7000 + seq}`,
+      commit: { oid: github.headSha },
+    }
     return {
       id: `PRRC_${seq}`,
       databaseId: 5000 + seq,

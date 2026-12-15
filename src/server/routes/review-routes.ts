@@ -349,6 +349,8 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     const pr = await loader.currentPr(number)
     const { artifact, state } = await canvasForSignOff(ctx, number, pr)
     const comments = (await ctx.prs.readComments(number)) ?? (await loader.refreshComments(number)).comments
+    const drafts = draftsByCommit(state.pending, pr).current
+    const hostReview = await ctx.config.host.pendingReview(ctx.gh, ctx.config.repo, number, drafts)
     const body: ReviewBodyResponse = {
       headSha: pr.headSha,
       body: buildReviewBody({
@@ -359,7 +361,8 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
         mentionCanvas: await mentionsCanvas(ctx),
       }),
       unreviewed: unreviewedLayers(artifact, state).map(l => l.title),
-      pending: draftsByCommit(state.pending, pr).current.length,
+      pending: drafts.length,
+      ...(hostReview === null ? {} : { hostReview }),
     }
     return c.json(body)
   })
@@ -413,9 +416,12 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
               pending.map(p => ({ ...p, reviewId: review.id })),
               postedFromPending(inline, submittedComments)
             )
+      // A review begun on GitHub sends its own comments too, so what GitHub lists can be more.
+      const submitted = Math.max(inline.length, submittedComments.length)
       return {
-        result: { review, submitted: inline.length, state: next, comments: submittedComments, warnings },
+        result: { review, submitted, state: next, comments: submittedComments, warnings },
         comments: submittedComments.map(comment => ({ kind: 'review', comment })),
+        reviewed: true,
       }
     })
     return c.json(posted, 201)

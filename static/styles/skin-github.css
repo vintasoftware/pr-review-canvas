@@ -198,9 +198,10 @@
   }
 
   /* Buttons, GitHub's btn-sm. This list is the one place that decides which commands are buttons:
-   the header toolbar, sign-off, a point's verbs, the ask of a layer, file, or point, the layer's last
-   step, the author's resolve, a code block's wrap and copy, the "reviewed" toggles, and the ways back
-   and on of a step bar, which are the bar's verbs though they navigate. */
+   the header toolbar, sign-off, a point's verbs, the ask of a layer, file, or point, the copy of a
+   file's path, the layer's last step, the author's resolve, a code block's wrap and copy, the
+   "reviewed" toggles, and the ways back and on of a step bar, which are the bar's verbs though they
+   navigate. */
   :is(
     .hdr-actions .cmd,
     .codeblock > .cmds > .cmd,
@@ -215,6 +216,7 @@
         [data-act='settle-save']
       ),
     :is(.layer-ctl, .file-h, .findings, .ifind) .cmd[data-act='ask'],
+    .file-h .cmd[data-copy],
     .layer-end .cmd,
     .chk:has(input[data-reviewed-id])
   ) {

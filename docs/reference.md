@@ -1175,6 +1175,12 @@ A pending review holds comments on your machine until you submit them together.
   in advance. A point in the review collapses with **in your review**. Edit or delete its draft on the
   expanded point in its layer, on its line, or in the review tab. After submission, the point collapses with
   the comment it became.
+- While you have a review on GitHub that you began on its page and did not submit, GitHub takes no
+  single comment or reply from you. Diff-line comments, attention points, and proposals then offer
+  only the review, and your drafts go out with that one; a reply has to wait until it is out. The
+  page learns of that review when it reads the comments, so use **refresh** after you submit or
+  discard it on GitHub. If you begin one while the page is open, posting a single comment says why
+  GitHub refused it.
 - A comment the AI Chat proposes works the same way: it offers **post to github** and **add to
   review**, and shows **in your review** once it is queued. After submission it shows **view
   comment** when the comment link is known, or **submitted** when the receipt could not be loaded.
@@ -1226,12 +1232,18 @@ A pending review holds comments on your machine until you submit them together.
 **finish your review** opens the sign-off dialog, which shows how many drafts go out with the
 review:
 
-- **GitHub:** the drafts are the comments of the single call that creates the review.
+- **GitHub:** the drafts are the comments of the single call that creates the review. If you have a
+  review on GitHub that you did not submit, the dialog says how many comments it already has, and
+  the drafts are added to it one by one before it goes out. When that fails midway, GitHub keeps the
+  added drafts unsubmitted, and the next try adds only the rest. If that review began before the
+  last push, a verdict goes out as a second review, on the head. When only the verdict fails, the
+  dialog says so and keeps your summary to submit again.
 - **GitLab:** the inline comments and summary are staged as draft notes and published in one batch.
   Finish or discard any review already pending in GitLab first. Approval is a separate call; if it
   fails after publication, the comments stay published and the page asks you to approve in GitLab.
 
-A refused submission keeps the local drafts and removes the remote drafts that attempt staged.
+A refused submission keeps the local drafts. On GitLab it also removes the remote drafts that attempt
+staged.
 
 ### Sign-off
 

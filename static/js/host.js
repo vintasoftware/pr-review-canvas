@@ -31,6 +31,21 @@ export function isViewer() {
   return viewer
 }
 
+/**
+ * Whether the reader has a pending review on GitHub. GitHub then takes no single comment from them,
+ * so a comment on a line can only join the review, as on GitHub's own page.
+ */
+let pendingOnHost = false
+
+/** @param {boolean | undefined} on */
+export function setPendingOnHost(on) {
+  pendingOnHost = on === true
+}
+
+export function isPendingOnHost() {
+  return pendingOnHost
+}
+
 export function currentHost() {
   return current
 }

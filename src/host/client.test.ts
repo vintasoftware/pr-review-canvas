@@ -123,6 +123,27 @@ describe.each<{ spec: HostCliSpec; env: Record<string, string> }>([
     })
   })
 
+  it('adds the reasons in the body of a refused write to what the CLI prints', async () => {
+    const reason = 'user_id can only have one pending review per pull request'
+    const refused = (stdout: string) =>
+      createHostClient(
+        spec,
+        fakeExec(() => ({ code: 1, stdout, stderr: `${cli}: Validation Failed (HTTP 422)\n` })).exec
+      ).post('repos/x/y/pulls/1/comments', {})
+    const printed = `${cli}: Validation Failed (HTTP 422)`
+    for (const errors of [
+      [{ code: 'custom', field: 'user_id', message: reason }, { code: 'missing_field' }],
+      [reason],
+    ]) {
+      await expect(refused(JSON.stringify({ message: 'Validation Failed', errors }))).rejects.toMatchObject({
+        stderr: `${printed}: ${reason}`,
+      })
+    }
+    for (const body of ['', 'null', '{"errors":[{"code":"missing"}]}', '{"errors":{"line":"bad"}}']) {
+      await expect(refused(body)).rejects.toMatchObject({ stderr: printed })
+    }
+  })
+
   it('flags a missing binary on every call that needs it', async () => {
     const { exec } = fakeExec(() => ({ code: 1, missingBinary: true }))
     const client = createHostClient(spec, exec)
