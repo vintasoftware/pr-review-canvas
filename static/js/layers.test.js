@@ -244,7 +244,7 @@ describe('layer sections', () => {
     expect(fileChevron?.getAttribute('aria-label')).toBe('Collapse file')
     expect(fileChevron?.hasAttribute('disabled')).toBe(false)
     expect(fileChevron?.nextElementSibling?.classList.contains('path')).toBe(true)
-    expect([...(cards[0]?.querySelectorAll('.file-h .cmd') ?? [])].map(b => b.textContent)).toEqual([])
+    expect([...(cards[0]?.querySelectorAll('.file-h .cmd') ?? [])].map(b => b.textContent)).toEqual(['copy'])
     expect(cards[0]?.querySelector('.file-h .chk input')).not.toBeNull()
     expect(cards[2]?.querySelector('.pill.test-tag')?.textContent).toBe('test')
     expect(cards[0]?.querySelector('.note .prose')?.textContent?.trim()).toBe('Read the return first.')
@@ -384,6 +384,31 @@ describe('layer sections', () => {
       cctx
     )
     expect(document.querySelector('h2')?.innerHTML).toContain('How <code>run()</code> adds')
+  })
+
+  it('copies the file path from the header, the new one for a renamed file', () => {
+    const layer = artifact.layers[0]
+    const entry = files[0]
+    if (layer === undefined || entry === undefined) {
+      throw new Error('missing layer or file')
+    }
+    const lf = { path: 'src/"new" <a>.ts', hunks: [], isTest: false, annotations: [] }
+    const renamed = {
+      ...entry,
+      path: lf.path,
+      oldPath: 'src/old.ts',
+      status: /** @type {const} */ ('renamed'),
+    }
+    const cardContext = { hunkIndex: hunkLayerIndex(artifact), paths, firstCardFor: new Set() }
+    document.body.innerHTML = renderFileCard(lf, renamed, layer, cardContext)
+
+    const copy = document.querySelector('.file-h .tbtns button[data-copy]')
+    expect(copy?.getAttribute('data-copy')).toBe('src/"new" <a>.ts')
+    expect(copy?.getAttribute('aria-label')).toBe('Copy path')
+    expect(copy?.getAttribute('title')).toBe('Copy path')
+    expect(copy?.textContent).toBe('copy')
+    // It sits outside the path heading, so a click copies without opening or closing the card.
+    expect(copy?.closest('[data-act="toggle-card"]')).toBeNull()
   })
 
   it('starts routine files collapsed without marking them reviewed', () => {

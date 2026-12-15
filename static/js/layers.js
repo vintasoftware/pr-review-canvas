@@ -488,11 +488,13 @@ export function renderFileCard(lf, entry, layer, ctx) {
     : ''
   const elsewhere = elsewhereHtml(lf, entry, layer, ctx.hunkIndex)
   const views = entry !== undefined && hasRenderedView(entry) ? viewSwitchHtml() : ''
+  // A renamed file copies its new path, the one the reader opens; every card of a file copies the same path.
+  const copyPath = `<button class="cmd" type="button" data-copy="${esc(lf.path)}" title="Copy path" aria-label="Copy path">copy</button>`
   return (
     `<pr-file><article class="file${lf.isTest ? ' test' : ''}${cardReviewed ? ' is-reviewed' : ''}" id="${esc(id)}" data-key="${esc(key)}" data-path="${esc(lf.path)}" data-layer="${esc(layer.id)}" aria-labelledby="${esc(id)}-h">` +
     `<div class="file-h">${chevronHtml(chevronLabel('file', collapsed), !collapsed, { act: 'toggle-card' })}<h3 id="${esc(id)}-h" class="path" data-act="toggle-card">${path}${testTag}</h3>${status}${pills}${views}` +
     `<label class="chk"><input type="checkbox" data-reviewed-id="${esc(cardReviewedId)}"${cardReviewed ? ' checked' : ''}> reviewed</label>` +
-    `<span class="tbtns">${askButtonHtml({ kind: 'file', path: lf.path }, { title: 'Ask AI Chat about this file' })}</span></div>` +
+    `<span class="tbtns">${copyPath}${askButtonHtml({ kind: 'file', path: lf.path }, { title: 'Ask AI Chat about this file' })}</span></div>` +
     `<div class="file-body"${collapsed ? ' hidden' : ''}>${note}<div class="diff-host" data-key="${esc(key)}" data-hunks="${esc(lf.hunks.join(','))}"><div class="loading">Loading diff…</div></div>${elsewhere}</div></article></pr-file>`
   )
 }
