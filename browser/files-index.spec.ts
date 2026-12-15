@@ -88,6 +88,11 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   await expect(src).toHaveAttribute('aria-expanded', 'true')
   await expect(src).toBeFocused()
   await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  // A screen made narrow lists every path without its folders, folded or not.
+  await src.click()
+  await page.setViewportSize({ width: 800, height: 900 })
+  await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  await expect(page.locator('nav.rail .rail-files .dir-row:visible')).toHaveCount(0)
 })
 
 test('a file name too long for its row is cut in the middle, its ending kept', async ({

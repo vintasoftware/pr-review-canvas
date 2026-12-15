@@ -89,12 +89,11 @@
     border-top: 1px solid var(--ink);
     padding-top: 4px;
   }
-  /* No folders here, so no file is folded away. */
+  /* No folders here. */
   .tree .rail-files .dir-row {
     display: none;
   }
-  .tree .rail-files .file-row,
-  .tree .rail-files .folded-away {
+  .tree .rail-files .file-row {
     display: flex;
     padding: 3px 8px;
   }

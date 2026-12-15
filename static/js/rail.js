@@ -17,7 +17,6 @@ import { levelIconHtml, LEVELS } from './point-level.js'
 import { stopsOf } from './point-steps.js'
 import { openPoints, pointStatus } from './points.js'
 import { filesReviewed, layerProgress } from './progress.js'
-import { showRailCurrent } from './scroll-spy.js'
 
 /**
  * Stripe color for a layer position (cycles through the six bands).
@@ -319,8 +318,8 @@ export function renderRail(artifact, state, opts = {}) {
 }
 
 /**
- * Draws the rail again from the current state, keeping the item the scrollspy marked and the
- * folders the reader folded.
+ * Draws the rail again from the current state, keeping the item the scrollspy marked, the
+ * folders the reader folded, and where its lists were scrolled.
  * @param {ParentNode} root
  * @param {ReviewArtifact} artifact
  * @param {PrState} state
@@ -339,6 +338,8 @@ export function refreshRail(root, artifact, state) {
       b => b.getAttribute('data-dir') ?? ''
     )
   )
+  const stripLeft = rail.querySelector('.tree')?.scrollLeft ?? 0
+  const filesTop = rail.querySelector('.rail-files')?.scrollTop ?? 0
   rail.innerHTML = railInnerHtml(artifact, state, {
     ...(active === undefined ? {} : { activeId: active }),
     ...(isRailList(list) ? { list } : {}),
@@ -354,7 +355,11 @@ export function refreshRail(root, artifact, state) {
     const again = rail.querySelector(focused)
     if (again instanceof HTMLElement) again.focus({ preventScroll: true })
   }
-  showRailCurrent(rail.querySelector('a[aria-current]'))
+  // The lists drawn again keep where the reader left them; only the scrollspy moves them, as the
+  // reading moves on. The rail beside the page is not drawn again, so it stays where it was.
+  const strip = rail.querySelector('.tree')
+  if (strip !== null) strip.scrollLeft = stripLeft
+  if (files !== null) files.scrollTop = filesTop
   return true
 }
 

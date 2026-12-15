@@ -54,6 +54,19 @@ function scroll() {
   vi.advanceTimersByTime(20)
 }
 
+/**
+ * Whether the browser draws `el`, as jsdom, which lays nothing out, cannot say.
+ * @param {Element | null} el
+ * @param {boolean} shown
+ */
+function drawn(el, shown) {
+  if (el === null) {
+    throw new Error('missing element')
+  }
+  const rects = shown ? [new DOMRect()] : []
+  vi.spyOn(el, 'getClientRects').mockReturnValue(/** @type {DOMRectList} */ (/** @type {unknown} */ (rects)))
+}
+
 describe('initScrollSpy', () => {
   it('follows scrolling down, jumping over layers, and returning to Overview', () => {
     spy = initScrollSpy(document.body)
@@ -165,6 +178,7 @@ describe('initScrollSpy', () => {
     }
     vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 40))
     vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 0, 200, 40))
+    drawn(chip.closest('li'), true)
     // A rail that fits its box is a column: nothing scrolls.
     markRailCurrent(document, 'layer-auth')
     expect(strip.scrollLeft).toBe(0)
@@ -215,6 +229,7 @@ describe('initScrollSpy', () => {
     }
     let rowTop = 150
     vi.spyOn(row, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, rowTop, 240, 20))
+    drawn(row, true)
     // The rail beside the page scrolls: a row in its view stays where it is.
     vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 240, 200))
     Object.defineProperty(nav, 'scrollHeight', { value: 1000 })
@@ -233,8 +248,8 @@ describe('initScrollSpy', () => {
     showRailCurrent(mark)
     expect(list.scrollTop).toBe(100)
     expect(nav.scrollTop).toBe(310)
-    // A row inside a folded folder is not shown, so nothing scrolls to it.
-    row.classList.add('folded-away')
+    // A row the rail does not draw, as inside a folded folder, has no place: nothing scrolls to it.
+    drawn(row, false)
     rowTop = 900
     showRailCurrent(mark)
     expect(list.scrollTop).toBe(100)

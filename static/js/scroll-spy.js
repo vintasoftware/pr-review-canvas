@@ -86,8 +86,8 @@ export function markRailCurrent(root, ...anchorIds) {
  * page. A list that scrolls up and down (the rail beside the page, or the Files list on a narrow
  * screen) is moved only when the link's row is out of its view, which it then centers. On a narrow
  * screen the layers are a strip of chips that scrolls sideways, which always brings the current
- * chip into its middle. A rail that does not scroll, or a row inside a folded folder, is left as
- * it is.
+ * chip into its middle. A rail that does not scroll, or a row it does not draw, is left as it
+ * is.
  * @param {Element | null | undefined} link the current rail link
  */
 export function showRailCurrent(link) {
@@ -95,8 +95,8 @@ export function showRailCurrent(link) {
     return
   }
   const row = link.closest('li') ?? link
-  // A row a folded folder hides has no place to show.
-  if (row.closest('.folded-away') !== null) {
+  // A row the rail does not draw, such as one a folded folder hides, has no place to show.
+  if (row.getClientRects().length === 0) {
     return
   }
   for (const list of [link.closest('.rail-files'), link.closest('nav.rail')]) {

@@ -212,6 +212,25 @@ describe('rail', () => {
     expect(document.activeElement).toBe(outside)
   })
 
+  it('keeps its lists where the reader scrolled them when the rail is drawn again', () => {
+    document.body.innerHTML = renderRail(artifact, state, { list: 'files' })
+    const nav = document.querySelector('nav.rail')
+    const strip = () => document.querySelector('nav.rail .tree')
+    const list = () => document.querySelector('nav.rail .rail-files')
+    const before = list()
+    if (!(nav instanceof HTMLElement && before !== null)) {
+      throw new Error('missing rail')
+    }
+    nav.scrollTop = 300
+    if (strip() !== null) /** @type {Element} */ (strip()).scrollLeft = 120
+    before.scrollTop = 80
+    refreshRail(document, artifact, state)
+    expect(list()).not.toBe(before)
+    expect(nav.scrollTop).toBe(300)
+    expect(strip()?.scrollLeft).toBe(120)
+    expect(list()?.scrollTop).toBe(80)
+  })
+
   it('lists the changed files as a folder tree in the Files index', () => {
     setRenderContext(ctx())
     document.body.innerHTML = renderRail(artifact, state, { list: 'files' })

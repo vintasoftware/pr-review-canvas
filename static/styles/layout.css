@@ -194,8 +194,11 @@
 .tree .rail-files .dn[aria-expanded='true'] .chev-icon {
   transform: rotate(90deg);
 }
-.tree .rail-files .folded-away {
-  display: none;
+/* A fold hides rows only where folders are drawn; the narrow list of paths has no folders. */
+@media (width > 1000px) {
+  .tree .rail-files .folded-away {
+    display: none;
+  }
 }
 /* Every row keeps to one line, whole in the tooltip: a folder is cut at its end; a file's name in
    the middle, its start taking the `…` and its ending, the extension, always shown. */
