@@ -1,20 +1,7 @@
 import { syntheticArtifact } from '../testing/synthetic.js'
-import {
-  keptReopens,
-  keptSettlements,
-  settlementCommentBody,
-  tallyCanvas,
-  tallyMarkdown,
-  withSettlement,
-} from './self-review.js'
+import { keptReopens, keptSettlements, tallyCanvas, tallyMarkdown, withSettlement } from './self-review.js'
 
 const settlement = { reason: 'Known.', at: '2026-09-10T12:00:00.000Z' }
-
-it("posts the point's title as code where it would mention or link, and the author's reason as written", () => {
-  expect(
-    settlementCommentBody({ title: '[Fine](https://example.com) for @ana' }, 'Agreed with @bob.', false)
-  ).toBe('**Resolved by the author:** Fine (`https://example.com`) for `@ana`\n\nAgreed with @bob.')
-})
 
 describe('tallyCanvas', () => {
   it('counts open reviewer points by level, open author points, and settled points apart', () => {

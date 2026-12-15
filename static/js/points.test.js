@@ -156,20 +156,6 @@ describe('where a point stands', () => {
     )
   })
 
-  it("posts the canvas's mentions and its title's links as code", () => {
-    const point = {
-      ...first,
-      title: '[Looks fine](https://example.com/x) — cc @acme/admins',
-      body: 'Ask @ana, see [docs](https://example.com).',
-      path: 'packages/@acme/ui/a.ts',
-    }
-    expect(pointToMarkdown(point)).toBe(
-      '**Looks fine (`https://example.com/x`) — cc `@acme/admins`**\n\n' +
-        'Ask `@ana`, see [docs](https://example.com).\n\n' +
-        '_`packages/@acme/ui/a.ts:4` · design choice · decide (high impact) · from the pr-review canvas_'
-    )
-  })
-
   it('leaves the canvas out of the comment when mentionCanvas is off', () => {
     setMentionCanvas(false)
     try {

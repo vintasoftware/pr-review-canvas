@@ -11,7 +11,6 @@ import { pendingCommentHtml, pendingForPoint, pendingRange } from './pending.js'
 import { layerAnchorId, pointAnchorId } from './keys.js'
 import { LEVELS, levelIconHtml, pointKindText, pointLevelText } from './point-level.js'
 import { renderMarkdown, titleHtml, titleText } from './markdown.js'
-import { postedBody, postedPath, postedTitle } from './posted-markdown.js'
 import {
   audiencePillHtml,
   canSettle,
@@ -137,7 +136,7 @@ export function setMentionCanvas(on) {
  */
 export function pointToMarkdown(p) {
   const source = mentionCanvas ? ' · from the pr-review canvas' : ''
-  return `**${postedTitle(p.title)}**\n\n${postedBody(p.body)}\n\n_${postedPath(pointLocation(p))} · ${pointKindText(p)} · ${pointLevelText(p)}${source}_`
+  return `**${p.title}**\n\n${p.body}\n\n_${pointLocation(p)} · ${pointKindText(p)} · ${pointLevelText(p)}${source}_`
 }
 
 /**

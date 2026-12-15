@@ -4,15 +4,6 @@
 
 ### Fixes
 
-- Text from the canvas notifies nobody when you post it. A mention in an attention point's title or
-  body goes into a code span, as do mentions in the titles a review's body lists and in the title of
-  the comment that resolves a point, and a file path with a character that Markdown could use. In a
-  body with a mention, raw HTML is posted as plain text. Before, a point titled
-  "Stop calling @deprecated helpers" notified the GitHub user of that name. Text you type yourself
-  is posted as written.
-- A link in an attention point's title is posted as its text and its address in a code span. The
-  card shows such a title without its address, so before, the comment could carry a link you had
-  not seen.
 - **view comment** on a resolved point opens only an address on the GitHub or GitLab that hosts the
   project. The address comes from the canvas, which on a public pull request anyone can write;
   before, it could open any site.
