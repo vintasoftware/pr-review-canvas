@@ -91,11 +91,12 @@ it('trades a code and its PKCE verifier, keeps the tokens in the cookie, and ans
 
 it('answers the access token from the cookie without calling GitHub or writing the cookie', async () => {
   const cookie = await signIn()
-  vi.setSystemTime(Date.now() + HOUR)
+  // A second over the renewal margin, which is the page's: a tab not yet asking still holds this token.
+  vi.setSystemTime(Date.now() + 28800 * 1000 - 61_000)
   const gh = github()
   const res = await handleAuth(post('/session', {}, { cookie }), env, gh.fetchImpl)
   expect(res.status).toBe(200)
-  expect(await res.json()).toEqual({ accessToken: 'ghu_access', expiresIn: 28800 - 3600 })
+  expect(await res.json()).toEqual({ accessToken: 'ghu_access', expiresIn: 61 })
   expect(res.headers.get('set-cookie')).toBeNull()
   expect(gh.sent).toEqual([])
 })

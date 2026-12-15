@@ -421,7 +421,7 @@ export function createViewerApi(
   }
 
   /** The login GitHub reported for the token it was asked with. */
-  let known: { token: string; login: string } | null = null
+  let holder: { token: string; login: string } | null = null
 
   /**
    * The signed-in reader's login, or null when reading anonymously. GitHub is asked once per token,
@@ -430,8 +430,9 @@ export function createViewerApi(
   async function login(): Promise<string | null> {
     const token = await gh.authToken()
     if (token === null) return null
-    if (known?.token !== token) known = { token, login: ((await gh.api('user')) as { login: string }).login }
-    return known.login
+    if (holder?.token !== token)
+      holder = { token, login: ((await gh.api('user')) as { login: string }).login }
+    return holder.login
   }
 
   async function prNotFound(): Promise<AppError> {

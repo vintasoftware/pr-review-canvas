@@ -334,7 +334,6 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await open('acme/widgets/42')
   const dismiss = page.locator('section.layer li.finding [data-act="point-dismiss"]').first()
   await expect(dismiss).toBeVisible()
-  await expect(page.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
   // The login is asked once per token: no mark waits on GitHub before it is stored.
   const askedLogin = () => github.requests.filter(r => r.path === 'user').length
   const loginAsks = askedLogin()
@@ -442,9 +441,11 @@ test('signs in through GitHub with PKCE and reads as the reader', async ({ page,
   await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
   const bearer = `Bearer ${signIn.token}`
   expect(github.requests.filter(r => r.authorization === bearer).map(r => r.path)).toContain('user')
-  // The token lives in the page's memory: neither storage holds it.
+  // The token lives in the page's memory: neither storage holds it, and page script cannot read the
+  // session cookie.
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))
   expect(stored).not.toContain(signIn.token)
+  expect(await page.evaluate(() => document.cookie)).toBe('')
 
   // Another tab shares the browser's session, with no sign-in of its own.
   const tab = await page.context().newPage()

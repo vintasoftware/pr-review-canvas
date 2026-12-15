@@ -282,15 +282,18 @@ function has no binding to the Worker: wrangler deploys the site without it when
 `viewer/wrangler.toml`.
 
 Then check that the rate limit counts each address apart, which needs the reader's address to
-reach the Worker through the binding. From one network, send 101 code exchanges within a minute:
+reach the Worker through the binding. From one network, send 150 code exchanges, ten at a time:
 
 ```bash
-for i in $(seq 101); do curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{"code":"x","codeVerifier":"x","redirectUri":"https://pr-viewer.vinta.dev/"}' https://pr-viewer.vinta.dev/__auth/token; echo; done | tail -1
+seq 150 | xargs -P 10 -I{} curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{"code":"x","codeVerifier":"x","redirectUri":"https://pr-viewer.vinta.dev/"}' https://pr-viewer.vinta.dev/__auth/token | grep -o 'rate_limited\|bad_verification_code' | sort | uniq -c
 ```
 
-The last answers `{"error":"rate_limited"}`, while the same request from another network, such as
-a phone's, still answers `{"error":"bad_verification_code"}`. If both are limited, every reader
-shares one limit. Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
+Some answers are `rate_limited`; Cloudflare counts loosely, so not exactly the ones past 100.
+Right after, the same request from another network, such as a phone's, answers
+`bad_verification_code`. If it is limited too, every reader shares one limit. The limit is kept
+per Cloudflare location, so this shows something only when both networks reach the same one:
+`curl -s https://pr-viewer.vinta.dev/cdn-cgi/trace | grep colo` prints the same `colo` on both.
+Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
 
 ## Limits
 

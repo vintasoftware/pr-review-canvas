@@ -68,8 +68,6 @@ request to it over a service binding. The Pages project's `viewer/wrangler.toml`
   on GitHub keeps a cookie that still opens: until the token's renewal fails, up to eight hours,
   each load signs in and then says the sign-in ended, and signing in again replaces it.
 - A restored or duplicated tab shares the browser's session instead of carrying a copy of it.
-- The page asks GitHub for the reader's login once per token, so storing a review mark waits on no
-  request. A tab that only makes marks notices a revoked token at its next request to GitHub.
 - What a script in the page could take is the access token, while the page is open, for eight hours
   at most. The refresh token is never in reach of page script.
 - A copied cookie still works, until the seven days are up or the reader signs out, as most sites'
