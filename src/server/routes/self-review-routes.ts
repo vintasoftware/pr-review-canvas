@@ -90,7 +90,7 @@ async function withSharedResolutions(
       'CANVAS_STALE',
       'your canvas comment holds a newer canvas than the one on this page',
       409,
-      'reload the page; if it still shows the older canvas, generate it again'
+      'click refresh; if the page still shows the older canvas, generate it again'
     )
   }
   return stored

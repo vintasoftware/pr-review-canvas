@@ -308,6 +308,7 @@ describe('settling an attention point', () => {
 
   describe('when the canvas comment holds another canvas', () => {
     const NEXT = 'c'.repeat(40)
+    const NEWER = '2026-09-10T11:30:00.000Z'
     const OTHER_DIFF = SYNTHETIC_DIFF.replace('a() + b()', 'a() * c()')
     const now = () => new Date('2026-09-10T12:00:00.000Z')
 
@@ -335,7 +336,7 @@ describe('settling an attention point', () => {
       expect((await createApp(t.ctx).request('/api/prs/42', { headers: SAME_ORIGIN })).status).toBe(200)
       pull.head.sha = sha
       if (sha === NEXT) here.push()
-      const { clone: elsewhere } = await cloneAt(forge, sha, diff, '2026-09-10T11:30:00.000Z')
+      const { clone: elsewhere } = await cloneAt(forge, sha, diff, NEWER)
       try {
         await answer(await settle(elsewhere, '42', 'fp-2', { settled: true, reason: 'r' }))
       } finally {
@@ -349,9 +350,13 @@ describe('settling an attention point', () => {
         headSha: HEAD_SHA,
       })
       expect(res.status).toBe(409)
-      expect(await res.json()).toMatchObject({ error: { code: 'CANVAS_STALE' } })
+      expect(await res.json()).toMatchObject({
+        error: { code: 'CANVAS_STALE', hint: expect.stringContaining('click refresh') },
+      })
       expect([...comments.values()]).toEqual([shared])
       expect(forge.calls.some(c => c.kind === 'post' && c.path.endsWith('/pulls/42/comments'))).toBe(false)
+      const refreshed = await createApp(t.ctx).request('/api/prs/42?refresh=1', { headers: SAME_ORIGIN })
+      expect(await refreshed.json()).toMatchObject({ status: 'ready', artifact: { generatedAt: NEWER } })
     })
 
     it('replaces the canvas of an earlier commit', async () => {

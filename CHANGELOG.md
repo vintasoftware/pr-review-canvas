@@ -7,7 +7,7 @@
 - Resolving or reopening a point on a pull request reads your canvas comment again first, so it
   keeps what you resolved or reopened on the same canvas since, in another clone or in the viewer.
   Before, it shared this machine's copy over the comment and the other change was lost. A page left
-  open while you shared a newer canvas from elsewhere says to reload, where it used to replace that
+  open while you shared a newer canvas from elsewhere says to refresh, where it used to replace that
   canvas with its own. When the comment cannot be read, nothing is written and the page shows the
   error.
 - A canvas generated for one pull request and shared on another with the same head can be read from
