@@ -34,11 +34,20 @@ export interface ImportOptions {
 export class CanvasCommitTakenError extends Error {}
 
 /** The zip error as the HTTP envelope the routes and the CLI both report. */
-export function toAppErrorFromZip(err: CanvasZipError): AppError {
+function toAppErrorFromZip(err: CanvasZipError): AppError {
   if (err.code === 'CANVAS_TOO_LARGE') {
     return new AppError('CANVAS_TOO_LARGE', err.message, 413, 'a review canvas is a few hundred kilobytes')
   }
   return new AppError('CANVAS_INVALID', err.message, 400, err.issues[0], err.issues)
+}
+
+/** The canvas in a zip, or the error the routes and the CLI report for one that holds none. */
+export function openCanvasZip(bytes: Uint8Array): CanvasZipContents {
+  try {
+    return readCanvasZip(bytes)
+  } catch (err) {
+    throw err instanceof CanvasZipError ? toAppErrorFromZip(err) : err
+  }
 }
 
 /**
@@ -81,13 +90,7 @@ function errorText(err: unknown): string {
  * on a pull request never replaces a canvas that is not that pull request's own.
  */
 export async function importCanvas(ctx: AppContext, opts: ImportOptions): Promise<ImportResult> {
-  let contents: CanvasZipContents
-  try {
-    contents = readCanvasZip(opts.bytes)
-  } catch (err) {
-    throw err instanceof CanvasZipError ? toAppErrorFromZip(err) : err
-  }
-  const { manifest, artifact, prNumber: canvasPr } = contents
+  const { manifest, artifact, prNumber: canvasPr } = openCanvasZip(opts.bytes)
   const incoming = revisionTime(artifact, ctx.now())
   if (incoming === null) {
     throw new AppError(

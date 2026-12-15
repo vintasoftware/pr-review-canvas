@@ -1050,9 +1050,9 @@ A resolution is written into the canvas itself:
   collapsed where it is, with the author's reason and, when posted, a link to the comment. A
   reason posted as a comment does not mark the point posted, so a reopened point is open again.
 - Your canvas comment is read again first, so a point of the same canvas that you resolved or
-  reopened since, in another clone or in the viewer, stays that way. When it holds the canvas of a
-  newer head, shared from elsewhere, the point is not resolved and the message says to reload. When
-  it cannot be read, nothing is written and the message says why.
+  reopened since, in another clone or in the viewer, stays that way. When it holds a newer
+  canvas, shared from elsewhere, the point is not resolved and the message says to reload. When it
+  cannot be read, nothing is written and the message says why.
 - The canvas comment is shared again at once, with the new counts. A reviewer's page reads it back
   when it opens and every two minutes after while its tab is in view, hides the newly resolved
   points, updates the Conversation card, and says so. When one of them holds a draft in the
