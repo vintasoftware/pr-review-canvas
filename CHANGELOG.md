@@ -23,6 +23,9 @@
   the page.
 - When GitHub refuses something you post, the error gives GitHub's reason. Before, it said only
   "Validation Failed (HTTP 422)".
+- **view comment** on a resolved point opens only an address on the GitHub or GitLab that hosts the
+  project. The address comes from the canvas, which on a public pull request anyone can write;
+  before, it could open any site.
 
 ## 0.12.1
 

@@ -114,7 +114,7 @@ function renderLanding(error: string | null, which: string, form: boolean): void
   const example = 'vintasoftware/pr-review-canvas/123'
   document.body.innerHTML = `<main class="viewer-landing">
   <h1><img src="/static/brand.svg" width="32" height="32" alt=""> PR review canvas viewer</h1>
-  <p>Open the canvas published on ${which}. Nothing to install: the page reads the pull request
+  <p>Open the canvas shared on ${which}. Nothing to install: the page reads the pull request
   from GitHub's API, and your review marks stay in this browser.</p>
   ${
     form

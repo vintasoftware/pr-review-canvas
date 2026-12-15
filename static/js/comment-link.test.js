@@ -30,6 +30,12 @@ it('escapes the comment URL', () => {
   expect(document.querySelector('a')?.getAttribute('href')).toBe('https://github.com/x?value="&other=1')
 })
 
+it('draws nothing for an address off the forge', () => {
+  for (const url of ['https://example.com/x', 'javascript:alert(1)', 'https://github.com.example/x']) {
+    expect(viewCommentHtml(url)).toBe('')
+  }
+})
+
 it('finds a posted proposal by its body and complete diff location', () => {
   expect(postedCommentUrl(proposed, [posted])).toBe(posted.url)
 })

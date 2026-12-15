@@ -221,6 +221,22 @@ describe('where a point stands', () => {
     }
   })
 
+  it("links a resolved point's comment only when it is on the forge", () => {
+    try {
+      for (const { commentUrl, links } of [
+        { commentUrl: 'https://github.com/acme/widgets/pull/42#issuecomment-1', links: 1 },
+        { commentUrl: 'https://example.com/x', links: 0 },
+      ]) {
+        setSettled({ [first.fingerprint]: { reason: 'Known.', at: '2026-09-10T12:00:00.000Z', commentUrl } })
+        document.body.innerHTML = `<ol>${pointCardHtml(first, ctx)}</ol>`
+        expect(document.querySelectorAll('.tbtns a')).toHaveLength(links)
+        expect(document.querySelector('li.finding')?.textContent).toContain('Known.')
+      }
+    } finally {
+      setSettled({})
+    }
+  })
+
   it('keeps the draft of a point the author resolved, says so, and counts it in the overview', () => {
     setSettled({ [first.fingerprint]: { reason: 'Known.', at: '2026-09-10T12:00:00.000Z' } })
     const state = { ...BASE, pending: [draftFor(first)] }
