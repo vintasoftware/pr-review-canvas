@@ -156,6 +156,12 @@ describe('where a point stands', () => {
     )
   })
 
+  it('posts no line of the canvas that could run as a command', () => {
+    const point = { ...first, title: 'a\n/close', body: 'Fine.\n\n/approve', path: 'a\n/close\nb.ts' }
+    expect(pointToMarkdown(point)).not.toMatch(/^\//m)
+    expect(pointToMarkdown(point)).toContain('Fine.\n\n /approve\n')
+  })
+
   it('leaves the canvas out of the comment when mentionCanvas is off', () => {
     setMentionCanvas(false)
     try {

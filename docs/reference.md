@@ -1163,6 +1163,11 @@ You can post inline comments, replies, PR-level comments, and attention points. 
 must target lines in the diff. Posting uses your `gh` or `glab` account and remains subject to its
 repository permissions.
 
+A line that starts with `/`, such as a GitLab quick action, runs as a command in your name when you
+post it. In the canvas's text, in a comment AI Chat proposes, and in the comment that resolves a
+point, such a line is posted with a space before it, so it does not run. In a comment you type it
+runs as usual.
+
 Click a line number to comment on one line. Shift-click a second line number, or drag across a
 range, to select several lines: the comment then covers the whole range, and posts as a multi-line
 comment (`start_line` on GitHub, a `line_range` position on GitLab). A range must stay inside one

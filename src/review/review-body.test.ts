@@ -186,6 +186,9 @@ describe('buildReviewBody', () => {
       })
     expect(body(false)).toBe(notes)
     expect(body(true).startsWith(`${notes}\n\nReviewed 0 of`)).toBe(true)
+    // A path comes from the canvas, so no line of it may run as a command.
+    state.pending = [{ ...moved, id: 'd', path: 'a\n/close\nb.ts', line: 4, body: 'x', inSummary: true }]
+    expect(body(false)).toBe('On `a\n /close\nb.ts:4` at `fffffff`:\n\nx')
   })
 
   it('names a posted comment by its id when its url is not cached', () => {

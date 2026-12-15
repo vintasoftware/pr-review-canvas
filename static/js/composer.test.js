@@ -123,6 +123,11 @@ describe('composerHtml', () => {
     }
   })
 
+  it("keeps the space that stops a proposed comment's first line from running as a command", () => {
+    const box = mount(composerHtml({ id: 'c1', label: 'x', kind: 'issue', body: ' /approve\n' }))
+    expect(composerBody(box)).toBe(' /approve')
+  })
+
   it('escapes the draft and the label it is given', () => {
     const box = mount(
       composerHtml({ id: 'c1', label: '<b>x</b>', kind: 'issue', body: '<script>bad()</script>' })
@@ -159,7 +164,7 @@ describe('composerInput', () => {
       line: 4,
       side: 'old',
       startLine: 2,
-      body: 'look here',
+      body: '  look here',
     })
     const single = mount(
       composerHtml({

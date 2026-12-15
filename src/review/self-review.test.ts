@@ -1,7 +1,20 @@
 import { syntheticArtifact } from '../testing/synthetic.js'
-import { keptReopens, keptSettlements, tallyCanvas, tallyMarkdown, withSettlement } from './self-review.js'
+import {
+  keptReopens,
+  keptSettlements,
+  settlementCommentBody,
+  tallyCanvas,
+  tallyMarkdown,
+  withSettlement,
+} from './self-review.js'
 
 const settlement = { reason: 'Known.', at: '2026-09-10T12:00:00.000Z' }
+
+it('posts no line of a settlement that could run as a command', () => {
+  expect(settlementCommentBody({ title: 'a\n/close' }, '/approve\nKnown.', false)).toBe(
+    '**Resolved by the author:** a\n /close\n\n /approve\nKnown.'
+  )
+})
 
 describe('tallyCanvas', () => {
   it('counts open reviewer points by level, open author points, and settled points apart', () => {
