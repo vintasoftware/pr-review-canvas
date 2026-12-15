@@ -10,7 +10,17 @@ import {
   proposalFingerprint,
   splitChatAnswer,
   targetsFromFiles,
+  withoutCommands,
 } from './proposed-comment.js'
+
+describe('withoutCommands', () => {
+  it('moves each line that could be a command off the first column, and keeps code comments', () => {
+    expect(withoutCommands('/approve\nSee /close\n/Target_Branch x\r\n\r/close\n/\rmerge')).toBe(
+      ' /approve\nSee /close\n /Target_Branch x\r\n\r /close\n /\rmerge'
+    )
+    expect(withoutCommands('// a\n/** b */\n /approve')).toBe('// a\n/** b */\n /approve')
+  })
+})
 
 describe('proposalFingerprint', () => {
   const original = {
@@ -64,6 +74,12 @@ const block = (/** @type {unknown} */ value) =>
   `Here is what I would say.\n\n\`\`\`comment\n${JSON.stringify(value)}\n\`\`\`\n`
 
 describe('parseProposedComment', () => {
+  it('keeps a line of the body from running as a command', () => {
+    expect(
+      parseProposedComment(JSON.stringify({ path: 'src/app.ts', line: 3, body: '/approve\nFine.' }), targets)
+    ).toEqual({ comment: { path: 'src/app.ts', line: 3, side: 'new', body: ' /approve\nFine.' } })
+  })
+
   it('reads a block that names a line of the diff', () => {
     expect(
       parseProposedComment(JSON.stringify({ path: 'src/app.ts', line: 3, body: 'Rename this.' }), targets)

@@ -2,6 +2,7 @@
 // @vitest-environment happy-dom
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact, withMarkdownTitles } from '../../src/testing/synthetic.js'
+import { composerBody } from './composer.js'
 import { externalLink } from './dom.js'
 import {
   setAuthorSignOffReason,
@@ -12,7 +13,6 @@ import {
   SIGNOFF_DIALOG_ID,
   showSignoffError,
   showSignoffResult,
-  signoffBody,
   signoffDialogHtml,
   signoffTitle,
 } from './signoff.js'
@@ -88,7 +88,7 @@ describe('the sign-off dialog', () => {
     const first = openSignoffDialog(root(), { event: 'APPROVE' })
     expect(first.getAttribute('data-event')).toBe('APPROVE')
     expect(first.querySelector('#signoff-h')?.textContent).toBe('Approve on GitHub')
-    expect(signoffBody(first)).toBe('')
+    expect(composerBody(first)).toBe('')
     expect(first.querySelector('[data-act="signoff-post"]')?.hasAttribute('disabled')).toBe(true)
     const second = openSignoffDialog(root(), { event: 'REQUEST_CHANGES' })
     expect(second).toBe(first)
@@ -105,7 +105,7 @@ describe('the sign-off dialog', () => {
       unreviewed: [],
       pending: 0,
     })
-    expect(signoffBody(dialog)).toBe('Reviewed 1 of 1 layer.')
+    expect(composerBody(dialog)).toBe('Reviewed 1 of 1 layer.')
     expect(dialog.querySelector('textarea')?.hasAttribute('aria-busy')).toBe(false)
     expect(dialog.querySelector('[data-act="signoff-post"]')?.hasAttribute('disabled')).toBe(false)
     expect(dialog.querySelector('.signoff-target')?.textContent).toBe('on commit aaaaaaa')
@@ -172,8 +172,14 @@ describe('the sign-off dialog', () => {
     fillSignoffDialog(dialog, { headSha: 'b'.repeat(40), body: 'Reviewed.', unreviewed: [], pending: 0 })
     showSignoffError(dialog, 'the server said no')
     // Posting failed, not loading, so the body the reviewer may want to retry with stays put.
-    expect(signoffBody(dialog)).toBe('Reviewed.')
+    expect(composerBody(dialog)).toBe('Reviewed.')
     expect(dialog.querySelector('[data-act="signoff-post"]')?.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('keeps the space that stops the first line from running as a command', () => {
+    const dialog = openSignoffDialog(root(), { event: 'COMMENT' })
+    fillSignoffDialog(dialog, { headSha: 'b'.repeat(40), body: ' /approve\n', unreviewed: [], pending: 0 })
+    expect(composerBody(dialog)).toBe(' /approve')
   })
 
   it('asks the reviewer to write the body when the server suggests none', () => {
@@ -199,7 +205,7 @@ describe('a dialog the page stripped of its parts', () => {
     if (!(dialog instanceof HTMLDialogElement)) {
       throw new Error('no dialog')
     }
-    expect(signoffBody(dialog)).toBe('')
+    expect(composerBody(dialog)).toBe('')
     expect(
       fillSignoffDialog(dialog, { headSha: 'a'.repeat(40), body: 'x', unreviewed: [], pending: 0 })
     ).toBe(dialog)

@@ -26,6 +26,11 @@
 - **view comment** on a resolved point opens only an address on the GitHub or GitLab that hosts the
   project. The address comes from the canvas, which on a public pull request anyone can write;
   before, it could open any site.
+- A line that starts with `/` in the canvas's text, or in a comment AI Chat proposes, is posted with
+  a space before it, so GitLab does not run it as a command in your name. The same goes for a bot on
+  GitHub that reads a command only at the very start of a line. A command you type in a comment still
+  works. A draft saved before this version keeps its text: edit or discard it if a line of it starts
+  with `/`.
 
 ## 0.12.1
 
