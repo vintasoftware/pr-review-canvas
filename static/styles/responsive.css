@@ -89,8 +89,12 @@
     border-top: 1px solid var(--ink);
     padding-top: 4px;
   }
-  /* No folders here. */
-  .tree .rail-files .dir-row {
+  /* No folders here: their rows give way to the files they hold. */
+  .tree .rail-files .dir-row,
+  .tree .rail-files ul {
+    display: contents;
+  }
+  .tree .rail-files .dn {
     display: none;
   }
   .tree .rail-files .file-row {

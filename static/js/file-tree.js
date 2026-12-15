@@ -1,7 +1,7 @@
 // @ts-check
 // The changed files where they sit in the repository, for the rail's Files index: each file with
 // its status, the layers that hold its parts, whether those parts are reviewed, and its open
-// attention points, laid out as rows of a folder tree. The rail draws the rows (`rail.js`); this
+// attention points, laid out as a folder tree. The rail draws the rows (`rail.js`); this
 // module only works out what they hold, so the page and the tests read the same tree.
 /** @typedef {import('./contract-types.js').FileEntry} FileEntry */
 /** @typedef {import('./contract-types.js').Layer} Layer */
@@ -27,12 +27,12 @@ import { openPoints } from './points.js'
  */
 
 /**
- * A row of the tree: a folder, or a chain of folders with one child each, as one row (`src/git/`),
- * with its whole `path`; or a file. `depth` is how far the row is indented. A file's `dirs` is its folder path, split into
+ * A node of the tree: a folder, or a chain of folders with one child each, as one node (`src/git/`),
+ * with its whole `path` and what it holds; or a file. A file's `dirs` is its folder path, split into
  * `same`, the leading folders it shares with the file listed before it, and `rest`, so a flat list
  * of paths can gray out what repeats.
- * @typedef {{ kind: 'dir', label: string, path: string, depth: number }
- *   | { kind: 'file', file: ChangedFile, depth: number, dirs: { same: string, rest: string } }} TreeRow
+ * @typedef {{ kind: 'dir', label: string, path: string, children: TreeNode[] }
+ *   | { kind: 'file', file: ChangedFile, dirs: { same: string, rest: string } }} TreeNode
  */
 
 /**
@@ -99,12 +99,12 @@ export function fileReviewed(file) {
 const byName = (a, b) => (a < b ? -1 : 1)
 
 /**
- * The files as rows of a folder tree: folders before files, each in name order, and a chain of
- * folders with one child each folded into one row.
+ * The files as a folder tree: folders before files, each in name order, and a chain of folders with
+ * one child each folded into one node.
  * @param {ReadonlyArray<ChangedFile>} files
- * @returns {TreeRow[]}
+ * @returns {TreeNode[]}
  */
-export function fileTreeRows(files) {
+export function fileTree(files) {
   /** @type {Folder} */
   const root = { dirs: new Map(), files: [] }
   for (const file of files) {
@@ -121,11 +121,12 @@ export function fileTreeRows(files) {
     }
     folder.files.push(file)
   }
-  /** @type {TreeRow[]} */
-  const rows = []
+  // The file listed before, in the order the tree lists its files.
   let before = ''
-  /** @param {Folder} folder @param {number} depth @param {string} above the path of `folder` */
-  const walk = (folder, depth, above) => {
+  /** @param {Folder} folder @param {string} above the path of `folder` @returns {TreeNode[]} */
+  const walk = (folder, above) => {
+    /** @type {TreeNode[]} */
+    const nodes = []
     for (const name of [...folder.dirs.keys()].sort(byName)) {
       let label = `${name}/`
       let node = /** @type {Folder} */ (folder.dirs.get(name))
@@ -133,18 +134,17 @@ export function fileTreeRows(files) {
         label += `${only[0]}/`
         node = only[1]
       }
-      rows.push({ kind: 'dir', label, path: `${above}${label}`, depth })
-      walk(node, depth + 1, `${above}${label}`)
+      nodes.push({ kind: 'dir', label, path: `${above}${label}`, children: walk(node, `${above}${label}`) })
     }
     for (const file of [...folder.files].sort((a, b) => byName(a.path, b.path))) {
       const same = sharedFolders(before, file.path)
       const dirs = file.path.slice(0, file.path.lastIndexOf('/') + 1)
-      rows.push({ kind: 'file', file, depth, dirs: { same, rest: dirs.slice(same.length) } })
+      nodes.push({ kind: 'file', file, dirs: { same, rest: dirs.slice(same.length) } })
       before = file.path
     }
+    return nodes
   }
-  walk(root, 0, '')
-  return rows
+  return walk(root, '')
 }
 
 /**

@@ -6,7 +6,7 @@ import { wireCardReveal } from './layers.js'
 function table() {
   document.body.innerHTML = `
     <section id="layer-auth"></section>
-    <article class="file" id="file-src_app_ts"><div class="file-body" hidden>
+    <article class="file" id="file-src_app_ts" data-key="src_app_ts" data-path="src/app.ts"><div class="file-body" hidden>
     <table class="diff" id="hunk-src_app_ts-1" data-key="src_app_ts"><tbody>
       <tr id="L-src_app_ts-new-1" data-old="1" class="ctx"></tr>
       <tr id="L-src_app_ts-old-2" class="del"></tr>
@@ -51,7 +51,7 @@ describe('jumpTo', () => {
 
   it('asks a card that has not drawn its diff to draw it, then jumps into it', () => {
     document.body.innerHTML =
-      '<pr-file><article class="file" id="file-src_late_ts"><div class="file-body"></div></article></pr-file>'
+      '<pr-file><article class="file" id="file-src_late_ts" data-key="src_late_ts" data-path="src/late.ts"><div class="file-body"></div></article></pr-file>'
     const host = document.querySelector('pr-file')
     let drawn = 0
     // The page's `pr-file` draws its own diff; the test element answers the same call.
@@ -70,7 +70,8 @@ describe('jumpTo', () => {
   })
 
   it('jumps without a card element, and to a target that never appears', () => {
-    document.body.innerHTML = '<article class="file" id="file-src_bare_ts"></article>'
+    document.body.innerHTML =
+      '<article class="file" id="file-src_bare_ts" data-key="src_bare_ts" data-path="src/bare.ts"></article>'
     expect(jumpTo('#file:src/bare.ts')).toBe(true)
     expect(jumpTo('#hunk:src/bare.ts#2')).toBe(false)
   })

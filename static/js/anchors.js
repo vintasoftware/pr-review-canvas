@@ -2,7 +2,7 @@
 // Ids and lookups for diff rows. The id builders live in keys.js (shared with the server);
 // this module adds the DOM side: finding a row, the nearest visible row, and jumping to a link.
 import { flash, focusLanding, scrollIntoViewSafe } from './dom.js'
-import { buildLineId, fileAnchorId, sanitizeKey } from './keys.js'
+import { buildLineId, sanitizeKey } from './keys.js'
 import { linkTargetId, parseLink } from './links.js'
 
 export {
@@ -17,9 +17,15 @@ export {
   sanitizeKey,
 } from './keys.js'
 
-/** @param {string} path */
-export function keyFromPath(path) {
-  return sanitizeKey(path)
+/**
+ * The key a path's cards and rows carry: the one its card on the page holds, which the diff keeps
+ * apart from another path's that sanitizes alike (`src/a-b.ts`, `src/a_b.ts`). A path with no card
+ * on the page has its sanitized key.
+ * @param {string} path
+ * @param {ParentNode} [root]
+ */
+export function keyFromPath(path, root = document) {
+  return fileCardOf(root, path)?.getAttribute('data-key') ?? sanitizeKey(path)
 }
 
 /**
@@ -97,7 +103,7 @@ export function jumpTo(href, root = document) {
   if (!link) {
     return false
   }
-  const id = linkTargetId(link, keyFromPath)
+  const id = linkTargetId(link, path => keyFromPath(path, root))
   if (link.kind === 'hunk' || link.kind === 'line') {
     drawCardsOf(root, link.path)
   } else if (link.kind === 'file') {
@@ -121,9 +127,8 @@ export function jumpTo(href, root = document) {
  * @returns {Element | null}
  */
 export function fileCardOf(root, path, layerId) {
-  return layerId === undefined
-    ? root.querySelector(`#${cssEscape(fileAnchorId(keyFromPath(path)))}`)
-    : root.querySelector(`article.file[data-layer="${cssEscape(layerId)}"][data-path="${cssEscape(path)}"]`)
+  const layer = layerId === undefined ? '' : `[data-layer="${cssEscape(layerId)}"]`
+  return root.querySelector(`article.file${layer}[data-path="${cssEscape(path)}"]`)
 }
 
 /**
@@ -142,8 +147,7 @@ export function drawCardOf(root, path, layerId) {
  * @param {string} path
  */
 export function drawCardsOf(root, path) {
-  const selector = `#${cssEscape(fileAnchorId(keyFromPath(path)))}, article.file[data-path="${cssEscape(path)}"]`
-  for (const card of root.querySelectorAll(selector)) {
+  for (const card of root.querySelectorAll(`article.file[data-path="${cssEscape(path)}"]`)) {
     drawCard(card)
   }
 }

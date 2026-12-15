@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact } from '../../src/testing/synthetic.js'
-import { changedFiles, fileReviewed, fileTreeRows, sharedFolders } from './file-tree.js'
+import { changedFiles, fileReviewed, fileTree, sharedFolders } from './file-tree.js'
 
 const artifact = syntheticArtifact()
 const state = emptyState('2026-09-10T12:00:00.000Z')
@@ -10,9 +10,25 @@ const state = emptyState('2026-09-10T12:00:00.000Z')
 /** @param {string} path @returns {import('./file-tree.js').ChangedFile} */
 const bare = path => ({ path, entry: undefined, parts: [], points: [] })
 
-/** The rows as text: a folder as its label, a file as its path, each indented by its depth. */
-const outline = (/** @type {import('./file-tree.js').TreeRow[]} */ rows) =>
-  rows.map(row => `${'  '.repeat(row.depth)}${row.kind === 'dir' ? row.label : row.file.path}`)
+/**
+ * The tree as text: a folder as its label, then what it holds; a file as its path. Each line is
+ * indented by its depth.
+ * @param {ReadonlyArray<import('./file-tree.js').TreeNode>} nodes
+ * @returns {string[]}
+ */
+const outline = (nodes, indent = '') =>
+  nodes.flatMap(node =>
+    node.kind === 'dir'
+      ? [`${indent}${node.label}`, ...outline(node.children, `${indent}  `)]
+      : [`${indent}${node.file.path}`]
+  )
+
+/**
+ * The files of the tree, in the order it lists them.
+ * @param {ReadonlyArray<import('./file-tree.js').TreeNode>} nodes
+ * @returns {Extract<import('./file-tree.js').TreeNode, { kind: 'file' }>[]}
+ */
+const filesOf = nodes => nodes.flatMap(node => (node.kind === 'dir' ? filesOf(node.children) : [node]))
 
 describe('changedFiles', () => {
   it('lists every file of the diff with its cards in layer order and its open points', () => {
@@ -105,10 +121,10 @@ describe('fileReviewed', () => {
   })
 })
 
-describe('fileTreeRows', () => {
+describe('fileTree', () => {
   it('puts folders before files, each in name order', () => {
-    const rows = fileTreeRows(['src/b.ts', 'README.md', 'src/a/x.ts', 'docs/z.md', 'src/a.ts'].map(bare))
-    expect(outline(rows)).toEqual([
+    const tree = fileTree(['src/b.ts', 'README.md', 'src/a/x.ts', 'docs/z.md', 'src/a.ts'].map(bare))
+    expect(outline(tree)).toEqual([
       'docs/',
       '  docs/z.md',
       'src/',
@@ -121,10 +137,10 @@ describe('fileTreeRows', () => {
   })
 
   it('folds a chain of folders with one child each into one row', () => {
-    const rows = fileTreeRows(
+    const tree = fileTree(
       ['src/git/diff/a.ts', 'src/git/diff/b.ts', 'src/git/log/c.ts', 'packages/one/lib/d.ts'].map(bare)
     )
-    expect(outline(rows)).toEqual([
+    expect(outline(tree)).toEqual([
       'packages/one/lib/',
       '  packages/one/lib/d.ts',
       'src/git/',
@@ -137,10 +153,8 @@ describe('fileTreeRows', () => {
   })
 
   it('splits each file’s folders into the ones it shares with the file before and the rest', () => {
-    const rows = fileTreeRows(['src/git/a.ts', 'src/git/b.ts', 'src/server/c.ts', 'top.ts'].map(bare))
-    expect(
-      rows.flatMap(row => (row.kind === 'file' ? [[row.file.path, row.dirs.same, row.dirs.rest]] : []))
-    ).toEqual([
+    const tree = fileTree(['src/git/a.ts', 'src/git/b.ts', 'src/server/c.ts', 'top.ts'].map(bare))
+    expect(filesOf(tree).map(node => [node.file.path, node.dirs.same, node.dirs.rest])).toEqual([
       ['src/git/a.ts', '', 'src/git/'],
       ['src/git/b.ts', 'src/git/', ''],
       ['src/server/c.ts', 'src/', 'server/'],
@@ -149,7 +163,7 @@ describe('fileTreeRows', () => {
   })
 
   it('draws nothing for no files', () => {
-    expect(fileTreeRows([])).toEqual([])
+    expect(fileTree([])).toEqual([])
   })
 })
 

@@ -58,7 +58,6 @@ import {
 } from './layers.js'
 import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
 import { inHiddenSection, isPageSection } from './one-layer.js'
-import { applyFolds } from './rail.js'
 import { issueCommentHtml } from './overview.js'
 import { pendingCount, pendingLabel, refreshPendingBar, refreshResolvedDrafts } from './pending.js'
 import { refreshReviewPanel } from './review-panel.js'
@@ -1466,11 +1465,8 @@ export function wireReview(root, session, opts = {}) {
       opts.openSettings?.(el)
     },
     'fold-dir': el => {
+      // The folder's list hides with it; a folder folded inside stays folded when this one opens.
       el.setAttribute('aria-expanded', el.getAttribute('aria-expanded') === 'false' ? 'true' : 'false')
-      const list = el.closest('.rail-files')
-      if (list !== null) {
-        applyFolds(list)
-      }
     },
     'layer-view': el => {
       // A link names the place to open on; the rail's switch keeps the reader's.

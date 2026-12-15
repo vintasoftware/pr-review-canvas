@@ -154,8 +154,10 @@
    status, its open points and a mark per layer that holds a part of it. Three classes deep, so the
    rail's own link rules, the skins' too, leave its rows alone. */
 /* Each row holds the text kept for a screen reader, so it stays inside the row and never widens
-   the page from a strip that scrolls sideways. */
-.tree .rail-files li {
+   the page from a strip that scrolls sideways. A folder's row is its button, over the list of what
+   the folder holds. */
+.tree .rail-files .file-row,
+.tree .rail-files .dn {
   position: relative;
   display: flex;
   align-items: center;
@@ -164,23 +166,19 @@
   font-size: 12.5px;
   line-height: 1.35;
 }
-.tree .rail-files .dir-row {
-  color: var(--fg-muted);
-  padding-top: 4px;
-}
-/* A folder is a button that folds what is under it; the rows a folded folder holds are hidden. */
+/* A folder is a button that folds the list under it. */
 .tree .rail-files .dn {
-  display: flex;
-  flex: 1;
-  align-items: center;
   gap: 4px;
+  width: 100%;
   min-width: 0;
   margin: 0;
   border: 0;
-  padding: 0;
+  padding-top: 4px;
   background: none;
-  color: inherit;
+  color: var(--fg-muted);
   font: inherit;
+  font-size: 12.5px;
+  line-height: 1.35;
   text-align: left;
   cursor: pointer;
 }
@@ -196,7 +194,7 @@
 }
 /* A fold hides rows only where folders are drawn; the narrow list of paths has no folders. */
 @media (width > 1000px) {
-  .tree .rail-files .folded-away {
+  .tree .rail-files .dn[aria-expanded='false'] + ul {
     display: none;
   }
 }

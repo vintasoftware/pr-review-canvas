@@ -334,8 +334,8 @@ export function initOneLayer(root, opts) {
 
   /**
    * @param {PageView} next
-   * @param {string} [place] where to open, as `#id`; by default where the reader is: the section
-   *   the rail marks while all show, else the one on screen
+   * @param {string} [place] where to open, as `#id`; by default where the reader is (`placeNow`):
+   *   the section being read while all show, else the one on screen
    */
   const setView = (next, place) => {
     if (next === view) {

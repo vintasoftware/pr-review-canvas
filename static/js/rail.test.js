@@ -11,7 +11,7 @@ import {
   withMarkdownTitles,
 } from '../../src/testing/synthetic.js'
 import { setRenderContext } from './layers.js'
-import { applyFolds, dotColor, fileNameHtml, refreshRail, renderRail } from './rail.js'
+import { dotColor, fileNameHtml, refreshRail, renderRail } from './rail.js'
 
 const NOW = new Date('2026-09-10T12:00:00.000Z')
 const artifact = syntheticArtifact()
@@ -236,7 +236,7 @@ describe('rail', () => {
     document.body.innerHTML = renderRail(artifact, state, { list: 'files' })
     const rows = [...document.querySelectorAll('.rail-files li')].map(li =>
       li.classList.contains('dir-row')
-        ? `${li.getAttribute('style')} ${li.textContent}`
+        ? `${li.getAttribute('style')} ${li.querySelector('.dl')?.textContent}`
         : `${li.getAttribute('style')} ${li.querySelector('.fl')?.getAttribute('href') ?? '(no link)'}`
     )
     expect(rows).toEqual([
@@ -266,7 +266,9 @@ describe('rail', () => {
     ])
     expect(row('src/new.ts')?.querySelector('.st')?.textContent).toBe('added ')
     expect(row('src/new.ts')?.querySelector('.st svg')?.getAttribute('aria-hidden')).toBe('true')
-    expect(document.querySelector('.rail-files li:nth-child(2) .st')?.getAttribute('title')).toBe('binary')
+    expect(
+      document.querySelector('.rail-files .fl[title^="assets/logo.png"] .st')?.getAttribute('title')
+    ).toBe('binary')
     // The tree shows the name, its folders kept for a screen reader; a rename shows its new name.
     expect(row('src/app.ts')?.querySelector('.fl')?.textContent).toBe('modified src/app.ts')
     expect(row('src/new-name.ts')?.querySelector('.fp')?.innerHTML).toBe(
@@ -294,7 +296,7 @@ describe('rail', () => {
     expect(row('src/new.ts')?.querySelector('.lv')).toBeNull()
     // A file held only by the Other layer reads as ignored; one with no chunk has nothing to go to, at full strength.
     expect(row('src/new.ts')?.className).toBe('file-row ignored')
-    const binary = document.querySelector('.rail-files li:nth-child(2)')
+    const binary = document.querySelector('.rail-files .fl[title^="assets/logo.png"]')?.closest('li')
     expect(binary?.className).toBe('file-row')
     expect(binary?.querySelector('a')).toBeNull()
     expect(binary?.querySelector('.fl')?.getAttribute('title')).toBe(
@@ -362,7 +364,7 @@ describe('rail', () => {
     setRenderContext(null)
   })
 
-  it('folds a folder’s rows and keeps the folds through a new drawing', () => {
+  it('holds a folder’s rows in the list its button folds, and keeps the folds through a new drawing', () => {
     setRenderContext(ctx())
     document.body.innerHTML = renderRail(artifact, state, { list: 'files' })
     // A new drawing replaces the list, so each look finds it again.
@@ -371,45 +373,28 @@ describe('rail', () => {
       if (el === null) throw new Error('no list')
       return el
     }
-    const shown = () =>
-      [...list().querySelectorAll('li:not(.folded-away)')].map(
-        li => li.querySelector('.dl')?.textContent ?? li.querySelector('.fl')?.getAttribute('title')
-      )
-    const fold = (/** @type {string} */ dir) =>
-      list().querySelector(`[data-dir="${dir}"]`)?.setAttribute('aria-expanded', 'false')
+    /** The files in the list a folder's button folds. @param {string} dir */
+    const under = dir =>
+      [...list().querySelectorAll(`[data-dir="${dir}"] + ul .fl`)].map(fl => fl.getAttribute('title'))
     expect(list().querySelector('[data-dir="src/"]')?.getAttribute('title')).toBe('src/')
-    fold('src/')
-    applyFolds(list())
-    expect(shown()).toEqual([
-      'assets/',
-      'assets/logo.png: no chunk to show on this canvas',
-      'bin/',
-      'bin/run.sh: no chunk to show on this canvas',
-      'src/',
+    expect(under('assets/')).toEqual(['assets/logo.png: no chunk to show on this canvas'])
+    expect(under('src/')).toEqual([
+      'src/app.test.ts',
+      'src/app.ts',
+      'src/gone.ts',
+      'src/new-name.ts, renamed from src/old-name.ts',
+      'src/new.ts',
     ])
-    fold('assets/')
+    for (const dir of ['assets/', 'src/']) {
+      list().querySelector(`[data-dir="${dir}"]`)?.setAttribute('aria-expanded', 'false')
+    }
     expect(refreshRail(document, artifact, state)).toBe(true)
-    expect(shown()).toEqual(['assets/', 'bin/', 'bin/run.sh: no chunk to show on this canvas', 'src/'])
-    setRenderContext(null)
-  })
-
-  it('keeps a folder folded inside a folded one folded when the outer one opens', () => {
-    document.body.innerHTML = `<ul class="rail-files">
-      <li class="dir-row" style="--depth:0"><button data-dir="a/" aria-expanded="false"></button></li>
-      <li class="dir-row" style="--depth:1"><button data-dir="a/b/" aria-expanded="false"></button></li>
-      <li id="deep" style="--depth:2"></li><li id="in-a" style="--depth:1"></li>
-      <li id="top" style="--depth:0"></li></ul>`
-    const list = document.querySelector('.rail-files')
-    if (list === null) throw new Error('no list')
-    const away = () =>
-      [...list.querySelectorAll('.folded-away')].map(
-        li => li.id || li.querySelector('button')?.getAttribute('data-dir')
+    expect(
+      [...list().querySelectorAll('[data-dir]')].map(
+        b => `${b.getAttribute('data-dir')} ${b.getAttribute('aria-expanded')}`
       )
-    applyFolds(list)
-    expect(away()).toEqual(['a/b/', 'deep', 'in-a'])
-    list.querySelector('[data-dir="a/"]')?.setAttribute('aria-expanded', 'true')
-    applyFolds(list)
-    expect(away()).toEqual(['deep'])
+    ).toEqual(['assets/ false', 'bin/ true', 'src/ false'])
+    setRenderContext(null)
   })
 
   it('names a file’s check points once its decide point is acted on, and a rename at the top', () => {
@@ -422,7 +407,7 @@ describe('rail', () => {
     expect(document.querySelector('a[href="#file:src/app.ts"] .lv.check')?.getAttribute('aria-label')).toBe(
       '1 open attention point'
     )
-    expect(document.querySelector('.rail-files li:last-child .fp')?.innerHTML).toBe(
+    expect(document.querySelector('.fl[title^="new-name.ts"] .fp')?.innerHTML).toBe(
       '<span class="base"><span class="bh">new-name</span><span class="bt">.ts</span></span>'
     )
     setRenderContext(null)

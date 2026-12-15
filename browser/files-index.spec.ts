@@ -28,7 +28,7 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await expect(page.locator('#layer-run-path')).toBeVisible()
   await expect(page.locator('#layer-other')).toBeVisible()
   if (testInfo.project.name !== 'mobile') {
-    await expect(page.locator('nav.rail .rail-files .dir-row')).toHaveText(['assets/', 'bin/', 'src/'])
+    await expect(page.locator('nav.rail .rail-files .dn')).toHaveText(['assets/', 'bin/', 'src/'])
   }
   // A file goes to its first card, which takes the focus and is marked as the file being read; a
   // mark goes to that layer's part of it, here in Other changes.
@@ -92,7 +92,7 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   await src.click()
   await page.setViewportSize({ width: 800, height: 900 })
   await expect(fileRow(page, 'src/app.ts')).toBeVisible()
-  await expect(page.locator('nav.rail .rail-files .dir-row:visible')).toHaveCount(0)
+  await expect(page.locator('nav.rail .rail-files .dn:visible')).toHaveCount(0)
 })
 
 test('a file name too long for its row is cut in the middle, its ending kept', async ({
@@ -228,7 +228,7 @@ test('on a phone the Files index is a short list of paths, one per line, the fol
   test.skip(testInfo.project.name !== 'mobile')
   await page.goto(reviewUrl)
   await page.locator('nav.rail .rail-view [data-view="files"]').click()
-  await expect(page.locator('nav.rail .rail-files .dir-row').first()).toBeHidden()
+  await expect(page.locator('nav.rail .rail-files .dn').first()).toBeHidden()
   const app = fileRow(page, 'src/app.ts')
   await expect(app.locator('.fp')).toHaveText('src/app.ts')
   await expect(app.locator('.same')).toHaveText('src/')

@@ -9,7 +9,7 @@
 import { cssEscape } from './anchors.js'
 import { diffstatHtml, layerChanges } from './diffstat.js'
 import { CHEVRON_ICON, esc } from './dom.js'
-import { changedFiles, fileReviewed, fileTreeRows } from './file-tree.js'
+import { changedFiles, fileReviewed, fileTree } from './file-tree.js'
 import { titleHtml, titleText } from './markdown.js'
 import { layerAnchorId } from './keys.js'
 import { fileCount, getRenderContext } from './layers.js'
@@ -121,36 +121,13 @@ export function fileNameHtml(name) {
 }
 
 /**
- * A folder's row: a button that folds the files and folders under it in the tree, named by the
- * folder, its whole path in the tooltip.
+ * A folder's button, which folds the list of the files and folders under it in the tree, named by
+ * the folder, its whole path in the tooltip.
  * @param {{ label: string, path: string }} row
  * @param {boolean} open
  */
 function folderHtml(row, open) {
   return `<button type="button" class="dn" data-act="fold-dir" data-dir="${esc(row.path)}" aria-expanded="${open}" title="${esc(row.path)}">${CHEVRON_ICON}<span class="dl">${esc(row.label)}</span></button>`
-}
-
-/**
- * Hides the rows under each folded folder of the Files index, as its folder button says. A
- * folder folded inside a folded one stays folded when the outer one opens again.
- * @param {Element} list the `.rail-files` list
- */
-export function applyFolds(list) {
-  // The depth of the folded folder the rows are under, while they are under one.
-  let under = Infinity
-  for (const row of list.children) {
-    if (!(row instanceof HTMLElement)) {
-      continue
-    }
-    const depth = Number(row.style.getPropertyValue('--depth'))
-    if (depth <= under) {
-      under = Infinity
-    }
-    row.classList.toggle('folded-away', under !== Infinity)
-    if (under === Infinity && row.querySelector('[data-dir][aria-expanded="false"]') !== null) {
-      under = depth
-    }
-  }
 }
 
 /**
@@ -166,50 +143,53 @@ export function applyFolds(list) {
  * @param {ReadonlySet<string>} folded the paths of the folders the reader folded
  */
 function railFilesHtml(artifact, state, files, current, folded) {
-  const rows = fileTreeRows(changedFiles(artifact, files, state))
-    .map(row => {
-      const indent = ` style="--depth:${row.depth}"`
-      if (row.kind === 'dir') {
-        return `<li class="dir-row"${indent}>${folderHtml(row, !folded.has(row.path))}</li>`
-      }
-      const { file } = row
-      const status = file.entry?.status
-      const mark =
-        status === undefined
-          ? '<span class="st"></span>'
-          : `<span class="st ${status}" title="${status}"><svg viewBox="0 0 16 16" aria-hidden="true">${STATUS_ICONS[status]}</svg><span class="sr">${status} </span></span>`
-      const oldPath = file.entry?.oldPath
-      const reviewed = fileReviewed(file)
-      // A rename shows its new name; the old path is in the tooltip and read out after the path.
-      const said = `${oldPath === undefined ? '' : `<span class="sr">, from ${esc(oldPath)}</span>`}${reviewed === true ? '<span class="sr">, reviewed</span>' : ''}`
-      const inner = `${mark}${filePathHtml(file.path, row.dirs)}${filePointsHtml(file.points)}${said}`
-      const title = oldPath === undefined ? file.path : `${file.path}, renamed from ${oldPath}`
-      const first = file.parts[0]
-      const link =
-        first === undefined
-          ? `<span class="fl" title="${esc(title)}: no chunk to show on this canvas">${inner}</span>`
-          : `<a class="fl" href="#file:${esc(file.path)}" title="${esc(title)}">${inner}</a>`
-      const marks = file.parts
-        .map(part => {
-          const name =
-            part.index === null
-              ? `${titleText(part.layer.title)}, ignored`
-              : `Layer ${part.index + 1} · ${titleText(part.layer.title)}`
-          const label = `${name}${part.reviewed ? ', reviewed' : ''}`
-          const color = part.index === null ? '' : ` style="--dc:${dotColor(part.index)}"`
-          return `<a class="mk${part.index === null ? ' other' : ''}${part.reviewed ? ' on' : ''}" href="#${esc(part.cardId)}"${current(part.cardId)}${color} title="${esc(label)}" aria-label="${esc(label)}"></a>`
-        })
-        .join('')
-      const classes = [
-        'file-row',
-        ...(reviewed === true ? ['is-reviewed'] : []),
-        // Only Other changes holds it. A file no layer holds, such as a move, keeps its full weight.
-        ...(reviewed === null && file.parts.length > 0 ? ['ignored'] : []),
-      ]
-      return `<li class="${classes.join(' ')}"${indent}>${link}${marks === '' ? '' : `<span class="marks">${marks}</span>`}</li>`
-    })
-    .join('')
-  return `<ul class="rail-files">${rows}</ul>`
+  // A folder's row holds the list of what is under it, so folding it hides that list.
+  /** @param {ReadonlyArray<import('./file-tree.js').TreeNode>} nodes @param {number} depth @returns {string} */
+  const rows = (nodes, depth) =>
+    nodes
+      .map(node => {
+        const indent = ` style="--depth:${depth}"`
+        if (node.kind === 'dir') {
+          return `<li class="dir-row"${indent}>${folderHtml(node, !folded.has(node.path))}<ul>${rows(node.children, depth + 1)}</ul></li>`
+        }
+        const { file } = node
+        const status = file.entry?.status
+        const mark =
+          status === undefined
+            ? '<span class="st"></span>'
+            : `<span class="st ${status}" title="${status}"><svg viewBox="0 0 16 16" aria-hidden="true">${STATUS_ICONS[status]}</svg><span class="sr">${status} </span></span>`
+        const oldPath = file.entry?.oldPath
+        const reviewed = fileReviewed(file)
+        // A rename shows its new name; the old path is in the tooltip and read out after the path.
+        const said = `${oldPath === undefined ? '' : `<span class="sr">, from ${esc(oldPath)}</span>`}${reviewed === true ? '<span class="sr">, reviewed</span>' : ''}`
+        const inner = `${mark}${filePathHtml(file.path, node.dirs)}${filePointsHtml(file.points)}${said}`
+        const title = oldPath === undefined ? file.path : `${file.path}, renamed from ${oldPath}`
+        const first = file.parts[0]
+        const link =
+          first === undefined
+            ? `<span class="fl" title="${esc(title)}: no chunk to show on this canvas">${inner}</span>`
+            : `<a class="fl" href="#file:${esc(file.path)}" title="${esc(title)}">${inner}</a>`
+        const marks = file.parts
+          .map(part => {
+            const name =
+              part.index === null
+                ? `${titleText(part.layer.title)}, ignored`
+                : `Layer ${part.index + 1} · ${titleText(part.layer.title)}`
+            const label = `${name}${part.reviewed ? ', reviewed' : ''}`
+            const color = part.index === null ? '' : ` style="--dc:${dotColor(part.index)}"`
+            return `<a class="mk${part.index === null ? ' other' : ''}${part.reviewed ? ' on' : ''}" href="#${esc(part.cardId)}"${current(part.cardId)}${color} title="${esc(label)}" aria-label="${esc(label)}"></a>`
+          })
+          .join('')
+        const classes = [
+          'file-row',
+          ...(reviewed === true ? ['is-reviewed'] : []),
+          // Only Other changes holds it. A file no layer holds, such as a move, keeps its full weight.
+          ...(reviewed === null && file.parts.length > 0 ? ['ignored'] : []),
+        ]
+        return `<li class="${classes.join(' ')}"${indent}>${link}${marks === '' ? '' : `<span class="marks">${marks}</span>`}</li>`
+      })
+      .join('')
+  return `<ul class="rail-files">${rows(fileTree(changedFiles(artifact, files, state)), 0)}</ul>`
 }
 
 /**
@@ -347,9 +327,6 @@ export function refreshRail(root, artifact, state) {
     folded,
   })
   const files = rail.querySelector('.rail-files')
-  if (files !== null) {
-    applyFolds(files)
-  }
   // The keyboard stays where it was, on the switch it pressed or the link it followed.
   if (focused !== null) {
     const again = rail.querySelector(focused)

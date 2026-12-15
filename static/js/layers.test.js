@@ -56,6 +56,7 @@ import {
   testMapHtml,
   threadsForHunks,
 } from './layers.js'
+import { cardIds } from './nav.js'
 import { hiddenLabel } from './reading-level.js'
 import { renderRail } from './rail.js'
 import { progressSummary } from './progress.js'
@@ -289,7 +290,7 @@ describe('layer sections', () => {
     const cctx = {
       hunkIndex: hunkLayerIndex(artifact),
       paths,
-      firstCardFor: new Set(),
+      cardIds: cardIds(artifact),
       comments: [],
       headSha: artifact.pr.headSha,
       mergeBaseSha: artifact.pr.mergeBaseSha,
@@ -320,7 +321,7 @@ describe('layer sections', () => {
     const cctx = {
       hunkIndex: hunkLayerIndex(artifact),
       paths,
-      firstCardFor: new Set(),
+      cardIds: cardIds(artifact),
       comments: [],
       headSha: artifact.pr.headSha,
       mergeBaseSha: artifact.pr.mergeBaseSha,
@@ -342,7 +343,7 @@ describe('layer sections', () => {
     const cctx = {
       hunkIndex: hunkLayerIndex(artifact),
       paths,
-      firstCardFor: new Set(),
+      cardIds: cardIds(artifact),
       comments: [],
       headSha: artifact.pr.headSha,
       mergeBaseSha: artifact.pr.mergeBaseSha,
@@ -351,9 +352,8 @@ describe('layer sections', () => {
       { path: 'ghost.ts', hunks: ['ghost_ts#1'], isTest: false, annotations: [] },
       undefined,
       layer,
-      cctx
+      { ...cctx, cardId: 'file-ghost_ts' }
     )
-    expect(html).toContain('id="file-ghost_ts"')
     expect(html).not.toContain('pill add')
     expect(
       elsewhereHtml(
@@ -399,7 +399,7 @@ describe('layer sections', () => {
       oldPath: 'src/old.ts',
       status: /** @type {const} */ ('renamed'),
     }
-    const cardContext = { hunkIndex: hunkLayerIndex(artifact), paths, firstCardFor: new Set() }
+    const cardContext = { hunkIndex: hunkLayerIndex(artifact), paths, cardId: 'file-renamed' }
     document.body.innerHTML = renderFileCard(lf, renamed, layer, cardContext)
 
     const copy = document.querySelector('.file-h .tbtns button[data-copy]')
@@ -424,7 +424,7 @@ describe('layer sections', () => {
       annotations: [],
       collapsed: /** @type {const} */ ('light'),
     }
-    const cardContext = { hunkIndex: hunkLayerIndex(artifact), paths, firstCardFor: new Set() }
+    const cardContext = { hunkIndex: hunkLayerIndex(artifact), paths, cardId: 'file-routine_ts' }
     document.body.innerHTML = renderFileCard(file, undefined, layer, cardContext)
 
     expect(document.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
@@ -449,17 +449,14 @@ describe('layer sections', () => {
       annotations: [],
       collapsed: /** @type {const} */ ('moderate'),
     }
-    const cardContext = { hunkIndex: hunkLayerIndex(artifact), paths, firstCardFor: new Set() }
+    const cardContext = { hunkIndex: hunkLayerIndex(artifact), paths, cardId: 'file-routine_ts' }
 
     document.body.innerHTML = renderFileCard(file, undefined, layer, cardContext)
     expect(document.querySelector('.file-body')?.hasAttribute('hidden')).toBe(false)
 
     setFoldLevel(document.body, 'moderate')
     try {
-      document.body.innerHTML = renderFileCard(file, undefined, layer, {
-        ...cardContext,
-        firstCardFor: new Set(),
-      })
+      document.body.innerHTML = renderFileCard(file, undefined, layer, cardContext)
       expect(document.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
     } finally {
       setFoldLevel(document.body, 'light')
