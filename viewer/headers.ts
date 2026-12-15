@@ -1,16 +1,7 @@
 // The response headers of the hosted viewer, written at build time to `_headers`, the file
 // Cloudflare Pages reads them from. ADR 0005: the page holds a GitHub token, so it may load script
-// only from its own origin and talk only to GitHub's API and the auth Worker.
-
-/** The origin of the auth Worker's URL, or null when the build names none or a bad one. */
-function originOf(url: string | undefined): string | null {
-  if (url === undefined || url.trim() === '') return null
-  try {
-    return new URL(url).origin
-  } catch {
-    return null
-  }
-}
+// only from its own origin and talk only to GitHub's API and its own origin, where the auth service
+// answers at /__auth (ADR 0006).
 
 /**
  * The Content-Security-Policy. Inline styles are allowed, as the local app allows them: the page
@@ -18,15 +9,14 @@ function originOf(url: string | undefined): string | null {
  * The page draws no image but avatars: Markdown shows an image hosted on GitHub as a link to it
  * (static/js/markdown.js), so text in a pull request cannot make the page load a tracker.
  */
-export function viewerCsp(opts: { workerUrl?: string | undefined }): string {
-  const worker = originOf(opts.workerUrl)
+export function viewerCsp(): string {
   return [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://avatars.githubusercontent.com",
     "font-src 'self'",
-    `connect-src 'self' https://api.github.com${worker === null ? '' : ` ${worker}`}`,
+    "connect-src 'self' https://api.github.com",
     "form-action 'self'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
@@ -35,9 +25,9 @@ export function viewerCsp(opts: { workerUrl?: string | undefined }): string {
 }
 
 /** Every header the viewer's pages carry, by name. */
-export function viewerHeaders(opts: { workerUrl?: string | undefined }): Record<string, string> {
+export function viewerHeaders(): Record<string, string> {
   return {
-    'Content-Security-Policy': viewerCsp(opts),
+    'Content-Security-Policy': viewerCsp(),
     'X-Content-Type-Options': 'nosniff',
     // The address can hold a pull request's name, and holds GitHub's sign-in code on the way back.
     'Referrer-Policy': 'no-referrer',
@@ -49,8 +39,8 @@ export function viewerHeaders(opts: { workerUrl?: string | undefined }): Record<
 }
 
 /** The `_headers` file: the headers on every path, and a year's cache for the hashed assets. */
-export function headersFile(opts: { workerUrl?: string | undefined }): string {
-  const all = Object.entries(viewerHeaders(opts)).map(([name, value]) => `  ${name}: ${value}`)
+export function headersFile(): string {
+  const all = Object.entries(viewerHeaders()).map(([name, value]) => `  ${name}: ${value}`)
   return ['/*', ...all, '', '/assets/*', '  Cache-Control: public, max-age=31536000, immutable', ''].join(
     '\n'
   )

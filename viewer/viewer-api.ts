@@ -420,10 +420,19 @@ export function createViewerApi(
     return commit.parents[0]!.sha
   }
 
-  /** The signed-in reader's login, or null when reading anonymously. */
+  /** The login GitHub reported for the token it was asked with. */
+  let holder: { token: string; login: string } | null = null
+
+  /**
+   * The signed-in reader's login, or null when reading anonymously. GitHub is asked once per token,
+   * so a mark is stored without waiting on a request.
+   */
   async function login(): Promise<string | null> {
-    if (!(await gh.authStatus()).authenticated) return null
-    return ((await gh.api('user')) as { login: string }).login
+    const token = await gh.authToken()
+    if (token === null) return null
+    if (holder?.token !== token)
+      holder = { token, login: ((await gh.api('user')) as { login: string }).login }
+    return holder.login
   }
 
   async function prNotFound(): Promise<AppError> {

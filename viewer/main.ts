@@ -18,10 +18,14 @@ import { browserState } from './review-state.js'
 import { parseTarget } from './target.js'
 import { createViewerApi, type ViewerTarget } from './viewer-api.js'
 
-/** What the account bar says when GitHub stops accepting the reader's token, or will not renew it. */
-const SIGN_IN_LOST = 'GitHub no longer accepts your sign-in; the page reads anonymously. Sign in again.'
+/**
+ * What the account bar says when the session ends without the reader signing out here: GitHub
+ * refused the token, or the auth service has no session (seven days passed, sign-out in another
+ * tab, the app revoked).
+ */
+const SIGN_IN_LOST = 'Your GitHub sign-in ended; the page reads anonymously. Sign in again.'
 /** The same, when the build requires sign-in: the reader is back on the sign-in page. */
-const SIGN_IN_AGAIN = 'GitHub no longer accepts your sign-in. Sign in again.'
+const SIGN_IN_AGAIN = 'Your GitHub sign-in ended. Sign in again.'
 /** The account bar's line beside the sign-in button when the build requires sign-in. */
 const SIGN_IN_FIRST = 'Sign in with GitHub to open a pull request.'
 
@@ -213,7 +217,8 @@ async function main(): Promise<void> {
   const auth = config === null ? null : createAuth(config)
   // GitHub sends the code back to the viewer's own page, without its query.
   const redirectUri = `${location.origin}${location.pathname}`
-  const notice = auth === null ? null : await finishSignIn(auth, redirectUri)
+  // A sign-in GitHub just sent back, or else the browser's session from the auth service.
+  const notice = auth === null ? null : ((await finishSignIn(auth, redirectUri)) ?? (await auth.restore()))
   // The build refuses to require sign-in without a GitHub App (vite.config.js).
   const required = auth !== null && signInRequired(import.meta.env)
   /** Says a line in the account bar, once it is drawn. */
@@ -233,7 +238,7 @@ async function main(): Promise<void> {
     renderLanding(error, which, !required || signedIn)
     say = mountAccount(auth, gh, redirectUri, message, required)
   }
-  /** GitHub stopped accepting the token: anonymous reading goes on, unless the build requires sign-in. */
+  /** The session ended: anonymous reading goes on, unless the build requires sign-in. */
   const lost = () => (required ? landing(null, SIGN_IN_AGAIN) : say(SIGN_IN_LOST))
   auth?.onLost(lost)
   const gh = createBrowserGithub({

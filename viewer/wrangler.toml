@@ -1,0 +1,11 @@
+# The Cloudflare Pages project of the static viewer (docs/adr/0006-viewer-session-cookie.md). CI
+# deploys it from this directory (.github/workflows/viewer.yml), with the wrangler locked in
+# .github/deploy-tools, and Pages then builds functions/ beside it.
+name = "pr-viewer"
+pages_build_output_dir = "../dist-viewer"
+compatibility_date = "2026-11-01"
+
+# functions/__auth/[[path]].ts hands /__auth/* to the auth Worker (worker/wrangler.toml).
+[[services]]
+binding = "AUTH"
+service = "pr-review-canvas-auth"

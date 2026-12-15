@@ -58,7 +58,7 @@ test.describe('with sign-in required', () => {
     await signedIn()
     github.routes['repos/acme/widgets/pulls/42'] = ghStatus(401, 'Bad credentials')
     await open('acme/widgets/42')
-    await expect(page.getByRole('alert')).toHaveText('GitHub no longer accepts your sign-in. Sign in again.')
+    await expect(page.getByRole('alert')).toHaveText('Your GitHub sign-in ended. Sign in again.')
     await expect(page.getByRole('button', { name: 'sign in with GitHub' })).toBeVisible()
     expect(github.requests.every(r => r.authorization !== null)).toBe(true)
   })
@@ -265,7 +265,6 @@ test('lets the author resolve a point from one tab at a time, which another tab 
   page,
   open,
   github,
-  signIn,
   signedIn,
 }) => {
   github.login = 'octocat'
@@ -287,14 +286,11 @@ test('lets the author resolve a point from one tab at a time, which another tab 
   const text = (JSON.parse((await shared).postData() ?? '{}') as { body: string }).body
   expect(text).toContain('PR Review Canvas for commit')
 
-  // A second tab of this browser reads the shared canvas, and leaves resolving to the first.
+  // A second tab of this browser, signed in by the same session, reads the shared canvas and
+  // leaves resolving to the first.
   github.comment({ ...canvasComment(), body: text })
   const second = await page.context().newPage()
   await second.route('https://api.github.com/**', route => github.handle(route))
-  await second.addInitScript(
-    value => sessionStorage.setItem('pr-review-viewer:auth', value),
-    JSON.stringify({ accessToken: signIn.token, expiresAt: null, refreshToken: null, refreshExpiresAt: null })
-  )
   await second.goto(page.url())
   const elsewhere = 'Resolving points is open in another tab of this browser.'
   await expect(second.getByText(elsewhere)).toBeVisible()
@@ -336,7 +332,12 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await signedIn()
   github.comment(canvasComment())
   await open('acme/widgets/42')
-  await page.locator('section.layer li.finding [data-act="point-dismiss"]').first().click()
+  const dismiss = page.locator('section.layer li.finding [data-act="point-dismiss"]').first()
+  await expect(dismiss).toBeVisible()
+  // The login is asked once per token: no mark waits on GitHub before it is stored.
+  const askedLogin = () => github.requests.filter(r => r.path === 'user').length
+  const loginAsks = askedLogin()
+  await dismiss.click()
   await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
   await page.locator('[data-act="thread-hide"]').first().click()
   await expect(page.getByText('1 hidden thread')).toBeVisible()
@@ -344,6 +345,9 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await testFile.check()
   await page.locator('[data-act="mark-layer"][data-reviewed-id="layer:run-path"]').first().click()
   await expect(page.getByText(reviewed('1 of 1'))).toBeVisible()
+  // The header counts the mark at once; the toast comes once it is stored.
+  await expect(page.locator('.toast')).toHaveText('layer marked reviewed')
+  expect(askedLogin()).toBe(loginAsks)
 
   const stored = await localStorageText(page)
   expect(stored).toMatch(/pr-review-viewer:state:[0-9a-f]{64}/)
@@ -437,16 +441,27 @@ test('signs in through GitHub with PKCE and reads as the reader', async ({ page,
   await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
   const bearer = `Bearer ${signIn.token}`
   expect(github.requests.filter(r => r.authorization === bearer).map(r => r.path)).toContain('user')
-  // The token lives in this tab's sessionStorage, never in localStorage.
-  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }))
+  // The token lives in the page's memory: neither storage holds it, and page script cannot read the
+  // session cookie.
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))
   expect(stored).not.toContain(signIn.token)
+  expect(await page.evaluate(() => document.cookie)).toBe('')
+
+  // Another tab shares the browser's session, with no sign-in of its own.
+  const tab = await page.context().newPage()
+  await tab.route('https://api.github.com/**', route => github.handle(route))
+  await tab.goto(page.url())
+  await expect(tab.getByText('Signed in to GitHub as @reviewer.')).toBeVisible()
 
   const reloaded = page.waitForEvent('load')
   await page.getByRole('button', { name: 'sign out' }).click()
   await reloaded
   await expect(page.getByText('Reading anonymously: public pull requests only.')).toBeVisible()
-  const session = await page.evaluate(() => JSON.stringify({ ...sessionStorage }))
-  expect(session).not.toContain(signIn.token)
+  expect(signIn.revoked).toEqual([signIn.token])
+  // The other tab is signed out too, on its next load.
+  await tab.reload()
+  await expect(tab.getByText('Reading anonymously: public pull requests only.')).toBeVisible()
+  await tab.close()
 })
 
 test('says the sign-in was cancelled when the reader declines on GitHub', async ({ page, open, signIn }) => {
@@ -460,7 +475,7 @@ test('says the sign-in was cancelled when the reader declines on GitHub', async 
 test('the build carries its headers and no inline script', async () => {
   const headers = await readFile(join(VIEWER_BUILD_DIRS.required, '_headers'), 'utf8')
   expect(headers).toContain("Content-Security-Policy: default-src 'none'")
-  expect(headers).toContain('https://auth.viewer.test')
+  expect(headers).toContain("connect-src 'self' https://api.github.com;")
   const index = await readFile(join(VIEWER_BUILD_DIRS.required, 'index.html'), 'utf8')
   expect(index).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/)
 })

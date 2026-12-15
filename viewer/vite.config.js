@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
@@ -46,16 +47,15 @@ function noNodeModules() {
  * The response headers Cloudflare Pages sends, written to `_headers` in the build. `pnpm
  * viewer:preview` sends them too, so the built page is tried under its real policy.
  */
-function securityHeaders(env) {
-  const opts = { workerUrl: env.VITE_AUTH_WORKER_URL }
+function securityHeaders() {
   return {
     name: 'viewer-security-headers',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(opts) })
+      this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() })
     },
     configurePreviewServer(server) {
       server.middlewares.use((_req, res, next) => {
-        for (const [name, value] of Object.entries(viewerHeaders(opts))) {
+        for (const [name, value] of Object.entries(viewerHeaders())) {
           // A plain http preview cannot carry HSTS; the hosted page is https.
           if (name !== 'Strict-Transport-Security') res.setHeader(name, value)
         }
@@ -76,10 +76,11 @@ function buildCommit() {
 }
 
 /**
- * The auth Worker inside the dev and preview servers, at `/__auth`, so sign-in works with `pnpm
- * viewer:dev` or `pnpm viewer:preview` and no Cloudflare account. It reads GITHUB_CLIENT_SECRET from
- * viewer/.env.local, which only this server process sees: names without the VITE_ prefix never
- * reach the page or the build.
+ * The auth Worker inside the dev and preview servers, at `/__auth` as on the hosted viewer, so
+ * sign-in works with `pnpm viewer:dev` or `pnpm viewer:preview` and no Cloudflare account. It reads
+ * GITHUB_CLIENT_SECRET from viewer/.env.local, which only this server process sees: names without
+ * the VITE_ prefix never reach the page or the build. Its cookie key is new on each start, so a
+ * restart signs the browser out.
  */
 function devAuthWorker(env) {
   const mount = (server, listen) => {
@@ -88,6 +89,7 @@ function devAuthWorker(env) {
     const workerEnv = {
       GITHUB_CLIENT_ID: env.VITE_GITHUB_CLIENT_ID,
       GITHUB_CLIENT_SECRET: env.GITHUB_CLIENT_SECRET,
+      COOKIE_KEY: randomBytes(32).toString('base64'),
       ALLOWED_ORIGINS: origin,
     }
     const answerAuth = async (req, res) => {
@@ -126,13 +128,13 @@ export default defineConfig(({ mode }) => {
   // A page that requires sign-in with no app to sign in to would open nothing.
   if (signInRequired(env) && authConfigFrom(env) === null) {
     throw new Error(
-      'the viewer requires sign-in, but VITE_GITHUB_CLIENT_ID or VITE_AUTH_WORKER_URL is not set: fill in viewer/.env.local (see viewer/.env.example), or set VITE_REQUIRE_SIGN_IN=false to read public pull requests anonymously'
+      'the viewer requires sign-in, but VITE_GITHUB_CLIENT_ID is not set: fill in viewer/.env.local (see viewer/.env.example), or set VITE_REQUIRE_SIGN_IN=false to read public pull requests anonymously'
     )
   }
   return {
     root: here,
     base: '/',
-    plugins: [noNodeModules(), brandIcon(), securityHeaders(env), devAuthWorker(env)],
+    plugins: [noNodeModules(), brandIcon(), securityHeaders(), devAuthWorker(env)],
     define: { 'import.meta.env.VITE_VIEWER_COMMIT': JSON.stringify(buildCommit()) },
     resolve: {
       alias: {

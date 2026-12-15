@@ -86,20 +86,31 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
 ## Sign in with GitHub
 
 Sign-in uses a GitHub App and the authorization-code flow with PKCE (`auth.ts`). GitHub only hands
-out a token for a code when the request carries the app's client secret, so the Worker in
-[`worker/`](../worker/auth-worker.ts) does that one exchange, and the refresh before the token's
-eight hours run out, and the revocation at sign-out. The Worker keeps no token and sees no API
-traffic. It answers only the viewer's origin, which keeps other sites' pages out but not a script,
-which can claim any origin, so it also limits each address to 100 calls a minute.
+out a token for a code when the request carries the app's client secret, so the auth Worker in
+[`worker/`](../worker/auth-worker.ts) does that exchange, the renewal before the token's eight
+hours run out, and the revocation at sign-out
+([ADR 0006](../docs/adr/0006-viewer-session-cookie.md)). It answers on the viewer's own origin at
+`/__auth`, through the Pages Function in `functions/`, and has no address of its own. It sees no API
+traffic and stores nothing: the reader's tokens live in a cookie it encrypts. It answers only the
+viewer's origin, which keeps other sites' pages out but not a script, which can claim any origin,
+so the calls that reach GitHub are also limited to 100 a minute per address.
 
 On the page:
 
-- The token and its refresh token live in `sessionStorage`, so no other tab reads them. Closing
-  the tab does not end them on GitHub, and a browser that restores its last session brings them
-  back. The refresh token lasts six months.
-- Sign-out ends them: the Worker revokes the token on GitHub, which ends its refresh token at once
-  and the token itself within about a minute. Other tabs and devices stay signed in, and the app
-  stays authorized.
+- The cookie, `__Host-pr-review-viewer-session`, holds the token and its refresh token, encrypted,
+  and page script cannot read it. The page holds the access token alone, in memory, and asks
+  `/__auth/session` for it on load and again before it expires. Neither `localStorage` nor
+  `sessionStorage` holds either token.
+- One sign-in serves every tab of the browser, and a restored or duplicated tab shares it. Tabs
+  renew the token one at a time, under a Web Lock. The session ends seven days after sign-in,
+  however often it was renewed, and the reader signs in again.
+- Sign-out ends it in the browser: the Worker revokes the token on GitHub, which ends its refresh
+  token at once and the token itself within about a minute, and drops the cookie. Other tabs find
+  out at their next call to GitHub once it refuses the token. Other devices stay signed in, and the
+  app stays authorized.
+- The page asks GitHub for the reader's login (`GET /user`) once per token and keeps it in memory,
+  where it keys the reader's review state, so storing a mark sends no request. A tab that only
+  makes marks therefore notices a revoked token at its next request to GitHub, not before.
 - GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
   in `sessionStorage` between reloads.
 - While sign-in is required, the page sends GitHub nothing without a token: the landing page asks
@@ -141,9 +152,9 @@ Install the app on each account or organization whose private pull requests shou
 
 Copy `viewer/.env.example` to `viewer/.env.local` and fill in the Client ID (it starts with `Iv`;
 the numeric App ID above it on the settings page is not it), the client secret, and optionally the
-app's slug. `pnpm viewer:dev` then runs the Worker inside the dev server at
-`/__auth`. The secret stays in the dev server's process: only names that start with `VITE_` reach
-the page.
+app's slug. `pnpm viewer:dev` then runs the Worker inside the dev server at `/__auth`. The secret
+stays in the dev server's process: only names that start with `VITE_` reach the page. The cookie
+key is new each time the server starts, so a restart signs the browser out.
 
 ### Run the built page locally
 
@@ -154,11 +165,13 @@ the same way it does under `pnpm viewer:dev`. Stop the dev server first: both us
 
 ## Hosting
 
-The viewer is static files on Cloudflare Pages, and the auth Worker runs on Cloudflare Workers.
+The viewer is static files on Cloudflare Pages, with one Pages Function,
+`functions/__auth/[[path]].ts`, that hands `/__auth/*` to the auth Worker over a service binding
+named in `viewer/wrangler.toml`. The Worker runs on Cloudflare Workers with no public address.
 The build writes `dist-viewer/_headers` (see `headers.ts`), which Pages sends with every page:
 
 - `Content-Security-Policy`: script only from the page's own origin, no inline script, network
-  requests only to `api.github.com` and the auth Worker, images only from GitHub's avatar host, and
+  requests only to `api.github.com` and the page's own origin, images only from GitHub's avatar host, and
   no framing. Markdown shows an image hosted on GitHub as a link to it ("View image on GitHub"),
   and the page never requests it, so text in a pull request cannot track who reads it. Inline
   styles are allowed, as the local app allows them, for computed widths and colors and the style
@@ -175,8 +188,9 @@ The footer names the build as `<version>+<commit>`, so the code running can be m
 `.github/workflows/viewer.yml` tests and builds the viewer on every pull request and push to main
 that touches it, and deploys from a `viewer-v*` tag, through the `viewer-production` GitHub
 environment, once a required reviewer of that environment approves the run. Nobody deploys from a
-laptop. The workflow itself names the viewer's address, the Worker's address, the GitHub App, and
-the Pages project, so changing any of them takes a commit, which the reviewer sees.
+laptop. The workflow names the viewer's address and the GitHub App, and `viewer/wrangler.toml`
+names the Pages project and its binding to the Worker, so changing any of them takes a commit,
+which the reviewer sees. The job deploys the Worker first, then the site with its function.
 
 The approval is the check that holds. A tag push runs the workflow file of the tagged commit, so
 whoever pushes a tag can rewrite the workflow's own "tag is on main" step. Approve a run only for
@@ -210,25 +224,24 @@ one of the pieces:
      ```
 
    - In the dashboard, add the viewer's domain under the Pages project's Custom domains.
-   - Set the Worker's client secret. The first `secret put` offers to create the Worker; answer
-     yes. Type the secret at the prompt.
+   - Set the Worker's secrets: the app's client secret, typed at the prompt, and the cookie key,
+     32 random bytes. The first `secret put` offers to create the Worker; answer yes. A new cookie
+     key signs every reader out, so setting one is also how to end every session at once.
 
      ```bash
      .github/deploy-tools/node_modules/.bin/wrangler secret put GITHUB_CLIENT_SECRET --config worker/wrangler.toml
+     openssl rand -base64 32 | .github/deploy-tools/node_modules/.bin/wrangler secret put COOKIE_KEY --config worker/wrangler.toml
      ```
 
-   - The Worker's address is `https://pr-review-canvas-auth.<subdomain>.workers.dev`, where
-     `<subdomain>` is the account's, shown on the dashboard's Account details. The first deploy
-     turns that address on.
    - Create an API token with the account permissions "Cloudflare Pages: Edit" and "Workers
      Scripts: Edit", for this account only. Cloudflare has no narrower scope: the token can change
      every Pages project and Worker on the account, and so can every member of the account with
      those rights. An account that holds only the viewer keeps the rest out of reach.
 
 3. In the repository:
-   - Write the viewer's address, the Worker's address, the app's client ID and slug, and the Pages
-     project's name in the `env` block of `viewer.yml`. The build on every pull request uses them
-     too.
+   - Write the viewer's address and the app's client ID and slug in the `env` block of
+     `viewer.yml`, and the Pages project's name in `viewer/wrangler.toml`. The build on every pull
+     request uses them too.
    - Write the Cloudflare account's ID there too. It is no secret: without a token it opens
      nothing. Setting `VITE_REQUIRE_SIGN_IN: 'false'` in the Build step lets readers open public
      pull requests anonymously.
@@ -256,14 +269,31 @@ git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
 ```
 
 After a deploy, check with `curl -sI` that the viewer's address, a path under it, and one of its
-assets send `Content-Security-Policy`, and that the Worker refuses another origin:
+assets send `Content-Security-Policy`, and that `/__auth` reaches the Worker and refuses another
+origin:
 
 ```bash
-curl -s -X POST -H 'Origin: https://example.com' -H 'content-type: application/json' -d '{}' https://pr-review-canvas-auth.<subdomain>.workers.dev/token
+curl -s -X POST -H 'Origin: https://example.com' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/session
+curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/session
 ```
 
-It answers `{"error":"origin_not_allowed"}`. Then follow "Built page" in `MANUAL-TESTS.md` on the
-hosted site.
+They answer `{"error":"origin_not_allowed"}` and `{"error":"signed_out"}`. A 500 instead means the
+function has no binding to the Worker: wrangler deploys the site without it when it cannot read
+`viewer/wrangler.toml`.
+
+Then check that the rate limit counts each address apart, which needs the reader's address to
+reach the Worker through the binding. From one network, send 150 code exchanges, ten at a time:
+
+```bash
+seq 150 | xargs -P 10 -I{} curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{"code":"x","codeVerifier":"x","redirectUri":"https://pr-viewer.vinta.dev/"}' https://pr-viewer.vinta.dev/__auth/token | grep -o 'rate_limited\|bad_verification_code' | sort | uniq -c
+```
+
+Some answers are `rate_limited`; Cloudflare counts loosely, so not exactly the ones past 100.
+Right after, the same request from another network, such as a phone's, answers
+`bad_verification_code`. If it is limited too, every reader shares one limit. The limit is kept
+per Cloudflare location, so this shows something only when both networks reach the same one:
+`curl -s https://pr-viewer.vinta.dev/cdn-cgi/trace | grep colo` prints the same `colo` on both.
+Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
 
 ## Limits
 
