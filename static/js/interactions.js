@@ -94,7 +94,6 @@ import {
   showSignoffError,
   setSignoffFolds,
   showSignoffResult,
-  signoffBody,
 } from './signoff.js'
 
 /** @typedef {NonNullable<ReturnType<typeof import('./chat.js').wireChat>>} ChatHandle */
@@ -850,7 +849,7 @@ export function wireReview(root, session, opts = {}) {
       return
     }
     const event = signoffEvent(dialog.getAttribute('data-event'))
-    const body = signoffBody(dialog)
+    const body = composerBody(dialog)
     const editor = dialog.querySelector('textarea')
     const submittedText = editor?.value ?? ''
     const posted = await runCommand(

@@ -135,8 +135,8 @@ export function pendingCommentHtml() {
 }
 
 /**
- * The body a composer holds, without the space after it. The space before it stays: it can be the one
- * `withoutCommands` added. Empty means there is nothing to post.
+ * The text a composer or the sign-off dialog holds, without the space after it. The space before it
+ * stays: it can be the one `withoutCommands` added. Empty means there is nothing to post.
  * @param {Element} box
  */
 export function composerBody(box) {

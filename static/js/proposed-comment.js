@@ -49,9 +49,10 @@ export function normalizedCommentBody(body) {
 }
 
 /**
- * Text the reader did not write, with a space before each `/` that starts a line. GitLab, and some
- * bots on GitHub, run such a line as a command of whoever posts it. They read one only where the
- * `/` is the line's first character. `//` and `/*` start a code comment, not a command.
+ * Text the reader did not write, with a space before each `/` that starts a line. GitLab runs such a
+ * line as a command of whoever posts it, and only where the `/` is the line's first character. Some
+ * bots on GitHub do the same; one that skips the space first still runs it. `//` and `/*` start a
+ * code comment, not a command.
  * @param {string} text
  */
 export function withoutCommands(text) {

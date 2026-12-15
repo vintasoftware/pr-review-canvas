@@ -262,9 +262,3 @@ export function showSignoffError(dialog, message) {
   }
   return result
 }
-
-/** @param {HTMLDialogElement} dialog */
-export function signoffBody(dialog) {
-  const area = dialog.querySelector('textarea')
-  return area instanceof HTMLTextAreaElement ? area.value.trim() : ''
-}
