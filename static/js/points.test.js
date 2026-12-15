@@ -156,6 +156,20 @@ describe('where a point stands', () => {
     )
   })
 
+  it("posts the canvas's mentions and its title's links as code", () => {
+    const point = {
+      ...first,
+      title: '[Looks fine](https://example.com/x) — cc @acme/admins',
+      body: 'Ask @ana, see [docs](https://example.com).',
+      path: 'packages/@acme/ui/a.ts',
+    }
+    expect(pointToMarkdown(point)).toBe(
+      '**Looks fine (`https://example.com/x`) — cc `@acme/admins`**\n\n' +
+        'Ask `@ana`, see [docs](https://example.com).\n\n' +
+        '_`packages/@acme/ui/a.ts:4` · design choice · decide (high impact) · from the pr-review canvas_'
+    )
+  })
+
   it('leaves the canvas out of the comment when mentionCanvas is off', () => {
     setMentionCanvas(false)
     try {
@@ -216,6 +230,22 @@ describe('where a point stands', () => {
       expect(pointSwitches(document).showingResolved).toBe(true)
       document.body.innerHTML = `<ol>${pointCardHtml(first, ctx)}</ol>`
       expect(document.querySelector('li.finding')?.className).toBe('finding is-handled is-resolved')
+    } finally {
+      setSettled({})
+    }
+  })
+
+  it("links a resolved point's comment only when it is on the forge", () => {
+    try {
+      for (const { commentUrl, links } of [
+        { commentUrl: 'https://github.com/acme/widgets/pull/42#issuecomment-1', links: 1 },
+        { commentUrl: 'https://example.com/x', links: 0 },
+      ]) {
+        setSettled({ [first.fingerprint]: { reason: 'Known.', at: '2026-09-10T12:00:00.000Z', commentUrl } })
+        document.body.innerHTML = `<ol>${pointCardHtml(first, ctx)}</ol>`
+        expect(document.querySelectorAll('.tbtns a')).toHaveLength(links)
+        expect(document.querySelector('li.finding')?.textContent).toContain('Known.')
+      }
     } finally {
       setSettled({})
     }

@@ -2961,7 +2961,7 @@ describe('a proposed comment whose range crosses two chunks', () => {
       commitId: 'c',
       createdAt: 'x',
       updatedAt: 'x',
-      url: 'https://example.test/c/7',
+      url: 'https://github.com/acme/widgets/pull/42#discussion_r7',
       resolved: false,
       proposalFingerprint: fingerprint,
     }

@@ -82,6 +82,9 @@ describe('inlineText', () => {
     expect(inlineText('`items[0]` and items[0], `Map<K, V>`, ``a`|b`` and a lone ` [x]')).toBe(
       '`items[0]` and items\\[0\\], `Map<K, V>`, ``a`|b`` and a lone ` \\[x\\]'
     )
+    expect(inlineText('Stop calling @deprecated [helpers](x)')).toBe(
+      'Stop calling `@deprecated` \\[helpers\\](x)'
+    )
   })
 })
 

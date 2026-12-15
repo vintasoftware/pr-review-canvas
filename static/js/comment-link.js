@@ -1,10 +1,15 @@
 // @ts-check
 import { esc } from './dom.js'
-import { hostLabel, postToLabel } from './host.js'
+import { currentHost, hostLabel, postToLabel } from './host.js'
 import { normalizedCommentBody } from './proposed-comment.js'
 
-/** @param {string} url */
+/**
+ * The command that opens a comment on the forge, or nothing for an address elsewhere: a resolved
+ * point's address comes from the canvas, which the pull request's author writes.
+ * @param {string} url
+ */
 export function viewCommentHtml(url) {
+  if (!url.startsWith(`${currentHost().webBase}/`)) return ''
   return `<a class="cmd" href="${esc(url)}" target="_blank" rel="noopener noreferrer">view comment</a>`
 }
 

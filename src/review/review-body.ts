@@ -1,5 +1,6 @@
 // The same reviewed rules the page uses, so the body and the header never disagree.
 import { layerProgress } from '../../static/js/progress.js'
+import { outsideCode, postedBody } from '../../static/js/posted-markdown.js'
 import type { CommentsPayload } from '../contract/comments.js'
 import type { Layer, Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
@@ -12,29 +13,19 @@ export const REVIEW_BODY_FOOTER = 'Reviewed with the pr-review canvas (localhost
 /** The hosted viewer's footer: the review came from the browser, with no local app behind it. */
 export const VIEWER_REVIEW_BODY_FOOTER = 'Reviewed with the pr-review canvas viewer.'
 
-// A code span: a run of backticks, then its text, then a run of the same length. A backtick with no
-// closing run ends nothing, as in `settled-decisions.ts`.
-const CODE_SPAN = /(?<!`)(`+)(?!`).*?[^`]\1(?!`)/g
-
 /** Escapes what would open a link, a heading, a table cell, or raw HTML. */
 function escapeProse(text: string): string {
   return text.replace(/([\\[\]<>#|])/g, '\\$1')
 }
 
 /**
- * A title on one line of a list. Code and emphasis render, as they do on the page. Outside its code
- * spans, the characters that would open a link, a heading, a table cell, or raw HTML in the
- * published review are escaped; inside one, Markdown reads no escapes, so it is copied as written.
+ * A title on one line of a list. Code and emphasis render, as they do on the page, and a mention
+ * goes into a code span, so it notifies no one. Outside its code spans, the characters that would
+ * open a link, a heading, a table cell, or raw HTML in the published review are escaped; inside
+ * one, Markdown reads no escapes, so it is copied as written.
  */
 export function inlineText(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim()
-  let out = ''
-  let last = 0
-  for (const span of line.matchAll(CODE_SPAN)) {
-    out += escapeProse(line.slice(last, span.index)) + span[0]
-    last = span.index + span[0].length
-  }
-  return out + escapeProse(line.slice(last))
+  return outsideCode(postedBody(text.replace(/\s+/g, ' ').trim()), escapeProse)
 }
 
 /**
