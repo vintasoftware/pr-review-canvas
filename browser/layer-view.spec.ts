@@ -688,3 +688,25 @@ test.describe('reading by attention points', () => {
     await expect(tests).not.toHaveAttribute('open', '')
   })
 })
+
+for (const skin of ['github', 'terminal']) {
+  test(`a file's header copies its path, the new one for a renamed file, in ${skin}`, async ({
+    page,
+    context,
+    reviewUrl,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'one window is enough')
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto(`${reviewUrl}?skin=${skin}`)
+    const file = page.locator('article.file[data-path="src/new-name.ts"]').first()
+    await file.scrollIntoViewIfNeeded()
+    const copy = file.locator('.file-h').getByRole('button', { name: 'Copy path' })
+    await expect(copy).toHaveAttribute('title', 'Copy path')
+    await copy.click()
+    await expect(copy).toHaveAttribute('data-copied', 'copied')
+    await expect(page.locator('.toast')).toHaveText('copied to clipboard')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('src/new-name.ts')
+    // The click copies without opening or closing the card.
+    await expect(file.locator(':scope > .file-body')).toBeVisible()
+  })
+}
