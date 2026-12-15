@@ -25,14 +25,11 @@ import {
 } from './point-view.js'
 import { expandOpenPoint } from './points.js'
 import { stopsOf } from './point-steps.js'
-import { markRailCurrent } from './scroll-spy.js'
+import { markRailCurrent, pageSections, SECTION_SELECTOR, sectionRead } from './scroll-spy.js'
 
 /** @typedef {import('./layer-views.js').LayerView} LayerView */
 /** @typedef {import('./layer-views.js').PageView} PageView */
 /** @typedef {import('./point-steps.js').Stop} Stop */
-
-/** The overview and every layer section: the parts of the page the rail links to. */
-const SECTION_SELECTOR = '#overview, pr-layer > section'
 
 /**
  * The state of a history entry that a stop or a one-layer step opened. Its scroll means nothing
@@ -40,17 +37,6 @@ const SECTION_SELECTOR = '#overview, pr-layer > section'
  * other entry keeps the scroll the browser brings back.
  */
 const STOP_ENTRY = { stop: true }
-
-/**
- * The sections of the page, in page order.
- * @param {ParentNode} root
- * @returns {HTMLElement[]}
- */
-export function pageSections(root) {
-  return Array.from(root.querySelectorAll(SECTION_SELECTOR)).filter(
-    /** @returns {el is HTMLElement} */ el => el instanceof HTMLElement
-  )
-}
 
 /**
  * True for an element in a section the page is not showing, whatever else hides it inside that
@@ -335,14 +321,13 @@ export function initOneLayer(root, opts) {
   }
 
   /**
-   * Where the reader is: the stop on screen, or in the layers the section being read (the rail's
-   * mark while all show), or the stop the URL names in it, for a reader back from that stop.
+   * Where the reader is: the stop on screen, or in the layers the section being read (the one the
+   * scrollspy marks while all show, whatever the rail lists), or the stop the URL names in it, for
+   * a reader back from that stop.
    */
   const placeNow = () => {
-    const at =
-      view === 'all'
-        ? (root.querySelector('nav.rail a[aria-current]')?.getAttribute('href') ?? '')
-        : shownHash
+    const read = view === 'all' ? sectionRead(pageSections(root), win.innerHeight) : undefined
+    const at = view === 'all' ? (read === undefined ? '' : `#${read.id}`) : shownHash
     const named = view === 'points' ? undefined : stopNamed(stops(), win.location.hash)
     return named !== undefined && `#${layerAnchorId(named.layer.key)}` === at ? `#${named.id}` : at
   }

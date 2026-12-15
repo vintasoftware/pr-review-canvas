@@ -231,7 +231,7 @@
   gap: 2px;
 }
 /* A layer's mark is its rail dot, smaller: a ring in the layer's color, filled once that part of
-   the file is reviewed. The Other layer's is a dashed gray ring. */
+   the file is reviewed. The Other layer's is a thinner gray ring. */
 .tree .rail-files .mk {
   --dc: var(--fg-dim);
   display: block;

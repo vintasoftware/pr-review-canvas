@@ -1,5 +1,39 @@
 // @ts-check
-import { cssEscape } from './anchors.js'
+// The section being read: the scrollspy marks it in the rail, and a switch of view opens on it.
+
+/** The overview and every layer section: the parts of the page the rail's layers link to. */
+export const SECTION_SELECTOR = '#overview, pr-layer > section'
+
+/**
+ * The sections of the page, in page order.
+ * @param {ParentNode} root
+ * @returns {HTMLElement[]}
+ */
+export function pageSections(root) {
+  return Array.from(root.querySelectorAll(SECTION_SELECTOR)).filter(
+    /** @returns {el is HTMLElement} */ el => el instanceof HTMLElement
+  )
+}
+
+/**
+ * The section being read: the last one on screen whose top has passed the upper third of the
+ * viewport, else the first one on screen. A hidden section (the page showing one layer at a time
+ * hides the others) is never the one read. Undefined when none shows.
+ * @param {ReadonlyArray<HTMLElement>} sections in page order
+ * @param {number} height the viewport's height
+ * @returns {HTMLElement | undefined}
+ */
+export function sectionRead(sections, height) {
+  const shown = sections.filter(section => !section.hidden)
+  let active = shown[0]
+  for (const section of shown) {
+    if (section.getBoundingClientRect().top > height / 3) {
+      break
+    }
+    active = section
+  }
+  return active
+}
 
 /**
  * Marks the sidebar link for the section being read.
@@ -39,28 +73,17 @@ export function showRailCurrent(link) {
 }
 
 /**
- * Follows the section at the upper third of the viewport. Section sizes can change as diffs
- * and diagrams load, so those changes also update the selection. A hidden section (the page
- * showing one layer at a time hides the others) is not on screen and is never the one read.
+ * Marks the section being read in the rail, as the reader scrolls. Section sizes can change as
+ * diffs and diagrams load, so those changes also update the selection. It follows the page's
+ * sections whatever the rail lists: a rail that lists no link to the section read marks nothing.
  * @param {HTMLElement} root
  */
 export function initScrollSpy(root) {
-  const sections = Array.from(root.querySelectorAll('nav.rail a[href^="#"]')).flatMap(link => {
-    const id = link.getAttribute('href')?.slice(1) ?? ''
-    const section = id === '' ? null : root.querySelector(`#${cssEscape(id)}`)
-    return section instanceof HTMLElement ? [section] : []
-  })
+  const sections = pageSections(root)
   let frame = 0
   const update = () => {
     frame = 0
-    const shown = sections.filter(section => !section.hidden)
-    let active = shown[0]
-    for (const section of shown) {
-      if (section.getBoundingClientRect().top > window.innerHeight / 3) {
-        break
-      }
-      active = section
-    }
+    const active = sectionRead(sections, window.innerHeight)
     if (active !== undefined) {
       markRailCurrent(root, active.id)
     }

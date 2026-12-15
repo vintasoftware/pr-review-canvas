@@ -97,7 +97,7 @@ describe('rail', () => {
    * @param {import('./contract-types.js').ReviewArtifact} canvas
    */
   function pointsRail(canvas) {
-    document.body.innerHTML = renderRail(canvas, state, { switchable: true, points: true })
+    document.body.innerHTML = renderRail(canvas, state, { switchable: true, list: 'points' })
   }
 
   /** The switch's buttons: each one's label, view, and whether it is pressed. */
@@ -168,7 +168,7 @@ describe('rail', () => {
       ['Files', 'files', 'false'],
     ])
     expect(document.querySelector('.layers')).not.toBeNull()
-    document.body.innerHTML = renderRail(artifact, state, { switchable: true, files: true })
+    document.body.innerHTML = renderRail(artifact, state, { switchable: true, list: 'files' })
     expect(pressed()).toEqual([
       ['Attention points', 'points', 'false'],
       ['Layers', 'layers', 'false'],
@@ -196,7 +196,7 @@ describe('rail', () => {
     const button = (/** @type {string} */ view) => document.querySelector(`.rail-view [data-view="${view}"]`)
     const layers = button('layers')
     if (layers instanceof HTMLElement) layers.focus()
-    document.querySelector('nav.rail')?.removeAttribute('data-points')
+    document.querySelector('nav.rail')?.setAttribute('data-list', 'layers')
     refreshRail(document, artifact, state)
     expect(document.activeElement).toBe(button('layers'))
     expect(document.activeElement).not.toBe(layers)
@@ -214,7 +214,7 @@ describe('rail', () => {
 
   it('lists the changed files as a folder tree in the Files index', () => {
     setRenderContext(ctx())
-    document.body.innerHTML = renderRail(artifact, state, { files: true })
+    document.body.innerHTML = renderRail(artifact, state, { list: 'files' })
     const rows = [...document.querySelectorAll('.rail-files li')].map(li =>
       li.classList.contains('dir-row')
         ? `${li.getAttribute('style')} ${li.textContent}`
@@ -232,9 +232,9 @@ describe('rail', () => {
       '--depth:1 #file:src/new-name.ts',
       '--depth:1 #file:src/new.ts',
     ])
-    // The Files index marks no place: the scrollspy follows the layers, which it does not list.
-    expect(document.querySelector('nav.rail')?.hasAttribute('data-files')).toBe(true)
-    expect(document.querySelector('nav.rail a[aria-current]')).toBeNull()
+    // The overview starts marked, as in the layers; the scrollspy follows the page from there.
+    expect(document.querySelector('nav.rail')?.getAttribute('data-list')).toBe('files')
+    expect(document.querySelector('nav.rail a[aria-current]')?.getAttribute('href')).toBe('#overview')
     const row = (/** @type {string} */ path) =>
       document.querySelector(`a[href="#file:${path}"]`)?.closest('li')
     // Each file's status, as a letter and in words for a screen reader.
@@ -282,7 +282,7 @@ describe('rail', () => {
 
   it('shows a file reviewed once each of its parts in semantic layers is, after a state change too', () => {
     setRenderContext(ctx())
-    document.body.innerHTML = renderRail(artifact, state, { files: true })
+    document.body.innerHTML = renderRail(artifact, state, { list: 'files' })
     const app = () => document.querySelector('a[href="#file:src/app.ts"]')?.closest('li')
     expect(app()?.className).toBe('file-row')
     const reviewed = { ...state, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
@@ -310,7 +310,7 @@ describe('rail', () => {
       })),
     }
     setRenderContext({ ...ctx(), artifact: canvas, files: moved })
-    document.body.innerHTML = renderRail(canvas, state, { files: true })
+    document.body.innerHTML = renderRail(canvas, state, { list: 'files' })
     expect(document.querySelector('a[href="#file:lib/new-name.ts"] .fp')?.innerHTML).toBe(
       '<span class="old">src/old-name.ts → </span><span class="dirs">lib/</span><span class="base">new-name.ts</span>'
     )
@@ -323,7 +323,7 @@ describe('rail', () => {
     )
     setRenderContext({ ...ctx(), files: renamed })
     const dismissed = { ...state, dismissed: { 'fp-1': { at: 'x' } } }
-    document.body.innerHTML = renderRail(artifact, dismissed, { files: true })
+    document.body.innerHTML = renderRail(artifact, dismissed, { list: 'files' })
     expect(document.querySelector('a[href="#file:src/app.ts"] .lv.check')?.getAttribute('aria-label')).toBe(
       '1 open attention point'
     )
@@ -348,7 +348,7 @@ describe('rail', () => {
           : layer
       ),
     }
-    document.body.innerHTML = renderRail(top, state, { files: true })
+    document.body.innerHTML = renderRail(top, state, { list: 'files' })
     const readme = document.querySelector('a[href="#file:README.md"]')
     expect(readme?.closest('li')?.getAttribute('style')).toBe('--depth:0')
     expect(readme?.querySelector('.fp')?.innerHTML).toBe('<span class="base">README.md</span>')

@@ -103,6 +103,24 @@ test.describe('reading by attention points', () => {
     await expect(files(page)).toHaveCount(0)
     await expect(page.locator('nav.rail .rail-points')).toBeVisible()
   })
+
+  test('back from the Files index, the points open in the layer being read', async ({
+    page,
+    reviewUrl,
+  }, testInfo) => {
+    // On a phone the switch is at the top of the page: reaching it scrolls back to the overview,
+    // from which the points open on the stop the URL names.
+    test.skip(testInfo.project.name === 'mobile')
+    await page.goto(`${reviewUrl}#point-p-1`)
+    await expect(page.locator('#layer-run-path')).toHaveAttribute('data-lens', 'point')
+    await page.locator('nav.rail .rail-view [data-view="files"]').click()
+    // The reader goes on to a file of Other changes: the rail marks no layer as being read.
+    await fileRow(page, 'src/gone.ts').locator('a.fl').click()
+    await expect.poll(() => onScreen(page, page.locator('#file-src_gone_ts'))).toBe(true)
+    await page.locator('nav.rail .rail-view [data-view="points"]').click()
+    await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', /.+/)
+    await expect(page.locator('#layer-run-path')).toBeHidden()
+  })
 })
 
 test('on a phone the Files index is a flat list of paths, the folders a path repeats grayed out', async ({
