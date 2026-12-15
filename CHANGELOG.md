@@ -5,8 +5,9 @@
 ### Fixes
 
 - Text from the canvas notifies nobody when you post it. A mention in an attention point's title or
-  body, or a file path that reads as one, goes into a code span, as do mentions in the titles a
-  review's body lists and in the title of the comment that resolves a point. Before, a point titled
+  body goes into a code span, as do mentions in the titles a review's body lists and in the title of
+  the comment that resolves a point, and a file path with a character that Markdown could use. In a
+  body with a mention, raw HTML is posted as plain text. Before, a point titled
   "Stop calling @deprecated helpers" notified the GitHub user of that name. Text you type yourself
   is posted as written.
 - A link in an attention point's title is posted as its text and its address in a code span. The

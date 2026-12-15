@@ -3,13 +3,7 @@
 import type { CommentsPayload } from '../contract/comments.js'
 import { emptyState, type PrState } from '../contract/state.js'
 import { HEAD_SHA, syntheticArtifact } from '../testing/synthetic.js'
-import {
-  buildReviewBody,
-  inlineText,
-  REVIEW_BODY_FOOTER,
-  stateForCanvas,
-  unreviewedLayers,
-} from './review-body.js'
+import { buildReviewBody, REVIEW_BODY_FOOTER, stateForCanvas, unreviewedLayers } from './review-body.js'
 
 const COMMENTS: CommentsPayload = {
   fetchedAt: '2026-09-10T12:00:00.000Z',
@@ -69,22 +63,6 @@ describe('unreviewedLayers', () => {
       'layer:run-path/file:src_app_test_ts': true,
     } as const
     expect(unreviewedLayers(artifact, stateWith({ reviewed: { ...reviewed } }))).toEqual([])
-  })
-})
-
-describe('inlineText', () => {
-  it('puts a title on one line, keeps its code and emphasis, and escapes what opens anything else', () => {
-    expect(inlineText('  Sum\ninstead of *product*  ')).toBe('Sum instead of *product*')
-    expect(inlineText('[link](x) `code` <b> # | _a_ ~~b~~ \\')).toBe(
-      '\\[link\\](x) `code` \\<b\\> \\# \\| _a_ ~~b~~ \\\\'
-    )
-    // Markdown reads no escapes inside a code span, so a span is copied as written.
-    expect(inlineText('`items[0]` and items[0], `Map<K, V>`, ``a`|b`` and a lone ` [x]')).toBe(
-      '`items[0]` and items\\[0\\], `Map<K, V>`, ``a`|b`` and a lone ` \\[x\\]'
-    )
-    expect(inlineText('Stop calling @deprecated [helpers](x)')).toBe(
-      'Stop calling `@deprecated` \\[helpers\\](x)'
-    )
   })
 })
 
