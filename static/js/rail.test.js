@@ -100,6 +100,14 @@ describe('rail', () => {
     document.body.innerHTML = renderRail(canvas, state, { switchable: true, points: true })
   }
 
+  /** The switch's buttons: each one's label, view, and whether it is pressed. */
+  const pressed = () =>
+    [...document.querySelectorAll('.rail-view button')].map(button => [
+      button.textContent,
+      button.getAttribute('data-view'),
+      button.getAttribute('aria-pressed'),
+    ])
+
   it('lists the points under their layers in the one-point view, and dims one acted on', () => {
     pointsRail(artifact)
     const group = () =>
@@ -144,17 +152,12 @@ describe('rail', () => {
     expect(document.querySelector('.rail-points')).toBeNull()
   })
 
-  it('shows the points or the layers, under a switch between the two that presses the one shown', () => {
-    const pressed = () =>
-      [...document.querySelectorAll('.rail-view button')].map(button => [
-        button.textContent,
-        button.getAttribute('data-view'),
-        button.getAttribute('aria-pressed'),
-      ])
+  it('shows the points, the layers or the files, under a switch that presses the one shown', () => {
     pointsRail(artifact)
     expect(pressed()).toEqual([
       ['Attention points', 'points', 'true'],
       ['Layers', 'layers', 'false'],
+      ['Files', 'files', 'false'],
     ])
     expect(document.querySelector('.layers')).toBeNull()
     expect(document.querySelector('li.other')).toBeNull()
@@ -162,15 +165,30 @@ describe('rail', () => {
     expect(pressed()).toEqual([
       ['Attention points', 'points', 'false'],
       ['Layers', 'layers', 'true'],
+      ['Files', 'files', 'false'],
     ])
     expect(document.querySelector('.layers')).not.toBeNull()
-    // A page that does not read by attention points names its layers, with no switch, and keeps
-    // that when the rail is drawn again.
+    document.body.innerHTML = renderRail(artifact, state, { switchable: true, files: true })
+    expect(pressed()).toEqual([
+      ['Attention points', 'points', 'false'],
+      ['Layers', 'layers', 'false'],
+      ['Files', 'files', 'true'],
+    ])
+    expect(document.querySelector('.layers')).toBeNull()
+    expect(document.querySelector('li.other')).toBeNull()
+    expect(document.querySelector('.rail-files')).not.toBeNull()
+    // A page that does not read by attention points offers the layers and the files alone, and
+    // keeps that when the rail is drawn again.
     document.body.innerHTML = renderRail(artifact, state)
-    expect(pressed()).toEqual([])
-    expect(document.querySelector('.grp-lbl')?.textContent).toBe('Layers')
+    expect(pressed()).toEqual([
+      ['Layers', 'layers', 'true'],
+      ['Files', 'files', 'false'],
+    ])
     refreshRail(document, artifact, state)
-    expect(pressed()).toEqual([])
+    expect(pressed()).toEqual([
+      ['Layers', 'layers', 'true'],
+      ['Files', 'files', 'false'],
+    ])
   })
 
   it('keeps the keyboard on the switch or link it was on when the rail is drawn again', () => {
@@ -194,7 +212,152 @@ describe('rail', () => {
     expect(document.activeElement).toBe(outside)
   })
 
-  it('names the layers with no switch, and in either view, for a canvas without points', () => {
+  it('lists the changed files as a folder tree in the Files index', () => {
+    setRenderContext(ctx())
+    document.body.innerHTML = renderRail(artifact, state, { files: true })
+    const rows = [...document.querySelectorAll('.rail-files li')].map(li =>
+      li.classList.contains('dir-row')
+        ? `${li.getAttribute('style')} ${li.textContent}`
+        : `${li.getAttribute('style')} ${li.querySelector('.fl')?.getAttribute('href') ?? '(no link)'}`
+    )
+    expect(rows).toEqual([
+      '--depth:0 assets/',
+      '--depth:1 (no link)',
+      '--depth:0 bin/',
+      '--depth:1 (no link)',
+      '--depth:0 src/',
+      '--depth:1 #file:src/app.test.ts',
+      '--depth:1 #file:src/app.ts',
+      '--depth:1 #file:src/gone.ts',
+      '--depth:1 #file:src/new-name.ts',
+      '--depth:1 #file:src/new.ts',
+    ])
+    // The Files index marks no place: the scrollspy follows the layers, which it does not list.
+    expect(document.querySelector('nav.rail')?.hasAttribute('data-files')).toBe(true)
+    expect(document.querySelector('nav.rail a[aria-current]')).toBeNull()
+    const row = (/** @type {string} */ path) =>
+      document.querySelector(`a[href="#file:${path}"]`)?.closest('li')
+    // Each file's status, as a letter and in words for a screen reader.
+    const status = (/** @type {string} */ path) => row(path)?.querySelector('.st')?.getAttribute('title')
+    expect(['src/app.ts', 'src/gone.ts', 'src/new-name.ts', 'src/new.ts'].map(status)).toEqual([
+      'modified',
+      'deleted',
+      'renamed',
+      'added',
+    ])
+    expect(row('src/new.ts')?.querySelector('.st')?.textContent).toBe('Aadded ')
+    expect(document.querySelector('.rail-files li:nth-child(2) .st')?.getAttribute('title')).toBe('binary')
+    // The tree shows the name, its folders kept for a screen reader; a rename shows the old name.
+    expect(row('src/app.ts')?.querySelector('.fl')?.textContent).toBe('Mmodified src/app.ts')
+    expect(row('src/new-name.ts')?.querySelector('.fp')?.innerHTML).toBe(
+      '<span class="old"><span class="dirs">src/</span>old-name.ts → </span><span class="dirs"><span class="same">src/</span></span><span class="base">new-name.ts</span>'
+    )
+    // A mark per layer that holds a part of the file, in the layer's color, going to that part.
+    const marks = (/** @type {string} */ path) =>
+      [...(row(path)?.querySelectorAll('.mk') ?? [])].map(mk => [
+        mk.getAttribute('href'),
+        mk.getAttribute('aria-label'),
+        mk.getAttribute('style'),
+        mk.className,
+      ])
+    expect(marks('src/app.ts')).toEqual([
+      ['#file-src_app_ts', 'Layer 1 · Run path', '--dc:var(--s1)', 'mk'],
+      ['#file-src_app_ts-other', 'Other changes, ignored', null, 'mk other'],
+    ])
+    // Its open points, as the level that asks most of the reader.
+    expect(row('src/app.ts')?.querySelector('.lv.decide')?.getAttribute('aria-label')).toBe(
+      '2 open attention points'
+    )
+    expect(row('src/gone.ts')?.querySelector('.lv.fyi')?.getAttribute('aria-label')).toBe(
+      '1 open attention point'
+    )
+    expect(row('src/new.ts')?.querySelector('.lv')).toBeNull()
+    // A file held only by the Other layer reads as ignored; one with no chunk has nothing to go to.
+    expect(row('src/new.ts')?.className).toBe('file-row ignored')
+    const binary = document.querySelector('.rail-files li:nth-child(2)')
+    expect(binary?.querySelector('a')).toBeNull()
+    expect(binary?.querySelector('.fl')?.getAttribute('title')).toBe('no chunk to show on this canvas')
+    setRenderContext(null)
+  })
+
+  it('shows a file reviewed once each of its parts in semantic layers is, after a state change too', () => {
+    setRenderContext(ctx())
+    document.body.innerHTML = renderRail(artifact, state, { files: true })
+    const app = () => document.querySelector('a[href="#file:src/app.ts"]')?.closest('li')
+    expect(app()?.className).toBe('file-row')
+    const reviewed = { ...state, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
+    expect(refreshRail(document, artifact, reviewed)).toBe(true)
+    expect(app()?.className).toBe('file-row is-reviewed')
+    expect(app()?.querySelector('.fl > .sr')?.textContent).toBe(', reviewed')
+    expect(app()?.querySelector('.mk')?.className).toBe('mk on')
+    expect(app()?.querySelector('.mk')?.getAttribute('aria-label')).toBe('Layer 1 · Run path, reviewed')
+    expect(document.querySelector('.layers')).toBeNull()
+    setRenderContext(null)
+  })
+
+  it('shows a file moved to another folder with its whole old path', () => {
+    const moved = artifact.files.map(f =>
+      f.path === 'src/new-name.ts' ? { ...f, path: 'lib/new-name.ts' } : f
+    )
+    const canvas = {
+      ...artifact,
+      files: moved,
+      layers: artifact.layers.map(layer => ({
+        ...layer,
+        files: layer.files.map(lf =>
+          lf.path === 'src/new-name.ts' ? { ...lf, path: 'lib/new-name.ts' } : lf
+        ),
+      })),
+    }
+    setRenderContext({ ...ctx(), artifact: canvas, files: moved })
+    document.body.innerHTML = renderRail(canvas, state, { files: true })
+    expect(document.querySelector('a[href="#file:lib/new-name.ts"] .fp')?.innerHTML).toBe(
+      '<span class="old">src/old-name.ts → </span><span class="dirs">lib/</span><span class="base">new-name.ts</span>'
+    )
+    setRenderContext(null)
+  })
+
+  it('names a file’s check points once its decide point is acted on, and a rename at the top', () => {
+    const renamed = artifact.files.map(f =>
+      f.path === 'src/new-name.ts' ? { ...f, path: 'new-name.ts', oldPath: 'old-name.ts' } : f
+    )
+    setRenderContext({ ...ctx(), files: renamed })
+    const dismissed = { ...state, dismissed: { 'fp-1': { at: 'x' } } }
+    document.body.innerHTML = renderRail(artifact, dismissed, { files: true })
+    expect(document.querySelector('a[href="#file:src/app.ts"] .lv.check')?.getAttribute('aria-label')).toBe(
+      '1 open attention point'
+    )
+    expect(document.querySelector('.rail-files li:last-child .fp')?.innerHTML).toBe(
+      '<span class="old">old-name.ts → </span><span class="base">new-name.ts</span>'
+    )
+    setRenderContext(null)
+  })
+
+  it('lists the files the layers hold without a render context, and a file at the top of the repository', () => {
+    const top = {
+      ...artifact,
+      layers: artifact.layers.map((layer, i) =>
+        i === 0
+          ? {
+              ...layer,
+              files: [
+                ...layer.files,
+                { path: 'README.md', hunks: ['README_md#1'], isTest: false, annotations: [] },
+              ],
+            }
+          : layer
+      ),
+    }
+    document.body.innerHTML = renderRail(top, state, { files: true })
+    const readme = document.querySelector('a[href="#file:README.md"]')
+    expect(readme?.closest('li')?.getAttribute('style')).toBe('--depth:0')
+    expect(readme?.querySelector('.fp')?.innerHTML).toBe('<span class="base">README.md</span>')
+    // Without the diff no status is known: the place for it stays empty.
+    expect(readme?.querySelector('.st')?.outerHTML).toBe('<span class="st"></span>')
+    expect(document.querySelectorAll('.rail-files .fl').length).toBe(6)
+  })
+
+  it('offers the layers and the files alone, in either view, for a canvas without points', () => {
     const pointless = { ...artifact, points: [] }
     for (const points of [false, true]) {
       if (points) {
@@ -202,8 +365,10 @@ describe('rail', () => {
       } else {
         document.body.innerHTML = renderRail(pointless, state)
       }
-      expect(document.querySelector('.rail-view')).toBeNull()
-      expect(document.querySelector('.grp-lbl')?.textContent).toBe('Layers')
+      expect(pressed()).toEqual([
+        ['Layers', 'layers', 'true'],
+        ['Files', 'files', 'false'],
+      ])
       expect(document.querySelector('.layers')).not.toBeNull()
     }
   })

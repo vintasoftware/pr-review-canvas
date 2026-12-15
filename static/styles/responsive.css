@@ -29,7 +29,8 @@
   }
   .tree .grp,
   .tree .layers,
-  .tree .rail-points {
+  .tree .rail-points,
+  .tree .rail-files {
     display: contents;
   }
   /* A layer's opening stop stays in the strip, the way to it beside its points. */
@@ -39,8 +40,7 @@
   .tree li {
     flex: 0 0 auto;
   }
-  .tree .m,
-  .grp-lbl {
+  .tree .m {
     display: none;
   }
   /* A chip holds only what its item has: no room kept for a dot or a number it lacks, and no
@@ -74,6 +74,32 @@
   .tree .rail-points li:not(.pt-layer) a,
   .tree .pt-layer .t {
     font-size: 13px;
+  }
+  /* The Files index is a flat list of paths here, one chip each, the folders a path shares with
+     the one before grayed out. */
+  .tree .rail-files .dir-row {
+    display: none;
+  }
+  .tree .rail-files .file-row {
+    max-width: min(24rem, 80vw);
+    border: 1px solid var(--ink);
+    padding: 4px 10px;
+    box-shadow: 1px 1px 0 var(--shadow);
+  }
+  .tree .rail-files .fp {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tree .rail-files .dirs {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .tree .rail-files .same {
+    color: var(--fg-dim);
+    opacity: 0.6;
   }
   /* The switch sits level with the chips beside it. */
   .rail-view {

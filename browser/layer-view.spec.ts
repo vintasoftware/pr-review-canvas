@@ -638,12 +638,13 @@ test.describe('reading by attention points', () => {
     await page.locator('#settings').click()
     await readByPoints.uncheck()
     await page.locator('[data-act="settings-save"]').click()
-    // Off, the page reads the layers alone, with no switch.
+    // Off, the page reads the layers alone: the switch offers the layers and the files, no points.
     await expect(page.locator('[data-lens]')).toHaveCount(0)
     await expect(page.locator('#layer-other')).toBeVisible()
-    await expect(page.locator('nav.rail .rail-view')).toHaveCount(0)
+    const views = page.locator('nav.rail .rail-view button')
+    await expect(views).toHaveText(['Layers', 'Files'])
     await page.reload()
-    await expect(page.locator('nav.rail .rail-view')).toHaveCount(0)
+    await expect(views).toHaveText(['Layers', 'Files'])
     // On again, the page opens its attention points at once.
     await page.locator('#settings').click()
     await readByPoints.check()

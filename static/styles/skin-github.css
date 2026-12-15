@@ -827,7 +827,8 @@
 
   @media (width <= 1000px) {
     /* The rail is a strip of chips at this width; the current one is underlined, not filled. */
-    .tree a {
+    .tree a,
+    .tree .rail-files .file-row {
       margin: 0;
       border-radius: var(--r);
     }
