@@ -235,6 +235,42 @@ describe('settling an attention point', () => {
     ])
   })
 
+  it('keeps a settlement another clone shared since this page was drawn', async () => {
+    const elsewhere = gh()
+    t = await withCanvas(elsewhere)
+    t.ctx.now = () => new Date('2026-09-10T11:30:00.000Z')
+    await answer(await settle(t, '42', 'fp-2', { settled: true, reason: 'one' }))
+    const shared = sharedComment(elsewhere).text
+    await t.cleanup()
+    const forge = gh({
+      routes: { 'repos/acme/widgets/issues/42/comments': ghJson([{ ...CANVAS_COMMENT, body: shared }]) },
+      postRoutes: {
+        'repos/acme/widgets/issues/comments/6001': ghPost(body => ({
+          ...CANVAS_COMMENT,
+          ...(body as object),
+        })),
+      },
+    })
+    t = await withCanvas(forge)
+    const body = await answer(await settle(t, '42', 'fp-3', { settled: true, reason: 'two' }))
+    expect(body.settled).toMatchObject({ 'fp-2': { reason: 'one' }, 'fp-3': { reason: 'two' } })
+    expect(sharedComment(forge).settled).toEqual(body.settled)
+  })
+
+  it('writes nothing when the canvas comment cannot be read again', async () => {
+    const forge = gh({
+      routes: {
+        'repos/acme/widgets/issues/42/comments': ghError(new HostCliError('gh', 'x', 'HTTP 502', 1)),
+      },
+    })
+    t = await withCanvas(forge)
+    await t.ctx.prs.writePr(42, syntheticArtifact().pr)
+    const res = await settle(t, '42', 'fp-2', { settled: true, reason: 'Covered.', comment: true })
+    expect(res.status).toBeGreaterThanOrEqual(400)
+    expect((await t.ctx.canvases.readArtifact(HEAD_SHA))?.settled).toBeUndefined()
+    expect(forge.calls.filter(c => c.kind === 'post')).toEqual([])
+  })
+
   it('keeps the settlement and hands back the zip when the canvas comment cannot be shared', async () => {
     t = await withCanvas(
       gh({ postRoutes: { 'repos/acme/widgets/issues/42/comments': ghPostError(new Error('rate limited')) } })
@@ -589,22 +625,25 @@ it('serializes a resolution cache update behind an ordinary comment already bein
   const ordinaryRead = Promise.withResolvers<void>()
   const releaseOrdinary = Promise.withResolvers<void>()
   const updateQueued = Promise.withResolvers<void>()
-  let remoteBody = ''
+  const remote = new Map<number, typeof CANVAS_COMMENT>()
+  const save = ghPost(body => {
+    const text = (body as { body: string }).body
+    const comment = { ...CANVAS_COMMENT, id: text === 'Ordinary comment' ? 6002 : 6001, body: text }
+    remote.set(comment.id, comment)
+    return comment
+  })
   const forge = gh({
+    routes: { 'repos/acme/widgets/issues/42/comments': ghHandler(() => [...remote.values()]) },
     postRoutes: {
-      'repos/acme/widgets/issues/42/comments': ghPost(body => {
-        const text = (body as { body: string }).body
-        if (text === 'Ordinary comment') return { ...CANVAS_COMMENT, id: 6002, body: text }
-        remoteBody = text
-        return { ...CANVAS_COMMENT, body: text }
-      }),
+      'repos/acme/widgets/issues/42/comments': save,
+      'repos/acme/widgets/issues/comments/6001': save,
     },
   })
   const t = await withCanvas(forge)
   const write = atomicJson.writeJsonAtomic
   const app = createApp(t.ctx)
   let spy: ReturnType<typeof vi.spyOn> | undefined
-  let postSpy: ReturnType<typeof vi.spyOn> | undefined
+  let readSpy: ReturnType<typeof vi.spyOn> | undefined
   try {
     const endpoint = '/api/prs/42/points/fp-2/settled'
     const request = (settled: boolean) =>
@@ -627,10 +666,10 @@ it('serializes a resolution cache update behind an ordinary comment already bein
       body: JSON.stringify({ kind: 'issue', body: 'Ordinary comment' }),
     })
     await ordinaryRead.promise
-    const post = t.ctx.prs.postComments
-    postSpy = vi.spyOn(t.ctx.prs, 'postComments').mockImplementation((...args) => {
+    const read = t.ctx.prs.refreshComments
+    readSpy = vi.spyOn(t.ctx.prs, 'refreshComments').mockImplementation((...args) => {
       updateQueued.resolve()
-      return post(...args)
+      return read(...args)
     })
     const resolution = request(true)
     await updateQueued.promise
@@ -641,15 +680,15 @@ it('serializes a resolution cache update behind an ordinary comment already bein
     expect((await ordinary).status).toBe(201)
     await answer(await resolution)
     const cached = await t.ctx.prs.readComments(42)
-    expect(cached?.issueComments.find(c => c.id === 6001)?.body).toBe(remoteBody)
-    expect(remoteBody).toContain('**Resolved by the author:** 1')
+    expect(cached?.issueComments.find(c => c.id === 6001)?.body).toBe(remote.get(6001)?.body)
+    expect(remote.get(6001)?.body).toContain('**Resolved by the author:** 1')
     expect(cached?.issueComments.find(c => c.id === 6002)?.body).toBe('Ordinary comment')
     expect((await app.request('/api/prs/42', { headers: SAME_ORIGIN })).status).toBe(200)
     expect((await t.ctx.prs.readComments(42))?.issueComments).toEqual(cached?.issueComments)
   } finally {
     releaseOrdinary.resolve()
     spy?.mockRestore()
-    postSpy?.mockRestore()
+    readSpy?.mockRestore()
     await t.cleanup()
   }
 })
@@ -694,13 +733,13 @@ it.each(['/api/prs/42?refresh=1', '/api/prs/42/comments'])(
         await releaseSnapshot.promise
         return snapshot
       })
-      const post = t.ctx.prs.postComments
-      updateSpy = vi.spyOn(t.ctx.prs, 'postComments').mockImplementation((...args) => {
-        updateQueued.resolve()
-        return post(...args)
-      })
       const refresh = app.request(endpoint, { headers: SAME_ORIGIN })
       await snapshotRead.promise
+      const read = t.ctx.prs.refreshComments
+      updateSpy = vi.spyOn(t.ctx.prs, 'refreshComments').mockImplementation((...args) => {
+        updateQueued.resolve()
+        return read(...args)
+      })
       const resolution = request(true)
       await updateQueued.promise
       expect(remote!.body).toBe(oldBody)
@@ -783,16 +822,8 @@ it.each([
       .spyOn(lockfile, 'lock')
       .mockImplementation((file, options) => lock(file, { ...options, retries: 0 }))
     const denied = await request()
-    if (input.name === 'canvas') {
-      const response = await answer(denied)
-      expect(response.sharing).toMatchObject({
-        status: 'failed',
-        warning: expect.stringContaining('Lock file is already being held'),
-      })
-    } else {
-      expect(denied.status).toBe(500)
-      expect((await denied.json()).error.message).toContain('Lock file is already being held')
-    }
+    expect(denied.status).toBe(500)
+    expect((await denied.json()).error.message).toContain('Lock file is already being held')
     expect(forge.calls.filter(c => c.kind === 'post')).toEqual([])
     expect((await t.ctx.state.read(42)).posted).toEqual([])
     lockSpy.mockRestore()

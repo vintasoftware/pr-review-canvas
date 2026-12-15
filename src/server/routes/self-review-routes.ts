@@ -67,6 +67,11 @@ export function selfReviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     const canvasSha = await currentCanvasSha(ctx, key, pr)
     // Each revision of this canvas runs in turn, reading the review.json the one before it wrote.
     const answer = await reviseInTurn(canvasSha, async (): Promise<SettleResponse> => {
+      // Sharing replaces the canvas comment, so a settlement shared from elsewhere is imported first.
+      if (!isLocalKey(key)) {
+        const { comments } = await loader.refreshComments(key)
+        await runDiscovery(ctx, pr, comments, { refresh: false })
+      }
       const artifact = await ctx.canvases.readArtifact(canvasSha)
       const point = artifact?.points.find(p => p.fingerprint === fingerprint)
       if (artifact === null || point === undefined) {

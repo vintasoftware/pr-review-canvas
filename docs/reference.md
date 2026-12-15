@@ -1049,6 +1049,9 @@ A resolution is written into the canvas itself:
 - The point leaves every reader's open list and starts hidden. **show the N resolved** shows it
   collapsed where it is, with the author's reason and, when posted, a link to the comment. A
   reason posted as a comment does not mark the point posted, so a reopened point is open again.
+- The pull request's comments are read again first, so a point you resolved or reopened elsewhere
+  since, in another clone or in the viewer, stays that way. When they cannot be read, nothing is
+  written and the message says why.
 - The canvas comment is shared again at once, with the new counts. A reviewer's page reads it back
   when it opens and every two minutes after while its tab is in view, hides the newly resolved
   points, updates the Conversation card, and says so. When one of them holds a draft in the
