@@ -104,6 +104,19 @@ export function flash(el, ms = 2000) {
 }
 
 /**
+ * Moves the focus to where a followed link landed, as the browser does for a plain fragment, so
+ * the keyboard and a screen reader carry on from there. An element that takes no focus of its own
+ * takes it from code only.
+ * @param {HTMLElement} el
+ */
+export function focusLanding(el) {
+  if (!el.hasAttribute('tabindex')) {
+    el.tabIndex = -1
+  }
+  el.focus({ preventScroll: true })
+}
+
+/**
  * scrollIntoView without throwing in environments that lack it. `reveal-code` goes up first, so
  * whatever hides the target, a code fold around it or a layer the page is not showing, opens it
  * before the scroll. `start` suits a card, which can be taller than the screen: centering one

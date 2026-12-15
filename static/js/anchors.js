@@ -1,7 +1,7 @@
 // @ts-check
 // Ids and lookups for diff rows. The id builders live in keys.js (shared with the server);
 // this module adds the DOM side: finding a row, the nearest visible row, and jumping to a link.
-import { flash, scrollIntoViewSafe } from './dom.js'
+import { flash, focusLanding, scrollIntoViewSafe } from './dom.js'
 import { buildLineId, fileAnchorId, sanitizeKey } from './keys.js'
 import { linkTargetId, parseLink } from './links.js'
 
@@ -86,8 +86,8 @@ function isRowVisible(row) {
 }
 
 /**
- * Scrolls to the element a canvas link points at and highlights it. Returns false when the
- * link does not parse or its target is not on the page.
+ * Scrolls to the element a canvas link points at, highlights it and moves the focus to it. Returns
+ * false when the link does not parse or its target is not on the page.
  * @param {string} href
  * @param {ParentNode} [root]
  * @returns {boolean}
@@ -109,6 +109,7 @@ export function jumpTo(href, root = document) {
   }
   scrollIntoViewSafe(el, link.kind === 'file' || link.kind === 'layer' ? 'start' : 'center')
   flash(el)
+  focusLanding(el)
   return true
 }
 
