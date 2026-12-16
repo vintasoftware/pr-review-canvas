@@ -148,25 +148,21 @@ export function createPrLoader(ctx: AppContext) {
     return { pr, comments: payload, warnings }
   }
 
-  // Coalesce concurrent initial/refresh loads for the same PR so parallel page requests
-  // (`/api/prs/:n` and `/api/prs/:n/patches`) do not fetch twice or contend on comments.json.lock.
-  const inFlight = new Map<number, Promise<{ pr: Pr; comments: CommentsPayload; warnings: string[] }>>()
+  const firstLoads = new Map<number, ReturnType<typeof refreshPr>>()
 
-  function refreshOnce(
-    number: number,
-    meta?: PrMeta
-  ): Promise<{ pr: Pr; comments: CommentsPayload; warnings: string[] }> {
-    const running = inFlight.get(number)
+  /** A page asks for its bundle and its patches at once; the two share one first read. */
+  function firstLoad(number: number): ReturnType<typeof refreshPr> {
+    const running = firstLoads.get(number)
     if (running !== undefined) return running
-    const work = (async () => refreshPr(number, meta ?? (await fetchMeta(number))))().finally(() => {
-      inFlight.delete(number)
-    })
-    inFlight.set(number, work)
+    const work = fetchMeta(number)
+      .then(meta => refreshPr(number, meta))
+      .finally(() => firstLoads.delete(number))
+    firstLoads.set(number, work)
     return work
   }
 
   async function currentPr(number: number): Promise<Pr> {
-    return (await ctx.prs.readPr(number)) ?? (await refreshOnce(number)).pr
+    return (await ctx.prs.readPr(number)) ?? (await firstLoad(number)).pr
   }
 
   return {
@@ -174,8 +170,9 @@ export function createPrLoader(ctx: AppContext) {
       number: number,
       opts: BundleOptions
     ): Promise<{ pr: Pr; comments: CommentsPayload; warnings: string[] }> {
-      const cached = opts.refresh ? null : await readCached(number)
-      if (cached === null) return refreshOnce(number)
+      if (opts.refresh) return refreshPr(number, await fetchMeta(number))
+      const cached = await readCached(number)
+      if (cached === null) return firstLoad(number)
       if (opts.poll === true) return cached
       const meta = await fetchMeta(number)
       // A pull request moved to another base branch reviews another diff of the same head. Settled
@@ -184,7 +181,7 @@ export function createPrLoader(ctx: AppContext) {
       if (meta.headSha === cached.pr.headSha && meta.baseRef === cached.pr.baseRef) {
         return cached
       }
-      return refreshOnce(number, meta)
+      return refreshPr(number, meta)
     },
     async refreshComments(number: number): Promise<{ comments: CommentsPayload; warnings: string[] }> {
       const pr = await currentPr(number)

@@ -947,9 +947,6 @@ export function hydrateAll(root, ctx) {
   let rendered = 0
   for (const card of Array.from(root.querySelectorAll('article.file'))) {
     if (card instanceof HTMLElement && hydrateFileCard(card, ctx).rendered) {
-      if (card.parentElement instanceof PrFileElement) {
-        card.parentElement.rendered = true
-      }
       rendered++
     }
   }

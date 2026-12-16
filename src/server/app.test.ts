@@ -9,12 +9,22 @@ import {
   createFakeGh,
   createFakeGit,
   ghError,
+  ghHandler,
   ghJson,
   makeTempDir,
   makeTestContext,
+  moveFakeHead,
   type TestContext,
 } from '../testing/fakes.js'
-import { BASE_SHA, ghFor42, gitFor42, HEAD_SHA, syntheticArtifact } from '../testing/synthetic.js'
+import {
+  BASE_SHA,
+  GH_PULL,
+  ghFor42,
+  gitFor42,
+  HEAD_SHA,
+  SYNTHETIC_DIFF,
+  syntheticArtifact,
+} from '../testing/synthetic.js'
 import { headerBarHtml } from '../../static/js/header-bar.js'
 import { createApp } from './app.js'
 import { rekeyFixture } from './bundle.js'
@@ -762,6 +772,49 @@ describe('createApp', () => {
       expect(patchesRes.status).toBe(200)
       expect(api.mock.calls.filter(([p]) => p === 'repos/acme/widgets/pulls/42')).toHaveLength(1)
     })
+
+    it.each(['/api/prs/42', '/api/prs/42?refresh=1'])(
+      '%s answers the pushed head while a refresh from before the push still runs',
+      async url => {
+        await t.cleanup()
+        const pushed = 'c'.repeat(40)
+        let head = HEAD_SHA
+        let hold = Promise.resolve()
+        const git = gitFor42()
+        const gh = ghFor42({
+          routes: {
+            'repos/acme/widgets/pulls/42': ghHandler(() => ({
+              ...GH_PULL,
+              head: { ...GH_PULL.head, sha: head },
+            })),
+          },
+        })
+        t = await makeTestContext({ git, gh })
+        const real = gh.api
+        const api = vi.spyOn(gh, 'api').mockImplementation(async (route, params) => {
+          if (route === 'repos/acme/widgets/issues/42/comments') await hold
+          return real(route, params)
+        })
+        const asked = (route: string) => api.mock.calls.filter(([p]) => p === route).length
+        const app = createApp(t.ctx)
+        const headOf = async (page: string) =>
+          (await json<PrBundle>(await app.request(page, { headers: LOCAL }))).pr.headSha
+        expect(await headOf('/api/prs/42')).toBe(HEAD_SHA)
+
+        let release = () => {}
+        hold = new Promise(resolve => {
+          release = resolve
+        })
+        const before = headOf('/api/prs/42?refresh=1')
+        await vi.waitFor(() => expect(asked('repos/acme/widgets/issues/42/comments')).toBe(2))
+        head = pushed
+        moveFakeHead(git, { headSha: pushed, mergeBaseSha: BASE_SHA, diff: SYNTHETIC_DIFF })
+        const after = headOf(url)
+        await vi.waitFor(() => expect(asked('repos/acme/widgets/pulls/42')).toBe(3)).finally(release)
+        expect(await before).toBe(HEAD_SHA)
+        expect(await after).toBe(pushed)
+      }
+    )
 
     it('refreshes comments on demand', async () => {
       const app = createApp(t.ctx)

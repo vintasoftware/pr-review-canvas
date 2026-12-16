@@ -7,7 +7,9 @@ export default defineConfig({
   // Quarter of logical cores (minimum 2): each worker runs a multi-threaded Chromium, so local
   // runs stay fast without saturating every core. `--workers` overrides (CI passes `--workers=4`).
   workers: Math.max(2, Math.floor(availableParallelism() / 4)),
+  // The retry records a trace of the failure. A test that needs it still fails the run.
   retries: process.env['CI'] ? 1 : 0,
+  failOnFlakyTests: !!process.env['CI'],
   forbidOnly: true,
   use: {
     browserName: 'chromium',

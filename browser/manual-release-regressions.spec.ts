@@ -87,7 +87,8 @@ test('resizing chat from a floating pane through desktop to phone keeps sign-off
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.locator('#comment-review').click()
   const dialog = page.locator('#signoff-dialog')
-  await expect(dialog.locator('textarea')).toBeEnabled()
+  // Posting is enabled once the generated body is in, which would replace text typed before it.
+  await expect(dialog.locator('[data-act="signoff-post"]')).toBeEnabled()
   await dialog.locator('textarea').fill('Review body survives resizing.')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator('#chat-dialog')).not.toHaveAttribute('open')

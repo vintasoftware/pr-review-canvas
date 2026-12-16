@@ -13,23 +13,13 @@ const TEST_PATTERNS = [
   'worker/**/*.test.ts',
 ]
 
-// Group test files by environment and mocking so non-mocking files reuse one worker and one
-// environment without recreating happy-dom or re-importing dependencies on every file.
-const nodeTests: string[] = []
-const domTests: string[] = []
-const isolatedTests: string[] = []
-for (const pattern of TEST_PATTERNS) {
-  for (const file of globSync(pattern, { cwd: appRoot }).sort()) {
-    const source = readFileSync(path.join(appRoot, file), 'utf8')
-    if (/\bvi\.(?:mock|resetModules)\s*\(/.test(source)) {
-      isolatedTests.push(file)
-    } else if (/^\/\/\s*@vitest-environment\s+happy-dom\b/m.test(source.slice(0, 256))) {
-      domTests.push(file)
-    } else {
-      nodeTests.push(file)
-    }
-  }
-}
+// A file that mocks modules, or that loads the page's modules into a DOM, leaves state in them that
+// the next file would start from. The other files share one worker's modules, which is faster.
+const NEEDS_ISOLATION = /\bvi\.(?:mock|resetModules)\s*\(|^\/\/ @vitest-environment happy-dom$/m
+const testFiles = globSync(TEST_PATTERNS, { cwd: appRoot }).sort()
+const isolated = testFiles.filter(file =>
+  NEEDS_ISOLATION.test(readFileSync(path.join(appRoot, file), 'utf8'))
+)
 
 export default defineConfig({
   resolve: {
@@ -47,31 +37,9 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: {
-          name: 'node',
-          environment: 'node',
-          isolate: false,
-          include: nodeTests,
-        },
+        test: { name: 'shared', isolate: false, include: testFiles.filter(file => !isolated.includes(file)) },
       },
-      {
-        extends: true,
-        test: {
-          name: 'dom',
-          environment: 'happy-dom',
-          isolate: false,
-          include: domTests,
-        },
-      },
-      {
-        extends: true,
-        test: {
-          name: 'isolated',
-          environment: 'node',
-          isolate: true,
-          include: isolatedTests,
-        },
-      },
+      { extends: true, test: { name: 'isolated', include: isolated } },
     ],
     coverage: {
       provider: 'v8',
