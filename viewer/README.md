@@ -93,9 +93,7 @@ hours run out, and the revocation at sign-out
 `/__auth`, through the Pages Function in `functions/`, and has no address of its own. It sees no API
 traffic and stores nothing: the reader's tokens live in a cookie it encrypts. It answers only the
 viewer's origin, which keeps other sites' pages out but not a script, which can claim any origin,
-so a Cloudflare rule on the viewer's domain also limits sign-ins per address (see "Deploy"). The
-Worker has a limit of its own, 100 a minute per address for sign-ins and the calls that reach GitHub,
-but it did not apply when tested on the hosted site, so do not rely on it.
+so a Cloudflare rule on the viewer's domain also limits sign-ins per address (see "Deploy").
 
 On the page:
 
