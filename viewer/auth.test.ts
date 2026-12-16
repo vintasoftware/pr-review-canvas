@@ -192,7 +192,7 @@ it('forgets the token at sign-out even when the service fails', async () => {
 })
 
 it.each<[string, Forced]>([
-  ['the service past its rate limit', { status: 429, body: { error: 'rate_limited' } }],
+  ['a Cloudflare rate limit', { status: 429, body: 'error code: 1015' }],
   ['the service out of reach', 'unreachable'],
   ['GitHub down', { status: 503, body: { error: 'github_unavailable_429' } }],
   ['the service failing without JSON', { status: 503, body: 'Service Unavailable' }],

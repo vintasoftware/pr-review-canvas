@@ -52,7 +52,7 @@ export class RenewalPendingError extends Error {
 
 /**
  * Why the service gave no token. `retry` when the session most likely still stands: the request
- * never reached the service, the service refused it past its rate limit (429), or it or GitHub
+ * never reached the service, Cloudflare refused it past a rate limit (429), or the service or GitHub
  * failed (a 5xx, `github_unavailable` among them). A 401 means no session.
  */
 interface Failure {

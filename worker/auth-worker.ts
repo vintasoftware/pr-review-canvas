@@ -17,8 +17,6 @@ export interface AuthEnv {
   COOKIE_KEY: string
   /** The viewer origins allowed to call, comma separated, as `https://viewer.example.com`. */
   ALLOWED_ORIGINS: string
-  /** Cloudflare's rate limit, per client address (wrangler.toml); absent in tests. */
-  LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> }
 }
 
 const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token'
@@ -214,8 +212,7 @@ async function revoke(accessToken: string, env: AuthEnv, fetchImpl: typeof fetch
  * - `/revoke` with `{}` at sign-out: revokes the token on GitHub and drops the cookie; 204.
  *
  * `/token` and `/session` answer `{ accessToken, expiresIn }`, in seconds, or `{ error }` with
- * GitHub's error code (as `bad_verification_code`) and never its description. Every `/token` call
- * counts against the rate limit, and the other routes' calls that reach GitHub.
+ * GitHub's error code (as `bad_verification_code`) and never its description.
  */
 export async function handleAuth(
   request: Request,
@@ -233,9 +230,6 @@ export async function handleAuth(
   const body = await readJson(request)
   if (body === null) return refuse(400, 'bad_request')
   const key = await cookieKey(env)
-  /** Counts one call against this address's limit, and says whether it is over. */
-  const limited = async () =>
-    (await env.LIMITER?.limit({ key: request.headers.get('cf-connecting-ip') ?? '' }))?.success === false
   const client = { client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET }
 
   /** The session with an access token good for RENEW_MS more, or the response that ends the call. */
@@ -246,7 +240,6 @@ export async function handleAuth(
       return { session, renewed: false }
     }
     if (session.refreshToken === null) return signedOut()
-    if (await limited()) return refuse(429, 'rate_limited')
     const next = await exchange(
       { ...client, grant_type: 'refresh_token', refresh_token: session.refreshToken },
       fetchImpl
@@ -270,12 +263,10 @@ export async function handleAuth(
     const done =
       current instanceof Response
         ? current.status === 401
-        : !(await limited()) && (await revoke(current.session.accessToken, env, fetchImpl))
+        : await revoke(current.session.accessToken, env, fetchImpl)
     return answer(done ? 204 : GITHUB_FAILED, done ? null : { error: 'not_revoked' }, setCookie('', 0))
   }
 
-  // Counted before the fields are checked, so a check of the limit can send calls GitHub never sees.
-  if (await limited()) return refuse(429, 'rate_limited')
   const code = field(body, 'code')
   const codeVerifier = field(body, 'codeVerifier')
   const redirectUri = typeof body['redirectUri'] === 'string' ? body['redirectUri'] : ''

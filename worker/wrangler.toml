@@ -10,18 +10,6 @@ compatibility_date = "2026-11-01"
 workers_dev = false
 preview_urls = false
 
-# Sign-ins and the calls that reach GitHub, per client address and minute, in each Cloudflare
-# location. A browser makes one at sign-in, one per renewal (every 8 hours) and one at sign-out, so
-# the limit is far above an office signing in at once. It did not apply when tested on the hosted
-# site; a rate limiting rule on the viewer's domain limits sign-ins there (viewer/README.md, "Deploy").
-[[ratelimits]]
-name = "LIMITER"
-namespace_id = "4174"
-
-[ratelimits.simple]
-limit = 100
-period = 60
-
 [vars]
 # The GitHub App's client ID.
 GITHUB_CLIENT_ID = ""
