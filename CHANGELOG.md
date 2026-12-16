@@ -31,6 +31,9 @@
   GitHub that reads a command only at the very start of a line. A command you type in a comment still
   works. A draft saved before this version keeps its text: edit or discard it if a line of it starts
   with `/`.
+- A regular expression that holds a quote or a backtick, inside the `${}` of a template string, no
+  longer breaks the colors of the JavaScript or TypeScript code below it. Before, the rest of the
+  chunk was drawn as a string.
 
 ## 0.12.1
 

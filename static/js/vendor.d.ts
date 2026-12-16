@@ -7,9 +7,16 @@ declare module 'hljs' {
     language: string
     ignoreIllegals?: boolean
   }
+  /** One rule of a grammar. */
+  interface Mode {
+    className?: string
+    begin?: string | RegExp
+    contains?: Mode[]
+  }
   const hljs: {
+    REGEXP_MODE: Mode
     highlight(code: string, options: HighlightOptions): HighlightResult
-    getLanguage(name: string): unknown
+    getLanguage(name: string): Mode | undefined
   }
   export default hljs
 }
