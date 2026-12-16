@@ -36,7 +36,10 @@ jobs:
       - name: Lint, format, and typecheck
         run: pnpm check
       - name: Unit tests and coverage
-        run: pnpm coverage --maxWorkers=4
+        # `--maxWorkers` does not reach the projects in vitest.config.ts; the variable does.
+        env:
+          VITEST_MAX_WORKERS: 4
+        run: pnpm coverage
       - name: Package check
         run: pnpm test:package
       - name: Upload coverage reports
@@ -48,7 +51,7 @@ jobs:
           retention-days: 7
 
   browser:
-    name: Browser (${{ matrix.shard }}/2)
+    name: Browser (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     # Keep this version in sync with @playwright/test in pnpm-lock.yaml.
     container: mcr.microsoft.com/playwright:v1.62.1-noble
@@ -56,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -68,7 +71,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Browser tests
-        run: pnpm test:browser --workers=4 --shard=${{ matrix.shard }}/2
+        run: pnpm test:browser --workers=4 --shard=${{ matrix.shard }}/3
       - name: Upload failure screenshots and traces
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

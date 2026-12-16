@@ -31,7 +31,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     // At most a third of logical cores (minimum 2), so local runs (and the pre-commit hook) stay
-    // fast without saturating the machine. `--maxWorkers` on the command line overrides it.
+    // fast without saturating the machine. VITEST_MAX_WORKERS overrides it; `--maxWorkers` does not
+    // reach the projects below.
     maxWorkers: Math.max(2, Math.floor(availableParallelism() / 3)),
     projects: [
       {
