@@ -137,7 +137,8 @@ Check each one on GitHub after posting.
 2. Resolve one with a reason, with "also post the reason as a comment on this line" ticked. The
    reason arrives on the point's line on GitHub, and the canvas comment updates: its count of
    resolved points goes up, and its viewer link is the one it had.
-3. Reload. The point shows as resolved. Open it and reopen it; the canvas comment follows.
+3. Reload at once. The point shows as resolved. Resolve another point: the canvas comment counts
+   both. Open each and reopen it; the canvas comment follows.
 4. Open the pull request in a second tab of the same browser. It says resolving is open in
    another tab, and offers no resolve. Press "resolve here": this tab offers resolve, and the
    first tab says resolving is open in another tab.
@@ -261,11 +262,11 @@ no-referrer`, and the other headers in `viewer/headers.ts`.
   test covers the error the page shows.
 - A canvas comment past a pull request's first 100 comments.
 - A Markdown file over 1 MB; a unit test covers the refusal the page shows.
-- The hosted site on Cloudflare: nothing is deployed yet.
 
 ## Runs
 
-| Date       | Commit    | Who | Result                                                                                                                                              |
-| ---------- | --------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-23 | `e53405a` |     | Sign-in, reading a private pull request, and one comment: all worked.                                                                               |
-| 2026-12-07 | `79b6d27` |     | "The rendered view of a Markdown file" steps 1 to 4, signed out on the built page: all worked. Step 5 and the mermaid block of step 6 were not run. |
+| Date       | Commit    | Who | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------- | --------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-23 | `e53405a` |     | Sign-in, reading a private pull request, and one comment: all worked.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 2026-12-07 | `79b6d27` |     | "The rendered view of a Markdown file" steps 1 to 4, signed out on the built page: all worked. Step 5 and the mermaid block of step 6 were not run.                                                                                                                                                                                                                                                                                                                                                                     |
+| 2026-12-15 | `583869b` |     | The hosted site, `viewer-v0.1.0`: its headers and `/__auth` checks, sign-in and sign-out, reading a private pull request, one comment, two drafts in one comment-only review, and resolving a point. Worked, except: a point resolved within a minute before a reload was lost when another was resolved, some sign-ins failed with a 502, and Cloudflare added its analytics script, which the CSP blocked. Not run: the rate limit, a mermaid diagram, a second account, and a copied cookie or token after sign-out. |

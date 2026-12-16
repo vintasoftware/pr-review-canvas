@@ -4,9 +4,13 @@ import { parseTarget } from './target.js'
 
 /** A fetch that answers from a queue and records what each request sent. */
 function scripted(answers: Array<() => Response>) {
-  const requests: Array<{ url: string; headers: Record<string, string> }> = []
+  const requests: Array<{ url: string; headers: Record<string, string>; cache?: RequestCache }> = []
   const fetchImpl = (input: RequestInfo | URL, init?: RequestInit) => {
-    requests.push({ url: String(input), headers: { ...(init?.headers as Record<string, string>) } })
+    requests.push({
+      url: String(input),
+      headers: { ...(init?.headers as Record<string, string>) },
+      ...(init?.cache === undefined ? {} : { cache: init.cache }),
+    })
     const next = answers.shift()
     if (next === undefined) throw new Error('no answer left')
     return Promise.resolve(next())
@@ -38,6 +42,8 @@ it('reuses a fresh answer, revalidates a stale one with its ETag, and asks again
   gh.refresh()
   expect(await gh.api('repos/a/b/pulls/1')).toEqual({ n: 2 })
   expect(requests).toHaveLength(3)
+  // The browser's own cache would answer a reload with what GitHub said up to a minute ago.
+  expect(requests.map(r => r.cache)).toEqual(['no-store', 'no-store', 'no-store'])
 })
 
 it('asks for the raw diff of a three-dot compare', async () => {

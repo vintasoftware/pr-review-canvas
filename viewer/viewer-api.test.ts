@@ -1,8 +1,9 @@
 import { buildCanvasComment, readCanvasComment } from '../src/canvas/comment.js'
 import { buildCanvasZipName } from '../src/canvas/name.js'
-import { buildCanvasZip, readCanvasZip } from '../src/canvas/zip.js'
+import { buildCanvasZip, readCanvasZip, zipCanvas } from '../src/canvas/zip.js'
 import type { PrBundle, StateResponse } from '../src/contract/api.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
+import type { ReviewArtifact } from '../src/contract/review-artifact.js'
 import type { SettleResponse } from '../src/contract/self-review.js'
 import { VIEWER_REVIEW_BODY_FOOTER } from '../src/review/review-body.js'
 import { tallyCanvas } from '../src/review/self-review.js'
@@ -1192,6 +1193,43 @@ describe('self-review', () => {
     expect(Object.keys(sharedCanvas(posts.at(-1)).artifact.settled ?? {}).toSorted()).toEqual(
       [SUM, OTHER].toSorted()
     )
+  })
+
+  /** The canvas comment as another tab or machine left it since: OTHER resolved. */
+  function resolvedElsewhere(over: Partial<ReviewArtifact> = {}) {
+    const at = '2026-11-19T11:00:00.000Z'
+    const { manifest: m, artifact } = readCanvasZip(readCanvasComment(canvasComment(manifest()).body)!.bytes)
+    const revised = { ...artifact, settled: { [OTHER]: { reason: 'Covered', at } }, revisedAt: at, ...over }
+    const body = buildCanvasComment(zipCanvas(m, revised, 42), tallyCanvas(revised), 1_000_000)
+    return { ...canvasComment(manifest()), body }
+  }
+  const COMMENTS = 'repos/acme/widgets/issues/42/comments'
+  const settleSum = { settled: true, reason: 'Spec says sum', ...PAGE }
+
+  it('keeps a resolution the canvas comment got after the page read it', async () => {
+    const { call, posts, routes } = authorViewer()
+    await call('GET', '/api/prs/42')
+    routes[COMMENTS] = [resolvedElsewhere()]
+    expect((await call('PUT', `/api/prs/42/points/${SUM}/settled`, settleSum)).status).toBe(200)
+    expect(Object.keys(sharedCanvas(posts[0]).artifact.settled ?? {}).toSorted()).toEqual(
+      [SUM, OTHER].toSorted()
+    )
+  })
+
+  it('writes nothing over a newer canvas, or when the canvas comment cannot be read', async () => {
+    const newer = authorViewer()
+    await newer.call('GET', '/api/prs/42')
+    newer.routes[COMMENTS] = [resolvedElsewhere({ generatedAt: '2026-11-19T10:30:00.000Z' })]
+    expect(await newer.call('PUT', `/api/prs/42/points/${SUM}/settled`, settleSum)).toMatchObject({
+      status: 409,
+      body: { error: { code: 'CANVAS_STALE' } },
+    })
+
+    const unread = authorViewer()
+    await unread.call('GET', '/api/prs/42')
+    delete unread.routes[COMMENTS]
+    expect((await unread.call('PUT', `/api/prs/42/points/${SUM}/settled`, settleSum)).status).not.toBe(200)
+    expect([...newer.posts, ...unread.posts]).toEqual([])
   })
 
   it("posts the reason on the point's line when asked, and links it from the settlement", async () => {
