@@ -93,7 +93,9 @@ hours run out, and the revocation at sign-out
 `/__auth`, through the Pages Function in `functions/`, and has no address of its own. It sees no API
 traffic and stores nothing: the reader's tokens live in a cookie it encrypts. It answers only the
 viewer's origin, which keeps other sites' pages out but not a script, which can claim any origin,
-so sign-ins and the calls that reach GitHub are also limited to 100 a minute per address.
+so a Cloudflare rule on the viewer's domain also limits sign-ins per address (see "Deploy"). The
+Worker has a limit of its own, 100 a minute per address for sign-ins and the calls that reach GitHub,
+but it did not apply when tested on the hosted site, so do not rely on it.
 
 On the page:
 
@@ -228,6 +230,14 @@ one of the pieces:
      ```
 
    - In the dashboard, add the viewer's domain under the Pages project's Custom domains.
+   - Add a rate limiting rule to the domain's zone, under Security rules: block an address for 10
+     seconds after 20 requests in 10 seconds that match
+     `starts_with(http.request.uri.path, "/__auth/") and http.request.uri.path contains "token"`.
+     The Free plan allows one such rule per zone.
+   - Redirect the project's `pages.dev` address to the viewer's domain with a Bulk Redirect (301),
+     with "Include subdomains", "Subpath matching", "Preserve path suffix" and "Preserve query
+     string" on. Every deployment keeps a `pages.dev` address of its own that reaches the Worker,
+     and the rate limiting rule does not cover those.
    - Set the Worker's secrets: the app's client secret, typed at the prompt, and the cookie key,
      32 random bytes. The first `secret put` offers to create the Worker; answer yes. A new cookie
      key signs every reader out, so setting one is also how to end every session at once.
@@ -285,20 +295,17 @@ They answer `{"error":"origin_not_allowed"}` and `{"error":"signed_out"}`. A 500
 function has no binding to the Worker: wrangler deploys the site without it when it cannot read
 `viewer/wrangler.toml`.
 
-Then check that the rate limit counts each address apart, which needs the reader's address to
-reach the Worker through the binding. From one network, send 150 empty sign-ins, ten at a time. The
-Worker counts each one and refuses it itself. Send no made-up codes: those go on to GitHub, and a
-burst of them could get the app blocked.
+Check that the `pages.dev` address redirects, and that the rate limiting rule applies. Send 40 empty
+sign-ins, ten at a time; the Worker refuses each one itself. Send no made-up codes: those go on to
+GitHub, and a burst of them could get the app blocked.
 
 ```bash
-seq 150 | xargs -P 10 -I{} curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/token | grep -o 'rate_limited\|bad_request' | sort | uniq -c
+curl -sI https://pr-viewer-1r7.pages.dev/ | grep -i '^location'
+seq 40 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/token | sort | uniq -c
 ```
 
-Some answers are `rate_limited`; Cloudflare counts loosely, so not exactly the ones past 100.
-Right after, sign in from another network, such as a phone's: it works. If it is limited too, every
-reader shares one limit. The limit is kept per Cloudflare location, so this shows something only
-when both networks reach the same one: `https://pr-viewer.vinta.dev/cdn-cgi/trace` shows the same
-`colo` on both.
+Some answers are 429 and the rest 400. Cloudflare counts loosely, so more than 20 can get through.
+Sign-in works again from that network after ten seconds.
 Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
 
 ## Limits
