@@ -65,14 +65,19 @@ async function serveBuild(dir: string): Promise<{ origin: string; close: () => P
   const headers = viewerHeaders()
   // A plain http server cannot carry HSTS; the hosted page is https.
   delete (headers as Partial<typeof headers>)['Strict-Transport-Security']
+  const cache = new Map<string, { status: number; body: Buffer | null; type: string }>()
   const send = async (path: string): Promise<{ status: number; body: Buffer | null; type: string }> => {
+    const hit = cache.get(path)
+    if (hit !== undefined) return hit
     const file = normalize(join(dir, path === '/' ? 'index.html' : path))
     if (!file.startsWith(dir.replace(/[\\/]$/, '') + sep)) {
       return { status: 404, body: null, type: 'text/plain' }
     }
     try {
       const type = CONTENT_TYPES[extname(file)] ?? 'application/octet-stream'
-      return { status: 200, body: await readFile(file), type }
+      const entry = { status: 200, body: await readFile(file), type }
+      cache.set(path, entry)
+      return entry
     } catch {
       return { status: 404, body: null, type: 'text/plain' }
     }

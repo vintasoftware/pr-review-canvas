@@ -106,7 +106,9 @@ export function createDerivedStore(canvases: CanvasStore, git: Git, now: () => D
   const derivable = async (diff: DiffedCommit): Promise<boolean> =>
     (await git.commitExists(diff.headSha)) && (await git.commitExists(diff.mergeBaseSha))
 
-  const ensure = async (diff: DiffedCommit): Promise<Derived> => {
+  const inFlight = new Map<string, Promise<Derived>>()
+
+  const buildOrRead = async (diff: DiffedCommit): Promise<Derived> => {
     const { headSha, mergeBaseSha } = diff
     const dir = derivedDir(diff)
     // meta.json is written last, so a directory a build left half-written is built again.
@@ -144,6 +146,19 @@ export function createDerivedStore(canvases: CanvasStore, git: Git, now: () => D
       format: DERIVED_FORMAT,
     })
     return { files, patches }
+  }
+
+  const ensure = (diff: DiffedCommit): Promise<Derived> => {
+    const key = `${diff.headSha}:${diff.mergeBaseSha}`
+    const running = inFlight.get(key)
+    if (running !== undefined) {
+      return running
+    }
+    const work = buildOrRead(diff).finally(() => {
+      inFlight.delete(key)
+    })
+    inFlight.set(key, work)
+    return work
   }
 
   return {

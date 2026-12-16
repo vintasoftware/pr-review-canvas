@@ -1,6 +1,8 @@
 import { expect, test } from './fixtures.js'
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // Every test in this file sets its own explicit viewport(s) before navigation.
+  test.skip(testInfo.project.name !== 'desktop', 'each test sets its own viewport')
   await page.route('**/api/prs/42', async route => {
     const response = await route.fetch()
     const bundle = await response.json()

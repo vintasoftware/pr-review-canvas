@@ -52,7 +52,6 @@ test('hides and shows every inline item, keeps the layer summary as it was, and 
   for (const row of Object.values(rows)) await expect(row).toBeVisible()
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   const before = await summary(page)
-  await page.screenshot({ path: test.info().outputPath('inline-shown.png') })
 
   await saved(page, () => toggle.click())
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
@@ -63,7 +62,6 @@ test('hides and shows every inline item, keeps the layer summary as it was, and 
   await expect(rows.point).toHaveCount(1)
   await expect(file.locator('#L-src_app_ts-new-4')).toBeVisible()
   expect(await summary(page)).toEqual(before)
-  await page.screenshot({ path: test.info().outputPath('inline-hidden.png') })
 
   // The setting outlives the page.
   await page.reload()
@@ -156,6 +154,7 @@ test('with "turn hiding off" chosen, a summary click switches it off and lands o
 }) => {
   const file = await openDrawn(page, reviewUrl)
   await page.locator('#inline-toggle').click()
+  await page.locator('.toast').click()
   await page.locator('#settings').click()
   const dialog = page.locator('dialog.settings')
   await dialog.locator('#set-hidden-item-click').selectOption('show-all')
@@ -252,6 +251,7 @@ test('with "turn hiding off" chosen, ] onto a hidden point switches it off', asy
   await expect(page.locator('#layer-run-path')).toBeVisible()
   const toggle = page.locator('#inline-toggle')
   await saved(page, () => toggle.click())
+  await page.locator('.toast').click()
   await page.locator('#settings').click()
   const dialog = page.locator('dialog.settings')
   await dialog.locator('#set-hidden-item-click').selectOption('show-all')

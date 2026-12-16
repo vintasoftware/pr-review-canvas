@@ -159,6 +159,7 @@ test('refresh protects unfinished text, including edits made while patches are l
   // The original screen must still work after cancelling the refresh.
   await file.locator('[data-act="composer-queue"]').click()
   await expect(page.locator('.pending-bar')).toContainText('1 pending comment')
+  await page.locator('.toast').click()
   await file.locator('[data-act="pending-edit"]').click()
   const pendingEditor = file.locator('.pending-cmt textarea')
   await pendingEditor.fill('An unsaved edit')

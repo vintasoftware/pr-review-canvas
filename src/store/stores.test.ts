@@ -199,7 +199,10 @@ describe('derived-store', () => {
     expect(await store.read(DIFF)).toEqual(first)
     await rm(path.join(derived, 'files.json'))
     expect(await store.read(DIFF)).toBeNull()
-    expect(await store.ensure(DIFF)).toEqual(first)
+    const [a, b] = await Promise.all([store.ensure(DIFF), store.ensure(DIFF)])
+    expect(a).toEqual(first)
+    expect(b).toEqual(first)
+    expect(g.calls.filter(c => c[0] === 'diff').length).toBe(diffCalls + 1)
   })
 
   it('adopts the diff an earlier version kept directly in derived/, when the merge base is the one asked for', async () => {

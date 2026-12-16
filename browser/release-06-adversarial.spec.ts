@@ -298,7 +298,8 @@ test('self-review offers dismiss as a personal hide that leaves every point unre
   await expect(card.getByRole('button', { name: 'resolve', exact: true })).toBeVisible()
 })
 
-test('settings tabs are usable at a phone width', async ({ page, chatServer }) => {
+test('settings tabs are usable at a phone width', async ({ page, chatServer }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'phone viewport is fixed')
   const { url } = await chatServer()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(url)

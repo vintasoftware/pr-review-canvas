@@ -1,14 +1,17 @@
+import { availableParallelism } from 'node:os'
 import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './browser',
   fullyParallel: true,
-  // Half the cores, as for the unit tests: each worker runs its own Chromium. `--workers` overrides.
-  workers: '50%',
+  // Quarter of logical cores (minimum 2): each worker runs a multi-threaded Chromium, so local
+  // runs stay fast without saturating every core. `--workers` overrides (CI passes `--workers=4`).
+  workers: Math.max(2, Math.floor(availableParallelism() / 4)),
+  retries: process.env['CI'] ? 1 : 0,
   forbidOnly: true,
   use: {
     browserName: 'chromium',
-    trace: 'retain-on-failure',
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
   projects: [

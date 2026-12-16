@@ -1,8 +1,35 @@
+import { globSync, readFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url))
+
+const TEST_PATTERNS = [
+  'src/**/*.test.ts',
+  'static/js/**/*.test.js',
+  'viewer/**/*.test.ts',
+  'worker/**/*.test.ts',
+]
+
+// Group test files by environment and mocking so non-mocking files reuse one worker and one
+// environment without recreating happy-dom or re-importing dependencies on every file.
+const nodeTests: string[] = []
+const domTests: string[] = []
+const isolatedTests: string[] = []
+for (const pattern of TEST_PATTERNS) {
+  for (const file of globSync(pattern, { cwd: appRoot }).sort()) {
+    const source = readFileSync(path.join(appRoot, file), 'utf8')
+    if (/\bvi\.(?:mock|resetModules)\s*\(/.test(source)) {
+      isolatedTests.push(file)
+    } else if (/^\/\/\s*@vitest-environment\s+happy-dom\b/m.test(source.slice(0, 256))) {
+      domTests.push(file)
+    } else {
+      nodeTests.push(file)
+    }
+  }
+}
 
 export default defineConfig({
   resolve: {
@@ -12,14 +39,40 @@ export default defineConfig({
     },
   },
   test: {
-    name: 'pr-review',
     globals: true,
-    environment: 'node',
-    include: ['src/**/*.test.ts', 'static/js/**/*.test.js', 'viewer/**/*.test.ts', 'worker/**/*.test.ts'],
     setupFiles: ['./vitest.setup.ts'],
-    // Half the cores, so a run (the pre-commit hook runs one on every commit) leaves the machine
-    // usable. `--maxWorkers` on the command line overrides it.
-    maxWorkers: '50%',
+    // At most a third of logical cores (minimum 2), so local runs (and the pre-commit hook) stay
+    // fast without saturating the machine. `--maxWorkers` on the command line overrides it.
+    maxWorkers: Math.max(2, Math.floor(availableParallelism() / 3)),
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          isolate: false,
+          include: nodeTests,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'dom',
+          environment: 'happy-dom',
+          isolate: false,
+          include: domTests,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'isolated',
+          environment: 'node',
+          isolate: true,
+          include: isolatedTests,
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'src/git/**/*.mjs', 'static/js/**/*.js', 'viewer/**/*.ts', 'worker/**/*.ts'],

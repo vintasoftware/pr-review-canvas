@@ -148,33 +148,53 @@ export function createPrLoader(ctx: AppContext) {
     return { pr, comments: payload, warnings }
   }
 
+  // Coalesce concurrent initial/refresh loads for the same PR so parallel page requests
+  // (`/api/prs/:n` and `/api/prs/:n/patches`) do not fetch twice or contend on comments.json.lock.
+  const inFlight = new Map<number, Promise<{ pr: Pr; comments: CommentsPayload; warnings: string[] }>>()
+
+  function refreshOnce(
+    number: number,
+    meta?: PrMeta
+  ): Promise<{ pr: Pr; comments: CommentsPayload; warnings: string[] }> {
+    const running = inFlight.get(number)
+    if (running !== undefined) return running
+    const work = (async () => refreshPr(number, meta ?? (await fetchMeta(number))))().finally(() => {
+      inFlight.delete(number)
+    })
+    inFlight.set(number, work)
+    return work
+  }
+
+  async function currentPr(number: number): Promise<Pr> {
+    return (await ctx.prs.readPr(number)) ?? (await refreshOnce(number)).pr
+  }
+
   return {
     async load(
       number: number,
       opts: BundleOptions
     ): Promise<{ pr: Pr; comments: CommentsPayload; warnings: string[] }> {
       const cached = opts.refresh ? null : await readCached(number)
-      if (cached !== null && opts.poll === true) return cached
+      if (cached === null) return refreshOnce(number)
+      if (opts.poll === true) return cached
       const meta = await fetchMeta(number)
       // A pull request moved to another base branch reviews another diff of the same head. Settled
       // 2026-10-09: a base rewritten under the same name waits for Refresh, rather than a git fetch
       // on every load.
-      if (cached !== null && meta.headSha === cached.pr.headSha && meta.baseRef === cached.pr.baseRef) {
+      if (meta.headSha === cached.pr.headSha && meta.baseRef === cached.pr.baseRef) {
         return cached
       }
-      return refreshPr(number, meta)
+      return refreshOnce(number, meta)
     },
     async refreshComments(number: number): Promise<{ comments: CommentsPayload; warnings: string[] }> {
-      const pr = (await ctx.prs.readPr(number)) ?? (await refreshPr(number, await fetchMeta(number))).pr
+      const pr = await currentPr(number)
       const { host, repo } = ctx.config
       const { payload, warnings } = await ctx.prs.refreshComments(number, () =>
         host.fetchComments(ctx.gh, repo, number, pr.headSha, ctx.now)
       )
       return { comments: payload, warnings }
     },
-    async currentPr(number: number): Promise<Pr> {
-      return (await ctx.prs.readPr(number)) ?? (await refreshPr(number, await fetchMeta(number))).pr
-    },
+    currentPr,
     /**
      * The head a local review describes. Every request but a poll reads the work again, so opening
      * or refreshing the page catches an edit made since the canvas was generated. A poll reads it
@@ -194,9 +214,7 @@ export function createPrLoader(ctx: AppContext) {
     },
     /** The head of either kind of target, so the routes both kinds serve need no branch. */
     async currentTarget(key: ReviewKey): Promise<Pr> {
-      return isLocalKey(key)
-        ? localPr(key)
-        : ((await ctx.prs.readPr(key)) ?? (await refreshPr(key, await fetchMeta(key))).pr)
+      return isLocalKey(key) ? localPr(key) : currentPr(key)
     },
   }
 }

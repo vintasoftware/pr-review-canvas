@@ -751,6 +751,18 @@ describe('createApp', () => {
       expect(Object.values(body.patches).some(p => p.includes('</script>'))).toBe(true)
     })
 
+    it('coalesces concurrent initial bundle and patch loads into one forge refresh', async () => {
+      const api = vi.spyOn(t.ctx.gh, 'api')
+      const app = createApp(t.ctx)
+      const [bundleRes, patchesRes] = await Promise.all([
+        app.request('/api/prs/42', { headers: LOCAL }),
+        app.request('/api/prs/42/patches', { headers: LOCAL }),
+      ])
+      expect(bundleRes.status).toBe(200)
+      expect(patchesRes.status).toBe(200)
+      expect(api.mock.calls.filter(([p]) => p === 'repos/acme/widgets/pulls/42')).toHaveLength(1)
+    })
+
     it('refreshes comments on demand', async () => {
       const app = createApp(t.ctx)
       const body = await json<{ headSha: string; reviewComments: unknown[]; issueComments: unknown[] }>(

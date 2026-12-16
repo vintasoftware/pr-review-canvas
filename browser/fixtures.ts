@@ -1,10 +1,10 @@
 import { once } from 'node:events'
 import { serve } from '@hono/node-server'
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
 import { createHubApp } from '../src/hub/hub-app.js'
 import { createHub } from '../src/hub/hub.js'
 import type { SettingsInput } from '../src/contract/settings.js'
-import { resolveVendorRoots } from '../src/server/context.js'
+import { resolveVendorRoots, type VendorRoots } from '../src/server/context.js'
 import { DEFAULT_PROJECT_CONFIG } from '../src/project-config.js'
 import { createFakeRunner, type FakeRunnerOptions } from '../src/testing/fake-runner.js'
 import {
@@ -31,7 +31,7 @@ export { expect } from '@playwright/test'
 /** What a chat-enabled server is built with: how the fake agent and the fake checkout behave. */
 export interface ChatServerOptions {
   runner?: FakeRunnerOptions
-  checkout?: { delayMs?: number; fail?: string }
+  checkout?: { delayMs?: number; fail?: string; gate?: Promise<void> }
   /** Runs against the server's context before the page loads, e.g. to save settings. */
   setup?: (t: TestContext) => Promise<void>
   /** Serve PR 42 with no canvas, so the page starts on the empty screen. */
@@ -53,23 +53,289 @@ const POSTED_INLINE = ghPost(body => ({
   html_url: 'https://github.com/acme/widgets/pull/42#discussion_r5001',
 }))
 
-export const test = base.extend<{
-  /** Personal settings the server saves before the page opens, as the settings dialog would. */
-  settings: SettingsInput
-  reviewUrl: string
-  /** PR #42 with a Markdown guide changed too, for its rendered view. */
-  markdownUrl: string
-  reviewerUrl: string
-  selfReviewUrl: string
-  noChatUrl: string
-  chatServer: (options?: ChatServerOptions) => Promise<ChatServer>
-}>({
+interface CachedAsset {
+  headers: Array<[string, string]>
+  body: Uint8Array
+}
+
+interface WorkerServer {
+  origin: string
+  port: number
+  vendorRoots: VendorRoots
+  mount: (handler: (request: Request) => Promise<Response>) => (() => void) | null
+}
+
+interface SharedPage {
+  page: Page
+  clearOrigin: () => Promise<void>
+  close: () => Promise<void>
+  dirty: boolean
+  addedListeners: Array<[string, (...args: never[]) => void]>
+}
+
+interface WorkerContext {
+  context: BrowserContext
+  viewport: { width: number; height: number } | null
+  sharedPage: SharedPage | null
+  acquirePage: () => Promise<SharedPage>
+  discardPage: () => Promise<void>
+}
+
+export const test = base.extend<
+  {
+    /** Personal settings the server saves before the page opens, as the settings dialog would. */
+    settings: SettingsInput
+    reviewUrl: string
+    /** PR #42 with a Markdown guide changed too, for its rendered view. */
+    markdownUrl: string
+    reviewerUrl: string
+    selfReviewUrl: string
+    noChatUrl: string
+    chatServer: (options?: ChatServerOptions) => Promise<ChatServer>
+  },
+  {
+    workerServer: WorkerServer
+    workerContext: WorkerContext
+  }
+>({
   settings: [{}, { option: true }],
-  chatServer: async ({ page, settings }, use) => {
+  workerServer: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function names.
+    async ({}, use) => {
+      const vendorRoots = resolveVendorRoots()
+      const assetCache = new Map<string, CachedAsset>()
+      let active: ((request: Request) => Promise<Response>) | null = null
+      const server = serve({
+        fetch: async request => {
+          const handler = active
+          if (handler === null) {
+            return new Response('no active test server', { status: 503 })
+          }
+          const pathname = new URL(request.url).pathname
+          if (
+            request.method === 'GET' &&
+            (pathname.startsWith('/static/') || pathname.startsWith('/vendor/'))
+          ) {
+            const hit = assetCache.get(pathname)
+            if (hit !== undefined) {
+              return new Response(new Uint8Array(hit.body), { status: 200, headers: hit.headers })
+            }
+            const response = await handler(request)
+            if (response.status === 200) {
+              const body = new Uint8Array(await response.arrayBuffer())
+              const headers = new Headers(response.headers)
+              // Static and vendored assets never change during a test run, so letting Chromium
+              // cache them across tests on the worker avoids re-transferring ~115 files per test.
+              headers.set('cache-control', 'public, max-age=86400, immutable')
+              const entries = [...headers.entries()]
+              assetCache.set(pathname, { headers: entries, body })
+              return new Response(new Uint8Array(body), { status: 200, headers: entries })
+            }
+            return response
+          }
+          return handler(request)
+        },
+        port: 0,
+        hostname: '127.0.0.1',
+      })
+      await once(server, 'listening')
+      const address = server.address()
+      if (address === null || typeof address === 'string') {
+        throw new Error('worker test server did not bind a port')
+      }
+      const workerServer: WorkerServer = {
+        origin: `http://127.0.0.1:${address.port}`,
+        port: address.port,
+        vendorRoots,
+        mount: handler => {
+          if (active !== null) {
+            return null
+          }
+          active = handler
+          return () => {
+            if (active === handler) {
+              active = null
+            }
+          }
+        },
+      }
+      try {
+        await use(workerServer)
+      } finally {
+        if ('closeAllConnections' in server) {
+          server.closeAllConnections()
+        }
+        await new Promise<void>((resolve, reject) =>
+          server.close(error => (error ? reject(error) : resolve()))
+        )
+      }
+    },
+    { scope: 'worker' },
+  ],
+  workerContext: [
+    async ({ browser, workerServer }, use, workerInfo) => {
+      const viewport = workerInfo.project.use.viewport ?? null
+      const context = await browser.newContext(viewport === null ? {} : { viewport })
+      const state: WorkerContext = {
+        context,
+        viewport,
+        sharedPage: null,
+        async acquirePage() {
+          if (state.sharedPage !== null && !state.sharedPage.page.isClosed()) {
+            state.sharedPage.dirty = false
+            state.sharedPage.addedListeners.length = 0
+            return state.sharedPage
+          }
+          const page = await context.newPage()
+          const cdp = await context.newCDPSession(page)
+          const shared: SharedPage = {
+            page,
+            dirty: false,
+            addedListeners: [],
+            clearOrigin: async () => {
+              await cdp.send('Storage.clearDataForOrigin', {
+                origin: workerServer.origin,
+                storageTypes: 'cookies,local_storage,session_storage,indexeddb,websql,service_workers',
+              })
+            },
+            close: async () => {
+              await cdp.detach().catch(() => undefined)
+              if (!page.isClosed()) {
+                await page.close()
+              }
+            },
+          }
+          // Mark the page dirty whenever a test installs persistent page-level state so the next
+          // test starts on a fresh page instead of inheriting fake clocks, init scripts, or media overrides.
+          const origClockInstall = page.clock.install.bind(page.clock)
+          page.clock.install = (...args) => {
+            shared.dirty = true
+            return origClockInstall(...args)
+          }
+          const origAddInitScript = page.addInitScript.bind(page)
+          page.addInitScript = ((...args: Parameters<Page['addInitScript']>) => {
+            shared.dirty = true
+            return origAddInitScript(...args)
+          }) as Page['addInitScript']
+          const origEmulateMedia = page.emulateMedia.bind(page)
+          page.emulateMedia = (...args) => {
+            shared.dirty = true
+            return origEmulateMedia(...args)
+          }
+          const origExposeFunction = page.exposeFunction.bind(page)
+          page.exposeFunction = (...args) => {
+            shared.dirty = true
+            return origExposeFunction(...args)
+          }
+          const origExposeBinding = page.exposeBinding.bind(page)
+          page.exposeBinding = (...args) => {
+            shared.dirty = true
+            return origExposeBinding(...args)
+          }
+          const origSetExtraHeaders = page.setExtraHTTPHeaders.bind(page)
+          page.setExtraHTTPHeaders = (...args) => {
+            shared.dirty = true
+            return origSetExtraHeaders(...args)
+          }
+          const origOn = page.on.bind(page)
+          page.on = ((event: string, listener: (...args: never[]) => void) => {
+            shared.addedListeners.push([event, listener])
+            return origOn(event as never, listener as never)
+          }) as Page['on']
+          const origAddListener = page.addListener.bind(page)
+          page.addListener = ((event: string, listener: (...args: never[]) => void) => {
+            shared.addedListeners.push([event, listener])
+            return origAddListener(event as never, listener as never)
+          }) as Page['addListener']
+          state.sharedPage = shared
+          return shared
+        },
+        async discardPage() {
+          const prev = state.sharedPage
+          state.sharedPage = null
+          if (prev !== null) {
+            await prev.close()
+          }
+        },
+      }
+      try {
+        await use(state)
+      } finally {
+        await state.discardPage()
+        await context.close()
+      }
+    },
+    { scope: 'worker' },
+  ],
+  context: async ({ browser, workerContext, viewport, hasTouch, isMobile }, use) => {
+    const customContext =
+      hasTouch === true ||
+      isMobile === true ||
+      viewport?.width !== workerContext.viewport?.width ||
+      viewport?.height !== workerContext.viewport?.height
+    const context = customContext
+      ? await browser.newContext({
+          ...(viewport === undefined ? {} : { viewport }),
+          ...(hasTouch === undefined ? {} : { hasTouch }),
+          ...(isMobile === undefined ? {} : { isMobile }),
+        })
+      : workerContext.context
+    try {
+      await use(context)
+    } finally {
+      if (customContext) {
+        await context.close()
+      } else {
+        await context.clearCookies()
+        await context.clearPermissions()
+        await context.unrouteAll({ behavior: 'ignoreErrors' })
+      }
+    }
+  },
+  page: async ({ context, workerContext }, use, testInfo) => {
+    if (context !== workerContext.context) {
+      await use(await context.newPage())
+      return
+    }
+    const shared = await workerContext.acquirePage()
+    try {
+      await use(shared.page)
+    } finally {
+      for (const [event, listener] of shared.addedListeners) {
+        shared.page.off(event as never, listener as never)
+      }
+      shared.addedListeners.length = 0
+      for (const p of context.pages()) {
+        if (p !== shared.page && !p.isClosed()) {
+          await p.close()
+        }
+      }
+      if (!shared.page.isClosed()) {
+        await shared.page.unrouteAll({ behavior: 'ignoreErrors' })
+        await shared.clearOrigin().catch(() => undefined)
+      }
+      if (shared.dirty || shared.page.isClosed() || testInfo.status !== testInfo.expectedStatus) {
+        await workerContext.discardPage()
+      } else {
+        if (workerContext.viewport !== null) {
+          const size = shared.page.viewportSize()
+          if (
+            size?.width !== workerContext.viewport.width ||
+            size?.height !== workerContext.viewport.height
+          ) {
+            await shared.page.setViewportSize(workerContext.viewport)
+          }
+        }
+        await shared.page.goto('about:blank')
+      }
+    }
+  },
+  chatServer: async ({ page, settings, workerServer }, use) => {
     const stops: Array<() => Promise<void>> = []
     await use(async (options = {}) => {
       const server = await startServer(
         page,
+        workerServer,
         {
           projectConfig: {
             config: { ...DEFAULT_PROJECT_CONFIG, chat: { ...DEFAULT_PROJECT_CONFIG.chat, enabled: true } },
@@ -92,9 +358,10 @@ export const test = base.extend<{
     }
   },
   /** PR #42 with AI Chat turned off, so the side pane holds the review alone. */
-  noChatUrl: async ({ page, settings }, use) => {
+  noChatUrl: async ({ page, settings, workerServer }, use) => {
     const server = await startServer(
       page,
+      workerServer,
       {
         projectConfig: {
           config: { ...DEFAULT_PROJECT_CONFIG, chat: { ...DEFAULT_PROJECT_CONFIG.chat, enabled: false } },
@@ -110,17 +377,18 @@ export const test = base.extend<{
       await server.stop()
     }
   },
-  reviewUrl: async ({ page, settings }, use) => {
-    const server = await startServer(page, {}, settings)
+  reviewUrl: async ({ page, settings, workerServer }, use) => {
+    const server = await startServer(page, workerServer, {}, settings)
     try {
       await use(server.url)
     } finally {
       await server.stop()
     }
   },
-  markdownUrl: async ({ page, settings }, use) => {
+  markdownUrl: async ({ page, settings, workerServer }, use) => {
     const server = await startServer(
       page,
+      workerServer,
       { git: gitFor42WithMarkdown(), fixtureArtifact: markdownArtifact() },
       settings
     )
@@ -131,8 +399,8 @@ export const test = base.extend<{
     }
   },
   /** PR #42 served to a reviewer who is not its author. */
-  reviewerUrl: async ({ page, settings }, use) => {
-    const server = await startServer(page, {}, settings, { login: 'reviewer' })
+  reviewerUrl: async ({ page, settings, workerServer }, use) => {
+    const server = await startServer(page, workerServer, {}, settings, { login: 'reviewer' })
     try {
       await use(server.url)
     } finally {
@@ -140,7 +408,7 @@ export const test = base.extend<{
     }
   },
   /** PR #42 with a published canvas, served to its author, who may settle its points. */
-  selfReviewUrl: async ({ page, settings }, use) => {
+  selfReviewUrl: async ({ page, settings, workerServer }, use) => {
     let shared: Record<string, unknown> | null = null
     const share = ghPost(body => {
       shared = {
@@ -153,6 +421,7 @@ export const test = base.extend<{
     })
     const server = await startServer(
       page,
+      workerServer,
       {
         gh: ghFor42({
           routes: {
@@ -192,23 +461,27 @@ export const test = base.extend<{
 })
 
 /**
- * Serves PR 42 on a free port, with `settings` saved first; `stop` fails the test if the page
+ * Serves PR 42 on the worker's shared HTTP server (falling back to a dedicated port if a test
+ * mounts a second server at once), with `settings` saved first; `stop` fails the test if the page
  * threw or a request 500ed. The login is octocat, who opened the pull request, unless
  * `opts.login` names another.
  */
 async function startServer(
   page: Page,
+  workerServer: WorkerServer,
   extra: Partial<TestContextOptions> = {},
   settings: SettingsInput = {},
   opts: { login?: string } = {}
 ): Promise<{ url: string; t: TestContext; stop: () => Promise<void> }> {
   const errors: string[] = []
-  page.on('pageerror', error => errors.push(error.message))
-  page.on('response', response => {
+  const onPageError = (error: Error) => errors.push(error.message)
+  const onResponse = (response: { status: () => number; url: () => string }) => {
     if (response.status() >= 500) {
       errors.push(`${response.status()} ${new URL(response.url()).pathname}`)
     }
-  })
+  }
+  page.on('pageerror', onPageError)
+  page.on('response', onResponse)
   let submitted: Array<Record<string, unknown>> = []
   const t = await makeTestContext({
     git: gitFor42(),
@@ -254,7 +527,7 @@ async function startServer(
       },
     }),
     fixtureArtifact: syntheticArtifact(),
-    vendorRoots: resolveVendorRoots(),
+    vendorRoots: workerServer.vendorRoots,
     ...extra,
   })
   await t.ctx.settings.write(settings)
@@ -263,7 +536,7 @@ async function startServer(
   // data dir. `stop` waits for every handler to return before that dir is removed, or `rm` races
   // the write and fails with ENOTEMPTY.
   // Served as the shared server serves it: under the project's base path, behind the hub's front.
-  let port = 0
+  let port = workerServer.port
   const hub = await createHub({ registry: t.dataDir, load: async () => t.ctx, log: () => undefined })
   // As `open` does: with the shell's environment, so the project runs under it.
   await hub.register({ repoRoot: t.ctx.config.repoRoot, env: process.env })
@@ -288,21 +561,35 @@ async function startServer(
       if (inFlight.size === 0) settled.splice(0).forEach(resolve => resolve())
     }
   }
-  const server = serve({ fetch, port: 0, hostname: '127.0.0.1' })
-  await once(server, 'listening')
-  const address = server.address()
-  if (address === null || typeof address === 'string') {
-    throw new Error('test server did not bind a port')
+  const unmount = workerServer.mount(fetch)
+  let dedicated: ReturnType<typeof serve> | null = null
+  let origin = workerServer.origin
+  if (unmount === null) {
+    dedicated = serve({ fetch, port: 0, hostname: '127.0.0.1' })
+    await once(dedicated, 'listening')
+    const address = dedicated.address()
+    if (address === null || typeof address === 'string') {
+      throw new Error('test server did not bind a port')
+    }
+    port = address.port
+    origin = `http://127.0.0.1:${address.port}`
   }
-  port = address.port
-  const origin = `http://127.0.0.1:${address.port}`
   const stop = async (): Promise<void> => {
+    // Detach page listeners before unmounting so background polls (e.g. /settled) that fire
+    // while the page is still open during fixture teardown do not record teardown 503s.
+    page.off('pageerror', onPageError)
+    page.off('response', onResponse)
     try {
+      unmount?.()
       hub.close()
-      if ('closeAllConnections' in server) {
-        server.closeAllConnections()
+      if (dedicated !== null) {
+        if ('closeAllConnections' in dedicated) {
+          dedicated.closeAllConnections()
+        }
+        await new Promise<void>((resolve, reject) =>
+          dedicated!.close(error => (error ? reject(error) : resolve()))
+        )
       }
-      await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve())))
       if (inFlight.size > 0) {
         await new Promise<void>(resolve => settled.push(resolve))
       }

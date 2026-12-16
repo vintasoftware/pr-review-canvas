@@ -157,7 +157,8 @@ test.describe('the bar of one layer at a time', () => {
   test('puts the bar at the top on a first visit to a layer shorter than the screen until its files draw', async ({
     page,
     reviewUrl,
-  }) => {
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
     // Until its files draw, Run path ends above the bottom of this screen, so the first scroll
     // stops short of the bar.
     await page.setViewportSize({ width: 800, height: 1400 })

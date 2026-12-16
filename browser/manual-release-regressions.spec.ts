@@ -77,7 +77,8 @@ test('a review posted with a receipt warning cannot be submitted again from the 
 test('resizing chat from a floating pane through desktop to phone keeps sign-off in front', async ({
   page,
   chatServer,
-}) => {
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'test sets its own viewports')
   const { url } = await chatServer()
   await page.setViewportSize({ width: 1100, height: 800 })
   await page.goto(url)
