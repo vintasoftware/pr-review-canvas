@@ -895,12 +895,11 @@ export function createViewerApi(
     return reviseInTurn(canvasSha, async () => {
       // The comment is read again, since another tab or machine may have revised it. Right after a
       // revision GitHub may still answer the one before, so the later of the two is revised.
-      const before = await loaded(false)
-      const held = before.canvas
+      const { comments: before, canvas: held } = await loaded(false)
       gh.refresh()
       const raw = await fetchAllPages(gh, `${repoPath}/issues/${target.number}/comments`)
-      let comments = { ...before.comments, issueComments: raw.map(mapIssueComment) }
-      const read = await findCanvas(comments, pr, [])
+      const issueComments = raw.map(mapIssueComment)
+      const read = await findCanvas({ ...before, issueComments }, pr, [])
       if (
         read !== null &&
         (read.manifest.headSha !== canvasSha || read.artifact.generatedAt !== held?.artifact.generatedAt)
@@ -941,8 +940,8 @@ export function createViewerApi(
               throw writeError(err)
             }
           )
+          keepPosted([posted])
           settlement.commentUrl = posted.comment.url
-          comments = withPosted(comments, [posted])
           state = await store.addPosted(key, [{ commentId: posted.comment.id }])
         }
       }
@@ -956,9 +955,14 @@ export function createViewerApi(
       const shared = await shareGithubCanvas(gh, pr.repo, target.number, text).catch((err: unknown) => {
         throw writeError(err)
       })
-      comments = withPosted(comments, [{ kind: 'issue', comment: shared }])
+      // Not the comments from before: the reader may have posted one meanwhile.
+      const latest = await loaded(false)
+      const comments = withPosted(
+        latest.comments,
+        [...issueComments, shared].map(comment => ({ kind: 'issue', comment }))
+      )
       loading = Promise.resolve({
-        ...before,
+        ...latest,
         comments,
         canvas: { ...canvas, artifact: revised, commentUrl: shared.url },
       })

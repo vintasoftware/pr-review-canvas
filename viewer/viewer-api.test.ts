@@ -1266,6 +1266,33 @@ describe('self-review', () => {
     )
   })
 
+  it('links a reason whose canvas could not be shared', async () => {
+    const { call } = authorViewer({
+      'repos/acme/widgets/pulls/42/comments': { ...GH_POSTED_INLINE, line: 4 },
+      'repos/acme/widgets/issues/comments/3001': new Error('HTTP 502: Bad Gateway'),
+    })
+    const settle = { ...settleSum, comment: true }
+    expect((await call('PUT', `/api/prs/42/points/${SUM}/settled`, settle)).status).not.toBe(200)
+    const text = (await call('GET', '/api/prs/42/review/body')).body as ReviewBodyResponse
+    expect(text.body).toContain(`- ${GH_POSTED_INLINE.html_url}`)
+  })
+
+  it('links a comment posted while the canvas comment is being shared', async () => {
+    let share = (_answer: unknown) => {}
+    const { call, posts } = authorViewer({
+      'repos/acme/widgets/pulls/42/comments': GH_POSTED_INLINE,
+      'repos/acme/widgets/issues/comments/3001': new Promise(resolve => (share = resolve)),
+    })
+    const resolving = call('PUT', `/api/prs/42/points/${SUM}/settled`, settleSum)
+    await vi.waitFor(() => expect(posts).toHaveLength(1))
+    const comment = { kind: 'inline', path: 'src/app.ts', line: 2, side: 'new', body: 'Why b?', ...PAGE }
+    expect((await call('POST', '/api/prs/42/comments', comment)).status).toBe(201)
+    share(shared)
+    expect((await resolving).status).toBe(200)
+    const text = (await call('GET', '/api/prs/42/review/body')).body as ReviewBodyResponse
+    expect(text.body).toContain(`- ${GH_POSTED_INLINE.html_url}`)
+  })
+
   it('refuses a reader who did not open the pull request, an outdated canvas, and a second tab', async () => {
     const settle = { settled: true, reason: 'x', ...PAGE }
     const reviewer = signedInViewer()
