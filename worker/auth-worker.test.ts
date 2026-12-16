@@ -159,7 +159,7 @@ it('signs out when GitHub refuses the refresh token, and keeps the cookie when G
   const cookie = await signIn()
   vi.setSystemTime(Date.now() + 28800 * 1000)
   const down = await handleAuth(post('/session', {}, { cookie }), env, github({ status: 503 }).fetchImpl)
-  expect(down.status).toBe(502)
+  expect(down.status).toBe(503)
   expect(down.headers.get('set-cookie')).toBeNull()
   const spent = github({ body: { error: 'bad_refresh_token', error_description: 'spent' } })
   const res = await handleAuth(post('/session', {}, { cookie }), env, spent.fetchImpl)
@@ -205,7 +205,7 @@ it('renews an expired token before revoking it, so its refresh token ends too', 
 it('drops the cookie at sign-out even when GitHub does not revoke, and with no session', async () => {
   const cookie = await signIn()
   const failed = await handleAuth(post('/revoke', {}, { cookie }), env, github({ status: 422 }).fetchImpl)
-  expect(failed.status).toBe(502)
+  expect(failed.status).toBe(503)
   expect(await failed.json()).toEqual({ error: 'not_revoked' })
   expect(cookieOf(failed).attributes).toContain('Max-Age=0')
   const gh = github()
@@ -257,8 +257,8 @@ it.each([
   ['an error code with odd characters', { body: { error: 'bad code <x>' } }, 400, 'github_error'],
   ['no access token', { body: { token_type: 'bearer' } }, 400, 'github_error'],
   ['a 404, an unknown client ID', { status: 404, body: { error: 'Not Found' } }, 400, 'unknown_client'],
-  ['an outage', { status: 503 }, 502, 'github_unavailable'],
-  ['an answer that is not JSON', { body: undefined }, 502, 'github_unavailable'],
+  ['an outage', { status: 503 }, 503, 'github_unavailable_503'],
+  ['an answer that is not JSON', { body: undefined }, 503, 'github_unavailable_200'],
 ])('passes on %s, and sets no cookie', async (_name, githubAnswer, status, error) => {
   const res = await handleAuth(post('/token', CODE), env, github(githubAnswer).fetchImpl)
   expect(res.status).toBe(status)
@@ -283,7 +283,7 @@ it('counts only the calls that reach GitHub against the rate limit of the caller
   expect(await token.json()).toEqual({ error: 'rate_limited' })
   vi.setSystemTime(Date.now() + 28800 * 1000)
   expect((await handleAuth(withIp(post('/session', {}, { cookie })), limited, gh.fetchImpl)).status).toBe(429)
-  expect((await handleAuth(withIp(post('/revoke', {}, { cookie })), limited, gh.fetchImpl)).status).toBe(502)
+  expect((await handleAuth(withIp(post('/revoke', {}, { cookie })), limited, gh.fetchImpl)).status).toBe(503)
   expect(keys).toEqual(['203.0.113.7', '203.0.113.7', '203.0.113.7'])
   expect(gh.sent).toEqual([])
 })

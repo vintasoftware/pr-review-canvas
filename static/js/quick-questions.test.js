@@ -76,6 +76,14 @@ describe('wireQuickQuestions', () => {
     expect(menuEl().hidden).toBe(false)
   })
 
+  it('stays closed when the command was redrawn before the wait was over', () => {
+    const command = el('[data-ask-path]')
+    command.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+    command.remove()
+    vi.advanceTimersByTime(HOVER_DELAY_MS)
+    expect(menuEl().hidden).toBe(true)
+  })
+
   it('opens at once on focus, which is how the keyboard reaches it', () => {
     el('[data-ask-layer]').dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
     expect(menuEl().hidden).toBe(false)

@@ -3,8 +3,11 @@
 // back from the canvas comment while it stays open.
 import { Hono } from 'hono'
 import { SettleInputSchema, type SettledResponse, type SettleResponse } from '../../contract/self-review.js'
-import type { Pr, Settlement } from '../../contract/review-artifact.js'
+import type { Pr, ReviewArtifact, Settlement } from '../../contract/review-artifact.js'
 import { isLocalKey, type ReviewKey } from '../../contract/review-key.js'
+import { resolveSharing } from '../../contract/settings.js'
+import { ownCanvasComment, readCanvasComment } from '../../canvas/comment.js'
+import { openCanvasZip } from '../../canvas/import.js'
 import { shareCanvasOnPr } from '../../canvas/share.js'
 import { lookupCanvas } from '../../review/carry-over.js'
 import { isAuthor } from '../../../static/js/host.js'
@@ -46,6 +49,53 @@ async function currentCanvasSha(ctx: AppContext, key: ReviewKey, pr: Pr): Promis
   return found.headSha
 }
 
+/**
+ * The stored canvas with the resolutions of the author's canvas comment, when those were written
+ * later, in another clone or the viewer: the next share replaces that comment. Only the resolutions
+ * are taken, so the canvas stays the one of the review it was generated for. With sharing off
+ * nothing is replaced, so nothing is read.
+ *
+ * Refuses when the comment holds a newer canvas instead: one generated later for the same commit,
+ * or another commit's, unless the stored canvas is still the one for the pull request's head.
+ */
+async function withSharedResolutions(
+  ctx: AppContext,
+  loader: PrLoader,
+  number: number,
+  canvasSha: string,
+  stored: ReviewArtifact
+): Promise<ReviewArtifact> {
+  if (!resolveSharing(ctx.projectConfig.config.sharing, await ctx.settings.read()).canvasComment) {
+    return stored
+  }
+  const { comments } = await loader.refreshComments(number)
+  const { author } = await loader.currentPr(number)
+  const comment = readCanvasComment(ownCanvasComment(comments.issueComments, author)?.body ?? '')
+  if (comment === null) {
+    return stored
+  }
+  const { manifest, artifact: shared } = openCanvasZip(comment.bytes)
+  const sameCommit = manifest.headSha === canvasSha
+  if (sameCommit && shared.generatedAt === stored.generatedAt) {
+    return (shared.revisedAt ?? '') > (stored.revisedAt ?? '')
+      ? { ...stored, settled: shared.settled ?? {}, reopened: shared.reopened ?? {} }
+      : stored
+  }
+  const { pr: current } = await loader.load(number, { refresh: false })
+  const newer = sameCommit
+    ? shared.generatedAt > stored.generatedAt
+    : current.headSha === manifest.headSha || (await currentCanvasSha(ctx, number, current)) !== canvasSha
+  if (newer) {
+    throw new AppError(
+      'CANVAS_STALE',
+      'your canvas comment holds a newer canvas than the one on this page',
+      409,
+      'click refresh; if the page still shows the older canvas, generate it again'
+    )
+  }
+  return stored
+}
+
 /** One revision of a canvas at a time, so the comment shared last holds every settlement. */
 const reviseInTurn = oneAtATime<string>()
 
@@ -67,9 +117,9 @@ export function selfReviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     const canvasSha = await currentCanvasSha(ctx, key, pr)
     // Each revision of this canvas runs in turn, reading the review.json the one before it wrote.
     const answer = await reviseInTurn(canvasSha, async (): Promise<SettleResponse> => {
-      const artifact = await ctx.canvases.readArtifact(canvasSha)
-      const point = artifact?.points.find(p => p.fingerprint === fingerprint)
-      if (artifact === null || point === undefined) {
+      const stored = await ctx.canvases.readArtifact(canvasSha)
+      const point = stored?.points.find(p => p.fingerprint === fingerprint)
+      if (stored === null || point === undefined) {
         throw new AppError(
           'NOT_FOUND',
           `no attention point ${fingerprint} on this canvas`,
@@ -77,6 +127,9 @@ export function selfReviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
           'reload the page'
         )
       }
+      const artifact = isLocalKey(key)
+        ? stored
+        : await withSharedResolutions(ctx, loader, key, canvasSha, stored)
       let state = await ctx.state.read(key)
       let settlement: Settlement | undefined
       if (input.settled) {

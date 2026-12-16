@@ -1,5 +1,30 @@
 import { expect, test } from './fixtures.js'
 
+test('adds a draft to the review begun on GitHub and sends both together', async ({ page, githubReview }) => {
+  await page.goto(githubReview.url)
+  const point = page.locator('.findings li.finding[data-fingerprint="fp-1"]').first()
+  await point.scrollIntoViewIfNeeded()
+  await expect(point.locator('[data-act="point-queue"]')).toBeVisible()
+  await expect(page.locator('[data-act="point-post"]')).toHaveCount(0)
+  await point.locator('[data-act="point-queue"]').click()
+
+  await page.locator('.pending-bar [data-act="pending-finish"]').click()
+  const dialog = page.locator('#signoff-dialog')
+  await expect(dialog.locator('.signoff-pending')).toHaveText(
+    '1 pending comment will be posted with this review. Your review on GitHub already has 1 comment, which goes out too. see it on GitHub'
+  )
+  await dialog.locator('[data-act="signoff-post"]').click()
+  await expect(page.locator('.toast')).toContainText('review posted with 2 comments')
+  expect(githubReview.pending.github.threads).toHaveLength(2)
+
+  // The review is out, so a line takes a single comment again, also after a reload.
+  await page.reload()
+  const file = page.locator('article.file[data-path="src/app.ts"]').first()
+  await file.scrollIntoViewIfNeeded()
+  await file.locator('#L-src_app_ts-new-4 .plus').click()
+  await expect(file.locator('tr.composer [data-act="composer-post"]')).toBeVisible()
+})
+
 for (const skin of ['terminal', 'github'] as const) {
   test(`holds a comment in a pending review, shows it, and discards it in the ${skin} skin`, async ({
     page,

@@ -4,9 +4,13 @@ import { parseTarget } from './target.js'
 
 /** A fetch that answers from a queue and records what each request sent. */
 function scripted(answers: Array<() => Response>) {
-  const requests: Array<{ url: string; headers: Record<string, string> }> = []
+  const requests: Array<{ url: string; headers: Record<string, string>; cache?: RequestCache }> = []
   const fetchImpl = (input: RequestInfo | URL, init?: RequestInit) => {
-    requests.push({ url: String(input), headers: { ...(init?.headers as Record<string, string>) } })
+    requests.push({
+      url: String(input),
+      headers: { ...(init?.headers as Record<string, string>) },
+      ...(init?.cache === undefined ? {} : { cache: init.cache }),
+    })
     const next = answers.shift()
     if (next === undefined) throw new Error('no answer left')
     return Promise.resolve(next())
@@ -38,6 +42,8 @@ it('reuses a fresh answer, revalidates a stale one with its ETag, and asks again
   gh.refresh()
   expect(await gh.api('repos/a/b/pulls/1')).toEqual({ n: 2 })
   expect(requests).toHaveLength(3)
+  // The browser's own cache would answer a reload with what GitHub said up to a minute ago.
+  expect(requests.map(r => r.cache)).toEqual(['no-store', 'no-store', 'no-store'])
 })
 
 it('asks for the raw diff of a three-dot compare', async () => {
@@ -270,10 +276,10 @@ it('keeps anonymous answers across pages in the tab storage, and ignores one it 
 
 it('reports a refused write and a refused GraphQL request with GitHub status', async () => {
   const { fetchImpl } = scripted([
-    () => new Response('{"message":"Validation Failed"}', { status: 422 }),
+    () => new Response('{"message":"Validation Failed","errors":[{"message":"no"}]}', { status: 422 }),
     () => new Response('{"message":"Bad gateway"}', { status: 502 }),
   ])
   const gh = createBrowserGithub({ fetchImpl, storage: null, token: () => Promise.resolve('ghu_1') })
-  await expect(gh.post('repos/a/b/pulls/1/comments', {})).rejects.toThrow(/HTTP 422: Validation Failed/)
+  await expect(gh.post('repos/a/b/pulls/1/comments', {})).rejects.toThrow(/HTTP 422: Validation Failed: no/)
   await expect(gh.graphql('query { viewer { login } }', {})).rejects.toThrow(/HTTP 502: Bad gateway/)
 })

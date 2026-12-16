@@ -96,6 +96,7 @@ export async function fetchComments(
     fetchAllPages(gh, `${base}/pulls/${number}/comments`),
     fetchAllPages(gh, `${base}/issues/${number}/comments`),
   ])
+  let pendingReview = false
   const reviews = (await fetchAllPages(gh, `${base}/pulls/${number}/reviews`)).flatMap(raw => {
     const review = GhIssueCommentSchema.omit({ created_at: true })
       .extend({
@@ -103,6 +104,8 @@ export async function fetchComments(
         state: z.string(),
       })
       .parse(raw)
+    // GitHub lists a pending review to its own author only.
+    if (review.state === 'PENDING') pendingReview = true
     if (!review.submitted_at || review.state === 'PENDING') return []
     return [{ ...mapIssueComment({ ...review, created_at: review.submitted_at }), state: review.state }]
   })
@@ -116,7 +119,14 @@ export async function fetchComments(
   const reviewComments = reviewRaw.map(c => mapReviewComment(c, resolvedIds))
   const issueComments = issueRaw.map(mapIssueComment)
   return {
-    payload: { fetchedAt: now().toISOString(), headSha, reviewComments, issueComments, reviews },
+    payload: {
+      fetchedAt: now().toISOString(),
+      headSha,
+      reviewComments,
+      issueComments,
+      reviews,
+      pendingReview,
+    },
     warnings,
   }
 }

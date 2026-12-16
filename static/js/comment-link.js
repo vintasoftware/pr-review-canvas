@@ -1,10 +1,15 @@
 // @ts-check
 import { esc } from './dom.js'
-import { hostLabel, postToLabel } from './host.js'
+import { currentHost, hostLabel, isPendingOnHost, postToLabel } from './host.js'
 import { normalizedCommentBody } from './proposed-comment.js'
 
-/** @param {string} url */
+/**
+ * The command that opens a comment on the forge, or nothing for an address elsewhere: a resolved
+ * point's address comes from the canvas, which the pull request's author writes.
+ * @param {string} url
+ */
 export function viewCommentHtml(url) {
+  if (!url.startsWith(`${currentHost().webBase}/`)) return ''
   return `<a class="cmd" href="${esc(url)}" target="_blank" rel="noopener noreferrer">view comment</a>`
 }
 
@@ -76,7 +81,7 @@ export function isQueuedComment(proposed, pending) {
  * for getting onto the forge: the link to the comment it was posted as, the note that it is
  * waiting in the review, or the two ways to send it. It keeps both ways while a review is open:
  * its text is written in advance, so firing one off on its own is a use of its own, not a comment
- * jumping the queue.
+ * jumping the queue. While the review is pending on GitHub, it can only join it.
  * @param {{
  *   kind: 'point' | 'proposed',
  *   id: string,
@@ -109,5 +114,8 @@ export function sendCommandsHtml(opts) {
   const postTitle = blocked === '' ? ` title="${tip}"` : blocked
   const post = `<button class="cmd" type="button" data-act="${opts.kind}-post" ${target} data-needs-post data-tooltip="${tip}"${postTitle}>${postToLabel()}</button>`
   const queue = `<button class="cmd${opts.leadWithQueue === true ? ' fill' : ''}" type="button" data-act="${opts.kind}-queue" ${target}${blocked}>add to review</button>`
+  if (isPendingOnHost()) {
+    return queue
+  }
   return opts.leadWithQueue === true ? queue + post : post + queue
 }

@@ -16,12 +16,14 @@ import {
   type TestContext,
   type TestContextOptions,
 } from '../src/testing/fakes.js'
+import { fakePendingReview } from '../src/testing/github-pending.js'
 import {
   GH_ISSUE_COMMENTS,
   GH_REVIEW_COMMENTS,
   ghFor42,
   gitFor42,
   gitFor42WithMarkdown,
+  HEAD_SHA,
   markdownArtifact,
   syntheticArtifact,
 } from '../src/testing/synthetic.js'
@@ -86,6 +88,8 @@ export const test = base.extend<
     /** Personal settings the server saves before the page opens, as the settings dialog would. */
     settings: SettingsInput
     reviewUrl: string
+    /** PR #42 with a review of one comment that the reader began on GitHub's page. */
+    githubReview: { url: string; pending: ReturnType<typeof fakePendingReview> }
     /** PR #42 with a Markdown guide changed too, for its rendered view. */
     markdownUrl: string
     reviewerUrl: string
@@ -381,6 +385,51 @@ export const test = base.extend<
     const server = await startServer(page, workerServer, {}, settings)
     try {
       await use(server.url)
+    } finally {
+      await server.stop()
+    }
+  },
+  githubReview: async ({ page, settings, workerServer }, use) => {
+    const reviews = 'repos/acme/widgets/pulls/42/reviews'
+    const summary = {
+      id: 7001,
+      user: { login: 'octocat' },
+      body: '',
+      html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7001',
+    }
+    const pending = fakePendingReview(HEAD_SHA)
+    await pending.graphql('addPullRequestReviewThread', {
+      path: 'src/app.ts',
+      line: 5,
+      body: 'Begun on GitHub',
+    })
+    const gh = ghFor42({
+      pending,
+      routes: {
+        [reviews]: ghHandler(() =>
+          pending.github.review === null ? [] : [{ ...summary, state: 'PENDING' }]
+        ),
+        [`${reviews}/7001/comments`]: ghHandler(() =>
+          pending.github.threads.map(t => ({
+            ...GH_REVIEW_COMMENTS[0],
+            id: t.comments.nodes[0]!.databaseId,
+            body: t.comments.nodes[0]!.body,
+            path: t.path,
+            line: t.line,
+            original_line: t.line,
+          }))
+        ),
+      },
+      postRoutes: {
+        [`${reviews}/7001/events`]: ghPost(() => {
+          pending.submit()
+          return { ...summary, state: 'COMMENTED' }
+        }),
+      },
+    })
+    const server = await startServer(page, workerServer, { gh }, settings)
+    try {
+      await use({ url: server.url, pending })
     } finally {
       await server.stop()
     }

@@ -150,6 +150,11 @@ const field = (body: Record<string, unknown>, name: string): string | null => {
   return typeof value === 'string' && TOKEN_FIELD.test(value) ? value : null
 }
 
+/** GitHub gave no usable answer; its HTTP status follows, as `github_unavailable_429`. */
+const UNAVAILABLE = 'github_unavailable_'
+/** The status of a call GitHub failed. Cloudflare puts its own page over a 502 or a 504. */
+const GITHUB_FAILED = 503
+
 /** GitHub's token endpoint answers 200 even on failure, with `error` in the body. */
 async function exchange(
   params: Record<string, string>,
@@ -162,9 +167,8 @@ async function exchange(
   })
   // GitHub answers 404 for a client ID it does not know: the Worker's configuration is wrong.
   if (res.status === 404) return 'unknown_client'
-  if (!res.ok) return 'github_unavailable'
-  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null
-  if (body === null) return 'github_unavailable'
+  const body = res.ok ? ((await res.json().catch(() => null)) as Record<string, unknown> | null) : null
+  if (body === null) return `${UNAVAILABLE}${res.status}`
   if (typeof body['error'] === 'string')
     return TOKEN_FIELD.test(body['error']) ? body['error'] : 'github_error'
   if (typeof body['access_token'] !== 'string') return 'github_error'
@@ -248,9 +252,9 @@ export async function handleAuth(
       fetchImpl
     )
     // The refresh token most likely still works when GitHub did not answer: keep the cookie.
-    if (next === 'github_unavailable') return refuse(502, next)
     // A refresh token works once: one GitHub refused leaves nothing to renew with.
-    if (typeof next === 'string') return signedOut()
+    if (typeof next === 'string')
+      return next.startsWith(UNAVAILABLE) ? refuse(GITHUB_FAILED, next) : signedOut()
     return { session: { ...next, signedInAt: session.signedInAt }, renewed: true }
   }
 
@@ -267,7 +271,7 @@ export async function handleAuth(
       current instanceof Response
         ? current.status === 401
         : !(await limited()) && (await revoke(current.session.accessToken, env, fetchImpl))
-    return answer(done ? 204 : 502, done ? null : { error: 'not_revoked' }, setCookie('', 0))
+    return answer(done ? 204 : GITHUB_FAILED, done ? null : { error: 'not_revoked' }, setCookie('', 0))
   }
 
   const code = field(body, 'code')
@@ -289,7 +293,7 @@ export async function handleAuth(
     { ...client, code, code_verifier: codeVerifier, redirect_uri: redirectUri },
     fetchImpl
   )
-  if (typeof tokens === 'string') return refuse(tokens === 'github_unavailable' ? 502 : 400, tokens)
+  if (typeof tokens === 'string') return refuse(tokens.startsWith(UNAVAILABLE) ? GITHUB_FAILED : 400, tokens)
   return signedIn({ ...tokens, signedInAt: Date.now() }, key, true)
 }
 

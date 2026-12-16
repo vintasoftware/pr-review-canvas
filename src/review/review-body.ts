@@ -1,5 +1,6 @@
 // The same reviewed rules the page uses, so the body and the header never disagree.
 import { layerProgress } from '../../static/js/progress.js'
+import { withoutCommands } from '../../static/js/proposed-comment.js'
 import type { CommentsPayload } from '../contract/comments.js'
 import type { Layer, Pr, ReviewArtifact } from '../contract/review-artifact.js'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
@@ -89,7 +90,7 @@ function summaryDrafts(state: PrState): string {
       const range =
         p.startLine !== undefined && p.startLine !== p.line ? `${p.startLine}-${p.line}` : `${p.line}`
       const where = `${p.path}:${range}${p.side === 'old' ? ' (old)' : ''}`
-      return `On \`${where}\` at \`${p.headSha.slice(0, 7)}\`:\n\n${p.body}\n\n`
+      return `On \`${withoutCommands(where)}\` at \`${p.headSha.slice(0, 7)}\`:\n\n${p.body}\n\n`
     })
     .join('')
 }

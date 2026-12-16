@@ -5,12 +5,13 @@
 import { askButtonHtml } from './ask.js'
 import { sendCommandsHtml, viewCommentHtml } from './comment-link.js'
 import { esc, wideCellHtml } from './dom.js'
-import { hostLabel } from './host.js'
+import { hostLabel, isPendingOnHost } from './host.js'
 import { lineLink } from './links.js'
 import { pendingCommentHtml, pendingForPoint, pendingRange } from './pending.js'
 import { layerAnchorId, pointAnchorId } from './keys.js'
 import { LEVELS, levelIconHtml, pointKindText, pointLevelText } from './point-level.js'
 import { renderMarkdown, titleHtml, titleText } from './markdown.js'
+import { withoutCommands } from './proposed-comment.js'
 import {
   audiencePillHtml,
   canSettle,
@@ -136,7 +137,9 @@ export function setMentionCanvas(on) {
  */
 export function pointToMarkdown(p) {
   const source = mentionCanvas ? ' · from the pr-review canvas' : ''
-  return `**${p.title}**\n\n${p.body}\n\n_${pointLocation(p)} · ${pointKindText(p)} · ${pointLevelText(p)}${source}_`
+  return withoutCommands(
+    `**${p.title}**\n\n${p.body}\n\n_${pointLocation(p)} · ${pointKindText(p)} · ${pointLevelText(p)}${source}_`
+  )
 }
 
 /**
@@ -345,6 +348,7 @@ function pointSignature(p, status, ctx) {
     settlement?.reason ?? null,
     settlement?.commentUrl ?? null,
     canSettle(),
+    isPendingOnHost(),
   ])
 }
 

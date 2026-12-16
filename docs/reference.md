@@ -1049,6 +1049,10 @@ A resolution is written into the canvas itself:
 - The point leaves every reader's open list and starts hidden. **show the N resolved** shows it
   collapsed where it is, with the author's reason and, when posted, a link to the comment. A
   reason posted as a comment does not mark the point posted, so a reopened point is open again.
+- Your canvas comment is read again first, so a point of the same canvas that you resolved or
+  reopened since, in another clone or in the viewer, stays that way. When it holds a newer
+  canvas, shared from elsewhere, the point is not resolved and the message says to **refresh**. When the
+  comment cannot be read, nothing is written and the message says why.
 - The canvas comment is shared again at once, with the new counts. A reviewer's page reads it back
   when it opens and every two minutes after while its tab is in view, hides the newly resolved
   points, updates the Conversation card, and says so. When one of them holds a draft in the
@@ -1056,8 +1060,11 @@ A resolution is written into the canvas itself:
   request's comments, and downloads the canvas only when they changed. When the author shared a newer canvas for the
   same commit, the page says to **refresh** and stops reading. The author's Conversation card updates
   immediately and stays current after reload.
-  When sharing fails, the resolution stays in your local canvas and the message says why.
-  With [`canvasComment` off](#turning-sharing-off), nothing is shared and reviewers do not see it.
+  When sharing fails, the resolution stays in your local canvas and the message says why. It is
+  shared the next time you resolve or reopen a point here, unless you changed one elsewhere in
+  between: the newest copy wins, and the point is open again.
+  With [`canvasComment` off](#turning-sharing-off), the comment is neither read nor shared again, and
+  reviewers do not see the resolution.
 - **reopen** on the expanded point takes a resolution back and shares the canvas again. A posted comment
   stays on the forge.
 - A resolution follows the pull request to every later canvas, `--force` and canvases after a
@@ -1156,6 +1163,11 @@ You can post inline comments, replies, PR-level comments, and attention points. 
 must target lines in the diff. Posting uses your `gh` or `glab` account and remains subject to its
 repository permissions.
 
+GitLab runs a line that starts with `/`, a quick action, as a command in your name when you post it.
+In the canvas's text, in a comment AI Chat proposes, and in the comment that resolves a point, such a
+line is posted with a space before it, so GitLab does not run it. In a comment you type it runs as
+usual. On GitHub the space stops only a bot that reads a command at the very start of a line.
+
 Click a line number to comment on one line. Shift-click a second line number, or drag across a
 range, to select several lines: the comment then covers the whole range, and posts as a multi-line
 comment (`start_line` on GitHub, a `line_range` position on GitLab). A range must stay inside one
@@ -1175,6 +1187,12 @@ A pending review holds comments on your machine until you submit them together.
   in advance. A point in the review collapses with **in your review**. Edit or delete its draft on the
   expanded point in its layer, on its line, or in the review tab. After submission, the point collapses with
   the comment it became.
+- While you have a review on GitHub that you began on its page and did not submit, GitHub takes no
+  single comment or reply from you. Diff-line comments, attention points, and proposals then offer
+  only the review, and your drafts go out with that one; a reply has to wait until it is out. The
+  page learns of that review when it reads the comments, so use **refresh** after you submit or
+  discard it on GitHub. If you begin one while the page is open, posting a single comment says why
+  GitHub refused it.
 - A comment the AI Chat proposes works the same way: it offers **post to github** and **add to
   review**, and shows **in your review** once it is queued. After submission it shows **view
   comment** when the comment link is known, or **submitted** when the receipt could not be loaded.
@@ -1226,12 +1244,18 @@ A pending review holds comments on your machine until you submit them together.
 **finish your review** opens the sign-off dialog, which shows how many drafts go out with the
 review:
 
-- **GitHub:** the drafts are the comments of the single call that creates the review.
+- **GitHub:** the drafts are the comments of the single call that creates the review. If you have a
+  review on GitHub that you did not submit, the dialog says how many comments it already has, and
+  the drafts are added to it one by one before it goes out. When that fails midway, GitHub keeps the
+  added drafts unsubmitted, and the next try adds only the rest. If that review began before the
+  last push, a verdict goes out as a second review, on the head. When only the verdict fails, the
+  dialog says so and keeps your summary to submit again.
 - **GitLab:** the inline comments and summary are staged as draft notes and published in one batch.
   Finish or discard any review already pending in GitLab first. Approval is a separate call; if it
   fails after publication, the comments stay published and the page asks you to approve in GitLab.
 
-A refused submission keeps the local drafts and removes the remote drafts that attempt staged.
+A refused submission keeps the local drafts. On GitLab it also removes the remote drafts that attempt
+staged.
 
 ### Sign-off
 

@@ -1,6 +1,6 @@
-# Static viewer (proof of concept)
+# Static viewer
 
-A static page that opens the canvas published on a GitHub pull request, with nothing to install.
+A static page that opens the canvas shared on a GitHub pull request, with nothing to install.
 It is the first step of [ADR 0005](../docs/adr/0005-static-read-only-viewer.md). A reader signs in
 with a GitHub App before any pull request opens, so each reads on their own rate limit and can open
 the private repositories the app is installed on. A build with `VITE_REQUIRE_SIGN_IN=false` lets
@@ -111,8 +111,10 @@ On the page:
 - The page asks GitHub for the reader's login (`GET /user`) once per token and keeps it in memory,
   where it keys the reader's review state, so storing a mark sends no request. A tab that only
   makes marks therefore notices a revoked token at its next request to GitHub, not before.
-- GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
-  in `sessionStorage` between reloads.
+- GitHub answers read with the token stay in the page's memory, out of the browser's own cache too
+  (`cache: 'no-store'`), so a reload asks GitHub again. Only anonymous answers are kept in
+  `sessionStorage` between reloads.
+- When GitHub fails a sign-in, the page names GitHub's HTTP status, as `github_unavailable_429`.
 - While sign-in is required, the page sends GitHub nothing without a token: the landing page asks
   the reader to sign in, and comes back to the pull request they asked for. When GitHub stops
   accepting the token, the page goes back to that sign-in page and says so.
@@ -180,6 +182,8 @@ The build writes `dist-viewer/_headers` (see `headers.ts`), which Pages sends wi
   sign-in code on the way back from GitHub.
 - `X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`,
   and `Strict-Transport-Security`.
+- `Cache-Control` with `no-transform`, which keeps Cloudflare from adding its Web Analytics script
+  to the page when the domain has analytics on.
 
 The footer names the build as `<version>+<commit>`, so the code running can be matched to a commit.
 
@@ -304,7 +308,7 @@ Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
   each version of the file, the first time it shows. Answers are reused for five minutes, and the
   page's refresh command asks again. With sign-in off, anonymous reads are limited to 60 requests an
   hour per address, shared by everyone behind it, and GitHub counts a 304 against that too.
-  The page never asks on a timer: a canvas published after the page loaded shows on refresh, and
+  The page never asks on a timer: a canvas shared after the page loaded shows on refresh, and
   so do the author's resolutions.
 - A canvas names each hunk by its place in its file, as the author's `git diff` split it, and the
   viewer draws GitHub's diff. The two split the same way under git's default settings. When the
@@ -320,23 +324,23 @@ Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
     the review body's "Reviewed with the pr-review canvas viewer.", "from the pr-review
     canvas" on a posted attention point, and "from the pr-review canvas self-review" on the
     reason of a resolved one.
-- Marks follow a new canvas only along canvases this browser opened: a canvas published and
+- Marks follow a new canvas only along canvases this browser opened: a canvas shared and
   replaced before the reader opened it breaks the line, and the marks stay on the older canvas.
   Following them costs one more request, the diff of the canvas the marks were made on, once.
 - The Web Lock reaches the tabs of one browser on one viewer address. The local app, another
-  browser, or the viewer on another address can revise the same canvas comment meanwhile, and the
-  revision shared last wins: the viewer does not read the comment again before it revises it. One
-  read of the comment by id took about 0.7 s and one request, or about 0.6 s and no request when
-  GitHub answers 304.
+  browser, or the viewer on another address can revise the same canvas comment too. The viewer reads
+  the comment again before it revises it, and keeps what was resolved there since. Two revisions
+  within the same second or so can still cross, and then the one shared last wins.
 - With sign-in off, anonymous readers see resolved review threads as open: GitHub's GraphQL API,
   which reports them, needs a token.
 - A draft whose line a push changed goes out as an outdated comment on the commit it was written
   on, as GitHub posts it; the local app instead refuses the review until the draft is moved. A
   draft on a whole file, which only GitHub's page writes, is counted and goes out with the review,
   but the page does not draw it.
-- While the reader has a pending review on GitHub, GitHub takes no single comment or review from
-  them, the local app's included (#173): submit or discard the review first.
-- On an outdated canvas, posting is off until the author publishes a canvas of the current head:
+- While the reader has a pending review on GitHub, GitHub takes no single comment from them, so the
+  page offers only the review. The local app does the same, and its sign-off submits that review
+  with the local drafts added.
+- On an outdated canvas, posting is off until the author shares a canvas of the current head:
   line numbers of the older commit mean something else on the head. A comment on the whole pull
   request names no lines, so the head check does not apply to it.
 - The page leaves out the local app's commands: regenerate, export zip, generating a canvas for

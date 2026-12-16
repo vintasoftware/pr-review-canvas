@@ -8,7 +8,7 @@ import type {
   StateResponse,
 } from '../contract/api.js'
 import type { CanvasManifest } from '../contract/canvas-manifest.js'
-import { HostCliError } from '../host/client.js'
+import { createHostClient, GH_CLI, HostCliError } from '../host/client.js'
 import { REVIEW_BODY_FOOTER } from '../review/review-body.js'
 import {
   createFakeGh,
@@ -24,6 +24,7 @@ import {
   TEST_REPO,
   type TestContext,
 } from '../testing/fakes.js'
+import { fakePendingReview } from '../testing/github-pending.js'
 import {
   BASE_SHA,
   GH_PULL,
@@ -1142,6 +1143,63 @@ describe('the pending review', () => {
     expect(res.status).toBeGreaterThanOrEqual(400)
     // Nothing landed, so the reviewer still has what they wrote.
     expect((await t.ctx.state.read(42)).pending).toHaveLength(1)
+  })
+
+  it('sends the drafts with a review begun on GitHub, and takes no single comment until then', async () => {
+    const REVIEWS = 'repos/acme/widgets/pulls/42/reviews'
+    const pending = fakePendingReview(HEAD_SHA)
+    // `gh` prints only GitHub's message: the reason is in the body.
+    const reason = 'user_id can only have one pending review per pull request'
+    const refusal = await createHostClient(GH_CLI, async () => ({
+      stdout: JSON.stringify({ message: 'Validation Failed', errors: [{ message: reason }] }),
+      stderr: 'gh: Validation Failed (HTTP 422)',
+      code: 1,
+      missingBinary: false,
+    }))
+      .post('repos/acme/widgets/pulls/42/comments', {})
+      .catch((err: unknown) => err)
+    await pending.graphql('addPullRequestReviewThread', { path: 'src/app.ts', line: 5, body: 'on GitHub' })
+    const gh = ghFor42({
+      pending,
+      routes: {
+        [REVIEWS]: ghJson([{ id: 7001, user: null, body: '', state: 'PENDING', html_url: 'https://x' }]),
+        [`${REVIEWS}/7001/comments`]: ghJson([
+          { ...POSTED_INLINE, id: 5001, line: 5, original_line: 5, body: 'on GitHub' },
+          { ...POSTED_INLINE, id: 5003, body: DRAFT.body },
+        ]),
+      },
+      postRoutes: {
+        'repos/acme/widgets/pulls/42/comments': ghPostError(refusal as HostCliError),
+        [`${REVIEWS}/7001/events`]: ghPost(() => POSTED_REVIEW),
+      },
+    })
+    t = await contextWithCanvas(gh)
+    const app = createApp(t.ctx)
+    const bundle = async () =>
+      json<{ comments: { pendingReview?: boolean } }>(await app.request('/api/prs/42', { headers: LOCAL }))
+    expect((await bundle()).comments.pendingReview).toBe(true)
+    const refused = await app.request(...post('/api/prs/42/comments', { kind: 'inline', ...DRAFT }))
+    expect(refused.status).toBe(422)
+    expect(await refused.json()).toMatchObject({
+      error: { message: 'You have a review in progress on GitHub, so GitHub takes no single comment' },
+    })
+
+    await app.request(...post('/api/prs/42/pending', { ...DRAFT, pointFingerprint: 'fp-1' }))
+    const preview = await json<ReviewBodyResponse>(
+      await app.request('/api/prs/42/review/body', { headers: LOCAL })
+    )
+    expect(preview).toMatchObject({
+      pending: 1,
+      hostReview: { comments: 1, url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-7001' },
+    })
+    const sent = await json<PostReviewResponse>(
+      await app.request(...post('/api/prs/42/review', { event: 'COMMENT', body: 'a look' }))
+    )
+    expect(sent.submitted).toBe(2)
+    expect(sent.state.pending).toEqual([])
+    expect(sent.state.posted).toMatchObject([{ commentId: 5003, pointFingerprint: 'fp-1' }])
+    // The cached comments no longer name the review, so a reload offers single comments again.
+    expect((await bundle()).comments.pendingReview).toBe(false)
   })
 })
 

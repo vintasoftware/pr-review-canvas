@@ -220,6 +220,8 @@ it('fetches submitted reviews and preserves avatars', async () => {
     avatarUrl: 'https://avatars.githubusercontent.com/u/1',
     body: '**Looks good**',
   })
+  // The unsubmitted review is the reader's own: it is not listed, only said to exist.
+  expect(payload.pendingReview).toBe(true)
 })
 
 it('preserves review comment avatars and handles deleted issue authors', () => {

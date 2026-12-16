@@ -123,6 +123,31 @@ describe.each<{ spec: HostCliSpec; env: Record<string, string> }>([
     })
   })
 
+  it('adds the reasons in the body of a refused write to what the CLI prints', async () => {
+    const reason = 'user_id can only have one pending review per pull request'
+    const refused = (stdout: string) =>
+      createHostClient(
+        spec,
+        fakeExec(() => ({ code: 1, stdout, stderr: `${cli}: Validation Failed (HTTP 422)\n` })).exec
+      ).post('repos/x/y/pulls/1/comments', {})
+    const printed = `${cli}: Validation Failed (HTTP 422)`
+    for (const errors of [
+      [{ code: 'custom', field: 'user_id', message: reason }, { code: 'missing_field' }],
+      [reason],
+    ]) {
+      await expect(refused(JSON.stringify({ message: 'Validation Failed', errors }))).rejects.toMatchObject({
+        stderr: `${printed}: ${reason}`,
+      })
+    }
+    for (const errors of [[{ code: 'missing' }], { line: 'bad' }]) {
+      const body = JSON.stringify({ message: 'Validation Failed', errors })
+      await expect(refused(body)).rejects.toMatchObject({ stderr: printed })
+    }
+    for (const body of ['', 'null']) {
+      await expect(refused(body)).rejects.toMatchObject({ stderr: printed })
+    }
+  })
+
   it('flags a missing binary on every call that needs it', async () => {
     const { exec } = fakeExec(() => ({ code: 1, missingBinary: true }))
     const client = createHostClient(spec, exec)
@@ -139,13 +164,14 @@ describe.each<{ spec: HostCliSpec; env: Record<string, string> }>([
     expect(new HostCliError(cli, 'x', 'HTTP 500', 1).missingBinary).toBe(false)
   })
 
-  it('sends graphql with -f for strings and -F for numbers, and returns data', async () => {
-    const { exec, calls } = fakeExec(() => ({ stdout: JSON.stringify({ data: { ok: true } }) }))
+  it('sends graphql over stdin as JSON, never as an argument, and returns data', async () => {
+    const { exec, calls, inputs } = fakeExec(() => ({ stdout: JSON.stringify({ data: { ok: true } }) }))
     const client = createHostClient(spec, exec)
-    expect(await client.graphql('query { x }', { owner: 'acme', number: 7 })).toEqual({ ok: true })
+    expect(await client.graphql('query { x }', { body: 'hello', line: 7 })).toEqual({ ok: true })
     expect(calls).toEqual([
-      ['api', 'graphql', '-f', 'query=query { x }', '-f', 'owner=acme', '-F', 'number=7'],
+      ['api', '--method', 'POST', 'graphql', '--input', '-', '-H', 'Content-Type: application/json'],
     ])
+    expect(inputs).toEqual(['{"query":"query { x }","variables":{"body":"hello","line":7}}'])
   })
 
   it('turns graphql errors into HostCliError', async () => {
@@ -159,6 +185,17 @@ describe.each<{ spec: HostCliSpec; env: Record<string, string> }>([
     })
     const failing = createHostClient(spec, fakeExec(() => ({ code: 1, stderr: 'network' })).exec)
     await expect(failing.graphql('q', {})).rejects.toMatchObject({ stderr: 'network' })
+  })
+
+  it('gives a graphql error once, as the CLI prints it', async () => {
+    const { exec } = fakeExec(() => ({
+      code: 1,
+      stdout: JSON.stringify({ data: null, errors: [{ type: 'NOT_FOUND', message: 'nope' }] }),
+      stderr: `${cli}: nope\n`,
+    }))
+    await expect(createHostClient(spec, exec).graphql('q', {})).rejects.toMatchObject({
+      stderr: `${cli}: nope`,
+    })
   })
 
   it('reports auth status for a logged-in and a logged-out CLI', async () => {

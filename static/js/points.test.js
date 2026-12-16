@@ -156,6 +156,12 @@ describe('where a point stands', () => {
     )
   })
 
+  it('posts no line of the canvas that could run as a command', () => {
+    const point = { ...first, title: 'a\n/close', body: 'Fine.\n\n/approve', path: 'a\n/close\nb.ts' }
+    expect(pointToMarkdown(point)).not.toMatch(/^\//m)
+    expect(pointToMarkdown(point)).toContain('Fine.\n\n /approve\n')
+  })
+
   it('leaves the canvas out of the comment when mentionCanvas is off', () => {
     setMentionCanvas(false)
     try {
@@ -216,6 +222,22 @@ describe('where a point stands', () => {
       expect(pointSwitches(document).showingResolved).toBe(true)
       document.body.innerHTML = `<ol>${pointCardHtml(first, ctx)}</ol>`
       expect(document.querySelector('li.finding')?.className).toBe('finding is-handled is-resolved')
+    } finally {
+      setSettled({})
+    }
+  })
+
+  it("links a resolved point's comment only when it is on the forge", () => {
+    try {
+      for (const { commentUrl, links } of [
+        { commentUrl: 'https://github.com/acme/widgets/pull/42#issuecomment-1', links: 1 },
+        { commentUrl: 'https://example.com/x', links: 0 },
+      ]) {
+        setSettled({ [first.fingerprint]: { reason: 'Known.', at: '2026-09-10T12:00:00.000Z', commentUrl } })
+        document.body.innerHTML = `<ol>${pointCardHtml(first, ctx)}</ol>`
+        expect(document.querySelectorAll('.tbtns a')).toHaveLength(links)
+        expect(document.querySelector('li.finding')?.textContent).toContain('Known.')
+      }
     } finally {
       setSettled({})
     }

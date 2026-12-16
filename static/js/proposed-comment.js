@@ -49,6 +49,17 @@ export function normalizedCommentBody(body) {
 }
 
 /**
+ * Text the reader did not write, with a space before each `/` that starts a line. GitLab runs such a
+ * line as a command of whoever posts it, and only where the `/` is the line's first character. Some
+ * bots on GitHub do the same; one that skips the space first still runs it. `//` and `/*` start a
+ * code comment, not a command.
+ * @param {string} text
+ */
+export function withoutCommands(text) {
+  return text.replace(/^\/(?![/*])/gm, ' /')
+}
+
+/**
  * Identity of the original proposal. Draft edits keep this key, as attention-point edits do.
  * FNV-1a over the anchor and normalized body works synchronously in both browser and server.
  * @param {ProposedComment} comment
@@ -156,7 +167,7 @@ export function parseProposedComment(source, targets) {
     }
   }
   /** @type {ProposedComment} */
-  const comment = { path, line, side, body }
+  const comment = { path, line, side, body: withoutCommands(body) }
   if (startLine !== undefined) {
     comment.startLine = startLine
   }
