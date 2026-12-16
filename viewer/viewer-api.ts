@@ -13,7 +13,7 @@ import type {
   StaleInfo,
   StateResponse,
 } from '../src/contract/api.js'
-import { PostCommentInputSchema } from '../src/contract/comments.js'
+import { PostCommentInputSchema, type PostCommentResult, withPosted } from '../src/contract/comments.js'
 import {
   AddPendingInputSchema,
   AddPendingReplyInputSchema,
@@ -481,6 +481,11 @@ export function createViewerApi(
     return loading
   }
 
+  /** Adds what the reader just posted to the loaded comments, so the review body links it. */
+  function keepPosted(posted: PostCommentResult[]): void {
+    loading = loading?.then(l => ({ ...l, comments: withPosted(l.comments, posted) })) ?? null
+  }
+
   /**
    * The `Settled-decision` lines of a diff's commits, which the local app's carry-over rule
    * compares after the patches (src/review/carry-over.ts): a commit that only settles a decision
@@ -722,6 +727,7 @@ export function createViewerApi(
     } catch (err) {
       throw writeError(err)
     }
+    keepPosted([posted])
     const entry = {
       commentId: posted.comment.id,
       ...(input.kind === 'inline' && input.pointFingerprint !== undefined
@@ -776,6 +782,7 @@ export function createViewerApi(
       throw writeError(err)
     }
     const { comments: sent, warnings, ...review } = posted
+    keepPosted(sent.map(comment => ({ kind: 'review', comment })))
     // A draft keeps its id on GitHub once posted, so the points it came from read as posted.
     const restOf = new Map([...pending.restIds].map(([id, rest]) => [rest, id]))
     const fromPoints = sent.flatMap(c => {
@@ -892,7 +899,7 @@ export function createViewerApi(
       const held = before.canvas
       gh.refresh()
       const raw = await fetchAllPages(gh, `${repoPath}/issues/${target.number}/comments`)
-      const comments = { ...before.comments, issueComments: raw.map(mapIssueComment) }
+      let comments = { ...before.comments, issueComments: raw.map(mapIssueComment) }
       const read = await findCanvas(comments, pr, [])
       if (
         read !== null &&
@@ -935,6 +942,7 @@ export function createViewerApi(
             }
           )
           settlement.commentUrl = posted.comment.url
+          comments = withPosted(comments, [posted])
           state = await store.addPosted(key, [{ commentId: posted.comment.id }])
         }
       }
@@ -948,16 +956,15 @@ export function createViewerApi(
       const shared = await shareGithubCanvas(gh, pr.repo, target.number, text).catch((err: unknown) => {
         throw writeError(err)
       })
-      const others = comments.issueComments.filter(c => c.id !== shared.id)
-      const issueComments = [...others, shared]
+      comments = withPosted(comments, [{ kind: 'issue', comment: shared }])
       loading = Promise.resolve({
         ...before,
-        comments: { ...comments, issueComments },
+        comments,
         canvas: { ...canvas, artifact: revised, commentUrl: shared.url },
       })
       return {
         settled: revised.settled,
-        issueComments,
+        issueComments: comments.issueComments,
         state,
         sharing: { status: 'shared', url: shared.url },
       }
