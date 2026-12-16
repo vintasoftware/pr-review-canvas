@@ -13,10 +13,18 @@ declare module 'hljs' {
     begin?: string | RegExp
     contains?: Mode[]
   }
-  const hljs: {
+  type LanguageDefinition = (hljs: Highlighter) => Mode
+  interface Language extends Mode {
+    rawDefinition?: LanguageDefinition
+  }
+  interface Highlighter {
     REGEXP_MODE: Mode
     highlight(code: string, options: HighlightOptions): HighlightResult
-    getLanguage(name: string): Mode | undefined
+    getLanguage(name: string): Language | undefined
+    listLanguages(): string[]
+    newInstance(): Highlighter
+    registerLanguage(name: string, definition: LanguageDefinition): void
   }
+  const hljs: Highlighter
   export default hljs
 }

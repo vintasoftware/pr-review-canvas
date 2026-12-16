@@ -329,6 +329,19 @@ describe('highlightHunk and codeHtml', () => {
     expect(codeHtml(empty)).toBe('<br>')
     expect(codeHtml({ ...empty, html: '<span class="hljs-comment"></span>' })).toBe('<br>')
   })
+
+  it('colors the lines below a regular expression in a template string', () => {
+    const [hunk] = parsePatch(
+      ['@@ -0,0 +1,2 @@', '+const a = `${s.replace(/"/g, 1)}`', '+const b = 1'].join('\n')
+    )
+    if (!hunk) {
+      throw new Error('no hunk')
+    }
+    highlightHunk(hunk, 'typescript')
+    expect(hunk.entries[1]?.html).toBe(
+      '<span class="hljs-keyword">const</span> b = <span class="hljs-number">1</span>'
+    )
+  })
 })
 
 const EMPTY_HUNK = { header: '', oldStart: 0, oldLines: 0, newStart: 0, newLines: 0, entries: [] }
