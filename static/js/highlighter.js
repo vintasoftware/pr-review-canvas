@@ -6,6 +6,7 @@ import hljs from 'hljs'
 // (https://github.com/highlightjs/highlight.js/issues/3288). So a quote in `${s.replace(/"/g, '')}`
 // opens a string that hides the closing brace, and the rest of the hunk is drawn as a string.
 // The lookbehind keeps division out: a slash starts a regular expression only where a value can start.
+// Remove this file when a release includes https://github.com/highlightjs/highlight.js/pull/4666.
 const REGEXP_IN_TEMPLATE = {
   ...hljs.REGEXP_MODE,
   begin: /(?<=(?:[([{,;:=!?&|>]|\breturn)\s*)\/(?![/*])(?=[^/\n]*\/)/,
