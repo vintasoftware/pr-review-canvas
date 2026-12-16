@@ -10,10 +10,10 @@ compatibility_date = "2026-11-01"
 workers_dev = false
 preview_urls = false
 
-# Calls that reach GitHub, per client address and minute, in each Cloudflare location. A browser
-# makes one at sign-in, one per renewal (every 8 hours) and one at sign-out, so the limit is far
-# above an office signing in at once; it stops a script from spending the app's GitHub quota for
-# everyone.
+# Sign-ins and the calls that reach GitHub, per client address and minute, in each Cloudflare
+# location. A browser makes one at sign-in, one per renewal (every 8 hours) and one at sign-out, so
+# the limit is far above an office signing in at once; it stops a script from spending the app's
+# GitHub quota for everyone.
 [[ratelimits]]
 name = "LIMITER"
 namespace_id = "4174"

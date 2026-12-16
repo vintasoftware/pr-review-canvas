@@ -214,8 +214,8 @@ async function revoke(accessToken: string, env: AuthEnv, fetchImpl: typeof fetch
  * - `/revoke` with `{}` at sign-out: revokes the token on GitHub and drops the cookie; 204.
  *
  * `/token` and `/session` answer `{ accessToken, expiresIn }`, in seconds, or `{ error }` with
- * GitHub's error code (as `bad_verification_code`) and never its description. Only the calls that
- * reach GitHub count against the rate limit.
+ * GitHub's error code (as `bad_verification_code`) and never its description. Every `/token` call
+ * counts against the rate limit, and the other routes' calls that reach GitHub.
  */
 export async function handleAuth(
   request: Request,
@@ -233,7 +233,7 @@ export async function handleAuth(
   const body = await readJson(request)
   if (body === null) return refuse(400, 'bad_request')
   const key = await cookieKey(env)
-  /** Whether this address has made too many calls that reach GitHub. */
+  /** Counts one call against this address's limit, and says whether it is over. */
   const limited = async () =>
     (await env.LIMITER?.limit({ key: request.headers.get('cf-connecting-ip') ?? '' }))?.success === false
   const client = { client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET }
@@ -274,6 +274,8 @@ export async function handleAuth(
     return answer(done ? 204 : GITHUB_FAILED, done ? null : { error: 'not_revoked' }, setCookie('', 0))
   }
 
+  // Counted before the fields are checked, so a check of the limit can send calls GitHub never sees.
+  if (await limited()) return refuse(429, 'rate_limited')
   const code = field(body, 'code')
   const codeVerifier = field(body, 'codeVerifier')
   const redirectUri = typeof body['redirectUri'] === 'string' ? body['redirectUri'] : ''
@@ -288,7 +290,6 @@ export async function handleAuth(
   if (code === null || codeVerifier === null || redirectOrigin !== origin) {
     return refuse(400, 'bad_request')
   }
-  if (await limited()) return refuse(429, 'rate_limited')
   const tokens = await exchange(
     { ...client, code, code_verifier: codeVerifier, redirect_uri: redirectUri },
     fetchImpl

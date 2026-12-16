@@ -1207,10 +1207,14 @@ describe('self-review', () => {
   const settleSum = { settled: true, reason: 'Spec says sum', ...PAGE }
 
   it('keeps a resolution the canvas comment got after the page read it', async () => {
-    const { call, posts, routes } = authorViewer()
+    const { call, calls, posts, routes } = authorViewer()
     await call('GET', '/api/prs/42')
+    const before = calls.length
     routes[COMMENTS] = [resolvedElsewhere()]
     expect((await call('PUT', `/api/prs/42/points/${SUM}/settled`, settleSum)).status).toBe(200)
+    // The canvas's comments are read again, and not the rest of the pull request.
+    expect(calls.slice(before)).toContain(COMMENTS)
+    expect(calls.slice(before)).not.toContain('repos/acme/widgets/pulls/42/reviews')
     expect(Object.keys(sharedCanvas(posts[0]).artifact.settled ?? {}).toSorted()).toEqual(
       [SUM, OTHER].toSorted()
     )

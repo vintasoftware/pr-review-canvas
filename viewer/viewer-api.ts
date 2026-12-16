@@ -72,10 +72,10 @@ import { readCanvasZip, zipCanvas } from '../src/canvas/zip.js'
 import { GITHUB_COMMENT_LIMIT, shareGithubCanvas } from '../src/github/canvas-comment.js'
 import { oneAtATime } from '../src/server/one-at-a-time.js'
 import { isAuthor } from '../static/js/host.js'
-import { fetchComments } from '../src/github/comments.js'
+import { fetchComments, mapIssueComment } from '../src/github/comments.js'
 import { mapPull } from '../src/github/pr.js'
 import { commentAuthor, hasGithubRole, isReviewAuthor } from '../src/host/canvas-author.js'
-import { HostCliError } from '../src/host/client.js'
+import { fetchAllPages, HostCliError } from '../src/host/client.js'
 import { toPr } from '../src/host/pr.js'
 import type { BrowserGithub } from './github-client.js'
 import type { BrowserState } from './review-state.js'
@@ -888,9 +888,12 @@ export function createViewerApi(
     return reviseInTurn(canvasSha, async () => {
       // The comment is read again, since another tab or machine may have revised it. Right after a
       // revision GitHub may still answer the one before, so the later of the two is revised.
-      const held = (await loaded(false)).canvas
-      const before = await loaded(true)
-      const read = before.canvas
+      const before = await loaded(false)
+      const held = before.canvas
+      gh.refresh()
+      const raw = await fetchAllPages(gh, `${repoPath}/issues/${target.number}/comments`)
+      const comments = { ...before.comments, issueComments: raw.map(mapIssueComment) }
+      const read = await findCanvas(comments, pr, [])
       if (
         read !== null &&
         (read.manifest.headSha !== canvasSha || read.artifact.generatedAt !== held?.artifact.generatedAt)
@@ -945,11 +948,11 @@ export function createViewerApi(
       const shared = await shareGithubCanvas(gh, pr.repo, target.number, text).catch((err: unknown) => {
         throw writeError(err)
       })
-      const others = before.comments.issueComments.filter(c => c.id !== shared.id)
+      const others = comments.issueComments.filter(c => c.id !== shared.id)
       const issueComments = [...others, shared]
       loading = Promise.resolve({
         ...before,
-        comments: { ...before.comments, issueComments },
+        comments: { ...comments, issueComments },
         canvas: { ...canvas, artifact: revised, commentUrl: shared.url },
       })
       return {
