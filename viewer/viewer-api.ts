@@ -339,12 +339,12 @@ export function createViewerApi(
    * or whose commit GitHub no longer has, gives way to the next.
    */
   async function findCanvas(
-    comments: CommentsPayload,
+    comments: IssueComment[],
     pr: Pr,
     warnings: string[]
   ): Promise<SharedCanvas | null> {
     const repo = { owner: target.owner, name: target.repo }
-    const candidates = comments.issueComments.flatMap((comment, order) => {
+    const candidates = comments.flatMap((comment, order) => {
       const embedded = readCanvasComment(comment.body)
       const parsed = embedded === null ? null : parseCanvasZipName(embedded.name, repo)
       if (embedded === null || parsed === null) return []
@@ -465,7 +465,7 @@ export function createViewerApi(
     const fetched = await fetchComments(gh, pr.repo, target.number, pr.headSha, now)
     // GraphQL needs a token, so resolved threads read as open; that is expected here, not news.
     const warnings = fetched.warnings.filter(w => !w.startsWith('resolved state unavailable'))
-    const canvas = await findCanvas(fetched.payload, pr, warnings)
+    const canvas = await findCanvas(fetched.payload.issueComments, pr, warnings)
     if (canvas !== null) await deps.learn?.(canvas.artifact)
     return { pr, comments: fetched.payload, canvas, warnings }
   }
@@ -895,11 +895,11 @@ export function createViewerApi(
     return reviseInTurn(canvasSha, async () => {
       // The comment is read again, since another tab or machine may have revised it. Right after a
       // revision GitHub may still answer the one before, so the later of the two is revised.
-      const { comments: before, canvas: held } = await loaded(false)
+      const { canvas: held } = await loaded(false)
       gh.refresh()
       const raw = await fetchAllPages(gh, `${repoPath}/issues/${target.number}/comments`)
       const issueComments = raw.map(mapIssueComment)
-      const read = await findCanvas({ ...before, issueComments }, pr, [])
+      const read = await findCanvas(issueComments, pr, [])
       if (
         read !== null &&
         (read.manifest.headSha !== canvasSha || read.artifact.generatedAt !== held?.artifact.generatedAt)
