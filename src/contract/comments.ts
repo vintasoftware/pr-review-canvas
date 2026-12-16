@@ -110,6 +110,24 @@ export function emptyComments(headSha: string, fetchedAt: string): CommentsPaylo
   return { fetchedAt, headSha, reviewComments: [], issueComments: [] }
 }
 
+/** The comments with the ones just posted added, each taking the place of an earlier copy of itself. */
+export function withPosted(
+  comments: CommentsPayload,
+  posted: ReadonlyArray<PostCommentResult>
+): CommentsPayload {
+  const reviewComments = new Map(comments.reviewComments.map(c => [c.id, c]))
+  const issueComments = new Map(comments.issueComments.map(c => [c.id, c]))
+  for (const entry of posted) {
+    if (entry.kind === 'review') reviewComments.set(entry.comment.id, entry.comment)
+    else issueComments.set(entry.comment.id, entry.comment)
+  }
+  return {
+    ...comments,
+    reviewComments: [...reviewComments.values()],
+    issueComments: [...issueComments.values()],
+  }
+}
+
 export interface FetchCommentsResult {
   payload: CommentsPayload
   warnings: string[]

@@ -6,6 +6,7 @@ import {
   CommentsPayloadSchema,
   type FetchCommentsResult,
   type PostCommentResult,
+  withPosted,
 } from '../contract/comments.js'
 import { type DiscoveryCache, DiscoveryCacheSchema } from '../contract/discovery.js'
 import { type LocalPrepareTarget, LocalPrepareTargetSchema } from '../contract/generation-context.js'
@@ -94,16 +95,8 @@ export function createPrStore(repoRoot: string, worktree: string | null): PrStor
         const comments = await readComments(number)
         // With no cache, the next page load must fetch the complete forge conversation.
         if (comments === null) return result
-        const reviewComments = new Map(comments.reviewComments.map(c => [c.id, c]))
-        const issueComments = new Map(comments.issueComments.map(c => [c.id, c]))
-        for (const entry of posted) {
-          if (entry.kind === 'review') reviewComments.set(entry.comment.id, entry.comment)
-          else issueComments.set(entry.comment.id, entry.comment)
-        }
         await writeJsonAtomic(commentsFile(number), {
-          ...comments,
-          reviewComments: [...reviewComments.values()],
-          issueComments: [...issueComments.values()],
+          ...withPosted(comments, posted),
           ...(reviewed ? { pendingReview: false } : {}),
         })
         return result

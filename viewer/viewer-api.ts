@@ -13,7 +13,7 @@ import type {
   StaleInfo,
   StateResponse,
 } from '../src/contract/api.js'
-import { PostCommentInputSchema } from '../src/contract/comments.js'
+import { PostCommentInputSchema, type PostCommentResult, withPosted } from '../src/contract/comments.js'
 import {
   AddPendingInputSchema,
   AddPendingReplyInputSchema,
@@ -339,12 +339,12 @@ export function createViewerApi(
    * or whose commit GitHub no longer has, gives way to the next.
    */
   async function findCanvas(
-    comments: CommentsPayload,
+    comments: IssueComment[],
     pr: Pr,
     warnings: string[]
   ): Promise<SharedCanvas | null> {
     const repo = { owner: target.owner, name: target.repo }
-    const candidates = comments.issueComments.flatMap((comment, order) => {
+    const candidates = comments.flatMap((comment, order) => {
       const embedded = readCanvasComment(comment.body)
       const parsed = embedded === null ? null : parseCanvasZipName(embedded.name, repo)
       if (embedded === null || parsed === null) return []
@@ -465,7 +465,7 @@ export function createViewerApi(
     const fetched = await fetchComments(gh, pr.repo, target.number, pr.headSha, now)
     // GraphQL needs a token, so resolved threads read as open; that is expected here, not news.
     const warnings = fetched.warnings.filter(w => !w.startsWith('resolved state unavailable'))
-    const canvas = await findCanvas(fetched.payload, pr, warnings)
+    const canvas = await findCanvas(fetched.payload.issueComments, pr, warnings)
     if (canvas !== null) await deps.learn?.(canvas.artifact)
     return { pr, comments: fetched.payload, canvas, warnings }
   }
@@ -479,6 +479,11 @@ export function createViewerApi(
       })
     }
     return loading
+  }
+
+  /** Adds what the reader just posted to the loaded comments, so the review body links it. */
+  function keepPosted(posted: PostCommentResult[]): void {
+    loading = loading?.then(l => ({ ...l, comments: withPosted(l.comments, posted) })) ?? null
   }
 
   /**
@@ -722,6 +727,7 @@ export function createViewerApi(
     } catch (err) {
       throw writeError(err)
     }
+    keepPosted([posted])
     const entry = {
       commentId: posted.comment.id,
       ...(input.kind === 'inline' && input.pointFingerprint !== undefined
@@ -776,6 +782,7 @@ export function createViewerApi(
       throw writeError(err)
     }
     const { comments: sent, warnings, ...review } = posted
+    keepPosted(sent.map(comment => ({ kind: 'review', comment })))
     // A draft keeps its id on GitHub once posted, so the points it came from read as posted.
     const restOf = new Map([...pending.restIds].map(([id, rest]) => [rest, id]))
     const fromPoints = sent.flatMap(c => {
@@ -888,12 +895,11 @@ export function createViewerApi(
     return reviseInTurn(canvasSha, async () => {
       // The comment is read again, since another tab or machine may have revised it. Right after a
       // revision GitHub may still answer the one before, so the later of the two is revised.
-      const before = await loaded(false)
-      const held = before.canvas
+      const { canvas: held } = await loaded(false)
       gh.refresh()
       const raw = await fetchAllPages(gh, `${repoPath}/issues/${target.number}/comments`)
-      const comments = { ...before.comments, issueComments: raw.map(mapIssueComment) }
-      const read = await findCanvas(comments, pr, [])
+      const issueComments = raw.map(mapIssueComment)
+      const read = await findCanvas(issueComments, pr, [])
       if (
         read !== null &&
         (read.manifest.headSha !== canvasSha || read.artifact.generatedAt !== held?.artifact.generatedAt)
@@ -934,6 +940,7 @@ export function createViewerApi(
               throw writeError(err)
             }
           )
+          keepPosted([posted])
           settlement.commentUrl = posted.comment.url
           state = await store.addPosted(key, [{ commentId: posted.comment.id }])
         }
@@ -948,16 +955,20 @@ export function createViewerApi(
       const shared = await shareGithubCanvas(gh, pr.repo, target.number, text).catch((err: unknown) => {
         throw writeError(err)
       })
-      const others = comments.issueComments.filter(c => c.id !== shared.id)
-      const issueComments = [...others, shared]
+      // Not the comments from before: the reader may have posted one meanwhile.
+      const latest = await loaded(false)
+      const comments = withPosted(
+        latest.comments,
+        [...issueComments, shared].map(comment => ({ kind: 'issue', comment }))
+      )
       loading = Promise.resolve({
-        ...before,
-        comments: { ...comments, issueComments },
+        ...latest,
+        comments,
         canvas: { ...canvas, artifact: revised, commentUrl: shared.url },
       })
       return {
         settled: revised.settled,
-        issueComments,
+        issueComments: comments.issueComments,
         state,
         sharing: { status: 'shared', url: shared.url },
       }

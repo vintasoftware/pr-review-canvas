@@ -1,7 +1,7 @@
 import { buildCanvasComment, readCanvasComment } from '../src/canvas/comment.js'
 import { buildCanvasZipName } from '../src/canvas/name.js'
 import { buildCanvasZip, readCanvasZip, zipCanvas } from '../src/canvas/zip.js'
-import type { PrBundle, StateResponse } from '../src/contract/api.js'
+import type { PrBundle, ReviewBodyResponse, StateResponse } from '../src/contract/api.js'
 import type { CanvasManifest } from '../src/contract/canvas-manifest.js'
 import type { ReviewArtifact } from '../src/contract/review-artifact.js'
 import type { SettleResponse } from '../src/contract/self-review.js'
@@ -706,6 +706,9 @@ it("keeps the drafts as the reader's pending review on GitHub, and submits it wi
   expect(answer.state.pending).toEqual([])
   // The draft kept its id on GitHub, so its point reads as posted.
   expect(answer.state.posted).toMatchObject([{ commentId: 5001, pointFingerprint: 'fp-1' }])
+  // The next review links it without a refresh.
+  const next = (await call('GET', '/api/prs/42/review/body')).body as ReviewBodyResponse
+  expect(next.body).toContain(`- ${GH_POSTED_INLINE.html_url}`)
 })
 
 it('puts a verdict on the head in a second review when the pending review began on an older commit', async () => {
@@ -991,7 +994,10 @@ it('records the chat proposal an inline comment came from, and signs a review wi
     expect.objectContaining({ commentId: 5001, proposalFingerprint: 'pr-1' }),
   ])
   expect((await call('POST', '/api/prs/42/review', { event: 'COMMENT' })).status).toBe(201)
-  expect(String((posts.at(-1)!.body as { body: string }).body)).toContain(VIEWER_REVIEW_BODY_FOOTER)
+  const body = String((posts.at(-1)!.body as { body: string }).body)
+  expect(body).toContain(VIEWER_REVIEW_BODY_FOOTER)
+  // The comment is linked without a refresh.
+  expect(body).toContain(`- ${GH_POSTED_INLINE.html_url}`)
 })
 
 it("marks the head's own canvas from another base outdated when the diff differs, naming both bases", async () => {
@@ -1249,6 +1255,8 @@ describe('self-review', () => {
     const body = answer.body as SettleResponse
     expect(body.settled[SUM]?.commentUrl).toBe(posted.html_url)
     expect(body.state.posted.map(p => p.commentId)).toEqual([5001])
+    const text = (await call('GET', '/api/prs/42/review/body')).body as ReviewBodyResponse
+    expect(text.body).toContain(`- ${posted.html_url}`)
     expect(posts[0]).toMatchObject({
       path: 'repos/acme/widgets/pulls/42/comments',
       body: { path: 'src/app.ts', line: 4, side: 'RIGHT', commit_id: HEAD_SHA },
@@ -1256,6 +1264,33 @@ describe('self-review', () => {
     expect((posts[0]?.body as { body?: string } | undefined)?.body).toMatch(
       /^\*\*Resolved by the author:\*\* Sum instead of product/
     )
+  })
+
+  it('links a reason whose canvas could not be shared', async () => {
+    const { call } = authorViewer({
+      'repos/acme/widgets/pulls/42/comments': { ...GH_POSTED_INLINE, line: 4 },
+      'repos/acme/widgets/issues/comments/3001': new Error('HTTP 502: Bad Gateway'),
+    })
+    const settle = { ...settleSum, comment: true }
+    expect((await call('PUT', `/api/prs/42/points/${SUM}/settled`, settle)).status).not.toBe(200)
+    const text = (await call('GET', '/api/prs/42/review/body')).body as ReviewBodyResponse
+    expect(text.body).toContain(`- ${GH_POSTED_INLINE.html_url}`)
+  })
+
+  it('links a comment posted while the canvas comment is being shared', async () => {
+    let share = (_answer: unknown) => {}
+    const { call, posts } = authorViewer({
+      'repos/acme/widgets/pulls/42/comments': GH_POSTED_INLINE,
+      'repos/acme/widgets/issues/comments/3001': new Promise(resolve => (share = resolve)),
+    })
+    const resolving = call('PUT', `/api/prs/42/points/${SUM}/settled`, settleSum)
+    await vi.waitFor(() => expect(posts).toHaveLength(1))
+    const comment = { kind: 'inline', path: 'src/app.ts', line: 2, side: 'new', body: 'Why b?', ...PAGE }
+    expect((await call('POST', '/api/prs/42/comments', comment)).status).toBe(201)
+    share(shared)
+    expect((await resolving).status).toBe(200)
+    const text = (await call('GET', '/api/prs/42/review/body')).body as ReviewBodyResponse
+    expect(text.body).toContain(`- ${GH_POSTED_INLINE.html_url}`)
   })
 
   it('refuses a reader who did not open the pull request, an outdated canvas, and a second tab', async () => {
