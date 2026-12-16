@@ -62,15 +62,15 @@ interface WorkerServer {
 }
 const noTest = async () => new Response('no active test', { status: 503 })
 
-/** Pages a test gave a clock, an init script or emulated media, which outlive a navigation. */
-const spent = new WeakSet<Page>()
+/** Contexts the next test cannot take: touch ones, and ones given a clock, init script or media. */
+const spent = new WeakSet<BrowserContext>()
 
 async function newPage(context: BrowserContext): Promise<Page> {
   const page = await context.newPage()
   const marks =
     <A extends unknown[], R>(run: (...args: A) => R) =>
     (...args: A): R => {
-      spent.add(page)
+      spent.add(context)
       return run(...args)
     }
   page.clock.install = marks(page.clock.install.bind(page.clock))
@@ -93,7 +93,7 @@ export const test = base.extend<
     noChatUrl: string
     chatServer: (options?: ChatServerOptions) => Promise<ChatServer>
   },
-  { workerServer: WorkerServer; workerContext: BrowserContext }
+  { workerServer: WorkerServer; shared: { context: BrowserContext | null } }
 >({
   settings: [{}, { option: true }],
   workerServer: [
@@ -125,20 +125,28 @@ export const test = base.extend<
     },
     { scope: 'worker' },
   ],
-  workerContext: [
-    async ({ browser }, use) => {
-      // Playwright takes an option left out here from the running test, which may be a touch test.
-      const context = await browser.newContext({ hasTouch: false, isMobile: false })
-      await use(context)
-      await context.close()
+  shared: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function names.
+    async ({}, use) => {
+      const shared: { context: BrowserContext | null } = { context: null }
+      await use(shared)
+      await shared.context?.close()
     },
     { scope: 'worker' },
   ],
-  /** The worker's context, for its cache of static files; a touch test takes one of its own. */
-  context: async ({ browser, workerContext, hasTouch }, use) => {
-    const context = hasTouch ? await browser.newContext() : workerContext
+  /**
+   * The worker's context, for its cache of static files. A touch test takes one of its own, and one a
+   * test spent is replaced: a fake clock belongs to the context, so closing its page leaves it running.
+   */
+  context: async ({ browser, shared, hasTouch }, use) => {
+    const context = (hasTouch ? null : shared.context) ?? (await browser.newContext())
+    if (hasTouch) spent.add(context)
+    else shared.context = context
     await use(context)
-    if (hasTouch) return context.close()
+    if (spent.has(context)) {
+      if (shared.context === context) shared.context = null
+      return context.close()
+    }
     const [page, ...others] = context.pages()
     await Promise.all(others.map(other => other.close()))
     if (page !== undefined) {
@@ -146,11 +154,8 @@ export const test = base.extend<
       await page.evaluate(() => (localStorage.clear(), sessionStorage.clear())).catch(() => undefined)
       for (const event of ['pageerror', 'response', 'request', 'dialog'] as const)
         page.removeAllListeners(event)
-      if (spent.has(page)) await page.close()
-      else {
-        await page.goto('about:blank')
-        await page.mouse.move(0, 0)
-      }
+      await page.goto('about:blank')
+      await page.mouse.move(0, 0)
     }
     await context.clearCookies()
     await context.clearPermissions()

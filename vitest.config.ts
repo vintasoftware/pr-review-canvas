@@ -16,8 +16,7 @@ const TEST_PATTERNS = [
 // A file that mocks modules, or that loads the page's modules into a DOM, leaves state in them that
 // the next file would start from. The other files share one worker's modules, which is faster.
 const NEEDS_ISOLATION = /\bvi\.(?:mock|resetModules)\s*\(|^\/\/ @vitest-environment happy-dom$/m
-const testFiles = globSync(TEST_PATTERNS, { cwd: appRoot }).sort()
-const isolated = testFiles.filter(file =>
+const isolated = globSync(TEST_PATTERNS, { cwd: appRoot }).filter(file =>
   NEEDS_ISOLATION.test(readFileSync(path.join(appRoot, file), 'utf8'))
 )
 
@@ -37,7 +36,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: 'shared', isolate: false, include: testFiles.filter(file => !isolated.includes(file)) },
+        test: { name: 'shared', isolate: false, include: TEST_PATTERNS, exclude: isolated },
       },
       { extends: true, test: { name: 'isolated', include: isolated } },
     ],
