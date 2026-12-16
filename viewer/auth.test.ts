@@ -185,7 +185,7 @@ it('says the sign-in was lost when the service no longer has the session, as aft
 it('forgets the token at sign-out even when the service fails', async () => {
   const b = browser()
   const { auth } = await signIn(b)
-  b.forced.push({ status: 502, body: { error: 'not_revoked' } })
+  b.forced.push({ status: 503, body: { error: 'not_revoked' } })
   await auth.revoke()
   expect(auth.signedIn()).toBe(false)
   expect(await auth.token()).toBeNull()
@@ -194,7 +194,7 @@ it('forgets the token at sign-out even when the service fails', async () => {
 it.each<[string, Forced]>([
   ['the service past its rate limit', { status: 429, body: { error: 'rate_limited' } }],
   ['the service out of reach', 'unreachable'],
-  ['GitHub down', { status: 502, body: { error: 'github_unavailable' } }],
+  ['GitHub down', { status: 503, body: { error: 'github_unavailable_429' } }],
   ['the service failing without JSON', { status: 503, body: 'Service Unavailable' }],
 ])('keeps the session through %s, and retries the renewal', async (_name, failure) => {
   const b = browser()

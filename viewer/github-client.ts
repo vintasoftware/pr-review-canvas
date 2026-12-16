@@ -155,7 +155,9 @@ export function createBrowserGithub(opts: BrowserGithubOptions = {}) {
       return { res: null, body: cached.body }
     }
     if (cached !== null) headers['if-none-match'] = cached.etag
-    const res = await doFetch(url, { headers })
+    // GitHub lets the browser reuse an answer for a minute, so a reload would miss what the page
+    // just posted; and private code read with the token stays out of the browser's disk cache.
+    const res = await doFetch(url, { headers, cache: 'no-store' })
     if (res.status === 304 && cached !== null) {
       cache.set(cacheKey, { ...cached, at: now() })
       return { res, body: cached.body }

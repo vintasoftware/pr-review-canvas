@@ -886,9 +886,23 @@ export function createViewerApi(
     }
     const key = keyOf(reader)
     return reviseInTurn(canvasSha, async () => {
-      // Each revision starts from the canvas the one before it shared.
-      const before = await loaded(false)
-      const canvas = before.canvas
+      // The comment is read again, since another tab or machine may have revised it. Right after a
+      // revision GitHub may still answer the one before, so the later of the two is revised.
+      const held = (await loaded(false)).canvas
+      const before = await loaded(true)
+      const read = before.canvas
+      if (
+        read !== null &&
+        (read.manifest.headSha !== canvasSha || read.artifact.generatedAt !== held?.artifact.generatedAt)
+      ) {
+        throw new AppError(
+          'CANVAS_STALE',
+          'the canvas comment holds another canvas than the one on this page',
+          409,
+          'click refresh, then resolve its points'
+        )
+      }
+      const canvas = (read?.artifact.revisedAt ?? '') > (held?.artifact.revisedAt ?? '') ? read : held
       const point = canvas?.artifact.points.find(p => p.fingerprint === fingerprint)
       if (canvas === null || canvas.manifest.headSha !== canvasSha || point === undefined) {
         throw new AppError(

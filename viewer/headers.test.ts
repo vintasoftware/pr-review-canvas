@@ -26,6 +26,6 @@ it('writes every header for every path, and a long cache for the hashed assets o
     expect(pages).toContain(`  ${name}: ${value}`)
   }
   expect(pages).toContain('  Referrer-Policy: no-referrer')
-  expect(pages).not.toContain('Cache-Control')
-  expect(assets).toBe('/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n')
+  expect(pages).toContain('  Cache-Control: public, max-age=0, must-revalidate, no-transform')
+  expect(assets).toBe('/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n')
 })

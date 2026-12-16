@@ -1,4 +1,4 @@
-# Static viewer (proof of concept)
+# Static viewer
 
 A static page that opens the canvas shared on a GitHub pull request, with nothing to install.
 It is the first step of [ADR 0005](../docs/adr/0005-static-read-only-viewer.md). A reader signs in
@@ -111,8 +111,10 @@ On the page:
 - The page asks GitHub for the reader's login (`GET /user`) once per token and keeps it in memory,
   where it keys the reader's review state, so storing a mark sends no request. A tab that only
   makes marks therefore notices a revoked token at its next request to GitHub, not before.
-- GitHub answers read with the token stay in the page's memory. Only anonymous answers are kept
-  in `sessionStorage` between reloads.
+- GitHub answers read with the token stay in the page's memory, out of the browser's own cache too
+  (`cache: 'no-store'`), so a reload asks GitHub again. Only anonymous answers are kept in
+  `sessionStorage` between reloads.
+- When GitHub fails a sign-in, the page names GitHub's HTTP status, as `github_unavailable_429`.
 - While sign-in is required, the page sends GitHub nothing without a token: the landing page asks
   the reader to sign in, and comes back to the pull request they asked for. When GitHub stops
   accepting the token, the page goes back to that sign-in page and says so.
@@ -180,6 +182,8 @@ The build writes `dist-viewer/_headers` (see `headers.ts`), which Pages sends wi
   sign-in code on the way back from GitHub.
 - `X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`,
   and `Strict-Transport-Security`.
+- `Cache-Control` with `no-transform`, which keeps Cloudflare from adding its Web Analytics script
+  to the page when the domain has analytics on.
 
 The footer names the build as `<version>+<commit>`, so the code running can be matched to a commit.
 
@@ -324,10 +328,9 @@ Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
   replaced before the reader opened it breaks the line, and the marks stay on the older canvas.
   Following them costs one more request, the diff of the canvas the marks were made on, once.
 - The Web Lock reaches the tabs of one browser on one viewer address. The local app, another
-  browser, or the viewer on another address can revise the same canvas comment meanwhile, and the
-  revision shared last wins: the viewer does not read the comment again before it revises it. One
-  read of the comment by id took about 0.7 s and one request, or about 0.6 s and no request when
-  GitHub answers 304.
+  browser, or the viewer on another address can revise the same canvas comment too. The viewer reads
+  the comment again before it revises it, and keeps what was resolved there since. Two revisions
+  within the same second or so can still cross, and then the one shared last wins.
 - With sign-in off, anonymous readers see resolved review threads as open: GitHub's GraphQL API,
   which reports them, needs a token.
 - A draft whose line a push changed goes out as an outdated comment on the commit it was written

@@ -38,10 +38,20 @@ export function viewerHeaders(): Record<string, string> {
   }
 }
 
-/** The `_headers` file: the headers on every path, and a year's cache for the hashed assets. */
+/**
+ * The `_headers` file: the headers on every path, and a year's cache for the hashed assets.
+ * `no-transform` keeps Cloudflare from adding its Web Analytics script to the page. The assets drop
+ * the first Cache-Control before setting theirs, since Pages joins a header set twice.
+ */
 export function headersFile(): string {
-  const all = Object.entries(viewerHeaders()).map(([name, value]) => `  ${name}: ${value}`)
-  return ['/*', ...all, '', '/assets/*', '  Cache-Control: public, max-age=31536000, immutable', ''].join(
-    '\n'
-  )
+  return [
+    '/*',
+    ...Object.entries(viewerHeaders()).map(([name, value]) => `  ${name}: ${value}`),
+    '  Cache-Control: public, max-age=0, must-revalidate, no-transform',
+    '',
+    '/assets/*',
+    '  ! Cache-Control',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '',
+  ].join('\n')
 }
