@@ -266,7 +266,7 @@ it.each([
   expect(res.headers.get('set-cookie')).toBeNull()
 })
 
-it('counts only the calls that reach GitHub against the rate limit of the caller address', async () => {
+it('counts sign-ins, malformed ones too, and the calls that reach GitHub against the limit of the caller address', async () => {
   const cookie = await signIn()
   const keys: string[] = []
   const limited: AuthEnv = {
@@ -281,10 +281,11 @@ it('counts only the calls that reach GitHub against the rate limit of the caller
   const token = await handleAuth(withIp(post('/token', CODE)), limited, gh.fetchImpl)
   expect(token.status).toBe(429)
   expect(await token.json()).toEqual({ error: 'rate_limited' })
+  expect((await handleAuth(withIp(post('/token', {})), limited, gh.fetchImpl)).status).toBe(429)
   vi.setSystemTime(Date.now() + 28800 * 1000)
   expect((await handleAuth(withIp(post('/session', {}, { cookie })), limited, gh.fetchImpl)).status).toBe(429)
   expect((await handleAuth(withIp(post('/revoke', {}, { cookie })), limited, gh.fetchImpl)).status).toBe(503)
-  expect(keys).toEqual(['203.0.113.7', '203.0.113.7', '203.0.113.7'])
+  expect(keys).toEqual(Array(4).fill('203.0.113.7'))
   expect(gh.sent).toEqual([])
 })
 

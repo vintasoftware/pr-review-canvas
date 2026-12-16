@@ -93,7 +93,7 @@ hours run out, and the revocation at sign-out
 `/__auth`, through the Pages Function in `functions/`, and has no address of its own. It sees no API
 traffic and stores nothing: the reader's tokens live in a cookie it encrypts. It answers only the
 viewer's origin, which keeps other sites' pages out but not a script, which can claim any origin,
-so the calls that reach GitHub are also limited to 100 a minute per address.
+so sign-ins and the calls that reach GitHub are also limited to 100 a minute per address.
 
 On the page:
 
@@ -286,17 +286,19 @@ function has no binding to the Worker: wrangler deploys the site without it when
 `viewer/wrangler.toml`.
 
 Then check that the rate limit counts each address apart, which needs the reader's address to
-reach the Worker through the binding. From one network, send 150 code exchanges, ten at a time:
+reach the Worker through the binding. From one network, send 150 empty sign-ins, ten at a time. The
+Worker counts each one and refuses it itself. Send no made-up codes: those go on to GitHub, and a
+burst of them could get the app blocked.
 
 ```bash
-seq 150 | xargs -P 10 -I{} curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{"code":"x","codeVerifier":"x","redirectUri":"https://pr-viewer.vinta.dev/"}' https://pr-viewer.vinta.dev/__auth/token | grep -o 'rate_limited\|bad_verification_code' | sort | uniq -c
+seq 150 | xargs -P 10 -I{} curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/token | grep -o 'rate_limited\|bad_request' | sort | uniq -c
 ```
 
 Some answers are `rate_limited`; Cloudflare counts loosely, so not exactly the ones past 100.
-Right after, the same request from another network, such as a phone's, answers
-`bad_verification_code`. If it is limited too, every reader shares one limit. The limit is kept
-per Cloudflare location, so this shows something only when both networks reach the same one:
-`curl -s https://pr-viewer.vinta.dev/cdn-cgi/trace | grep colo` prints the same `colo` on both.
+Right after, sign in from another network, such as a phone's: it works. If it is limited too, every
+reader shares one limit. The limit is kept per Cloudflare location, so this shows something only
+when both networks reach the same one: `https://pr-viewer.vinta.dev/cdn-cgi/trace` shows the same
+`colo` on both.
 Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
 
 ## Limits
