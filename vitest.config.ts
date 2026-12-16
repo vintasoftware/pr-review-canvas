@@ -1,8 +1,24 @@
+import { globSync, readFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url))
+
+const TEST_PATTERNS = [
+  'src/**/*.test.ts',
+  'static/js/**/*.test.js',
+  'viewer/**/*.test.ts',
+  'worker/**/*.test.ts',
+]
+
+// A file that mocks modules, or that loads the page's modules into a DOM, leaves state in them that
+// the next file would start from. The other files share one worker's modules, which is faster.
+const NEEDS_ISOLATION = /\bvi\.(?:mock|resetModules)\s*\(|^\/\/ @vitest-environment happy-dom$/m
+const isolated = globSync(TEST_PATTERNS, { cwd: appRoot }).filter(file =>
+  NEEDS_ISOLATION.test(readFileSync(path.join(appRoot, file), 'utf8'))
+)
 
 export default defineConfig({
   resolve: {
@@ -12,14 +28,19 @@ export default defineConfig({
     },
   },
   test: {
-    name: 'pr-review',
     globals: true,
-    environment: 'node',
-    include: ['src/**/*.test.ts', 'static/js/**/*.test.js', 'viewer/**/*.test.ts', 'worker/**/*.test.ts'],
     setupFiles: ['./vitest.setup.ts'],
-    // Half the cores, so a run (the pre-commit hook runs one on every commit) leaves the machine
-    // usable. `--maxWorkers` on the command line overrides it.
-    maxWorkers: '50%',
+    // At most a third of logical cores (minimum 2), so local runs (and the pre-commit hook) stay
+    // fast without saturating the machine. VITEST_MAX_WORKERS overrides it; `--maxWorkers` does not
+    // reach the projects below.
+    maxWorkers: Math.max(2, Math.floor(availableParallelism() / 3)),
+    projects: [
+      {
+        extends: true,
+        test: { name: 'shared', isolate: false, include: TEST_PATTERNS, exclude: isolated },
+      },
+      { extends: true, test: { name: 'isolated', include: isolated } },
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'src/git/**/*.mjs', 'static/js/**/*.js', 'viewer/**/*.ts', 'worker/**/*.ts'],

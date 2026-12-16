@@ -954,10 +954,13 @@ describe('the pending review', () => {
     )
     await t.ctx.derived.ensure({ headSha: headSha, mergeBaseSha: BASE_SHA })
     if (condition === 'disabled') t.ctx.projectConfig.config.canvas.keepForIdenticalDiff = false
-    else
+    else {
+      const commitExists = git.commitExists
+      git.commitExists = async sha => (sha === HEAD_SHA ? false : commitExists(sha))
       await removeDirectory(t.ctx.derived.derivedDir({ headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }), {
         recursive: true,
       })
+    }
     await app.request('/api/prs/42?refresh=1', { headers: LOCAL })
     expect((await t.ctx.state.read(42)).pending[0]?.headSha).toBe(HEAD_SHA)
     const response = await app.request(

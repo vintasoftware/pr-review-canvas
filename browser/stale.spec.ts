@@ -112,7 +112,8 @@ test('a rail link stops the layer under the outdated bar, which hides what scrol
   await expect(warning).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 })
 
-test('spans the reading column like the overview on a wide screen', async ({ page, reviewUrl }) => {
+test('spans the reading column like the overview on a wide screen', async ({ page, reviewUrl }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'wide viewport is fixed')
   await page.route(/\/api\/prs\/42(?:\?.*)?$/, async route => {
     const response = await route.fetch()
     const bundle = await response.json()

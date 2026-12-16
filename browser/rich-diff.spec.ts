@@ -64,8 +64,6 @@ for (const skin of ['github', 'olive', 'terminal']) {
       const diagram = file.getByRole('group', { name: 'Added' }).locator('.diagram').last()
       await expect(diagram.locator('svg.flowchart')).toBeVisible()
       await expect(diagram.locator('svg.flowchart')).toContainText('install')
-      await file.screenshot({ path: testInfo.outputPath(`rendered-${skin}-${theme}.png`) })
-      await file.locator('.file-h').screenshot({ path: testInfo.outputPath(`switch-${skin}-${theme}.png`) })
 
       await source.click()
       await expect(source).toHaveAttribute('aria-pressed', 'true')

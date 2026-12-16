@@ -16,7 +16,7 @@
     "coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "test:package": "node scripts/test-package.mjs",
-    "verify": "pnpm check && pnpm coverage && pnpm test:browser --workers=2 && pnpm test:package",
+    "verify": "pnpm check && pnpm coverage && pnpm test:browser && pnpm test:package",
     "prepublishOnly": "pnpm verify",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",

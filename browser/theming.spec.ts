@@ -244,7 +244,8 @@ for (const skin of ['terminal', 'github', 'olive'] as const) {
   test(`in the ${skin} skin, a long layer title wraps inside its heading on a phone`, async ({
     page,
     reviewUrl,
-  }) => {
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'phone viewport is fixed')
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`${reviewUrl}?skin=${skin}`)
     const heading = page.locator('#layer-run-path .layer-h h2')
@@ -271,7 +272,7 @@ for (const skin of ['terminal', 'github', 'olive'] as const) {
   })
 }
 
-test('matches the GitHub dark screenshot palette', async ({ page, reviewUrl }, testInfo) => {
+test('matches the GitHub dark screenshot palette', async ({ page, reviewUrl }) => {
   await page.goto(`${reviewUrl}?skin=github&theme=dark`)
   await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(33, 40, 48)')
@@ -291,7 +292,6 @@ test('matches the GitHub dark screenshot palette', async ({ page, reviewUrl }, t
   await expect(page.locator('tr.add:not(.folded) > .ln').first()).toHaveCSS('color', 'rgb(209, 215, 224)')
   await expect(page.locator('tr.hunk > .code').first()).toHaveCSS('background-color', 'rgb(37, 49, 66)')
   await expect(page.locator('tr.hunk > .code').first()).toHaveCSS('color', 'rgb(145, 152, 161)')
-  await page.screenshot({ path: testInfo.outputPath('github-dark.png'), fullPage: true })
 })
 
 for (const skin of ['github', 'olive']) {
@@ -299,6 +299,7 @@ for (const skin of ['github', 'olive']) {
     page,
     noChatUrl,
   }) => {
+    await page.clock.install()
     // With AI Chat off, regenerate opens the dialog with the command to copy.
     await page.goto(`${noChatUrl}?skin=${skin}&theme=light`)
     await page.locator('#regenerate').click()
@@ -326,6 +327,7 @@ for (const skin of ['github', 'olive']) {
     await expect(copy).toHaveAttribute('data-copied', 'failed')
     await expect(copy).toHaveCSS('color', await color('--bad'))
     await clipboard(true)
+    await page.clock.runFor(2500)
     await expect(copy).not.toHaveAttribute('data-copied')
     await copy.click()
     await expect(copy).toHaveAttribute('data-copied', 'copied')

@@ -365,9 +365,12 @@ export interface FakeCheckoutGit extends CheckoutGit {
  * `fail` makes every add and move throw, as a full disk would; `delayMs` makes them take a while,
  * as a large repository does.
  */
-export function createFakeCheckoutGit(options: { fail?: string; delayMs?: number } = {}): FakeCheckoutGit {
+export function createFakeCheckoutGit(
+  options: { fail?: string; delayMs?: number; gate?: Promise<void> } = {}
+): FakeCheckoutGit {
   const calls: string[][] = []
   const write = async (dir: string, sha: string): Promise<void> => {
+    await options.gate
     if (options.delayMs !== undefined) {
       await new Promise(resolve => setTimeout(resolve, options.delayMs))
     }
@@ -493,7 +496,11 @@ export async function makeTestContext(opts: TestContextOptions = {}): Promise<Te
     log: () => undefined,
     clone,
     config,
-    projectConfig: opts.projectConfig ?? { config: DEFAULT_PROJECT_CONFIG, warnings: [], source: null },
+    projectConfig: opts.projectConfig ?? {
+      config: structuredClone(DEFAULT_PROJECT_CONFIG),
+      warnings: [],
+      source: null,
+    },
     git,
     gh,
     capabilities:

@@ -36,6 +36,7 @@ test('dismisses a point everywhere, keeps it dismissed after reload, and restore
   page,
   reviewUrl,
 }) => {
+  await page.clock.install()
   await page.goto(reviewUrl)
   const card = page.locator('section.layer li.finding[data-fingerprint="fp-1"]')
   const inline = page.locator('tr.ifind[data-fingerprint="fp-1"]')
@@ -50,7 +51,8 @@ test('dismisses a point everywhere, keeps it dismissed after reload, and restore
     await expect(el.locator('.p-summary')).toContainText('You dismissed this point')
   }
   await expect(page.locator('.toast')).toHaveText('attention point dismissed')
-  await expect(page.locator('.toast')).toBeHidden({ timeout: 7000 })
+  await page.clock.runFor(5001)
+  await expect(page.locator('.toast')).toBeHidden()
 
   await page.reload()
   await expect(page.locator('.point-statuses')).toContainText('1 dismissed')

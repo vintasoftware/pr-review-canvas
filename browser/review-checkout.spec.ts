@@ -19,23 +19,32 @@ test('shows the review checkout being created, and only on the turn that creates
   page,
   chatServer,
 }) => {
-  const { url } = await chatServer({ checkout: { delayMs: 1500 }, runner: { delayMs: 150 } })
-  await page.goto(url)
-  const pane = page.locator('.layout > .chat')
-  await expect(pane).toBeVisible()
+  let releaseCheckout = () => {}
+  const checkoutGate = new Promise<void>(resolve => {
+    releaseCheckout = resolve
+  })
+  const { url } = await chatServer({ checkout: { gate: checkoutGate } })
+  try {
+    await page.goto(url)
+    const pane = page.locator('.layout > .chat')
+    await expect(pane).toBeVisible()
 
-  await ask(page, 'Is the new flag covered by a test?')
-  const first = pane.locator('.turn.a').first()
-  await expect(first.locator('.chat-activity')).toContainText(`Creating the review checkout at ${SHORT}`)
-  await expect(first.locator('.prose')).toContainText('The behavior is covered at')
-  await expect(first.locator('.chat-activity')).toContainText('Elapsed')
+    await ask(page, 'Is the new flag covered by a test?')
+    const first = pane.locator('.turn.a').first()
+    await expect(first.locator('.chat-activity')).toContainText(`Creating the review checkout at ${SHORT}`)
+    releaseCheckout()
+    await expect(first.locator('.prose')).toContainText('The behavior is covered at')
+    await expect(first.locator('.chat-activity')).toContainText('Elapsed')
 
-  // The checkout is already at this commit, so the second turn goes straight to the answer.
-  await ask(page, 'And the error path?')
-  const second = pane.locator('.turn.a').nth(1)
-  await expect(second.locator('.chat-activity')).not.toContainText('review checkout')
-  await expect(second.locator('.prose')).toContainText('The behavior is covered at')
-  await expect(second.locator('.chat-activity')).toContainText('Elapsed')
+    // The checkout is already at this commit, so the second turn goes straight to the answer.
+    await ask(page, 'And the error path?')
+    const second = pane.locator('.turn.a').nth(1)
+    await expect(second.locator('.chat-activity')).not.toContainText('review checkout')
+    await expect(second.locator('.prose')).toContainText('The behavior is covered at')
+    await expect(second.locator('.chat-activity')).toContainText('Elapsed')
+  } finally {
+    releaseCheckout()
+  }
 })
 
 test("warns when the review checkout fails and the answer read the reader's checkout", async ({
@@ -43,8 +52,7 @@ test("warns when the review checkout fails and the answer read the reader's chec
   chatServer,
 }) => {
   const { url } = await chatServer({
-    checkout: { delayMs: 800, fail: 'git worktree add failed: No space left on device' },
-    runner: { delayMs: 150 },
+    checkout: { fail: 'git worktree add failed: No space left on device' },
   })
   await page.goto(url)
   await ask(page, 'Is this safe?')
@@ -60,7 +68,7 @@ test('lists review checkouts in the settings Checkouts tab and saves its setting
   page,
   chatServer,
 }) => {
-  const { url, ctx } = await chatServer({ runner: { delayMs: 50 } })
+  const { url, ctx } = await chatServer()
   await page.goto(url)
   await ask(page, 'What does this change?')
   await expect(page.locator('.layout > .chat .turn.a .chat-activity')).toContainText('Elapsed')

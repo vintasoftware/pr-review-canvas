@@ -13,8 +13,8 @@ export interface FakeRunnerOptions {
   availability?: Record<string, { installed: boolean; authenticated: boolean; reason?: string }>
   /** Waits before each event, so a test can cancel in the middle of a run. */
   delayMs?: number
-  /** Runs before each event is sent, so a test can look at the state the events before it left. */
-  beforeEvent?: (event: AgentEvent) => void
+  /** Runs before each event is sent, so a test can look at or gate the state before it arrives. */
+  beforeEvent?: (event: AgentEvent) => unknown
   /** Holds `ensureSession` until it resolves, so a test can act while a turn is still setting up. */
   ensureGate?: Promise<void>
   /** What `modelUpgrades` answers, per agent. */
@@ -58,18 +58,29 @@ export function createFakeRunner(options: FakeRunnerOptions = {}): FakeRunner {
       const script =
         typeof options.script === 'function' ? options.script(runOptions) : (options.script ?? DEFAULT_SCRIPT)
       let stopped = false
+      let wakeCancel: (() => void) | null = null
       const events = (async function* emit(): AsyncGenerator<AgentEvent> {
         for (const event of script) {
           if (stopped) {
             break
           }
           if (options.delayMs !== undefined) {
-            await new Promise(resolve => setTimeout(resolve, options.delayMs))
+            await new Promise<void>(resolve => {
+              const timer = setTimeout(() => {
+                wakeCancel = null
+                resolve()
+              }, options.delayMs)
+              wakeCancel = () => {
+                clearTimeout(timer)
+                wakeCancel = null
+                resolve()
+              }
+            })
           }
+          await options.beforeEvent?.(event)
           if (stopped) {
             break
           }
-          options.beforeEvent?.(event)
           runOptions.onRawLine?.(
             JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { event } })
           )
@@ -83,6 +94,7 @@ export function createFakeRunner(options: FakeRunnerOptions = {}): FakeRunner {
         events,
         cancel: async () => {
           stopped = true
+          wakeCancel?.()
           cancelled.push(runOptions.session)
         },
       }

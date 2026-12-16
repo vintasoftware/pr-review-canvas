@@ -3,7 +3,7 @@
 // git as `serve` reads them (its origin, its folder, its clone), and the worktrees of one clone get
 // their shared part from the hub's own `cloneOf`. Only the forge, the agent, and the git commands a
 // request runs are fakes, so a test can hold a chat turn or a generation open.
-import { chmod, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { ChatBusyError } from '../chat/chat-manager.js'
 import type { CheckoutSweeper } from '../chat/checkout-sweep.js'
@@ -68,6 +68,7 @@ function held<T extends object>(target: T, gate: Promise<void>): T {
   })
 }
 
+let templateRoot: string
 let root: string
 let home: string
 let hubs: Hub[]
@@ -98,13 +99,14 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
   return r.stdout.toString('utf8').trim()
 }
 
-/** A clone at `name` whose origin is `origin`, with one commit so it can have worktrees. */
-async function makeClone(name: string, origin: string): Promise<void> {
-  await mkdir(at(name), { recursive: true })
-  await git(at(name), 'init', '-q', '-b', 'main')
-  await git(at(name), 'remote', 'add', 'origin', origin)
+/** A clone at `name` under `base` whose origin is `origin`, with one commit so it can have worktrees. */
+async function makeClone(name: string, origin: string, base = root): Promise<void> {
+  const dir = path.join(base, name)
+  await mkdir(dir, { recursive: true })
+  await git(dir, 'init', '-q', '-b', 'main')
+  await git(dir, 'remote', 'add', 'origin', origin)
   await git(
-    at(name),
+    dir,
     '-c',
     'user.name=Test',
     '-c',
@@ -204,6 +206,30 @@ async function askThroughRoute(project: Project): Promise<Response> {
   })
 }
 
+beforeAll(async () => {
+  templateRoot = await realpath(await makeTempDir('pr-review-hub-template-'))
+  await Promise.all([
+    makeClone('/src/widgets', 'git@github.com:acme/widgets.git', templateRoot),
+    // Another clone of the same repository, whose main checkout has the same name.
+    makeClone('/elsewhere/widgets', 'git@github.com:acme/widgets.git', templateRoot),
+    makeClone('/src/gadgets', 'git@github.com:acme/gadgets.git', templateRoot),
+    // A folder that is no git checkout.
+    mkdir(path.join(templateRoot, '/src/moved'), { recursive: true }),
+  ])
+  await git(
+    path.join(templateRoot, '/src/widgets'),
+    'worktree',
+    'add',
+    '-q',
+    '--detach',
+    path.join(templateRoot, '/src/widgets-b')
+  )
+})
+
+afterAll(async () => {
+  await rm(templateRoot, { recursive: true, force: true })
+})
+
 beforeEach(async () => {
   root = await realpath(await makeTempDir('pr-review-hub-'))
   home = path.join(root, 'home')
@@ -217,13 +243,12 @@ beforeEach(async () => {
   gate = new Promise(resolve => {
     open = resolve
   })
-  await makeClone('/src/widgets', 'git@github.com:acme/widgets.git')
-  await git(at('/src/widgets'), 'worktree', 'add', '-q', '--detach', at('/src/widgets-b'))
-  // Another clone of the same repository, whose main checkout has the same name.
-  await makeClone('/elsewhere/widgets', 'git@github.com:acme/widgets.git')
-  await makeClone('/src/gadgets', 'git@github.com:acme/gadgets.git')
-  // A folder that is no git checkout.
-  await mkdir(at('/src/moved'), { recursive: true })
+  await cp(templateRoot, root, { recursive: true })
+  // Repoint the copied linked worktree at this test's temp root instead of the template.
+  await Promise.all([
+    writeFile(at('/src/widgets-b/.git'), `gitdir: ${at('/src/widgets/.git/worktrees/widgets-b')}\n`),
+    writeFile(at('/src/widgets/.git/worktrees/widgets-b/gitdir'), `${at('/src/widgets-b/.git')}\n`),
+  ])
 })
 
 afterEach(async () => {

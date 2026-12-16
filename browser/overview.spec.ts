@@ -30,7 +30,8 @@ test('aligns the overview with the layers in both skins', async ({ page, reviewU
   }
 })
 
-test('stops the summary at 100 characters, short of a wide panel', async ({ page, reviewUrl }) => {
+test('stops the summary at 100 characters, short of a wide panel', async ({ page, reviewUrl }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'wide viewport is fixed')
   await page.setViewportSize({ width: 1800, height: 900 })
   await page.goto(reviewUrl)
   const body = await page.locator('#overview > .body').first().boundingBox()
@@ -45,7 +46,8 @@ test('stops the summary at 100 characters, short of a wide panel', async ({ page
 test.describe('with fullWidthText', () => {
   test.use({ settings: { fullWidthText: true } })
 
-  test('lets the summary and its diagram fill the overview panel', async ({ page, reviewUrl }) => {
+  test('lets the summary and its diagram fill the overview panel', async ({ page, reviewUrl }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'wide viewport is fixed')
     await page.setViewportSize({ width: 1800, height: 900 })
     await page.goto(reviewUrl)
     const body = await page.locator('#overview > .body').first().boundingBox()

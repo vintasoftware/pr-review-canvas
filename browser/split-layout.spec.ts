@@ -23,7 +23,6 @@ for (const skin of ['github', 'olive', 'terminal']) {
     await expect(page.locator('#settings-dialog')).toBeHidden()
     await expect(file.locator('#L-src_app_ts-new-4 td.code.del')).toBeVisible()
     await expect(page.locator('#diff-layout-toggle')).toHaveAttribute('data-layout', 'split')
-    await file.screenshot({ path: testInfo.outputPath(`split-${skin}.png`) })
 
     await page.reload()
     await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
@@ -56,7 +55,6 @@ test.describe('split layout', () => {
     expect(right!.x).toBeGreaterThan(left!.x + left!.width - 1)
     expect(Math.abs(left!.width - right!.width)).toBeLessThan(2)
     await expect(page.locator('#diff-layout-toggle')).toHaveAttribute('data-layout', 'split')
-    await page.screenshot({ path: testInfo.outputPath('split.png') })
 
     const saved = page.waitForRequest(r => r.url().endsWith('/api/settings') && r.method() === 'PUT')
     await page.keyboard.press('s')
@@ -278,6 +276,7 @@ test.describe('split layout, each behavior', () => {
     await draft.locator('[data-act="pending-edit"]').click()
     await draft.locator('textarea').fill('second words')
 
+    await page.locator('.toast').click()
     await page.locator('#diff-layout-toggle').click()
     await expect(file.locator('table.diff.split')).toHaveCount(0)
     await expect(file.locator('tr.pending-row > td')).toHaveAttribute('colspan', '4')
@@ -531,6 +530,7 @@ test.describe('split layout for the author', () => {
     await point.locator('[data-act="settle-save"]').click()
     await expect(point).toHaveAttribute('data-status', 'resolved')
     await expect(point).toBeVisible()
+    await page.locator('.toast').click()
     await page.locator('#diff-layout-toggle').click()
     await expect(file.locator('table.diff.split')).toHaveCount(0)
     await expect(point).toBeVisible()

@@ -185,7 +185,6 @@ for (const skin of ['terminal', 'github', 'olive']) {
         return Math.max(0, ...beside.map(r => r.right - cmds.left))
       })
       expect(overlap).toBe(0)
-      await page.screenshot({ path: test.info().outputPath(`wrapped-${skin}-${theme}.png`) })
 
       // Away from the block, wrap stays in sight while it is on, and copy hides again.
       await wrap.blur()
@@ -224,7 +223,8 @@ test.describe('on a touch phone', () => {
     test(`in the ${skin} skin, the code starts below the commands, wrapped or not`, async ({
       page,
       reviewUrl,
-    }) => {
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'phone viewport is fixed')
       await page.route('**/api/prs/42', async route => {
         const response = await route.fetch()
         const bundle = await response.json()
@@ -278,10 +278,19 @@ test('a wrapped code block in a chat answer stays wrapped while the rest of the 
   chatServer,
 }) => {
   const first = `Run this:\n\n\`\`\`\n${LONG_LINE}\n\`\`\`\n\n`
+  let releaseRest = () => {}
+  const restGate = new Promise<void>(resolve => {
+    releaseRest = resolve
+  })
+  let seenChunks = 0
   const { url } = await chatServer({
     runner: {
-      // A pause before each event, so the reader can wrap the first block before the answer ends.
-      delayMs: 700,
+      // Hold before the second chunk so the reader can wrap the first block before the answer ends.
+      beforeEvent: async event => {
+        if (event.type === 'chunk' && ++seenChunks === 2) {
+          await restGate
+        }
+      },
       script: [
         { type: 'chunk', text: first },
         { type: 'chunk', text: 'Then this:\n\n```\n' },
@@ -290,33 +299,38 @@ test('a wrapped code block in a chat answer stays wrapped while the rest of the 
       ],
     },
   })
-  await page.goto(url)
-  const msg = page.locator('#msg')
-  await page.locator('.pr-desc').waitFor()
-  if (!(await msg.isVisible()))
-    await page
-      .getByRole('button', { name: /AI Chat/ })
-      .first()
-      .click()
-  await msg.fill('How do I run it?')
-  await msg.press('Enter')
-  const blocks = page.locator('#chat-log .codeblock')
-  await blocks.first().waitFor()
-  await blocks.first().hover()
-  await blocks.first().getByRole('button', { name: 'Wrap lines' }).click()
-  // Mark the drawn block: a redraw of the answer replaces it with a new one.
-  await blocks.first().evaluate(el => el.setAttribute('data-test-drawn', ''))
-  await expect(blocks).toHaveCount(2)
-  await expect(blocks.nth(1)).toContainText(OTHER_LINE)
-  await expect(page.locator('#chat-log [data-test-drawn]')).toHaveCount(0)
-  await expect(blocks.first().locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'true')
-  expect(
-    await blocks
-      .first()
-      .locator('pre')
-      .evaluate(el => el.scrollWidth > el.clientWidth)
-  ).toBe(false)
-  await expect(blocks.nth(1).locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'false')
+  try {
+    await page.goto(url)
+    const msg = page.locator('#msg')
+    await page.locator('.pr-desc').waitFor()
+    if (!(await msg.isVisible()))
+      await page
+        .getByRole('button', { name: /AI Chat/ })
+        .first()
+        .click()
+    await msg.fill('How do I run it?')
+    await msg.press('Enter')
+    const blocks = page.locator('#chat-log .codeblock')
+    await blocks.first().waitFor()
+    await blocks.first().hover()
+    await blocks.first().getByRole('button', { name: 'Wrap lines' }).click()
+    // Mark the drawn block: a redraw of the answer replaces it with a new one.
+    await blocks.first().evaluate(el => el.setAttribute('data-test-drawn', ''))
+    releaseRest()
+    await expect(blocks).toHaveCount(2)
+    await expect(blocks.nth(1)).toContainText(OTHER_LINE)
+    await expect(page.locator('#chat-log [data-test-drawn]')).toHaveCount(0)
+    await expect(blocks.first().locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      await blocks
+        .first()
+        .locator('pre')
+        .evaluate(el => el.scrollWidth > el.clientWidth)
+    ).toBe(false)
+    await expect(blocks.nth(1).locator('button[data-wrap]')).toHaveAttribute('aria-pressed', 'false')
+  } finally {
+    releaseRest()
+  }
 })
 
 test('a failed code block copy gives its reason below the block, clear of the code', async ({

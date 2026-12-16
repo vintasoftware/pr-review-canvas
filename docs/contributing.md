@@ -19,10 +19,10 @@ open that project on this server. `--port` picks another port.
 
 The pre-commit hook runs `pnpm precommit`: lint, formatting, strict type checks, and tests.
 Run `pnpm hooks:install` once per clone to enable it. Use `pnpm lint:fix` and `pnpm format` to apply automatic fixes.
-CI runs the same checks through `pnpm verify`, with coverage executing the unit tests once.
+CI runs the same checks across parallel verify and browser jobs, with coverage executing the unit tests once.
 
 Run `pnpm verify` before pushing. When changing behavior, test failure and boundary cases and
-keep branch coverage at least 96%, above CI's 95% minimum. Each CI job uploads
+keep branch coverage at least 96%, above CI's 95% minimum. Each Verify job uploads
 `coverage-node-<version>` with branch locations and a summary. Local reports are in
 `coverage/` after `pnpm coverage`.
 

@@ -63,7 +63,6 @@ for (const skin of ['terminal', 'github'] as const) {
     const edge = await bar.evaluate(el => getComputedStyle(el).borderLeftColor)
     await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     expect(edge).not.toBe('rgba(0, 0, 0, 0)')
-    await page.screenshot({ path: test.info().outputPath(`pending-review-${skin}.png`) })
 
     // A second comment joins the review already open, and that is now the only way out of the
     // box: a single comment would publish ahead of the review still being written.
