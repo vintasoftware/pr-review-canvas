@@ -1212,8 +1212,8 @@ describe('self-review', () => {
     const before = calls.length
     routes[COMMENTS] = [resolvedElsewhere()]
     expect((await call('PUT', `/api/prs/42/points/${SUM}/settled`, settleSum)).status).toBe(200)
-    // The canvas's comments are read again, and not the rest of the pull request.
-    expect(calls.slice(before)).toContain(COMMENTS)
+    // GitHub is asked again for the comments, and not for the rest of the pull request.
+    expect(calls.slice(before)).toContain('refresh')
     expect(calls.slice(before)).not.toContain('repos/acme/widgets/pulls/42/reviews')
     expect(Object.keys(sharedCanvas(posts[0]).artifact.settled ?? {}).toSorted()).toEqual(
       [SUM, OTHER].toSorted()
