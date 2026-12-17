@@ -34,6 +34,11 @@
 - A regular expression that holds a quote or a backtick, inside the `${}` of a template string, no
   longer breaks the colors of the JavaScript or TypeScript code below it. Before, the rest of the
   chunk was drawn as a string.
+- A quote in a comment, a docstring or a template string that a chunk starts inside no longer colors
+  the code below it as a string. Diffs are now colored by Prism in place of highlight.js. Some colors
+  differ: a called function in Go has one now, and an unquoted value in YAML has none. When a chunk
+  ends inside a docstring, a comment or a list of CSS selectors that it opened, those last lines can
+  be drawn as code.
 
 ## 0.12.1
 

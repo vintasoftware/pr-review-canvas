@@ -1,5 +1,5 @@
 /* PR review canvas. Tokens and component rules follow ai-plans/assets/pr-review-canvas/design-reference.html;
-   the diff table keeps the prior-art rules (moved-code tints, hljs tokens). Both themes through light-dark(). */
+   the diff table keeps the prior-art rules (moved-code tints, Prism tokens). Both themes through light-dark(). */
 
 *,
 *::before,

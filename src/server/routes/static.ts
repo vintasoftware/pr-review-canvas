@@ -3,6 +3,7 @@ import path from 'node:path'
 import { Hono } from 'hono'
 import type { AppContext, VendorRoots } from '../context.js'
 import { AppError } from '../errors.js'
+import { prismModule } from '../prism-module.js'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
@@ -67,7 +68,6 @@ export async function resolveVendor(roots: VendorRoots, rel: string): Promise<st
   const exact: Record<string, string> = {
     'marked.js': roots.marked,
     'purify.js': roots.dompurify,
-    'highlight.js': roots.hljs,
   }
   const hit = exact[rel]
   if (hit !== undefined) {
@@ -100,6 +100,15 @@ export function staticRoutes(ctx: Pick<AppContext, 'staticDir' | 'vendorRoots'>)
       throw new AppError('NOT_FOUND', `no static file ${rel}`, 404)
     }
     return send(file, 'no-cache')
+  })
+
+  // Prism ships no ES module, so the one the page imports is joined from its files, once.
+  let prism: string | undefined
+  app.get('/vendor/prism.js', () => {
+    prism ??= prismModule(ctx.vendorRoots.prism)
+    return new Response(prism, {
+      headers: { 'content-type': contentTypeFor('prism.js'), 'cache-control': 'public, max-age=86400' },
+    })
   })
 
   app.get('/vendor/*', async c => {

@@ -1,15 +1,15 @@
 // @ts-check
-// highlight.js language per file extension. The server stores the result in `files[].lang`
+// Prism language per file extension. The server stores the result in `files[].lang`
 // (src/git/lang.ts re-exports this) and the browser uses it to pick the grammar.
 
 /** @type {Record<string, string>} */
 export const LANG_BY_EXT = {
   ts: 'typescript',
-  tsx: 'typescript',
+  tsx: 'tsx',
   mts: 'typescript',
   cts: 'typescript',
   js: 'javascript',
-  jsx: 'javascript',
+  jsx: 'jsx',
   mjs: 'javascript',
   cjs: 'javascript',
   json: 'json',
@@ -24,9 +24,9 @@ export const LANG_BY_EXT = {
   sh: 'bash',
   bash: 'bash',
   zsh: 'bash',
-  html: 'xml',
-  xml: 'xml',
-  svg: 'xml',
+  html: 'markup',
+  xml: 'markup',
+  svg: 'markup',
   py: 'python',
   rb: 'ruby',
   go: 'go',
@@ -34,7 +34,7 @@ export const LANG_BY_EXT = {
   java: 'java',
   kt: 'kotlin',
   sql: 'sql',
-  toml: 'ini',
+  toml: 'toml',
   ini: 'ini',
   graphql: 'graphql',
   gql: 'graphql',

@@ -27,6 +27,8 @@ import {
 } from '../testing/synthetic.js'
 import { headerBarHtml } from '../../static/js/header-bar.js'
 import { createApp } from './app.js'
+import { resolveVendorRoots } from './context.js'
+import { prismModule, prismRoot } from './prism-module.js'
 import { rekeyFixture } from './bundle.js'
 import { jsonForScript } from './html.js'
 import { CONTEXT_MAX_LINES } from './routes/api.js'
@@ -926,7 +928,7 @@ describe('createApp', () => {
           diff: path.join(vendorDir, 'diff'),
           marked: path.join(vendorDir, 'marked.js'),
           dompurify: path.join(vendorDir, 'missing.js'),
-          hljs: path.join(vendorDir, 'missing.js'),
+          prism: path.join(vendorDir, 'missing'),
           mermaid: path.join(vendorDir, 'mermaid'),
         },
       })
@@ -972,6 +974,18 @@ describe('createApp', () => {
       expect((await app.request('/vendor/mermaid/', { headers: LOCAL })).status).toBe(404)
     })
 
+    it('serves Prism as one module, joined from the files of its package', async () => {
+      t = await makeTestContext({ vendorRoots: resolveVendorRoots() })
+      const app = createApp(t.ctx)
+      const first = await app.request('/vendor/prism.js', { headers: LOCAL })
+      expect(first.status).toBe(200)
+      expect(first.headers.get('content-type')).toBe('text/javascript; charset=utf-8')
+      expect(first.headers.get('cache-control')).toBe('public, max-age=86400')
+      const text = await first.text()
+      expect(text).toBe(prismModule(prismRoot()))
+      expect(await (await app.request('/vendor/prism.js', { headers: LOCAL })).text()).toBe(text)
+    })
+
     it('has helpers for content types and safe resolution', async () => {
       expect(contentTypeFor('a.css')).toBe('text/css; charset=utf-8')
       expect(contentTypeFor('a.mjs')).toBe('text/javascript; charset=utf-8')
@@ -980,7 +994,7 @@ describe('createApp', () => {
       expect(await resolveUnder(dir, '../x')).toBeNull()
       expect(await resolveUnder(dir, 'missing')).toBeNull()
       expect(await resolveUnder(dir, '%')).toBeNull()
-      const roots = { diff: dir, marked: 'm', dompurify: 'd', hljs: 'h', mermaid: dir }
+      const roots = { diff: dir, marked: 'm', dompurify: 'd', prism: 'p', mermaid: dir }
       expect(await resolveVendor(roots, 'diff/../x.js')).toBeNull()
       expect(await resolveVendor(roots, 'mermaid/../x.mjs')).toBeNull()
     })

@@ -1,6 +1,7 @@
 // @ts-check
 // @vitest-environment happy-dom
 import { setDrawnDiffLayout } from './diff-layouts.js'
+import { LANG_BY_EXT } from './lang.js'
 import {
   buildRows,
   codeHtml,
@@ -280,7 +281,7 @@ describe('highlightHunk and codeHtml', () => {
     }
     highlightHunk(hunk, 'typescript')
     expect(hunk.entries.every(e => typeof e.html === 'string')).toBe(true)
-    expect(hunk.entries[2]?.html).toContain('hljs-keyword')
+    expect(hunk.entries[2]?.html).toContain('prism-keyword')
     const [plain] = parsePatch(PATCH)
     if (!plain) {
       throw new Error('no hunk')
@@ -327,20 +328,69 @@ describe('highlightHunk and codeHtml', () => {
       marks: null,
     }
     expect(codeHtml(empty)).toBe('<br>')
-    expect(codeHtml({ ...empty, html: '<span class="hljs-comment"></span>' })).toBe('<br>')
+    expect(codeHtml({ ...empty, html: '<span class="prism-comment"></span>' })).toBe('<br>')
   })
 
-  it('colors the lines below a regular expression in a template string', () => {
-    const [hunk] = parsePatch(
-      ['@@ -0,0 +1,2 @@', '+const a = `${s.replace(/"/g, 1)}`', '+const b = 1'].join('\n')
-    )
+  /**
+   * @param {string[]} lines the lines of one hunk, each with its diff marker
+   * @param {string} lang
+   * @returns {(string | null)[]} the highlighted HTML of each line
+   */
+  function highlighted(lines, lang) {
+    const [hunk] = parsePatch([`@@ -1,${lines.length} +1,${lines.length} @@`, ...lines].join('\n'))
     if (!hunk) {
       throw new Error('no hunk')
     }
-    highlightHunk(hunk, 'typescript')
-    expect(hunk.entries[1]?.html).toBe(
-      '<span class="hljs-keyword">const</span> b = <span class="hljs-number">1</span>'
+    highlightHunk(hunk, lang)
+    return hunk.entries.map(e => e.html)
+  }
+
+  it('leaves a side that has a no-break space as plain text, since Prism would write a plain space', () => {
+    const [deleted, ...newSide] = highlighted(
+      ['-const a = "x y"', '+const a = "x\u00a0y"', ' const b = 1'],
+      'typescript'
     )
+    expect(deleted).toContain('prism-keyword')
+    expect(newSide).toEqual([null, null])
+  })
+
+  it('keeps the colors of the code after a quote that the hunk gives no start for', () => {
+    const alone = highlighted([' const next = 1'], 'typescript')[0]
+    expect(alone).toContain('prism-keyword')
+    // The hunk starts inside a block comment, then inside a template string.
+    expect(highlighted([" * it's the end */", '+const b = 2', ' const next = 1'], 'typescript').at(-1)).toBe(
+      alone
+    )
+    expect(highlighted(["   it's the end`", '+const b = 2', ' const next = 1'], 'typescript').at(-1)).toBe(
+      alone
+    )
+    // After a regular expression that holds a quote, inside the `${}` of a template string.
+    expect(highlighted(['+const a = `${s.replace(/"/g, 1)}`', ' const next = 1'], 'typescript').at(-1)).toBe(
+      alone
+    )
+    // And inside a Python docstring.
+    expect(highlighted([` it's the end."""`, '+b = 2', ' total = compute(1)'], 'python').at(-1)).toBe(
+      highlighted([' total = compute(1)'], 'python')[0]
+    )
+  })
+
+  it('colors the last line of a hunk as it does a line with more after it', () => {
+    expect(highlighted(['+name: b', ' with:'], 'yaml').at(-1)).toContain('prism-key')
+  })
+
+  it('has a grammar for each language but prisma, and none writes the code as markup', () => {
+    const code = `<img src=x onerror="alert(1)"> &amp; "q" 'a' \`t\` <!-- c --> <script>x</script> &lt; ]]>`
+    for (const lang of new Set(Object.values(LANG_BY_EXT))) {
+      const [html] = highlighted([`+${code}`], lang)
+      if (lang === 'prisma') {
+        expect(html).toBeNull()
+        continue
+      }
+      // Every tag is a span that Prism wrote, and what is left is the code, with `<` and `&` escaped.
+      const text = (html ?? '').replace(/<span class="[a-z -]+"(?: title="[^"<>]*")?>|<\/span>/g, '')
+      expect(text, lang).not.toContain('<')
+      expect(text.replace(/&lt;/g, '<').replace(/&amp;/g, '&'), lang).toBe(code)
+    }
   })
 })
 
@@ -477,7 +527,7 @@ describe('renderDiff', () => {
     document.body.innerHTML = renderDiff(file, PATCH, { hunkIds: new Set(['src_app_ts#2']) })
     expect(document.querySelectorAll('table.diff').length).toBe(1)
     expect(document.querySelector('table.diff')?.id).toBe('hunk-src_app_ts-2')
-    expect(document.querySelectorAll('table.diff .hljs-keyword').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('table.diff .prism-keyword').length).toBeGreaterThan(0)
     expect(renderDiff(file, PATCH, { hunkIds: new Set(['src_app_ts#9']) })).toBe(
       '<div class="unavailable">No diff to show.</div>'
     )

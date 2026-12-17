@@ -326,59 +326,69 @@ tr.move-to .ln {
   font-size: 13px;
 }
 
-/* highlight.js tokens, one palette for added, deleted, and context rows */
-.diff .hljs-comment,
-.diff .hljs-quote {
+/* Prism tokens, one palette for added, deleted, and context rows. A token can carry two of these
+   classes, as a YAML `true` carries boolean and important: the later rule wins. */
+.diff .prism-number,
+.diff .prism-unit,
+.diff .prism-hexcode,
+.diff .prism-builtin,
+.diff .prism-symbol,
+.diff .prism-constant {
+  color: var(--syn-number);
+}
+.diff .prism-url,
+.diff .prism-entity,
+.diff .prism-important,
+.diff .prism-annotation,
+.diff .prism-list,
+.diff .prism-hr,
+.diff .prism-doctype {
+  color: var(--syn-meta);
+}
+.diff .prism-string,
+.diff .prism-char,
+.diff .prism-regex,
+.diff .prism-attr-value,
+.diff .prism-inserted {
+  color: var(--syn-string);
+}
+.diff .prism-keyword,
+.diff .prism-boolean,
+.diff .prism-rule {
+  color: var(--syn-keyword);
+}
+.diff .prism-function,
+.diff .prism-title {
+  color: var(--syn-title);
+}
+.diff .prism-class-name {
+  color: var(--syn-type);
+}
+.diff .prism-property,
+.diff .prism-attr-name,
+.diff .prism-key,
+.diff .prism-selector {
+  color: var(--syn-attr);
+}
+.diff .prism-tag,
+.diff .prism-deleted {
+  color: var(--syn-tag);
+}
+.diff .prism-comment,
+.diff .prism-prolog,
+.diff .prism-cdata,
+.diff .prism-blockquote {
   color: var(--syn-comment);
   font-style: italic;
 }
-.diff .hljs-keyword,
-.diff .hljs-selector-tag,
-.diff .hljs-literal,
-.diff .hljs-doctag {
-  color: var(--syn-keyword);
+/* Inline code in Markdown is a keyword to Prism. */
+.diff .prism-code {
+  color: inherit;
 }
-.diff .hljs-string,
-.diff .hljs-regexp,
-.diff .hljs-addition {
-  color: var(--syn-string);
-}
-.diff .hljs-number,
-.diff .hljs-built_in,
-.diff .hljs-symbol {
-  color: var(--syn-number);
-}
-.diff .hljs-title,
-.diff .hljs-title.function_,
-.diff .hljs-section {
-  color: var(--syn-title);
-}
-.diff .hljs-title.class_,
-.diff .hljs-type,
-.diff .hljs-class {
-  color: var(--syn-type);
-}
-.diff .hljs-attr,
-.diff .hljs-attribute,
-.diff .hljs-property,
-.diff .hljs-selector-class,
-.diff .hljs-selector-id {
-  color: var(--syn-attr);
-}
-.diff .hljs-tag,
-.diff .hljs-name,
-.diff .hljs-deletion {
-  color: var(--syn-tag);
-}
-.diff .hljs-meta,
-.diff .hljs-link,
-.diff .hljs-bullet {
-  color: var(--syn-meta);
-}
-.diff .hljs-emphasis {
+.diff .prism-italic {
   font-style: italic;
 }
-.diff .hljs-strong {
+.diff .prism-bold {
   font-weight: 600;
 }
 

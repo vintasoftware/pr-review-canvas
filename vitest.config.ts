@@ -3,6 +3,7 @@ import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
+import { prismPlugin } from './src/server/prism-module.js'
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url))
 
@@ -21,12 +22,8 @@ const isolated = globSync(TEST_PATTERNS, { cwd: appRoot }).filter(file =>
 )
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      // The browser gets these names from the import map in the page shell (see src/server/html.ts).
-      hljs: path.resolve(appRoot, 'node_modules/@highlightjs/cdn-assets/es/highlight.min.js'),
-    },
-  },
+  // The browser gets this name from the import map in the page shell (see src/server/html.ts).
+  plugins: [prismPlugin()],
   test: {
     globals: true,
     setupFiles: ['./vitest.setup.ts'],

@@ -29,6 +29,7 @@ import { createGit, execGitIn, type Git } from '../git/git.js'
 import { type CapabilityProbe, createCapabilityProbe } from '../host/capabilities.js'
 import { createHostClient, execCliIn, type HostClient } from '../host/client.js'
 import { describeFixes, fixModel } from '../review/fix-model.js'
+import { prismRoot } from './prism-module.js'
 import { prepare } from '../review/prepare.js'
 import { publish, readContext } from '../review/publish.js'
 import { PACKAGE_ROOT, STATIC_DIR } from '../paths.js'
@@ -45,7 +46,8 @@ export interface VendorRoots {
   diff: string
   marked: string
   dompurify: string
-  hljs: string
+  /** The folder of the `prismjs` package; the route joins its files into one module. */
+  prism: string
   mermaid: string
 }
 
@@ -100,11 +102,7 @@ export function resolveVendorRoots(): VendorRoots {
     diff: path.dirname(fileURLToPath(import.meta.resolve('diff'))),
     marked: fileURLToPath(import.meta.resolve('marked')),
     dompurify: fileURLToPath(import.meta.resolve('dompurify')),
-    hljs: path.join(
-      path.dirname(require.resolve('@highlightjs/cdn-assets/package.json')),
-      'es',
-      'highlight.min.js'
-    ),
+    prism: prismRoot(),
     mermaid: path.dirname(fileURLToPath(import.meta.resolve('mermaid'))),
   }
 }

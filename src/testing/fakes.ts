@@ -523,7 +523,7 @@ export async function makeTestContext(opts: TestContextOptions = {}): Promise<Te
       diff: '/nonexistent/diff',
       marked: '/nonexistent/marked.js',
       dompurify: '/nonexistent/purify.js',
-      hljs: '/nonexistent/hljs.js',
+      prism: '/nonexistent/prismjs',
       mermaid: '/nonexistent/mermaid',
     },
     fixtureArtifact: opts.fixtureArtifact ?? null,
