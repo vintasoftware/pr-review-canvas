@@ -223,6 +223,9 @@
   gap: 6px;
   min-width: 0;
   max-width: none;
+  /* Deep in its folders a row has no room left even for the name's ending, which is cut here
+     rather than run over the marks. */
+  overflow: hidden;
   margin: 0;
   border: 0;
   padding: 2px 0;

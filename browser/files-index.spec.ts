@@ -129,6 +129,23 @@ test('a file name too long for its row is cut in the middle, its ending kept', a
   expect(cut).toEqual({ headCut: true, tailShown: true, tail: '.test.ts', read: 'modified src/app.test.ts' })
 })
 
+test('a file deep in its folders keeps its name off its marks', async ({ page, reviewUrl }, testInfo) => {
+  // A phone lists the files without their folders' indent.
+  test.skip(testInfo.project.name === 'mobile')
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  // Indented as deep as leaves the name no room, even for its ending.
+  const hit = await fileRow(page, 'src/app.test.ts').evaluate(li => {
+    li.style.setProperty('--depth', '14')
+    const link = li.querySelector('.fl')?.getBoundingClientRect()
+    const tail = li.querySelector('.bt')?.getBoundingClientRect()
+    if (link === undefined || tail === undefined) return null
+    // The gap between the link and the marks shows the row, not the name run over it.
+    return document.elementFromPoint(link.right + 3, tail.top + tail.height / 2) === li
+  })
+  expect(hit).toBe(true)
+})
+
 test.describe('one layer at a time', () => {
   test.use({ settings: { layerView: 'one' } })
 
