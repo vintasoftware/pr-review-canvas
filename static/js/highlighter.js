@@ -6,11 +6,12 @@ import hljs from 'hljs'
 // (https://github.com/highlightjs/highlight.js/issues/3288). So a quote in `${s.replace(/"/g, '')}`
 // opens a string that hides the closing brace, and the rest of the hunk is drawn as a string.
 // The lookbehind keeps division out: a slash starts a regular expression only where a value can start.
-// A `!` counts only as a prefix operator: in `${a! / b}` it ends a value, and the slash divides.
+// A `!` after a value and a property named `return` are not such places: in `${a! / b}` and
+// `${a.return / b}` the slash divides.
 // Remove this file when a release includes https://github.com/highlightjs/highlight.js/pull/4666.
 const REGEXP_IN_TEMPLATE = {
   ...hljs.REGEXP_MODE,
-  begin: /(?<=(?:[([{,;:=?&|>]|(?<![\w$)\]])!|\breturn)\s*)\/(?![/*])(?=[^/\n]*\/)/,
+  begin: /(?<=(?:[([{,;:=?&|>]|(?<![\w$)\]])!|(?<![\w$.])return)\s*)\/(?![/*])(?=[^/\n]*\/)/,
 }
 
 // highlight.js compiles a grammar the first time it is used, so the rule is added on import.
