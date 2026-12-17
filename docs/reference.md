@@ -707,8 +707,8 @@ Append a fragment to `<project>/review/<pr-number>`:
 Use the layer key and file path from the canvas. Links open the target file when needed; if a
 line is unavailable, navigation uses the nearest visible row. Following a link moves the keyboard
 focus to where it lands, as a plain `#` link does, so `Tab` and a screen reader carry on from
-there. Recipients need their own running
-server and the corresponding canvas to use a localhost link.
+there. Recipients need their own running server and the corresponding canvas to use a localhost
+link.
 
 ### Background
 
@@ -938,14 +938,15 @@ a reload. Each file shows:
 
 Each file and folder keeps to one line, and its tooltip holds the whole path. A long file name is cut
 in the middle, so its ending, the extension and what tells `upload.test.ts` from `upload.ts`, always
-shows: `tracked-file-up….test.ts`. A long folder name is cut at its end. As you scroll, the file at the top of the screen is marked, its row highlighted and the mark of
-the part you read ringed, and the rail scrolls to keep that row in sight.
+shows: `tracked-file-up….test.ts`. A long folder name is cut at its end. As you scroll, the file at
+the top of the screen is marked, its row highlighted and the mark of the part you read ringed, and
+the rail scrolls to keep that row in sight.
 
 On a narrow screen, where the rail is a strip of chips, the files are a list of whole paths under
 the strip, one per line, the folders a path shares with the one before it grayed out. A path too
 long for its line is cut at the front, so the file's name shows, and a name too long alone is cut in
-its middle, as in the tree. The list is kept short and
-scrolls on its own, following the file you read.
+its middle, as in the tree. The list is kept short and scrolls on its own, following the file you
+read.
 
 ### Notifications
 

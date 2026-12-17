@@ -29,8 +29,7 @@
   }
   .tree .grp,
   .tree .layers,
-  .tree .rail-points,
-  .tree .rail-files {
+  .tree .rail-points {
     display: contents;
   }
   /* A layer's opening stop stays in the strip, the way to it beside its points. */
