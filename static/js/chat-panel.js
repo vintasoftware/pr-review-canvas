@@ -3,8 +3,9 @@ import { clickedCanvasLink } from './deep-link.js'
 
 /** Keeps the same chat mounted while switching between the sidebar and floating panel.
  *
- * The chat minimizes at every width. Narrow screens float it over the canvas, so minimizing
- * closes the dialog; wide screens dock it in the layout grid, so minimizing drops the column.
+ * The chat minimizes at every width. Narrow screens and the board float it over the canvas, so
+ * minimizing closes the dialog; wide screens dock it in the layout grid, so minimizing drops the
+ * column.
  * Either way the launcher brings back the same pane with its draft and transcript intact.
  *
  * @param {HTMLElement} root
@@ -22,12 +23,14 @@ export function wireChatPanel(root, pane, opts = {}) {
   /** Floating panels start minimized; a docked one starts as `opts.minimized` says. */
   let floating = false
   let docked = !opts.minimized
+  /** The pane floats on a narrow screen, and over the board (board.js) at any width. */
+  const floats = () => narrow.matches || (layout?.querySelector(':scope > main.board') ?? null) !== null
 
-  const shown = () => (narrow.matches ? floating : docked)
+  const shown = () => (floats() ? floating : docked)
 
   function sync() {
     if (dialog.open) dialog.close()
-    if (narrow.matches) {
+    if (floats()) {
       // Resizing must keep a settings or sign-off dialog above the chat it was opened over.
       if (floating && root.querySelector('dialog:modal') !== null) {
         floating = false
@@ -43,7 +46,7 @@ export function wireChatPanel(root, pane, opts = {}) {
       dialog.before(pane)
       pane.hidden = !docked
     }
-    layout?.classList.toggle('no-chat', !narrow.matches && !docked)
+    layout?.classList.toggle('no-chat', !floats() && !docked)
     launcher.setAttribute('aria-expanded', String(shown()))
     launcher.hidden = shown()
     opts.onShownChange?.(shown())
@@ -52,8 +55,8 @@ export function wireChatPanel(root, pane, opts = {}) {
   function open() {
     if (!shown()) {
       // Opened or closed while floating, the chat stays so when the window widens past the
-      // breakpoint; only a wide screen stores it.
-      if (narrow.matches) {
+      // breakpoint or the board goes; only a docked chat stores it.
+      if (floats()) {
         floating = true
         docked = true
       } else {
@@ -67,7 +70,7 @@ export function wireChatPanel(root, pane, opts = {}) {
   }
 
   function close() {
-    if (narrow.matches) {
+    if (floats()) {
       floating = false
       docked = false
     } else {
@@ -83,7 +86,7 @@ export function wireChatPanel(root, pane, opts = {}) {
    * canvas is not left under it. A docked pane covers nothing.
    */
   function uncover() {
-    if (narrow.matches && floating) close()
+    if (floats() && floating) close()
   }
 
   /**
@@ -131,6 +134,7 @@ export function wireChatPanel(root, pane, opts = {}) {
   dialog.addEventListener('keydown', trapFocus)
   narrow.addEventListener('change', sync)
   mobile.addEventListener('change', sync)
+  root.addEventListener('board-change', sync)
   sync()
 
   return {
@@ -145,6 +149,7 @@ export function wireChatPanel(root, pane, opts = {}) {
       dialog.removeEventListener('keydown', trapFocus)
       narrow.removeEventListener('change', sync)
       mobile.removeEventListener('change', sync)
+      root.removeEventListener('board-change', sync)
     },
   }
 }
