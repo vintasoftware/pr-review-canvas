@@ -302,6 +302,9 @@
 .tree .rail-files .mk.other {
   background: radial-gradient(circle, transparent 0 3px, var(--fg-dim) 3px 4px, transparent 4px);
 }
+.tree .rail-files .mk.other.on {
+  background: radial-gradient(circle, var(--fg-dim) 0 4px, transparent 4px);
+}
 .tree .rail-files .mk:hover,
 .tree .rail-files .mk[aria-current] {
   outline: 1px solid var(--dc);

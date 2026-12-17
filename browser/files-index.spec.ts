@@ -39,6 +39,13 @@ test('the Files index lists the changed files over the same layers, and goes to 
     'href',
     '#file-src_app_ts'
   )
+  // The skin marks the row, in both GitHub skins; the current mark keeps its ring, with no bar.
+  for (const skin of ['github', 'olive']) {
+    await page.evaluate(s => (document.documentElement.dataset['skin'] = s), skin)
+    const ringed = page.locator('nav.rail .rail-files .mk[aria-current]')
+    await expect(ringed).toHaveCSS('box-shadow', 'none')
+    await expect(ringed).toHaveCSS('background-image', /^radial-gradient/)
+  }
   await fileRow(page, 'src/gone.ts').locator('a.fl').click()
   await expect(page).toHaveURL(/#file:src\/gone\.ts$/)
   await expect.poll(() => onScreen(page, page.locator('#file-src_gone_ts'))).toBe(true)
@@ -56,6 +63,11 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
   await expect(fileRow(page, 'src/app.ts')).toHaveClass('file-row is-reviewed')
   await expect(fileRow(page, 'src/app.ts').locator('a.mk').first()).toHaveClass('mk on')
+  // A part in Other changes marked reviewed is filled too, as its name says.
+  await page.locator('input[data-reviewed-id="layer:other/file:src_app_ts"]').check()
+  const other = fileRow(page, 'src/app.ts').locator('a.mk.other')
+  await expect(other).toHaveAttribute('aria-label', 'Other changes, ignored, reviewed')
+  await expect(other).toHaveCSS('background-image', /^radial-gradient\(circle, rgb\(/)
 
   // Back to the layers: the rail lists them again and marks the one being read.
   await page.locator('nav.rail .rail-view [data-view="layers"]').click()
