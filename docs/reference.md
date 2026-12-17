@@ -916,8 +916,9 @@ shows its layers, and the switch offers **Layers** and **Files** alone.
 ### Changed files
 
 **Files**, at the head of the rail next to **Layers**, lists the files the change touches as a folder
-tree, as GitHub's **Files changed** tab does: folders before files, each in name order, and a chain
-of folders with one child each as one row (`src/git/`). A click on a folder folds what it holds,
+tree, laid out as GitHub's **Files changed** tab does: folders before files, and a chain of folders
+with one child each as one row (`src/git/`). Names sort by character code, so capitals come first
+(`README.md` before `app.ts`) and `file10` before `file2`. A click on a folder folds what it holds,
 and a folded folder stays folded as you mark progress. It is an index into the same page, not a
 reading mode of its own: the diff stays grouped by layer, in the layer view **Show layers** chooses,
 and **Files** from the attention points opens that view. Like the rest of the switch, it lasts until
