@@ -822,6 +822,22 @@ it('discards the pending review, and says why GitHub refuses a single comment wh
   expect(pending.github.calls).toContain('discard')
 })
 
+it('counts a deleted draft or discarded review gone while GitHub still reads it back', async () => {
+  const pending = fakePendingReview(HEAD_SHA)
+  const { call } = signedInViewer({}, { pending })
+  const add = (line: number) =>
+    call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line, side: 'new', body: `on ${line}` })
+  await add(2)
+  await add(3)
+  // Seen on the hosted viewer: the read right after a deletion still had what was deleted.
+  const answer = pending.graphql
+  pending.graphql = (query, vars) => (query.includes('delete') ? Promise.resolve({}) : answer(query, vars))
+  const deleted = await call('DELETE', '/api/prs/42/pending/PRRC_1')
+  expect((deleted.body as StateResponse).state.pending.map(p => p.line)).toEqual([3])
+  const discarded = await call('DELETE', '/api/prs/42/pending')
+  expect((discarded.body as StateResponse).state.pending).toEqual([])
+})
+
 it("refuses the author's own approval, and drafts from a reader who is not signed in", async () => {
   const { call } = signedInViewer({}, { routes: { user: { login: 'octocat' } } })
   const own = await call('POST', '/api/prs/42/review', { event: 'APPROVE' })

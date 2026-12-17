@@ -18,8 +18,8 @@ Then open http://127.0.0.1:4174/?pr=vintasoftware/pr-review-canvas/110. The `pr`
 `owner/repo/123`, `owner/repo#123`, or the pull request's URL. `pnpm viewer:build` writes the static
 files to `dist-viewer/`.
 
-Before a change ships, run the checks in [MANUAL-TESTS.md](MANUAL-TESTS.md), and add to it when a
-feature lands.
+Before a change ships, run the matching checks in [MANUAL-TESTS.md](MANUAL-TESTS.md). Add to it only
+what the automated tests cannot show.
 
 ## How it works
 
@@ -73,12 +73,12 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   head, as in the local app's self-review. The viewer runs the local app's settle route
   (`src/server/routes/self-review-routes.ts`) with the same checks (`NOT_AUTHOR`,
   `CANVAS_STALE`), writes the settlement into the canvas (`withSettlement`), and shares the canvas
-  comment again with the server's code (`shareGithubCanvas`), keeping the viewer link the comment
-  already has. The reason can also go on the point's line as a comment. Revisions run one at a
-  time. One tab of the browser resolves at a time: it holds a Web Lock named for the pull request
-  and the canvas commit while it is open (`resolve-lock.ts`). Another tab says resolving is open
-  elsewhere and offers "resolve here", which takes the lock over and refreshes the page first; the
-  tab that loses the lock refreshes and says the same.
+  comment again with the server's code (`shareGithubCanvas`), linking this viewer when the comment
+  already carries a viewer link. The reason can also go on the point's line as a comment. Revisions
+  run one at a time. One tab of the browser resolves at a time: it holds a Web Lock named for the
+  pull request and the canvas commit while it is open (`resolve-lock.ts`). Another tab says
+  resolving is open elsewhere and offers "resolve here", which takes the lock over and refreshes the
+  page first; the tab that loses the lock refreshes and says the same.
 - Errors show GitHub's status and message, such as `HTTP 403: …`, without the local app's CLI
   wording.
 - AI chat, generation, and import answer `NOT_IMPLEMENTED`.
@@ -283,31 +283,7 @@ on the run's page:
 git tag viewer-v0.1.0 && git push origin viewer-v0.1.0
 ```
 
-After a deploy, check with `curl -sI` that the viewer's address, a path under it, and one of its
-assets send `Content-Security-Policy`, and that `/__auth` reaches the Worker and refuses another
-origin:
-
-```bash
-curl -s -X POST -H 'Origin: https://example.com' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/session
-curl -s -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/session
-```
-
-They answer `{"error":"origin_not_allowed"}` and `{"error":"signed_out"}`. A 500 instead means the
-function has no binding to the Worker: wrangler deploys the site without it when it cannot read
-`viewer/wrangler.toml`.
-
-Check that the `pages.dev` address redirects, and that the rate limiting rule applies. Send 40 empty
-sign-ins, ten at a time; the Worker refuses each one itself. Send no made-up codes: those go on to
-GitHub, and a burst of them could get the app blocked.
-
-```bash
-curl -sI https://pr-viewer-1r7.pages.dev/ | grep -i '^location'
-seq 40 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Origin: https://pr-viewer.vinta.dev' -H 'content-type: application/json' -d '{}' https://pr-viewer.vinta.dev/__auth/token | sort | uniq -c
-```
-
-Some answers are 429 and the rest 400. Cloudflare counts loosely, so more than 20 can get through.
-Sign-in works again from that network after ten seconds.
-Then follow "Built page" in `MANUAL-TESTS.md` on the hosted site.
+After a deploy, run "Every deploy" in [MANUAL-TESTS.md](MANUAL-TESTS.md#every-deploy).
 
 ## Limits
 

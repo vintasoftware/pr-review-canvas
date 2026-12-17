@@ -270,6 +270,11 @@ export function createViewerApi(
   /** One draft write at a time, as GitHub asks of content it creates. */
   const draftTurn = oneAtATime<string>()
   let lastDraftWrite = 0
+  /**
+   * The drafts and reviews this page deleted. GitHub can answer a read made right after a
+   * deletion with what it deleted, and never gives an id out again.
+   */
+  const deleted = new Set<string>()
 
   function diffOf(mergeBaseSha: string, headSha: string): Promise<Derived> {
     const key = `${mergeBaseSha}...${headSha}`
@@ -289,6 +294,12 @@ export function createViewerApi(
   async function readReview(reader: string, pr: Pr): Promise<PendingReview> {
     const key = keyOf(reader)
     const review = await readPendingReview(gh, pr.repo, target.number, pr.mergeBaseSha)
+    if (review.review !== null && deleted.has(review.review.id)) {
+      review.review = null
+      review.drafts = []
+      review.fileDrafts = 0
+    }
+    review.drafts = review.drafts.filter(d => !deleted.has(d.id))
     const known = await links.links(key)
     const live = Object.fromEntries(Object.entries(known).filter(([id]) => review.restIds.has(id)))
     if (Object.keys(live).length !== Object.keys(known).length) await links.setLinks(key, live)
@@ -1014,13 +1025,20 @@ export function createViewerApi(
     if (method === 'POST' && sub === 'pending') return addPending(body, reader)
     if (method === 'DELETE' && sub === 'pending') {
       return draftWrite(reader, (await loaded(false)).pr, async review => {
-        if (review.review !== null) await discardReview(gh, review.review.id)
+        if (review.review === null) return
+        await discardReview(gh, review.review.id)
+        deleted.add(review.review.id)
       })
     }
     if (rest[0] === 'pending' && rest.length === 2) {
       const id = decodeURIComponent(rest[1]!)
       if (method === 'PATCH') return editPending(id, body, reader)
-      if (method === 'DELETE') return changeDraft(id, reader, () => deleteDraft(gh, id))
+      if (method === 'DELETE') {
+        return changeDraft(id, reader, async () => {
+          await deleteDraft(gh, id)
+          deleted.add(id)
+        })
+      }
     }
     if (method === 'GET' && sub === 'review/body') return reviewBody(reader)
     if (method === 'POST' && sub === 'review') return submitReview(body, reader)
