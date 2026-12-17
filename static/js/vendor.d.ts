@@ -7,9 +7,24 @@ declare module 'hljs' {
     language: string
     ignoreIllegals?: boolean
   }
-  const hljs: {
-    highlight(code: string, options: HighlightOptions): HighlightResult
-    getLanguage(name: string): unknown
+  /** One rule of a grammar. */
+  interface Mode {
+    className?: string
+    begin?: string | RegExp
+    contains?: Mode[]
   }
+  type LanguageDefinition = (hljs: Highlighter) => Mode
+  interface Language extends Mode {
+    rawDefinition?: LanguageDefinition
+  }
+  interface Highlighter {
+    REGEXP_MODE: Mode
+    highlight(code: string, options: HighlightOptions): HighlightResult
+    getLanguage(name: string): Language | undefined
+    listLanguages(): string[]
+    newInstance(): Highlighter
+    registerLanguage(name: string, definition: LanguageDefinition): void
+  }
+  const hljs: Highlighter
   export default hljs
 }

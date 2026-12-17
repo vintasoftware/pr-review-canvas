@@ -4,9 +4,9 @@
 // word-level marks on paired changed lines. Line numbers come from the hunk headers and are
 // never shifted by filtering: filtered lines are folded (hidden rows), not dropped.
 import { diffWordsWithSpace } from 'diff'
-import hljs from 'hljs'
 import { codeSpanCellsHtml, drawnDiffLayout } from './diff-layouts.js'
 import { esc } from './dom.js'
+import hljs from './highlighter.js'
 import { parseHunkHeader } from './hunks.js'
 import { buildLineId, hunkAnchorId, hunkId } from './keys.js'
 

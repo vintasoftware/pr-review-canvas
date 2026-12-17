@@ -56,9 +56,12 @@ test.describe('split layout', () => {
     expect(Math.abs(left!.width - right!.width)).toBeLessThan(2)
     await expect(page.locator('#diff-layout-toggle')).toHaveAttribute('data-layout', 'split')
 
-    const saved = page.waitForRequest(r => r.url().endsWith('/api/settings') && r.method() === 'PUT')
+    // The reload below reads the setting, so wait for the server's answer, not only for the request.
+    const saved = page.waitForResponse(
+      r => r.url().endsWith('/api/settings') && r.request().method() === 'PUT'
+    )
     await page.keyboard.press('s')
-    expect((await saved).postDataJSON()).toEqual({ diffLayout: 'unified' })
+    expect((await saved).request().postDataJSON()).toEqual({ diffLayout: 'unified' })
     await expect(file.locator('table.diff.split')).toHaveCount(0)
     await expect(file.locator('tr.del#L-src_app_ts-old-3')).toBeVisible()
 
