@@ -58,6 +58,8 @@ describe.each(['typescript', 'javascript'])('template strings in %s', language =
     ['division after a parenthesis', '`${(a + b) / c} / "`'],
     ['division after an index', '`${a[0] / b} / "`'],
     ['division after a postfix operator', '`${a++ / b} / "`'],
+    ['division after a non-null assertion', '`${a! / b}/${c} "`'],
+    ['division after a non-null assertion on a call', '`${a()! / b / c}`'],
     ['division over several lines', '`${total\n  / count\n  / 2} "`'],
     ['division in a function body', '`${list.map(n => { return n / 2 / count })} "`'],
     ['a line comment after a comma', '`${run(a, // b / c\n  d)}`'],
