@@ -90,7 +90,7 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await expect(page.locator('nav.rail a[aria-current="location"]')).toHaveCount(1)
 })
 
-test('a folder in the Files index folds its files, and stays folded as the review goes on', async ({
+test('a folder in the Files index folds its files, and stays folded as the review and the rail go on', async ({
   page,
   reviewUrl,
 }, testInfo) => {
@@ -101,10 +101,14 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   const src = page.locator('nav.rail .rail-files button[data-dir="src/"]')
   await expect(src).toHaveAttribute('aria-expanded', 'true')
   await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  await fileRow(page, 'src/app.ts').locator('a.fl').click()
+  await expect(src).toHaveCSS('box-shadow', 'none')
   await src.click()
   await expect(src).toHaveAttribute('aria-expanded', 'false')
   await expect(fileRow(page, 'src/app.ts')).toBeHidden()
   await expect(fileRow(page, 'src/new.ts')).toBeHidden()
+  // The folded folder holds the file being read, so it is marked in its place.
+  await expect(src).toHaveCSS('box-shadow', /inset/)
   // A mark of progress draws the rail again; the folder stays folded, and keeps the keyboard.
   await src.focus()
   await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
@@ -115,8 +119,12 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   await expect(src).toHaveAttribute('aria-expanded', 'true')
   await expect(src).toBeFocused()
   await expect(fileRow(page, 'src/app.ts')).toBeVisible()
-  // A screen made narrow lists every path without its folders, folded or not.
+  // A folder stays folded through a switch to the layers and back.
   await src.click()
+  await page.locator('nav.rail .rail-view [data-view="layers"]').click()
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  await expect(src).toHaveAttribute('aria-expanded', 'false')
+  // A screen made narrow lists every path without its folders, folded or not.
   await page.setViewportSize({ width: 800, height: 900 })
   await expect(fileRow(page, 'src/app.ts')).toBeVisible()
   await expect(page.locator('nav.rail .rail-files .dn:visible')).toHaveCount(0)

@@ -919,10 +919,11 @@ shows its layers, and the switch offers **Layers** and **Files** alone.
 tree, laid out as GitHub's **Files changed** tab does: folders before files, and a chain of folders
 with one child each as one row (`src/git/`). Names sort by character code, so capitals come first
 (`README.md` before `app.ts`) and `file10` before `file2`. A click on a folder folds what it holds,
-and a folded folder stays folded as you mark progress. It is an index into the same page, not a
-reading mode of its own: the diff stays grouped by layer, in the layer view **Show layers** chooses,
-and **Files** from the attention points opens that view. Like the rest of the switch, it lasts until
-a reload. Each file shows:
+and a folded folder stays folded as you mark progress and switch lists, until a reload; it is marked
+when it holds the file you read. It is an index into the same page, not a reading mode of its own:
+the diff stays grouped by layer, in the layer view **Show layers** chooses, and **Files** from the
+attention points opens that view. Like the rest of the switch, it lasts until a reload. Each file
+shows:
 
 - Its status, as an icon in the status's color, as GitHub draws it: a page with `+` for added, a dot
   for modified, `−` for deleted, an arrow for renamed, and `01` for a binary file. A renamed file

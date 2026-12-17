@@ -313,8 +313,9 @@
   outline: 1px solid var(--dc);
 }
 /* The file being read reads as the rail's current link does; its mark for the part being read is
-   the current link, ringed. */
-.tree .rail-files .file-row:has(.mk[aria-current]) {
+   the current link, ringed. A folded folder that holds it reads so in its place. */
+.tree .rail-files .file-row:has(.mk[aria-current]),
+.tree .rail-files .dn[aria-expanded='false']:has(+ ul .mk[aria-current]) {
   background: var(--panel-2);
   box-shadow: inset 3px 0 0 var(--ink);
 }

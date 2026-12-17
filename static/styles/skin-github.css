@@ -719,9 +719,11 @@
     padding-left: 20px;
   }
   /* Where you are has its own color, apart from the link color. In the Files index that is the
-     file's row; its current mark keeps the ring layout.css draws. */
+     file's row, or the folded folder that holds it; its current mark keeps the ring layout.css
+     draws. */
   .tree a[aria-current]:not(.mk),
-  .tree .rail-files .file-row:has(.mk[aria-current]) {
+  .tree .rail-files .file-row:has(.mk[aria-current]),
+  .tree .rail-files .dn[aria-expanded='false']:has(+ ul .mk[aria-current]) {
     background: var(--here-bg);
     box-shadow: inset 3px 0 0 var(--here);
   }

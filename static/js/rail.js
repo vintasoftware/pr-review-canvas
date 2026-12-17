@@ -289,7 +289,7 @@ export function railInnerHtml(artifact, state, opts = {}) {
  * `list` and `switchable` stay on the rail as attributes, so it is drawn again the same way.
  * @param {ReviewArtifact} artifact
  * @param {PrState} state
- * @param {{ activeId?: string, list?: RailList, switchable?: boolean }} [opts]
+ * @param {{ activeId?: string, list?: RailList, switchable?: boolean, folded?: ReadonlySet<string> }} [opts]
  * @returns {string}
  */
 export function renderRail(artifact, state, opts = {}) {
@@ -298,13 +298,15 @@ export function renderRail(artifact, state, opts = {}) {
 }
 
 /**
- * Draws the rail again from the current state, keeping the item the scrollspy marked, the
- * folders the reader folded, and where its lists were scrolled.
+ * Draws the rail again from the current state, keeping the item the scrollspy marked and where
+ * its lists were scrolled.
  * @param {ParentNode} root
  * @param {ReviewArtifact} artifact
  * @param {PrState} state
+ * @param {ReadonlySet<string>} [folded] the paths of the folders the reader folded, which the list
+ *   on screen shows when not given
  */
-export function refreshRail(root, artifact, state) {
+export function refreshRail(root, artifact, state, folded) {
   const rail = root.querySelector('nav.rail')
   if (!(rail instanceof HTMLElement)) {
     return false
@@ -312,19 +314,20 @@ export function refreshRail(root, artifact, state) {
   const active = rail.querySelector('a[aria-current]')?.getAttribute('href')?.slice(1)
   const focused = focusedRailItem(rail)
   const list = rail.getAttribute('data-list')
-  const folded = new Set(
-    Array.from(
-      rail.querySelectorAll('[data-dir][aria-expanded="false"]'),
-      b => b.getAttribute('data-dir') ?? ''
-    )
-  )
   const stripLeft = rail.querySelector('.tree')?.scrollLeft ?? 0
   const filesTop = rail.querySelector('.rail-files')?.scrollTop ?? 0
   rail.innerHTML = railInnerHtml(artifact, state, {
     ...(active === undefined ? {} : { activeId: active }),
     ...(isRailList(list) ? { list } : {}),
     switchable: rail.hasAttribute('data-switchable'),
-    folded,
+    folded:
+      folded ??
+      new Set(
+        Array.from(
+          rail.querySelectorAll('[data-dir][aria-expanded="false"]'),
+          b => b.getAttribute('data-dir') ?? ''
+        )
+      ),
   })
   const files = rail.querySelector('.rail-files')
   // The keyboard stays where it was, on the switch it pressed or the link it followed.

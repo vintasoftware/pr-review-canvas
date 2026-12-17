@@ -183,6 +183,11 @@ export class PrAppElement extends HTMLElement {
    */
   railFiles = false
   /**
+   * The folders the reader folded in the Files index, kept as that choice is.
+   * @type {Set<string>}
+   */
+  railFolded = new Set()
+  /**
    * The review session of the canvas on screen: the reader's marks and the settled points as they
    * are now, which the rail is drawn again from when the view changes.
    * @type {ReturnType<typeof createReviewSession> | null}
@@ -404,7 +409,7 @@ export class PrAppElement extends HTMLElement {
       this.innerHTML =
         header +
         bannerHtml(bundle.warnings) +
-        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, list: this.railList(this.layerView?.view) })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
+        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, list: this.railList(this.layerView?.view), folded: this.railFolded })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
         footerHtml(boot.version, bundle)
       // A bar the reader dismissed goes before the review wiring measures the outdated bar.
       wireBarDismissal(this, storage)
@@ -443,6 +448,7 @@ export class PrAppElement extends HTMLElement {
         openSettings: el =>
           void openSettingsDialog(this, el, { onSaved: data => this.settingsSaved(data, bundle) }),
         setLayerView: (view, place) => this.switchLayerView(view, place),
+        foldDir: (dir, folded) => void (folded ? this.railFolded.add(dir) : this.railFolded.delete(dir)),
         stepStop: (direction, fits, here) => this.layerView?.step(direction, fits, here),
         openAtTop: el => this.layerView?.openAtTop(el) ?? false,
       })
@@ -656,7 +662,12 @@ export class PrAppElement extends HTMLElement {
   redrawRail() {
     const ctx = getRenderContext()
     if (ctx !== null && this.session !== null) {
-      refreshRail(this, { ...ctx.artifact, settled: this.session.settled }, this.session.state)
+      refreshRail(
+        this,
+        { ...ctx.artifact, settled: this.session.settled },
+        this.session.state,
+        this.railFolded
+      )
     }
   }
 

@@ -364,7 +364,7 @@ describe('rail', () => {
     setRenderContext(null)
   })
 
-  it('holds a folder’s rows in the list its button folds, and keeps the folds through a new drawing', () => {
+  it('holds a folder’s rows in the list its button folds, and draws again with the folds it is given', () => {
     setRenderContext(ctx())
     document.body.innerHTML = renderRail(artifact, state, { list: 'files' })
     // A new drawing replaces the list, so each look finds it again.
@@ -385,10 +385,7 @@ describe('rail', () => {
       'src/new-name.ts, renamed from src/old-name.ts',
       'src/new.ts',
     ])
-    for (const dir of ['assets/', 'src/']) {
-      list().querySelector(`[data-dir="${dir}"]`)?.setAttribute('aria-expanded', 'false')
-    }
-    expect(refreshRail(document, artifact, state)).toBe(true)
+    expect(refreshRail(document, artifact, state, new Set(['assets/', 'src/']))).toBe(true)
     expect(
       [...list().querySelectorAll('[data-dir]')].map(
         b => `${b.getAttribute('data-dir')} ${b.getAttribute('aria-expanded')}`

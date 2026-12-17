@@ -270,6 +270,7 @@ export function padUnderStickyBar(doc, bar) {
  *   chat?: () => ChatHandle | null,
  *   openSettings?: (el: HTMLElement) => void,
  *   setLayerView?: (view: string, place?: string) => void,
+ *   foldDir?: (dir: string, folded: boolean) => void,
  *   stepStop?: (direction: 1 | -1, fits: (stop: import('./point-steps.js').Stop) => boolean, here?: boolean) => HTMLElement | null | undefined,
  *   openAtTop?: (el: Element | null) => boolean,
  *   openReview?: () => void,
@@ -1466,7 +1467,9 @@ export function wireReview(root, session, opts = {}) {
     },
     'fold-dir': el => {
       // The folder's list hides with it; a folder folded inside stays folded when this one opens.
-      el.setAttribute('aria-expanded', el.getAttribute('aria-expanded') === 'false' ? 'true' : 'false')
+      const folded = el.getAttribute('aria-expanded') !== 'false'
+      el.setAttribute('aria-expanded', String(!folded))
+      opts.foldDir?.(el.getAttribute('data-dir') ?? '', folded)
     },
     'layer-view': el => {
       // A link names the place to open on; the rail's switch keeps the reader's.
