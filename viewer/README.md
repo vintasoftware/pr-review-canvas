@@ -90,7 +90,10 @@ out a token for a code when the request carries the app's client secret, so the 
 [`worker/`](../worker/auth-worker.ts) does that exchange, the renewal before the token's eight
 hours run out, and the revocation at sign-out
 ([ADR 0006](../docs/adr/0006-viewer-session-cookie.md)). It answers on the viewer's own origin at
-`/__auth`, through the Pages Function in `functions/`, and has no address of its own. It sees no API
+`/__auth`, through the Pages Function in `functions/`, and has no address of its own. It stays a
+Worker apart from the Pages project so that the client secret and the cookie key live only there:
+every Pages deployment keeps an address of its own, and a secret changed on Pages reaches only the
+next deployment, while a new cookie key in the Worker signs every reader out at once. It sees no API
 traffic and stores nothing: the reader's tokens live in a cookie it encrypts. It answers only the
 viewer's origin, which keeps other sites' pages out but not a script, which can claim any origin,
 so a Cloudflare rule on the viewer's domain also limits sign-ins per address (see "Deploy").
