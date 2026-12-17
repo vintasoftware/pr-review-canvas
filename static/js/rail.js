@@ -69,7 +69,7 @@ const STATUS_ICONS = /** @type {const} */ ({
   modified: `<path d="${PAGE}"/><circle cx="8" cy="9" r="1.6"/>`,
   deleted: `<path d="${PAGE}"/><path d="M5.5 9h5"/>`,
   renamed: `<path d="${PAGE}"/><path d="M5 9h5.5M8.5 7l2 2-2 2"/>`,
-  binary: `<path d="${PAGE}"/><path d="M6 7v4M9 7h1.5v4H9z"/>`,
+  binary: `<path d="${PAGE}"/><path d="M5.5 7h1.5v4H5.5zM10 7v4"/>`,
 })
 
 /**
