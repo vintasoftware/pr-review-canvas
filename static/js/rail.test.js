@@ -283,8 +283,8 @@ describe('rail', () => {
         mk.className,
       ])
     expect(marks('src/app.ts')).toEqual([
-      ['#file-src_app_ts', 'Layer 1 · Run path', '--dc:var(--s1)', 'mk'],
-      ['#file-src_app_ts-other', 'Other changes, ignored', null, 'mk other'],
+      ['#file-src_app_ts', 'src/app.ts, Layer 1 · Run path', '--dc:var(--s1)', 'mk'],
+      ['#file-src_app_ts-other', 'src/app.ts, Other changes, ignored', null, 'mk other'],
     ])
     // Its open points, as the level that asks most of the reader.
     expect(row('src/app.ts')?.querySelector('.lv.decide')?.getAttribute('aria-label')).toBe(
@@ -315,7 +315,9 @@ describe('rail', () => {
     expect(app()?.className).toBe('file-row is-reviewed')
     expect(app()?.querySelector('.fl > .sr')?.textContent).toBe(', reviewed')
     expect(app()?.querySelector('.mk')?.className).toBe('mk on')
-    expect(app()?.querySelector('.mk')?.getAttribute('aria-label')).toBe('Layer 1 · Run path, reviewed')
+    expect(app()?.querySelector('.mk')?.getAttribute('aria-label')).toBe(
+      'src/app.ts, Layer 1 · Run path, reviewed'
+    )
     expect(document.querySelector('.layers')).toBeNull()
     setRenderContext(null)
   })

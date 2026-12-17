@@ -81,7 +81,7 @@ test('the Files index lists the changed files over the same layers, and goes to 
   // A part in Other changes marked reviewed is filled too, as its name says.
   await page.locator('input[data-reviewed-id="layer:other/file:src_app_ts"]').check()
   const other = fileRow(page, 'src/app.ts').locator('a.mk.other')
-  await expect(other).toHaveAttribute('aria-label', 'Other changes, ignored, reviewed')
+  await expect(other).toHaveAttribute('aria-label', 'src/app.ts, Other changes, ignored, reviewed')
   await expect(other).toHaveCSS('background-image', /^radial-gradient\(circle, rgb\(/)
 
   // Back to the layers: the rail lists them again and marks the one being read.

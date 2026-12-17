@@ -175,7 +175,7 @@ function railFilesHtml(artifact, state, files, current, folded) {
               part.index === null
                 ? `${titleText(part.layer.title)}, ignored`
                 : `Layer ${part.index + 1} · ${titleText(part.layer.title)}`
-            const label = `${name}${part.reviewed ? ', reviewed' : ''}`
+            const label = `${file.path}, ${name}${part.reviewed ? ', reviewed' : ''}`
             const color = part.index === null ? '' : ` style="--dc:${dotColor(part.index)}"`
             return `<a class="mk${part.index === null ? ' other' : ''}${part.reviewed ? ' on' : ''}" href="#${esc(part.cardId)}"${current(part.cardId)}${color} title="${esc(label)}" aria-label="${esc(label)}"></a>`
           })
