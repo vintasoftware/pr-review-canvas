@@ -940,7 +940,8 @@ Each file and folder keeps to one line, and its tooltip holds the whole path. A 
 in the middle, so its ending, the extension and what tells `upload.test.ts` from `upload.ts`, always
 shows: `tracked-file-up….test.ts`. A long folder name is cut at its end. As you scroll, the file at
 the top of the screen is marked, its row highlighted and the mark of the part you read ringed, and
-the rail scrolls to keep that row in sight.
+the rail scrolls to keep that row in sight. A file or a mark you follow is marked while it shows,
+even at the end of the page, where it cannot reach the top.
 
 On a narrow screen, where the rail is a strip of chips, the files are a list of whole paths under
 the strip, one per line, the folders a path shares with the one before it grayed out. A path too

@@ -120,6 +120,18 @@ export function jumpTo(href, root = document) {
 }
 
 /**
+ * Lands on a file card as a `#file:` link lands on a file's first card: draws its diff, scrolls to
+ * it, highlights it and moves the focus to it.
+ * @param {HTMLElement} card
+ */
+export function jumpToCard(card) {
+  drawCard(card)
+  scrollIntoViewSafe(card, 'start')
+  flash(card)
+  focusLanding(card)
+}
+
+/**
  * A file's card, which is on the page whether or not its diff is drawn yet.
  * @param {ParentNode} root
  * @param {string} path
