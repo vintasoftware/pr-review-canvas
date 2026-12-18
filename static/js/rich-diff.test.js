@@ -56,7 +56,7 @@ function card(file) {
     { path: file.path, hunks: [], isTest: false, annotations: [] },
     file,
     layer,
-    { hunkIndex: new Map(), paths: new Set(), firstCardFor: new Set() }
+    { hunkIndex: new Map(), paths: new Set(), cardId: 'file-card' }
   )
   const host = document.querySelector('.diff-host')
   if (host === null) throw new Error('no diff host')

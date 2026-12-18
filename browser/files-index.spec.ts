@@ -1,0 +1,298 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './fixtures.js'
+
+/** Whether an element's top is on screen. */
+async function onScreen(page: Page, el: Locator) {
+  const box = await el.boundingBox()
+  const height = page.viewportSize()?.height ?? 0
+  return box !== null && box.y >= -1 && box.y < height
+}
+
+const files = (page: Page) => page.locator('nav.rail .rail-files')
+const fileRow = (page: Page, path: string) =>
+  page.locator(`nav.rail .rail-files a.fl[href="#file:${path}"]`).locator('xpath=..')
+
+test('the Files index lists the changed files over the same layers, and goes to each file and its parts', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  await expect(page.locator('nav.rail .rail-view [data-view="files"]')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+  await expect(files(page)).toBeVisible()
+  await expect(page.locator('nav.rail .layers')).toHaveCount(0)
+  // The page stays grouped by layer: the Files index only changes the rail.
+  await expect(page.locator('#layer-run-path')).toBeVisible()
+  await expect(page.locator('#layer-other')).toBeVisible()
+  if (testInfo.project.name !== 'mobile') {
+    await expect(page.locator('nav.rail .rail-files .dn')).toHaveText(['assets/', 'bin/', 'src/'])
+  }
+  // A file goes to its first card, which takes the focus and is marked as the file being read; a
+  // mark goes to that layer's part of it, here in Other changes.
+  await fileRow(page, 'src/app.ts').locator('a.fl').click()
+  await expect(page).toHaveURL(/#file:src\/app\.ts$/)
+  await expect(page.locator('#file-src_app_ts')).toBeFocused()
+  await expect(page.locator('nav.rail .rail-files [aria-current]')).toHaveAttribute(
+    'href',
+    '#file-src_app_ts'
+  )
+  // The skin marks the row, in both GitHub skins; the current mark keeps its ring, with no bar.
+  for (const skin of ['github', 'olive']) {
+    await page.evaluate(s => (document.documentElement.dataset['skin'] = s), skin)
+    const ringed = page.locator('nav.rail .rail-files .mk[aria-current]')
+    await expect(ringed).toHaveCSS('box-shadow', 'none')
+    await expect(ringed).toHaveCSS('background-image', /^radial-gradient/)
+  }
+  await fileRow(page, 'src/gone.ts').locator('a.fl').click()
+  await expect(page).toHaveURL(/#file:src\/gone\.ts$/)
+  await expect.poll(() => onScreen(page, page.locator('#file-src_gone_ts'))).toBe(true)
+  // A mark lands on its part as a file link does, from the keyboard too.
+  await fileRow(page, 'src/app.ts').locator('a.mk.other').focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#file-src_app_ts-other$/)
+  await expect(page.locator('#file-src_app_ts-other')).toBeFocused()
+  await expect(page.locator('#file-src_app_ts-other')).toHaveClass(/is-target/)
+  await expect(page.locator('#file-src_app_ts-other .file-body')).toBeVisible()
+  await expect.poll(() => onScreen(page, page.locator('#file-src_app_ts-other'))).toBe(true)
+  await expect(page.locator('nav.rail .rail-files [aria-current]')).toHaveAttribute(
+    'href',
+    '#file-src_app_ts-other'
+  )
+  // A file with no chunk on the canvas, a binary one here, is listed with nothing to go to.
+  await expect(
+    page.locator('nav.rail .rail-files span.fl[title$=": no chunk to show on this canvas"]')
+  ).toHaveCount(2)
+
+  // Marking a part reviewed shows on the file's mark, and the file is reviewed once every part
+  // in a semantic layer is.
+  await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  await expect(fileRow(page, 'src/app.ts')).toHaveClass('file-row is-reviewed')
+  await expect(fileRow(page, 'src/app.ts').locator('a.mk').first()).toHaveClass('mk on')
+  // A part in Other changes marked reviewed is filled too, as its name says.
+  await page.locator('input[data-reviewed-id="layer:other/file:src_app_ts"]').check()
+  const other = fileRow(page, 'src/app.ts').locator('a.mk.other')
+  await expect(other).toHaveAttribute('aria-label', 'src/app.ts, Other changes, ignored, reviewed')
+  await expect(other).toHaveCSS('background-image', /^radial-gradient\(circle, rgb\(/)
+
+  // Back to the layers: the rail lists them again and marks the one being read.
+  await page.locator('nav.rail .rail-view [data-view="layers"]').click()
+  await expect(files(page)).toHaveCount(0)
+  await expect(page.locator('nav.rail a[aria-current="location"]')).toHaveCount(1)
+})
+
+test('a folder in the Files index folds its files, and stays folded as the review and the rail go on', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  // A phone lists the files without their folders.
+  test.skip(testInfo.project.name === 'mobile')
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  const src = page.locator('nav.rail .rail-files button[data-dir="src/"]')
+  await expect(src).toHaveAttribute('aria-expanded', 'true')
+  await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  await fileRow(page, 'src/app.ts').locator('a.fl').click()
+  await expect(src).toHaveCSS('box-shadow', 'none')
+  await src.click()
+  await expect(src).toHaveAttribute('aria-expanded', 'false')
+  await expect(fileRow(page, 'src/app.ts')).toBeHidden()
+  await expect(fileRow(page, 'src/new.ts')).toBeHidden()
+  // The folded folder holds the file being read, so it is marked in its place.
+  await expect(src).toHaveCSS('box-shadow', /inset/)
+  // A mark of progress draws the rail again; the folder stays folded, and keeps the keyboard.
+  await src.focus()
+  await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  await expect(src).toHaveAttribute('aria-expanded', 'false')
+  await expect(fileRow(page, 'src/app.ts')).toBeHidden()
+  await src.focus()
+  await page.keyboard.press('Enter')
+  await expect(src).toHaveAttribute('aria-expanded', 'true')
+  await expect(src).toBeFocused()
+  await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  // A folder stays folded through a switch to the layers and back.
+  await src.click()
+  await page.locator('nav.rail .rail-view [data-view="layers"]').click()
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  await expect(src).toHaveAttribute('aria-expanded', 'false')
+  // A screen made narrow lists every path without its folders, folded or not.
+  await page.setViewportSize({ width: 800, height: 900 })
+  await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  await expect(page.locator('nav.rail .rail-files .dn:visible')).toHaveCount(0)
+})
+
+test('a file name too long for its row is cut in the middle, its ending kept', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  // Squeeze the rows, as a long name in the rail would be.
+  await page.addStyleTag({ content: '.tree .rail-files .fl { max-width: 70px }' })
+  const cut = await fileRow(page, 'src/app.test.ts').evaluate(li => {
+    const row = li.querySelector('.fl')?.getBoundingClientRect()
+    const head = li.querySelector('.bh')
+    const tail = li.querySelector('.bt')
+    return {
+      headCut: head !== null && head.scrollWidth > head.clientWidth,
+      tailShown: tail !== null && row !== undefined && tail.getBoundingClientRect().right <= row.right + 0.5,
+      tail: tail?.textContent,
+      read: li.querySelector('.fl')?.textContent,
+    }
+  })
+  expect(cut).toEqual({ headCut: true, tailShown: true, tail: '.test.ts', read: 'modified src/app.test.ts' })
+})
+
+test('a file deep in its folders keeps its name off its marks', async ({ page, reviewUrl }, testInfo) => {
+  // A phone lists the files without their folders' indent.
+  test.skip(testInfo.project.name === 'mobile')
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  // Indented as deep as leaves the name no room, even for its ending.
+  const hit = await fileRow(page, 'src/app.test.ts').evaluate(li => {
+    li.style.setProperty('--depth', '14')
+    const link = li.querySelector('.fl')?.getBoundingClientRect()
+    const tail = li.querySelector('.bt')?.getBoundingClientRect()
+    if (link === undefined || tail === undefined) return null
+    // The gap between the link and the marks shows the row, not the name run over it.
+    return document.elementFromPoint(link.right + 3, tail.top + tail.height / 2) === li
+  })
+  expect(hit).toBe(true)
+})
+
+test.describe('one layer at a time', () => {
+  test.use({ settings: { layerView: 'one' } })
+
+  test('a file in the Files index shows the layer that holds it', async ({ page, reviewUrl }) => {
+    await page.goto(reviewUrl)
+    await page.locator('nav.rail .rail-view [data-view="files"]').click()
+    await expect(page.locator('#overview')).toBeVisible()
+    await expect(page.locator('#layer-other')).toBeHidden()
+    await fileRow(page, 'src/new.ts').locator('a.fl').click()
+    await expect(page.locator('#layer-other')).toBeVisible()
+    await expect(page.locator('#overview')).toBeHidden()
+    await expect(page.locator('#file-src_new_ts .file-body')).toBeVisible()
+    // The rail stays on the files as the page moves between layers.
+    await fileRow(page, 'src/app.ts').locator('a.mk').first().click()
+    await expect(page.locator('#layer-run-path')).toBeVisible()
+    await expect(page.locator('#layer-other')).toBeHidden()
+    await expect(files(page)).toBeVisible()
+  })
+})
+
+test.describe('reading by attention points', () => {
+  test.use({ settings: { readByPoints: true } })
+
+  test('the Files index takes the page out of the points into its layers, and back', async ({
+    page,
+    reviewUrl,
+  }, testInfo) => {
+    await page.goto(reviewUrl)
+    await expect(page.locator('[data-lens]')).toHaveCount(1)
+    await expect(page.locator('nav.rail .rail-view button')).toHaveText([
+      'Attention points',
+      'Layers',
+      'Files',
+    ])
+    if (testInfo.project.name !== 'mobile') {
+      // The three labels nearly fill the rail: none runs past its edge, even in a wider font.
+      await page.addStyleTag({ content: '.rail-view button { font-size: 15px }' })
+      const rail = await page.locator('nav.rail').boundingBox()
+      for (const button of await page.locator('nav.rail .rail-view button').all()) {
+        const box = await button.boundingBox()
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((rail?.x ?? 0) + (rail?.width ?? 0))
+      }
+      await page.addStyleTag({ content: '.rail-view button { font-size: 12px }' })
+    }
+    await page.locator('nav.rail .rail-view [data-view="files"]').click()
+    await expect(page.locator('[data-lens]')).toHaveCount(0)
+    await expect(files(page)).toBeVisible()
+    await expect(page.locator('#layer-other')).toBeVisible()
+    // A file's open points show as the level that asks most of the reader.
+    await expect(fileRow(page, 'src/app.ts').locator('.lv.decide')).toHaveAttribute(
+      'aria-label',
+      '2 open attention points'
+    )
+    await page.locator('nav.rail .rail-view [data-view="points"]').click()
+    await expect(page.locator('[data-lens]')).toHaveCount(1)
+    await expect(files(page)).toHaveCount(0)
+    await expect(page.locator('nav.rail .rail-points')).toBeVisible()
+  })
+
+  test('on a phone, a switch between lists brings the item being read into the strip', async ({
+    page,
+    reviewUrl,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile')
+    // Narrow enough that the strip of chips scrolls sideways.
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto(reviewUrl)
+    const strip = page.locator('nav.rail .tree')
+    const inStrip = async () => {
+      const box = await strip.boundingBox()
+      const chip = await page.locator('nav.rail a[aria-current]').boundingBox()
+      return (
+        box !== null && chip !== null && chip.x >= box.x - 1 && chip.x + chip.width <= box.x + box.width + 1
+      )
+    }
+    // The last stop is the last layer's, far along the strip; every layer is a stop too.
+    await page.locator('nav.rail .rail-points li.pt-layer a').last().click()
+    await expect.poll(inStrip).toBe(true)
+    await page.locator('nav.rail .rail-view [data-view="layers"]').click()
+    await expect.poll(inStrip).toBe(true)
+    await page.locator('nav.rail .rail-view [data-view="points"]').click()
+    await expect(page.locator('nav.rail .rail-points')).toBeVisible()
+    await expect.poll(inStrip).toBe(true)
+  })
+
+  test('back from the Files index, the points open in the layer being read', async ({
+    page,
+    reviewUrl,
+  }, testInfo) => {
+    // On a phone the switch is at the top of the page: reaching it scrolls back to the overview,
+    // from which the points open on the stop the URL names.
+    test.skip(testInfo.project.name === 'mobile')
+    await page.goto(`${reviewUrl}#point-p-1`)
+    await expect(page.locator('#layer-run-path')).toHaveAttribute('data-lens', 'point')
+    await page.locator('nav.rail .rail-view [data-view="files"]').click()
+    // The reader goes on to a file of Other changes: the rail marks no layer as being read.
+    await fileRow(page, 'src/gone.ts').locator('a.fl').click()
+    await expect.poll(() => onScreen(page, page.locator('#file-src_gone_ts'))).toBe(true)
+    await page.locator('nav.rail .rail-view [data-view="points"]').click()
+    await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', /.+/)
+    await expect(page.locator('#layer-run-path')).toBeHidden()
+  })
+})
+
+test('on a phone the Files index is a short list of paths, one per line, the folders a path repeats grayed out', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile')
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  await expect(page.locator('nav.rail .rail-files .dn').first()).toBeHidden()
+  const app = fileRow(page, 'src/app.ts')
+  await expect(app.locator('.fp')).toHaveText('src/app.ts')
+  await expect(app.locator('.same')).toHaveText('src/')
+  await expect(app.locator('.same')).toBeVisible()
+  // The first file of a folder shows its folders in full.
+  await expect(fileRow(page, 'src/app.test.ts').locator('.same')).toHaveCount(0)
+  await expect(fileRow(page, 'src/app.test.ts').locator('.dirs')).toBeVisible()
+  // One path per line, each on a single line, under the strip, in a list kept short that scrolls
+  // on its own.
+  const first = await fileRow(page, 'src/app.test.ts').boundingBox()
+  const next = await app.boundingBox()
+  expect(next?.x).toBe(first?.x)
+  expect(next?.y).toBeGreaterThan(first?.y ?? Infinity)
+  expect(next?.height).toBeLessThan(30)
+  const list = await files(page).evaluate(el => [getComputedStyle(el).overflowY, el.clientHeight])
+  expect(list[0]).toBe('auto')
+  expect(list[1]).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) * 0.4 + 1)
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
+})

@@ -4,8 +4,8 @@
 // so `…/review/278#line:path/to/file.ts:40` opens the page on that line and a click on a link
 // leaves a URL the reader can share. The jump itself is `jumpTo` in anchors.js; this module
 // decides when it runs.
-import { drawCardsOf, jumpTo, keyFromPath, nearestRow } from './anchors.js'
-import { flash, scrollIntoViewSafe } from './dom.js'
+import { cssEscape, drawCardsOf, jumpTo, jumpToCard, keyFromPath, nearestRow } from './anchors.js'
+import { flash, focusLanding, scrollIntoViewSafe } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { parseLink } from './links.js'
 import { markRailCurrent } from './scroll-spy.js'
@@ -26,9 +26,9 @@ export function decodeHash(hash) {
 }
 
 /**
- * Follows one canvas link: scrolls to its target and highlights it. A line whose row is folded
- * as noise or missing lands on the nearest row instead, marked `is-approx` the way the point and
- * thread rows are. Returns false when the link does not parse or has no target on the page.
+ * Follows one canvas link: scrolls to its target, highlights it and moves the focus to it. A line
+ * whose row is folded as noise or missing lands on the nearest row instead, marked `is-approx` the
+ * way the point and thread rows are. Returns false when the link does not parse or has no target on the page.
  *
  * The string is tried as written first, so a path that holds a literal `%` keeps it, and then
  * with its escapes resolved, which is how the same link comes back out of the URL bar.
@@ -92,7 +92,7 @@ function jumpToTarget(target, root) {
  * @returns {boolean}
  */
 function jumpToLine(root, link) {
-  const key = keyFromPath(link.path)
+  const key = keyFromPath(link.path, root)
   drawCardsOf(root, link.path)
   const near = nearestRow(root, key, link.side, link.start)
   if (near === null) {
@@ -103,6 +103,7 @@ function jumpToLine(root, link) {
   }
   scrollIntoViewSafe(near.row)
   flash(near.row)
+  focusLanding(near.row)
   return true
 }
 
@@ -155,6 +156,14 @@ export function initDeepLinks(root, opts = {}) {
     event => {
       const href = clickedCanvasLink(/** @type {MouseEvent} */ (event))
       if (href === null) {
+        // A mark in the Files index names one layer's card of a file, which no canvas link
+        // names: it lands there as a `#file:` link does, and the browser keeps its fragment.
+        const mark = event.target instanceof Element ? event.target.closest('nav.rail a.mk') : null
+        const card = mark?.getAttribute('href')?.slice(1)
+        const el = card === undefined ? null : root.querySelector(`#${cssEscape(card)}`)
+        if (el instanceof HTMLElement && plainClick(/** @type {MouseEvent} */ (event))) {
+          jumpToCard(el)
+        }
         return
       }
       event.preventDefault()

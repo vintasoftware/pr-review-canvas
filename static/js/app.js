@@ -58,7 +58,7 @@ import { wireQuickQuestions } from './quick-questions.js'
 import { createGeneration } from './generate.js'
 import { canvasChanged, openRegenerateDialog } from './regenerate.js'
 import { createReviewSession } from './review-session.js'
-import { initScrollSpy } from './scroll-spy.js'
+import { initScrollSpy, showRailCurrent } from './scroll-spy.js'
 import { setSelfReview } from './self-review.js'
 import { setAuthorSignOffReason } from './signoff.js'
 import { openSettingsDialog } from './settings.js'
@@ -176,6 +176,17 @@ export class PrAppElement extends HTMLElement {
    * rail's switch moves between them and the layers. Off, the page reads the layers alone.
    */
   readByPoints = false
+  /**
+   * The reader chose the Files index, which the rail lists in place of the layers while the page
+   * shows them. It changes the rail alone: the page stays in its layer view. Kept across renders,
+   * like the view on screen; a reload opens on the layers, and the one-point view clears it.
+   */
+  railFiles = false
+  /**
+   * The folders the reader folded in the Files index, kept as that choice is.
+   * @type {Set<string>}
+   */
+  railFolded = new Set()
   /**
    * The review session of the canvas on screen: the reader's marks and the settled points as they
    * are now, which the rail is drawn again from when the view changes.
@@ -398,7 +409,7 @@ export class PrAppElement extends HTMLElement {
       this.innerHTML =
         header +
         bannerHtml(bundle.warnings) +
-        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, points: this.layerView?.view === 'points' })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
+        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, list: this.railList(this.layerView?.view), folded: this.railFolded })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
         footerHtml(boot.version, bundle)
       // A bar the reader dismissed goes before the review wiring measures the outdated bar.
       wireBarDismissal(this, storage)
@@ -437,6 +448,7 @@ export class PrAppElement extends HTMLElement {
         openSettings: el =>
           void openSettingsDialog(this, el, { onSaved: data => this.settingsSaved(data, bundle) }),
         setLayerView: (view, place) => this.switchLayerView(view, place),
+        foldDir: (dir, folded) => void (folded ? this.railFolded.add(dir) : this.railFolded.delete(dir)),
         stepStop: (direction, fits, here) => this.layerView?.step(direction, fits, here),
         openAtTop: el => this.layerView?.openAtTop(el) ?? false,
       })
@@ -518,8 +530,7 @@ export class PrAppElement extends HTMLElement {
     this.layerView?.redraw()
     // The cards are in the page now, so a link in the URL has something to land on.
     this.deepLinks = initDeepLinks(this)
-    // The one-point view marks its stop in the rail itself.
-    this.scrollSpy = this.layerView?.view === 'points' ? null : initScrollSpy(this)
+    this.followRail()
     this.wireCommands(bundle)
   }
 
@@ -617,34 +628,69 @@ export class PrAppElement extends HTMLElement {
   }
 
   /**
-   * The rail lists the one-point view's stops, or the layers, and the scrollspy follows the layers.
+   * The view on screen changed: the rail lists what goes with it, with its current item in view,
+   * and the scrollspy follows it.
    * @param {import('./layer-views.js').PageView} view
    */
   viewShown(view) {
-    qs('nav.rail', this)?.toggleAttribute('data-points', view === 'points')
+    qs('nav.rail', this)?.setAttribute('data-list', this.railList(view))
     this.redrawRail()
+    showRailCurrent(qs('nav.rail a[aria-current]', this))
+    this.followRail()
+  }
+
+  /**
+   * What the rail lists with `view` on screen: the stops of the one-point view, else the files when
+   * the reader chose them, else the layers.
+   * @param {import('./layer-views.js').PageView | undefined} view
+   * @returns {'points' | 'layers' | 'files'}
+   */
+  railList(view) {
+    return view === 'points' ? 'points' : this.railFiles ? 'files' : 'layers'
+  }
+
+  /**
+   * The scrollspy marks the section being read in the rail, whatever the rail lists. The one-point
+   * view marks its stop in the rail itself.
+   */
+  followRail() {
     this.scrollSpy?.stop()
-    this.scrollSpy = view === 'points' ? null : initScrollSpy(this)
+    this.scrollSpy = this.layerView?.view === 'points' ? null : initScrollSpy(this)
   }
 
   /** Draws the rail again from the review session's marks and settled points. */
   redrawRail() {
     const ctx = getRenderContext()
     if (ctx !== null && this.session !== null) {
-      refreshRail(this, { ...ctx.artifact, settled: this.session.settled }, this.session.state)
+      refreshRail(
+        this,
+        { ...ctx.artifact, settled: this.session.settled },
+        this.session.state,
+        this.railFolded
+      )
     }
   }
 
   /**
-   * The rail's switch between the one-point view and the layers, which open in the layer view the
-   * settings choose. It changes this page only: a reload opens on what the settings say.
-   * @param {string} choice `points` or `layers`
+   * The rail's switch between the one-point view, the layers, which open in the layer view the
+   * settings choose, and the Files index, which lists the files in the rail over those same layers.
+   * It changes this page only: a reload opens on what the settings say.
+   * @param {string} choice `points`, `layers` or `files`
    * @param {string} [place] where to open, as `#id`; by default where the reader is
    */
   switchLayerView(choice, place) {
     const lv = this.layerView
-    if (lv !== null && (choice === 'points' || choice === 'layers')) {
-      lv.switchView(choice === 'points' ? 'points' : lv.layersView, place)
+    if (lv === null || (choice !== 'points' && choice !== 'layers' && choice !== 'files')) {
+      return
+    }
+    this.railFiles = choice === 'files'
+    const next = choice === 'points' ? 'points' : lv.layersView
+    if (lv.view !== next) {
+      // The rail is drawn for the new view as the view changes.
+      lv.switchView(next, place)
+    } else {
+      // Between the layers and the files the page stays where it is: only the rail changes.
+      this.viewShown(next)
     }
   }
 
@@ -667,6 +713,8 @@ export class PrAppElement extends HTMLElement {
     const turned = readByPoints !== this.readByPoints
     const points = turned ? readByPoints : this.layerView?.view === 'points'
     const next = points ? 'points' : layerView
+    // The one-point view lists its stops; leaving it lists the layers again.
+    if (points) this.railFiles = false
     this.readByPoints = readByPoints
     this.layerView?.setLayersView(layerView)
     qs('nav.rail', this)?.toggleAttribute('data-switchable', readByPoints)

@@ -85,6 +85,17 @@ describe('followLink', () => {
     expect(document.querySelector('[data-point="p-2"]')?.hasAttribute('data-revealed')).toBe(false)
   })
 
+  it('moves the focus to where a link lands, as the browser does for a fragment', () => {
+    const before = document.activeElement
+    expect(followLink('#file:src/app.ts')).toBe(true)
+    const card = document.querySelector('#file-src_app_ts')
+    expect(document.activeElement).not.toBe(before)
+    expect(document.activeElement).toBe(card)
+    expect(card?.getAttribute('tabindex')).toBe('-1')
+    expect(followLink('#line:src/app.ts:3')).toBe(true)
+    expect(document.activeElement?.id).toBe('L-src_app_ts-new-3')
+  })
+
   it('marks the rail item of a layer link', () => {
     expect(followLink('#layer:auth')).toBe(true)
     expect(document.querySelector('.rail a[aria-current]')?.getAttribute('href')).toBe('#layer-auth')

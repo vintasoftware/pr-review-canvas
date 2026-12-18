@@ -20,8 +20,9 @@ import { renderDiff } from './diff-renderer.js'
 import { chevronHtml, detailsSummaryHtml, esc, scrollIntoViewSafe } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
 import { hunkForLine } from './hunks.js'
-import { fileAnchorId, layerAnchorId, pointAnchorId, reviewedId, sanitizeKey } from './keys.js'
+import { layerAnchorId, pointAnchorId, reviewedId, sanitizeKey } from './keys.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
+import { cardIds } from './nav.js'
 import { writtenOn } from './diff-identity.js'
 import { pendingForPath } from './pending.js'
 import { openPoints, pointCardHtml, pointCountText, pointsDensityToggleHtml, postedUrls } from './points.js'
@@ -462,7 +463,8 @@ export function wireCardReveal(root) {
  * @param {LayerFile} lf
  * @param {FileEntry | undefined} entry
  * @param {Layer} layer
- * @param {{ hunkIndex: Map<string, { layer: Layer, index: number }>, paths: ReadonlySet<string>, firstCardFor: Set<string>, state?: PrState, keepOpen?: boolean }} ctx
+ * @param {{ hunkIndex: Map<string, { layer: Layer, index: number }>, paths: ReadonlySet<string>, cardId: string, state?: PrState, keepOpen?: boolean }} ctx
+ *   `cardId` is the card's id, as the page order names it (`cardIds` in nav.js)
  * @returns {string}
  */
 export function renderFileCard(lf, entry, layer, ctx) {
@@ -470,9 +472,7 @@ export function renderFileCard(lf, entry, layer, ctx) {
   const cardReviewedId = reviewedId(layer.key, lf.path)
   const cardReviewed = ctx.state?.reviewed[cardReviewedId] === true
   const collapsed = startCollapsed || cardReviewed || (collapsesAt(lf, foldLevel) && ctx.keepOpen !== true)
-  const isFirst = !ctx.firstCardFor.has(key)
-  ctx.firstCardFor.add(key)
-  const id = isFirst ? fileAnchorId(key) : `${fileAnchorId(key)}-${layer.key}`
+  const id = ctx.cardId
   const pills = entry
     ? `<span class="pill add">+${entry.additions}</span><span class="pill del">&minus;${entry.deletions}</span>`
     : ''
@@ -540,19 +540,25 @@ export function elsewhereHtml(lf, entry, layer, hunkIndex) {
  * @param {ReviewArtifact} artifact
  * @param {ReadonlyArray<FileEntry>} files
  * @param {PrState} state
- * @param {{ hunkIndex: Map<string, { layer: Layer, index: number }>, paths: ReadonlySet<string>, firstCardFor: Set<string>, state?: PrState, posted?: ReadonlyMap<string, string>, comments: ReadonlyArray<ReviewComment>, headSha: string, mergeBaseSha: string }} ctx
+ * @param {{ hunkIndex: Map<string, { layer: Layer, index: number }>, paths: ReadonlySet<string>, cardIds: ReadonlyMap<string, ReadonlyMap<string, string>>, state?: PrState, posted?: ReadonlyMap<string, string>, comments: ReadonlyArray<ReviewComment>, headSha: string, mergeBaseSha: string }} ctx
  * @returns {string}
  */
 export function renderLayerSection(layer, index, artifact, files, state, ctx) {
   const byPath = new Map(files.map(f => [f.path, f]))
   const commentPaths = new Set(ctx.comments.map(comment => comment.path))
+  const ids = ctx.cardIds.get(layer.key)
   const cards = layer.files
-    .map(lf =>
-      renderFileCard(lf, byPath.get(lf.path), layer, {
+    .map(lf => {
+      const cardId = ids?.get(lf.path)
+      if (cardId === undefined) {
+        throw new Error(`${lf.path} in layer ${layer.key} is not in the page order`)
+      }
+      return renderFileCard(lf, byPath.get(lf.path), layer, {
         ...ctx,
+        cardId,
         keepOpen: cardKeepsOpen(lf, layer.id, artifact, commentPaths),
       })
-    )
+    })
     .join('')
   const id = layerAnchorId(layer.key)
   if (layer.kind === 'other') {
@@ -603,7 +609,7 @@ export function renderLayers(artifact, files, state, comments = [], on = artifac
   const ctx = {
     hunkIndex: hunkLayerIndex(artifact),
     paths: pathSet(files),
-    firstCardFor: new Set(),
+    cardIds: cardIds(artifact),
     state,
     posted: postedUrls(state, comments),
     comments,

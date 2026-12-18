@@ -20,8 +20,9 @@ beforeEach(() => {
     <a href="#overview" aria-current="location">Overview</a>
     <a href="#layer-auth">Auth</a><a href="#layer-storage">Storage</a>
     <a href="#layer-other">Other</a></nav>
-    <main><section id="overview"></section><section id="layer-auth"></section>
-    <section id="layer-storage"></section><section id="layer-other"></section></main>`
+    <main><section id="overview"></section><pr-layer><section id="layer-auth"></section></pr-layer>
+    <pr-layer><section id="layer-storage"></section></pr-layer>
+    <pr-layer><section id="layer-other"></section></pr-layer></main>`
   for (const section of document.querySelectorAll('main section')) {
     vi.spyOn(section, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(240, tops[section.id], 800, 400)
@@ -51,6 +52,19 @@ afterEach(() => {
 function scroll() {
   window.dispatchEvent(new Event('scroll'))
   vi.advanceTimersByTime(20)
+}
+
+/**
+ * Whether the browser draws `el`, as jsdom, which lays nothing out, cannot say.
+ * @param {Element | null} el
+ * @param {boolean} shown
+ */
+function drawn(el, shown) {
+  if (el === null) {
+    throw new Error('missing element')
+  }
+  const rects = shown ? [new DOMRect()] : []
+  vi.spyOn(el, 'getClientRects').mockReturnValue(/** @type {DOMRectList} */ (/** @type {unknown} */ (rects)))
 }
 
 describe('initScrollSpy', () => {
@@ -105,18 +119,27 @@ describe('initScrollSpy', () => {
     expect(selected()).toEqual(['#overview'])
   })
 
-  it('skips rail links that name no section, and follows the ones that do', () => {
+  it('follows the page whatever the rail lists, marking nothing while it lists no link to the section read', () => {
+    // The Files index lists the overview and no layer: reading a layer marks nothing.
     const rail = document.querySelector('nav.rail')
-    rail?.insertAdjacentHTML('afterbegin', '<a href="#">Top</a><a href="#layer-gone">Gone</a><a>No href</a>')
+    if (rail === null) {
+      throw new Error('missing rail')
+    }
+    rail.innerHTML =
+      '<a href="#overview" aria-current="location">Overview</a><a href="#file:src/a.ts">a.ts</a>'
     spy = initScrollSpy(document.body)
     expect(selected()).toEqual(['#overview'])
     tops = { overview: -700, 'layer-auth': -140, 'layer-storage': 660, 'layer-other': 1460 }
     scroll()
+    expect(selected()).toEqual([])
+    // Back to the layers, the same scrollspy marks the layer being read.
+    rail.innerHTML = '<a href="#overview">Overview</a><a href="#layer-auth">Auth</a>'
+    scroll()
     expect(selected()).toEqual(['#layer-auth'])
   })
 
-  it('marks nothing when the rail names no section at all', () => {
-    document.body.innerHTML = '<nav class="rail"><a href="#gone">Gone</a></nav><main></main>'
+  it('marks nothing on a page with no section', () => {
+    document.body.innerHTML = '<nav class="rail"><a href="#overview">Overview</a></nav><main></main>'
     spy = initScrollSpy(document.body)
     scroll()
     expect(selected()).toEqual([])
@@ -155,6 +178,7 @@ describe('initScrollSpy', () => {
     }
     vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 40))
     vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 0, 200, 40))
+    drawn(chip.closest('li'), true)
     // A rail that fits its box is a column: nothing scrolls.
     markRailCurrent(document, 'layer-auth')
     expect(strip.scrollLeft).toBe(0)
@@ -164,6 +188,71 @@ describe('initScrollSpy', () => {
     expect(strip.scrollLeft).toBe(800)
     showRailCurrent(null)
     expect(strip.scrollLeft).toBe(800)
+  })
+
+  it('marks the file at the top of the screen in a rail that lists files, past a card that takes no room', () => {
+    document.body.innerHTML = `<nav class="rail"><a href="#overview">Overview</a>
+      <a class="mk" href="#file-a"></a><a class="mk" href="#file-b"></a><a class="mk" href="#file-c"></a></nav>
+      <main><section id="overview"></section><pr-layer><section id="layer-auth">
+      <article class="file" id="file-a"></article><details><article class="file" id="file-c"></article></details>
+      <article class="file" id="file-b"></article></section></pr-layer></main>`
+    tops = { overview: -900, 'layer-auth': 40, 'file-a': 120, 'file-c': 0, 'file-b': 700 }
+    for (const el of document.querySelectorAll('main section, article')) {
+      vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(240, tops[el.id], 800, 400))
+      // A card in a closed group takes no room.
+      const rects = el.id === 'file-c' ? [] : [new DOMRect()]
+      vi.spyOn(el, 'getClientRects').mockReturnValue(
+        /** @type {DOMRectList} */ (/** @type {unknown} */ (rects))
+      )
+    }
+    spy = initScrollSpy(document.body)
+    expect(selected()).toEqual(['#file-a'])
+    // A card nearly gone above the screen is no longer the one read.
+    tops = { ...tops, 'file-a': -340, 'file-b': 60 }
+    scroll()
+    expect(selected()).toEqual(['#file-b'])
+    // The layer's opening, before its first card, marks no file.
+    tops = { ...tops, 'layer-auth': 200, 'file-a': 500, 'file-b': 900 }
+    scroll()
+    expect(selected()).toEqual([])
+  })
+
+  it('scrolls a list that scrolls up and down only when the current row is out of its view', () => {
+    document.body.innerHTML = `<nav class="rail"><ul class="tree"><li class="grp"><ul class="rail-files">
+      <li class="file-row"><a class="mk" href="#file-a"></a></li></ul></li></ul></nav>`
+    const list = document.querySelector('.rail-files')
+    const nav = document.querySelector('nav.rail')
+    const row = document.querySelector('.file-row')
+    const mark = document.querySelector('.mk')
+    if (!(list instanceof HTMLElement && nav instanceof HTMLElement && row instanceof HTMLElement)) {
+      throw new Error('missing list')
+    }
+    let rowTop = 150
+    vi.spyOn(row, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, rowTop, 240, 20))
+    drawn(row, true)
+    // The rail beside the page scrolls: a row in its view stays where it is.
+    vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 240, 200))
+    Object.defineProperty(nav, 'scrollHeight', { value: 1000 })
+    Object.defineProperty(nav, 'clientHeight', { value: 200 })
+    showRailCurrent(mark)
+    expect(nav.scrollTop).toBe(0)
+    // Out of view, the row comes to the middle.
+    rowTop = 500
+    showRailCurrent(mark)
+    expect(nav.scrollTop).toBe(310)
+    // The Files list on a narrow screen scrolls on its own, and the page's rail does not.
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 100))
+    Object.defineProperty(list, 'scrollHeight', { value: 600 })
+    Object.defineProperty(list, 'clientHeight', { value: 100 })
+    rowTop = 140
+    showRailCurrent(mark)
+    expect(list.scrollTop).toBe(100)
+    expect(nav.scrollTop).toBe(310)
+    // A row the rail does not draw, as inside a folded folder, has no place: nothing scrolls to it.
+    drawn(row, false)
+    rowTop = 900
+    showRailCurrent(mark)
+    expect(list.scrollTop).toBe(100)
   })
 
   it('handles a screen without review sections', () => {

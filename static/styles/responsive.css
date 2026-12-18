@@ -39,8 +39,7 @@
   .tree li {
     flex: 0 0 auto;
   }
-  .tree .m,
-  .grp-lbl {
+  .tree .m {
     display: none;
   }
   /* A chip holds only what its item has: no room kept for a dot or a number it lacks, and no
@@ -75,8 +74,55 @@
   .tree .pt-layer .t {
     font-size: 13px;
   }
+  /* The Files index is a list of whole paths here, one per line under the strip, the folders a
+     path shares with the one before grayed out. It scrolls on its own, so it stays short. */
+  .tree:has(.rail-files) {
+    flex-wrap: wrap;
+  }
+  .tree .rail-files {
+    display: block;
+    flex: 1 0 100%;
+    max-height: 40vh;
+    overflow-y: auto;
+    margin-top: 4px;
+    border-top: 1px solid var(--ink);
+    padding-top: 4px;
+  }
+  /* No folders here: their rows give way to the files they hold. */
+  .tree .rail-files .dir-row,
+  .tree .rail-files ul {
+    display: contents;
+  }
+  .tree .rail-files .dn {
+    display: none;
+  }
+  .tree .rail-files .file-row {
+    display: flex;
+    padding: 3px 8px;
+  }
+  /* A path keeps to one line: its folders give way first, cut at the front, so the file's name
+     shows; a name too long for the line alone is cut in its middle, as in the tree. */
+  .tree .rail-files .dirs {
+    position: static;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    clip-path: none;
+    text-overflow: ellipsis;
+    direction: rtl;
+  }
+  .tree .rail-files .base {
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+  .tree .rail-files .same {
+    color: var(--fg-dim);
+    opacity: 0.6;
+  }
   /* The switch sits level with the chips beside it. */
   .rail-view {
+    flex-wrap: nowrap;
     padding: 0 6px;
   }
   .tree a[aria-current] {

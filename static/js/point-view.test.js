@@ -21,7 +21,7 @@ import { initOneLayer } from './one-layer.js'
 import { stopsOf } from './point-steps.js'
 import { layerNavHtml, stopNavHtml } from './point-view.js'
 import { renderRail } from './rail.js'
-import { markRailCurrent } from './scroll-spy.js'
+import { pageSections } from './scroll-spy.js'
 
 const artifact = syntheticArtifact()
 const state = emptyState('2026-10-21T10:00:00.000Z')
@@ -165,6 +165,20 @@ describe('layerNavHtml', () => {
   })
 })
 
+/**
+ * Puts the top of the section `id` at the top of the screen, the sections before it above and the
+ * ones after below: the section being read. The test DOM lays nothing out.
+ * @param {string} id
+ */
+function readAt(id) {
+  let after = false
+  for (const section of pageSections(document)) {
+    const top = section.id === id ? 0 : after ? window.innerHeight : -1000
+    vi.spyOn(section, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, 100))
+    after ||= section.id === id
+  }
+}
+
 describe('the one-point view on a rendered page', () => {
   /** @type {ReturnType<typeof initOneLayer> | null} */
   let view = null
@@ -185,7 +199,7 @@ describe('the one-point view on a rendered page', () => {
     defineLayerElements()
     window.history.replaceState(null, '', '/review/7')
     draw(
-      `${renderRail(artifact, state, { points: true, switchable: true })}<main><section class="panel" id="overview"></section>${renderLayers(artifact, artifact.files, state, [])}</main>`
+      `${renderRail(artifact, state, { list: 'points', switchable: true })}<main><section class="panel" id="overview"></section>${renderLayers(artifact, artifact.files, state, [])}</main>`
     )
     seen = []
     view = initOneLayer(document.body, { view: 'points', layersView: 'one', onView: next => seen.push(next) })
@@ -385,9 +399,9 @@ describe('the one-point view on a rendered page', () => {
     view?.switchView('points')
     expect(window.location.hash).toBe('#point-p-1')
     expect(lensed()?.getAttribute('data-lens')).toBe('point')
-    // The URL's stop counts only while its layer is the one the rail marks as being read.
+    // The URL's stop counts only while its layer is the one being read.
     view?.switchView('all')
-    markRailCurrent(document, 'layer-other')
+    readAt('layer-other')
     view?.switchView('points')
     expect(window.location.hash).toBe('#layer-other')
   })
@@ -396,13 +410,13 @@ describe('the one-point view on a rendered page', () => {
     view?.step(1, () => true)
     view?.switchView('all')
     // The reader scrolled up past the overview to reach the switch.
-    markRailCurrent(document, 'overview')
+    readAt('overview')
     view?.switchView('points')
     expect(window.location.hash).toBe('#point-p-1')
     expect(lensed()?.getAttribute('data-lens')).toBe('point')
     // One layer at a time still opens on the overview.
     view?.switchView('all')
-    markRailCurrent(document, 'overview')
+    readAt('overview')
     view?.switchView('one')
     expect(shown()).toEqual(['overview'])
   })
@@ -440,7 +454,7 @@ describe('a missing behavior’s row in the one-point view', () => {
     defineLayerElements()
     window.history.replaceState(null, '', '/review/7')
     draw(
-      `${renderRail(published, state, { points: true, switchable: true })}<main><section class="panel" id="overview"></section>${renderLayers(published, published.files, state, [])}</main>`
+      `${renderRail(published, state, { list: 'points', switchable: true })}<main><section class="panel" id="overview"></section>${renderLayers(published, published.files, state, [])}</main>`
     )
     const view = initOneLayer(document.body, { view: 'points', layersView: 'all' })
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})

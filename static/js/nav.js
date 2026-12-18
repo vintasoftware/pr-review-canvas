@@ -1,6 +1,8 @@
 // @ts-check
 // The page order of layers and file cards, for the rail, scrollspy, and the j/k n/p keys. Other
-// comes last with its files, mirroring the ids layers.js renders.
+// comes last with its files, as the validator requires. It names each file card's id (the first card
+// of a file in this order taking the file's own id), and layers.js renders the cards with the ids
+// it names (`cardIds`), so the rail, its Files index and the keys go to the cards the page draws.
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
 import { fileAnchorId, layerAnchorId, sanitizeKey } from './keys.js'
 
@@ -13,13 +15,15 @@ import { fileAnchorId, layerAnchorId, sanitizeKey } from './keys.js'
  */
 
 /**
- * Overview, then every layer followed by its file cards, with the Other layer last.
+ * Overview, then every layer followed by its file cards, with the Other layer last. A file's key is
+ * the one its diff entry carries, which `uniqueKey` keeps apart from another path's.
  * @param {ReviewArtifact} artifact
  * @returns {NavItem[]}
  */
 export function buildNavOrder(artifact) {
   /** @type {NavItem[]} */
   const out = [{ kind: 'overview', id: 'overview' }]
+  const keys = new Map(artifact.files.map(f => [f.path, f.key]))
   const layers = [
     ...artifact.layers.filter(l => l.kind !== 'other'),
     ...artifact.layers.filter(l => l.kind === 'other'),
@@ -37,8 +41,9 @@ export function buildNavOrder(artifact) {
       other,
     })
     for (const f of layer.files) {
-      const key = sanitizeKey(f.path)
-      // The first card of a file carries the plain id; later cards of the same file add the layer key.
+      const key = keys.get(f.path) ?? sanitizeKey(f.path)
+      // A file split across layers has a card in each: the first carries the file's own id, the
+      // one a `#file:` link goes to, and every other adds its layer's key.
       const id = seen.has(key) ? `${fileAnchorId(key)}-${layer.key}` : fileAnchorId(key)
       seen.add(key)
       out.push({
@@ -51,6 +56,23 @@ export function buildNavOrder(artifact) {
         isTest: f.isTest,
         other,
       })
+    }
+  }
+  return out
+}
+
+/**
+ * Each file card's id as the page order names it, by its layer's key and then its path.
+ * @param {ReviewArtifact} artifact
+ * @returns {Map<string, Map<string, string>>}
+ */
+export function cardIds(artifact) {
+  /** @type {Map<string, Map<string, string>>} */
+  const out = new Map()
+  for (const item of buildNavOrder(artifact)) {
+    if (item.kind === 'file') {
+      const layer = out.get(item.layerKey) ?? new Map()
+      out.set(item.layerKey, layer.set(item.path, item.id))
     }
   }
   return out

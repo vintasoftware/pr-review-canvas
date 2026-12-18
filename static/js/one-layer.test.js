@@ -2,7 +2,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LAYER_VIEW, isLayerView, LAYER_VIEW_LABELS, LAYER_VIEWS } from './layer-views.js'
-import { elementForHash, initOneLayer, pageSections, sectionOf, showOnly } from './one-layer.js'
+import { elementForHash, initOneLayer, sectionOf, showOnly } from './one-layer.js'
+import { pageSections } from './scroll-spy.js'
 
 /** @type {HTMLElement} */
 let root
@@ -247,24 +248,23 @@ describe('initOneLayer', () => {
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
   })
 
-  it('switches views on the open page, keeping the section the rail marks as being read', () => {
+  it('switches views on the open page, keeping the section being read, whatever the rail lists', () => {
     oneLayer = initOneLayer(root, { view: 'one' })
     // The URL still names where the reader was sent, not where they scrolled to since.
     window.location.hash = '#overview'
     oneLayer.setView('all')
     expect(shownIds()).toHaveLength(4)
-    root.querySelector('nav.rail a[aria-current]')?.removeAttribute('aria-current')
-    root.querySelector('nav.rail a[href="#layer-storage"]')?.setAttribute('aria-current', 'location')
+    // The rail lists the files and no layer: the place is the section being read all the same.
+    root.querySelector('nav.rail')?.replaceChildren()
+    const tops = { overview: -2000, 'layer-auth': -900, 'layer-storage': 10, 'layer-other': 5000 }
+    for (const [id, top] of Object.entries(tops)) {
+      vi.spyOn(section(id), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, 100))
+    }
     oneLayer.setView('one')
     expect(shownIds()).toEqual(['layer-storage'])
     // Setting the view it already has changes nothing.
     oneLayer.setView('one')
     expect(shownIds()).toEqual(['layer-storage'])
-    // With no section marked, the URL names one.
-    oneLayer.setView('all')
-    root.querySelector('nav.rail a[aria-current]')?.removeAttribute('aria-current')
-    oneLayer.setView('one')
-    expect(shownIds()).toEqual(['overview'])
   })
 
   it('keeps the section on screen when the page is redrawn, whatever the URL says', () => {
@@ -294,5 +294,10 @@ describe('initOneLayer', () => {
     oneLayer = initOneLayer(root, { view: 'one' })
     oneLayer.redraw()
     expect(pageSections(root)).toEqual([])
+    // A switch of view finds no section being read, and the URL names no place.
+    window.location.hash = ''
+    oneLayer.switchView('all')
+    oneLayer.switchView('one')
+    expect(window.location.hash).toBe('')
   })
 })

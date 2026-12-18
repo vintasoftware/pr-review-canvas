@@ -5,6 +5,7 @@ import path from 'node:path'
 import { emptyState } from '../../src/contract/state.js'
 import { PACKAGE_ROOT } from '../../src/server/context.js'
 import { syntheticArtifact } from '../../src/testing/synthetic.js'
+import { jumpTo } from './anchors.js'
 import { renderLayers } from './layers.js'
 import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
 
@@ -93,15 +94,64 @@ describe('buildNavOrder', () => {
     const fixture = JSON.parse(
       await readFile(path.join(PACKAGE_ROOT, '__fixtures__/pr-278/review.json'), 'utf8')
     )
-    for (const a of [artifact, fixture]) {
+    // Two paths whose keys sanitize alike: the diff tells them apart with a suffix, and each is
+    // split across both layers, so each has a card with its own id and one with the layer's key.
+    const [entry] = artifact.files
+    if (entry === undefined) throw new Error('the synthetic canvas has files')
+    /** @param {string} twinPath @param {string} key */
+    const twin = (twinPath, key) => ({
+      ...entry,
+      path: twinPath,
+      key,
+      status: /** @type {const} */ ('modified'),
+    })
+    /** @param {string} key @param {number} n */
+    const part = (key, n) => ({
+      path: key === 'src_a_b_ts' ? 'src/a-b.ts' : 'src/a_b.ts',
+      hunks: [`${key}#${n}`],
+      isTest: false,
+      annotations: [],
+    })
+    const collide = {
+      ...artifact,
+      files: [...artifact.files, twin('src/a-b.ts', 'src_a_b_ts'), twin('src/a_b.ts', 'src_a_b_ts_2')],
+      layers: artifact.layers.map(layer => ({
+        ...layer,
+        files: [
+          ...layer.files,
+          part('src_a_b_ts', layer.kind === 'other' ? 2 : 1),
+          part('src_a_b_ts_2', layer.kind === 'other' ? 2 : 1),
+        ],
+      })),
+    }
+    for (const a of [artifact, fixture, collide]) {
       document.body.innerHTML = renderLayers(a, a.files, emptyState('x'))
       const order = buildNavOrder(a).filter(i => i.kind !== 'overview')
       expect(order.length).toBeGreaterThan(0)
       for (const item of order) {
-        expect(document.getElementById(item.id), item.id).not.toBeNull()
+        const el = document.getElementById(item.id)
+        expect(el, item.id).not.toBeNull()
+        // A file's id names the card of that file in that layer, not another card of it.
+        if (item.kind === 'file') {
+          expect([el?.getAttribute('data-path'), el?.getAttribute('data-layer')], item.id).toEqual([
+            item.path,
+            item.layerId,
+          ])
+        }
       }
       expect(new Set(order.map(i => i.id)).size).toBe(order.length)
     }
+    expect(
+      buildNavOrder(collide)
+        .filter(i => i.kind === 'file' && ['src/a-b.ts', 'src/a_b.ts'].includes(i.path))
+        .map(i => i.id)
+    ).toEqual(['file-src_a_b_ts', 'file-src_a_b_ts_2', 'file-src_a_b_ts-other', 'file-src_a_b_ts_2-other'])
+    // A `#file:` link lands on the card of its own path, not on the one whose key it sanitizes to.
+    document.body.innerHTML = renderLayers(collide, collide.files, emptyState('x'))
+    expect(jumpTo('#file:src/a_b.ts')).toBe(true)
+    expect(document.activeElement?.getAttribute('data-path')).toBe('src/a_b.ts')
+    expect(jumpTo('#file:src/a-b.ts')).toBe(true)
+    expect(document.activeElement?.getAttribute('data-path')).toBe('src/a-b.ts')
   })
 
   it('works for a canvas without an Other layer', () => {

@@ -705,8 +705,10 @@ Append a fragment to `<project>/review/<pr-number>`:
 | Old-side line       | `#line:src/store.ts:40:old` |
 
 Use the layer key and file path from the canvas. Links open the target file when needed; if a
-line is unavailable, navigation uses the nearest visible row. Recipients need their own running
-server and the corresponding canvas to use a localhost link.
+line is unavailable, navigation uses the nearest visible row. Following a link moves the keyboard
+focus to where it lands, as a plain `#` link does, so `Tab` and a screen reader carry on from
+there. Recipients need their own running server and the corresponding canvas to use a localhost
+link.
 
 ### Background
 
@@ -903,12 +905,50 @@ link, **go to code**, `c`, a proposed comment) opens the stop that shows it; whe
 page moves to your layers, goes there, and a note says so. On a canvas with no point the view shows
 the overview and the layers, one at a time.
 
-On a canvas with points, a switch at the head of the rail moves between **Attention points** and
-**Layers**, and keeps the keyboard on the button you pressed. **Layers** shows the layer view **Show
-layers** chooses, all at once or one at a time. The switch changes the open page only; a reload
-opens on what the settings say. Turning **Read by attention points** on or off in the settings
-dialog moves the open page the same way, and the URL names where it lands. With **Read by attention
-points** off, a review shows its layers alone, with no switch.
+On a canvas with points, a switch at the head of the rail moves between **Attention points**,
+**Layers** and **Files** (see [Changed files](#changed-files)), and keeps the keyboard on the button
+you pressed. **Layers** shows the layer view **Show layers** chooses, all at once or one at a time.
+The switch changes the open page only; a reload opens on what the settings say. Turning **Read by
+attention points** on or off in the settings dialog moves the open page the same way, and the URL
+names where it lands. With **Read by attention points** off, or on a canvas with no point, a review
+shows its layers, and the switch offers **Layers** and **Files** alone.
+
+### Changed files
+
+**Files**, at the head of the rail next to **Layers**, lists the files the change touches as a folder
+tree, laid out as GitHub's **Files changed** tab does: folders before files, and a chain of folders
+with one child each as one row (`src/git/`). Names sort by character code, so capitals come first
+(`README.md` before `app.ts`) and `file10` before `file2`. A click on a folder folds what it holds,
+and a folded folder stays folded as you mark progress and switch lists, until a reload; it is marked
+when it holds the file you read. It is an index into the same page, not a reading mode of its own:
+the diff stays grouped by layer, in the layer view **Show layers** chooses, and **Files** from the
+attention points opens that view. Like the rest of the switch, it lasts until a reload. Each file
+shows:
+
+- Its status, as an icon in the status's color, as GitHub draws it: a page with `+` for added, a dot
+  for modified, `−` for deleted, an arrow for renamed, and `01` for a binary file. A renamed file
+  shows its new name; its tooltip, and a screen reader, give the old path.
+- A mark per layer that holds a part of it, in that layer's color, filled once you marked that part
+  reviewed. A file can be split across layers, so it can carry several marks; one in **Other
+  changes** is a gray ring. A click on the file goes to its first part; a click on a mark goes to
+  that layer's part. One layer at a time shows the layer it goes to.
+- The icon of its open attention points' most demanding level, named with their count.
+- A file whose every part in a layer you marked reviewed reads dimmed, as does a file that only
+  **Other changes** holds. A file the diff changes without a chunk to show, such as a pure rename or
+  a binary file, is listed with nothing to go to, at full strength, since a move is what a change of
+  code organization is about.
+
+Each file and folder keeps to one line, and its tooltip holds the whole path. A long file name is cut
+in the middle, so its ending, the extension and what tells `upload.test.ts` from `upload.ts`, always
+shows: `tracked-file-up….test.ts`. A long folder name is cut at its end. As you scroll, the file at
+the top of the screen is marked, its row highlighted and the mark of the part you read ringed, and
+the rail scrolls to keep that row in sight.
+
+On a narrow screen, where the rail is a strip of chips, the files are a list of whole paths under
+the strip, one per line, the folders a path shares with the one before it grayed out. A path too
+long for its line is cut at the front, so the file's name shows, and a name too long alone is cut in
+its middle, as in the tree. The list is kept short and scrolls on its own, following the file you
+read.
 
 ### Notifications
 
