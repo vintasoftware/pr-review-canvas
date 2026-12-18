@@ -46,7 +46,7 @@ Prompt template:
 
 Wait for the reply, then read the whole verdict; the loop cannot proceed without it. If the reply does not arrive as a message, check your inbox. If the file is missing, ask the reviewer to write it before doing anything else.
 
-Check that the verdict's opening line names the right standard and quotes lines that exist in it. A verdict without that line means the reviewer did not read the standard: ask it to read the standard and write the verdict again before acting on any finding.
+Check that the verdict's opening line names the right standard and quotes lines that exist in it. A verdict without that line means the reviewer did not read the standard: ask it to read the standard and redo the verdict before acting on any finding.
 
 ## Verify before fixing
 
@@ -103,7 +103,7 @@ Adding a lint rule, tightening typing, or adding a script counts as a fix and ne
 
 ## Re-review
 
-Send the same reviewer the iteration commit hash (or the diff when uncommitted), the settled decisions, the rejected findings with counter-evidence, and a new verdict file. Summarize what you did, but require it to inspect the actual diff rather than trust the summary, and to reapply the full standard with the pass-two rules from the Review Standard.
+Send the same reviewer the iteration commit hash (or the diff when uncommitted), the settled decisions, and the rejected findings with counter-evidence; for a same-host reviewer, include a new verdict file. Summarize what you did, but require it to inspect the actual diff rather than trust the summary, and to reapply the full standard with the pass-two rules from the Review Standard.
 
 Count each pass that returns blockers as one unsuccessful iteration. After four, pause before the fifth and tell the user:
 
