@@ -24,7 +24,6 @@ import {
   resolveVendorRoots,
   STATIC_DIR,
 } from './context.js'
-import { prismRoot } from './prism-module.js'
 
 describe('context', () => {
   it('resolves the vendored browser libraries to files that exist', async () => {
@@ -34,7 +33,6 @@ describe('context', () => {
     }
     expect(roots.marked.endsWith('marked.esm.js')).toBe(true)
     expect(roots.dompurify.endsWith('purify.es.mjs')).toBe(true)
-    expect(roots.prism).toBe(prismRoot())
   })
 
   it('reads the package version and knows where static files live', () => {

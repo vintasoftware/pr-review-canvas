@@ -102,12 +102,11 @@ export function staticRoutes(ctx: Pick<AppContext, 'staticDir' | 'vendorRoots'>)
     return send(file, 'no-cache')
   })
 
-  // Prism ships no ES module, so the one the page imports is joined from its files, once.
-  let prism: string | undefined
+  // Prism ships no ES module: the one the page imports is joined from its files and from settings
+  // of our own, so it is cached as our own files are.
   app.get('/vendor/prism.js', () => {
-    prism ??= prismModule(ctx.vendorRoots.prism)
-    return new Response(prism, {
-      headers: { 'content-type': contentTypeFor('prism.js'), 'cache-control': 'public, max-age=86400' },
+    return new Response(prismModule(), {
+      headers: { 'content-type': contentTypeFor('prism.js'), 'cache-control': 'no-cache' },
     })
   })
 

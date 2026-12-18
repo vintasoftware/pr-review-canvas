@@ -76,7 +76,6 @@ beforeEach(async () => {
       diff: '/nonexistent/diff',
       marked: '/nonexistent/marked.js',
       dompurify: '/nonexistent/purify.js',
-      prism: '/nonexistent/prismjs',
       mermaid: '/nonexistent/mermaid',
     },
     log: () => undefined,

@@ -6,22 +6,23 @@ import { LANG_BY_EXT } from '../../static/js/lang.js'
 const require = createRequire(import.meta.url)
 
 /**
- * Add-ons to the grammars: the numbers, units and colors of CSS, the tags and types of JSDoc, and
- * in JavaScript and TypeScript the name after a dot and the names of types.
+ * Add-ons to the grammars: the numbers, units and colors of CSS, the tags and types of JSDoc in
+ * JavaScript, and in JavaScript and TypeScript the name after a dot and the names of types.
  */
 const EXTRAS = ['css-extras', 'jsdoc', 'js-extras']
 
-/** The folder of the installed `prismjs` package. */
-export function prismRoot(): string {
-  return path.dirname(require.resolve('prismjs/package.json'))
-}
+let joined: string | undefined
 
 /**
  * Prism with the grammars of `LANG_BY_EXT`, as the text of one ES module. Prism 1 ships no ES
  * module: its core and each grammar are scripts that share the name `Prism`. Joined in one
- * function, that name is the `var` the core declares, so no bundler is needed.
+ * function, that name is the `var` the core declares, so no bundler is needed. Joined once.
  */
-export function prismModule(root: string): string {
+export function prismModule(): string {
+  if (joined !== undefined) {
+    return joined
+  }
+  const root = path.dirname(require.resolve('prismjs/package.json'))
   const file = (rel: string): string => readFileSync(path.join(root, rel), 'utf8')
   const components = require(path.join(root, 'components.json')) as { languages: Record<string, unknown> }
   const getLoader = require(path.join(root, 'dependencies.js')) as (
@@ -36,7 +37,7 @@ export function prismModule(root: string): string {
   // The loader puts `js-extras` after TypeScript. TypeScript copies JavaScript's grammar when it
   // loads, so it has the add-on only when the add-on comes first.
   ids.splice(ids.indexOf('javascript') + 1, 0, ...ids.splice(ids.indexOf('js-extras'), 1))
-  return [
+  joined = [
     // The core is a CommonJS module too. Where these two names exist, as in Vitest, it would
     // export itself a second way.
     'export default (function () { var module, global',
@@ -51,6 +52,7 @@ export function prismModule(root: string): string {
     'return Prism })()',
     '',
   ].join(';\n')
+  return joined
 }
 
 /** For Vite and Vitest: the bare name `prism`, which the local server's import map gives the page. */
@@ -62,6 +64,6 @@ export function prismPlugin(): {
   return {
     name: 'prism-module',
     resolveId: id => (id === 'prism' ? '\0prism' : undefined),
-    load: id => (id === '\0prism' ? prismModule(prismRoot()) : undefined),
+    load: id => (id === '\0prism' ? prismModule() : undefined),
   }
 }

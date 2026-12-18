@@ -1,14 +1,14 @@
 // @vitest-environment node
 import Prism from 'prism'
 import { LANG_BY_EXT } from '../../static/js/lang.js'
-import { prismModule, prismPlugin, prismRoot } from './prism-module.js'
+import { prismModule, prismPlugin } from './prism-module.js'
 
 const highlight = (code: string, lang: string): string =>
   Prism.highlight(code, Prism.languages[lang] ?? {}, lang)
 
 describe('prismModule', () => {
   it('is one ES module with a grammar for every language of LANG_BY_EXT that Prism knows', () => {
-    const code = prismModule(prismRoot())
+    const code = prismModule()
     expect(code.startsWith('export default (function () {')).toBe(true)
     // `prism` is this module, through the plugin below.
     const missing = [...new Set(Object.values(LANG_BY_EXT))].filter(
@@ -68,6 +68,6 @@ describe('prismPlugin', () => {
     expect(plugin.resolveId('diff')).toBeUndefined()
     expect(plugin.load('diff')).toBeUndefined()
     const id = plugin.resolveId('prism')
-    expect(plugin.load(id ?? '')).toBe(prismModule(prismRoot()))
+    expect(plugin.load(id ?? '')).toBe(prismModule())
   })
 })
