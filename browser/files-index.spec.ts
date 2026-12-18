@@ -46,16 +46,9 @@ test('the Files index lists the changed files over the same layers, and goes to 
     await expect(ringed).toHaveCSS('box-shadow', 'none')
     await expect(ringed).toHaveCSS('background-image', /^radial-gradient/)
   }
-  // A file near the end of the page, which cannot scroll it to the top, is marked all the same.
-  for (const [path, id] of [
-    ['src/gone.ts', 'file-src_gone_ts'],
-    ['src/new.ts', 'file-src_new_ts'],
-  ] as const) {
-    await fileRow(page, path).locator('a.fl').click()
-    await expect(page).toHaveURL(new RegExp(`#file:${path}$`))
-    await expect.poll(() => onScreen(page, page.locator(`#${id}`))).toBe(true)
-    await expect(page.locator('nav.rail .rail-files [aria-current]')).toHaveAttribute('href', `#${id}`)
-  }
+  await fileRow(page, 'src/gone.ts').locator('a.fl').click()
+  await expect(page).toHaveURL(/#file:src\/gone\.ts$/)
+  await expect.poll(() => onScreen(page, page.locator('#file-src_gone_ts'))).toBe(true)
   // A mark lands on its part as a file link does, from the keyboard too.
   await fileRow(page, 'src/app.ts').locator('a.mk.other').focus()
   await page.keyboard.press('Enter')

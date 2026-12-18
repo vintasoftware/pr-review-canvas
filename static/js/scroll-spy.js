@@ -62,23 +62,6 @@ export function fileRead(section, height) {
 }
 
 /**
- * The file card a link or a step landed on, which keeps the focus, while it shows below the top
- * tenth of the viewport. It is the one read even where it cannot reach the upper third, near the
- * end of the page.
- * @param {Document} doc
- * @param {number} height the viewport's height
- * @returns {Element | undefined}
- */
-export function cardLanded(doc, height) {
-  const el = doc.activeElement
-  if (el === null || !el.matches('article.file[id]')) {
-    return undefined
-  }
-  const box = el.getBoundingClientRect()
-  return box.top < height && box.bottom > height / 10 ? el : undefined
-}
-
-/**
  * Marks the rail links to what is being read: a section, which the layers link to, and the file
  * card in it, which the Files index links to. A rail lists links to one or the other.
  * @param {ParentNode} root
@@ -137,10 +120,9 @@ export function showRailCurrent(link) {
 
 /**
  * Marks the section being read in the rail, and the file card being read in it, as the reader
- * scrolls, or the card a link landed on and the section that holds it. Section sizes can change as
- * diffs and diagrams load, so those changes also update the selection. It follows the page
- * whatever the rail lists: the layers mark the section, the Files index the file, and a rail that
- * lists no link to either marks nothing.
+ * scrolls. Section sizes can change as diffs and diagrams load, so those changes also update the
+ * selection. It follows the page whatever the rail lists: the layers mark the section, the Files
+ * index the file, and a rail that lists no link to either marks nothing.
  * @param {HTMLElement} root
  */
 export function initScrollSpy(root) {
@@ -148,10 +130,9 @@ export function initScrollSpy(root) {
   let frame = 0
   const update = () => {
     frame = 0
-    const landed = cardLanded(root.ownerDocument, window.innerHeight)
-    const active = landed?.closest(SECTION_SELECTOR) ?? sectionRead(sections, window.innerHeight)
+    const active = sectionRead(sections, window.innerHeight)
     if (active !== undefined) {
-      const file = landed ?? fileRead(active, window.innerHeight)
+      const file = fileRead(active, window.innerHeight)
       markRailCurrent(root, active.id, ...(file === undefined ? [] : [file.id]))
     }
   }
@@ -166,14 +147,11 @@ export function initScrollSpy(root) {
   }
   window.addEventListener('scroll', schedule, { passive: true })
   window.addEventListener('resize', schedule)
-  // A link that lands where the page cannot scroll moves only the focus.
-  root.addEventListener('focusin', schedule)
   update()
   return {
     stop() {
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
-      root.removeEventListener('focusin', schedule)
       observer.disconnect()
       window.cancelAnimationFrame(frame)
     },

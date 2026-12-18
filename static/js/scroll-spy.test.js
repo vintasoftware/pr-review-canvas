@@ -217,31 +217,6 @@ describe('initScrollSpy', () => {
     expect(selected()).toEqual([])
   })
 
-  it('marks the card a link landed on while it shows, though the page cannot bring it to the top', () => {
-    document.body.innerHTML = `<nav class="rail"><a href="#overview">Overview</a>
-      <a class="mk" href="#file-a"></a><a class="mk" href="#file-b"></a></nav>
-      <main><section id="overview"></section><pr-layer><section id="layer-auth">
-      <article class="file" id="file-a"></article></section></pr-layer>
-      <pr-layer><section id="layer-other"><article class="file" id="file-b" tabindex="-1"></article>
-      </section></pr-layer></main>`
-    tops = { overview: -900, 'layer-auth': -200, 'file-a': 120, 'layer-other': 600, 'file-b': 700 }
-    for (const el of document.querySelectorAll('main section, article')) {
-      vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(240, tops[el.id], 800, 400))
-      drawn(el, true)
-    }
-    spy = initScrollSpy(document.body)
-    expect(selected()).toEqual(['#file-a'])
-    // The last card, low on the screen at the end of the page, takes the focus a link moves to it.
-    const landed = document.querySelector('#file-b')
-    if (landed instanceof HTMLElement) landed.focus()
-    vi.advanceTimersByTime(20)
-    expect(selected()).toEqual(['#file-b'])
-    // Once the reader scrolls it off the screen, the card at the top is read again.
-    tops = { ...tops, 'layer-other': 1000, 'file-b': 1100 }
-    scroll()
-    expect(selected()).toEqual(['#file-a'])
-  })
-
   it('scrolls a list that scrolls up and down only when the current row is out of its view', () => {
     document.body.innerHTML = `<nav class="rail"><ul class="tree"><li class="grp"><ul class="rail-files">
       <li class="file-row"><a class="mk" href="#file-a"></a></li></ul></li></ul></nav>`
