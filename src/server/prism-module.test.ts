@@ -3,6 +3,9 @@ import Prism from 'prism'
 import { LANG_BY_EXT } from '../../static/js/lang.js'
 import { prismModule, prismPlugin, prismRoot } from './prism-module.js'
 
+const highlight = (code: string, lang: string): string =>
+  Prism.highlight(code, Prism.languages[lang] ?? {}, lang)
+
 describe('prismModule', () => {
   it('is one ES module with a grammar for every language of LANG_BY_EXT that Prism knows', () => {
     const code = prismModule(prismRoot())
@@ -15,9 +18,47 @@ describe('prismModule', () => {
   })
 
   it('writes classes with a prefix, so none is a class of the page', () => {
-    expect(Prism.highlight('const a = 1', Prism.languages['typescript'] ?? {}, 'typescript')).toBe(
-      '<span class="prism-token prism-keyword">const</span> a <span class="prism-token prism-operator">=</span> <span class="prism-token prism-number">1</span>'
+    expect(highlight('const a = 1', 'typescript')).toBe(
+      '<span class="prism-token prism-keyword">const</span> a = <span class="prism-token prism-number">1</span>'
     )
+  })
+})
+
+describe('the changes of prism-settings.js', () => {
+  it('writes brackets, commas and operators as plain text, inside other tokens too', () => {
+    expect(highlight('f(a, b) + [1]', 'typescript')).toBe(
+      '<span class="prism-token prism-function">f</span>(a, b) + [<span class="prism-token prism-number">1</span>]'
+    )
+    expect(highlight('`${a + b}`', 'typescript')).toContain('>a + b<')
+  })
+
+  it('keeps a no-break space, and escapes what could be markup', () => {
+    expect(highlight('a\u00a0<b> & c', 'typescript')).toBe('a\u00a0&lt;b> &amp; c')
+  })
+
+  it('colors the name after a dot and the name of a type, in TypeScript too', () => {
+    for (const lang of ['javascript', 'typescript', 'tsx']) {
+      expect(highlight('row.total', lang), lang).toBe(
+        'row.<span class="prism-token prism-property-access">total</span>'
+      )
+    }
+    expect(highlight('let a: Summary', 'typescript')).toContain('prism-maybe-class-name')
+  })
+
+  it('draws a Python docstring that has no end in the text as a string, to the end of the text', () => {
+    expect(highlight('def f():\n    """Return the rows.\n\n    One for each.\n', 'python')).toBe(
+      '<span class="prism-token prism-keyword">def</span> <span class="prism-token prism-function">f</span>():\n' +
+        '    <span class="prism-token prism-docstring-start prism-string">"""Return the rows.\n\n    One for each.\n</span>'
+    )
+  })
+
+  it.each([
+    ['after the last words of a docstring', '    the rows."""\n    return rows\n'],
+    ['alone on a line', '    """\n    return rows\n'],
+  ])('leaves quotes %s as they are: the code below them keeps its colors', (_, code) => {
+    const html = highlight(code, 'python')
+    expect(html).not.toContain('prism-docstring-start')
+    expect(html).toContain('<span class="prism-token prism-keyword">return</span> rows')
   })
 })
 

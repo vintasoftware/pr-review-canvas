@@ -568,8 +568,7 @@ function highlightSide(side, grammar, lang, which) {
   // The last line ends in a line break too: Prism reads some tokens, such as a YAML key, by
   // what follows them. The split then gives one empty line more.
   const text = side.map(e => `${e.code}\n`).join('')
-  // Prism writes a no-break space as a plain space: a side that has one stays as plain text.
-  if (side.length === 0 || text.includes('\u00a0')) {
+  if (side.length === 0) {
     return
   }
   /** @type {string[]} */

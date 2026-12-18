@@ -5,8 +5,11 @@ import { LANG_BY_EXT } from '../../static/js/lang.js'
 
 const require = createRequire(import.meta.url)
 
-/** Add-ons to the grammars: the numbers, units and colors of CSS, and the tags and types of JSDoc. */
-const EXTRAS = ['css-extras', 'jsdoc']
+/**
+ * Add-ons to the grammars: the numbers, units and colors of CSS, the tags and types of JSDoc, and
+ * in JavaScript and TypeScript the name after a dot and the names of types.
+ */
+const EXTRAS = ['css-extras', 'jsdoc', 'js-extras']
 
 /** The folder of the installed `prismjs` package. */
 export function prismRoot(): string {
@@ -30,6 +33,9 @@ export function prismModule(root: string): string {
   const ids = getLoader(components, [...new Set(Object.values(LANG_BY_EXT)), ...EXTRAS])
     .getIds()
     .filter(id => id in components.languages)
+  // The loader puts `js-extras` after TypeScript. TypeScript copies JavaScript's grammar when it
+  // loads, so it has the add-on only when the add-on comes first.
+  ids.splice(ids.indexOf('javascript') + 1, 0, ...ids.splice(ids.indexOf('js-extras'), 1))
   return [
     // The core is a CommonJS module too. Where these two names exist, as in Vitest, it would
     // export itself a second way.
@@ -41,6 +47,7 @@ export function prismModule(root: string): string {
     // Prism's classes are plain words, such as `title` and `code`, that the page's CSS uses too.
     file('plugins/custom-class/prism-custom-class.min.js'),
     "Prism.plugins.customClass.prefix('prism-')",
+    readFileSync(new URL('./prism-settings.js', import.meta.url), 'utf8'),
     'return Prism })()',
     '',
   ].join(';\n')

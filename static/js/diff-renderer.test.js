@@ -345,13 +345,17 @@ describe('highlightHunk and codeHtml', () => {
     return hunk.entries.map(e => e.html)
   }
 
-  it('leaves a side that has a no-break space as plain text, since Prism would write a plain space', () => {
-    const [deleted, ...newSide] = highlighted(
-      ['-const a = "x y"', '+const a = "x\u00a0y"', ' const b = 1'],
-      'typescript'
+  it('keeps a no-break space in a highlighted line', () => {
+    expect(highlighted(['+const a = "x\u00a0y"'], 'typescript')).toEqual([
+      '<span class="prism-token prism-keyword">const</span> a = <span class="prism-token prism-string">"x\u00a0y"</span>',
+    ])
+  })
+
+  it('draws the last lines of a hunk that ends inside a Python docstring as a string', () => {
+    const lines = highlighted(['+def f():', '     """Return the rows.', '     One for each.'], 'python')
+    expect(lines.at(-1)).toBe(
+      '<span class="prism-token prism-docstring-start prism-string">    One for each.</span>'
     )
-    expect(deleted).toContain('prism-keyword')
-    expect(newSide).toEqual([null, null])
   })
 
   it('keeps the colors of the code after a quote that the hunk gives no start for', () => {

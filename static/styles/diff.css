@@ -357,11 +357,17 @@ tr.move-to .ln {
 .diff .prism-rule {
   color: var(--syn-keyword);
 }
+/* A called method is a property too: the rule of a function, below, wins. */
+.diff .prism-property-access {
+  color: var(--syn-attr);
+}
+
 .diff .prism-function,
 .diff .prism-title {
   color: var(--syn-title);
 }
-.diff .prism-class-name {
+.diff .prism-class-name,
+.diff .prism-maybe-class-name {
   color: var(--syn-type);
 }
 .diff .prism-property,
