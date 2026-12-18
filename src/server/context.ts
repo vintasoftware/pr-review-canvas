@@ -45,7 +45,6 @@ export interface VendorRoots {
   diff: string
   marked: string
   dompurify: string
-  hljs: string
   mermaid: string
 }
 
@@ -100,11 +99,6 @@ export function resolveVendorRoots(): VendorRoots {
     diff: path.dirname(fileURLToPath(import.meta.resolve('diff'))),
     marked: fileURLToPath(import.meta.resolve('marked')),
     dompurify: fileURLToPath(import.meta.resolve('dompurify')),
-    hljs: path.join(
-      path.dirname(require.resolve('@highlightjs/cdn-assets/package.json')),
-      'es',
-      'highlight.min.js'
-    ),
     mermaid: path.dirname(fileURLToPath(import.meta.resolve('mermaid'))),
   }
 }

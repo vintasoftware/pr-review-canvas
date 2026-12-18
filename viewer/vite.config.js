@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
+import { prismPlugin } from '../src/server/prism-module.ts'
 import { handleAuth } from '../worker/auth-worker.ts'
 import { authConfigFrom, signInRequired } from './account.ts'
 import { headersFile, viewerHeaders } from './headers.ts'
@@ -134,12 +135,11 @@ export default defineConfig(({ mode }) => {
   return {
     root: here,
     base: '/',
-    plugins: [noNodeModules(), brandIcon(), securityHeaders(), devAuthWorker(env)],
+    // The local server's import map names the module of `prismPlugin` too.
+    plugins: [noNodeModules(), prismPlugin(), brandIcon(), securityHeaders(), devAuthWorker(env)],
     define: { 'import.meta.env.VITE_VIEWER_COMMIT': JSON.stringify(buildCommit()) },
     resolve: {
       alias: {
-        // The local server's import map names this file `hljs`.
-        hljs: '@highlightjs/cdn-assets/es/highlight.min.js',
         'node:child_process': fileURLToPath(new URL('./node-stub.ts', import.meta.url)),
       },
     },

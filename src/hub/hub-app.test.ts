@@ -114,7 +114,6 @@ async function start(saved: RegistryEntry[] = []): Promise<void> {
       diff: '/nonexistent/diff',
       marked: '/nonexistent/marked.js',
       dompurify: '/nonexistent/purify.js',
-      hljs: '/nonexistent/hljs.js',
       mermaid: '/nonexistent/mermaid',
     },
     log: line => logs.push(line),

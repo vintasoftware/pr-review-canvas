@@ -28,8 +28,8 @@ export default {
     // Font names keep their own case.
     'value-keyword-case': ['lower', { ignoreProperties: ['font-family', '/^--(sans|mono)$/'] }],
     'selector-class-pattern': [
-      '^(hljs-[a-z_]+|[a-z]+_|[a-z][a-z0-9]*(-[a-z0-9]+)*)$',
-      { message: 'Expected a kebab-case class name (highlight.js scope classes are the exception)' },
+      '^[a-z][a-z0-9]*(-[a-z0-9]+)*$',
+      { message: 'Expected a kebab-case class name' },
     ],
   },
 }

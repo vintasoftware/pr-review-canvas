@@ -1,12 +1,12 @@
 // @ts-check
 // Unified diff → one <table class="diff"> per hunk. Port of the prior-art renderer.js: import
-// filter, whitespace-only collapse, moved-code detection, per-hunk highlight.js; plus jsdiff
+// filter, whitespace-only collapse, moved-code detection, per-hunk Prism; plus jsdiff
 // word-level marks on paired changed lines. Line numbers come from the hunk headers and are
 // never shifted by filtering: filtered lines are folded (hidden rows), not dropped.
 import { diffWordsWithSpace } from 'diff'
+import Prism from 'prism'
 import { codeSpanCellsHtml, drawnDiffLayout } from './diff-layouts.js'
 import { esc } from './dom.js'
-import hljs from './highlighter.js'
 import { parseHunkHeader } from './hunks.js'
 import { buildLineId, hunkAnchorId, hunkId } from './keys.js'
 
@@ -518,7 +518,7 @@ export function wordDiff(oldCode, newCode) {
 
 /**
  * Highlights a block, then cuts it into lines and re-opens every span that crosses a newline,
- * because highlight.js v11 has no continuation state between calls.
+ * because Prism colors a whole text and knows nothing of lines.
  * @param {string} html
  * @returns {string[]}
  */
@@ -560,23 +560,22 @@ export function splitHighlightedLines(html) {
 
 /**
  * @param {Entry[]} side
+ * @param {object} grammar
  * @param {string} lang
  * @param {'old' | 'new'} which
  */
-function highlightSide(side, lang, which) {
-  if (side.length === 0) {
-    return
-  }
+function highlightSide(side, grammar, lang, which) {
+  // The last line ends in a line break too: Prism reads some tokens, such as a YAML key, by
+  // what follows them. The split then gives one empty line more.
+  const text = side.map(e => `${e.code}\n`).join('')
   /** @type {string[]} */
   let out
   try {
-    out = splitHighlightedLines(
-      hljs.highlight(side.map(e => e.code).join('\n'), { language: lang, ignoreIllegals: true }).value
-    )
+    out = splitHighlightedLines(Prism.highlight(text, grammar, lang))
   } catch {
     return
   }
-  if (out.length !== side.length) {
+  if (out.length !== side.length + 1) {
     return
   }
   side.forEach((e, i) => {
@@ -593,13 +592,14 @@ function highlightSide(side, lang, which) {
  * @param {string | undefined} lang
  */
 export function highlightHunk(hunk, lang) {
-  if (!(lang && hljs.getLanguage(lang))) {
+  const grammar = lang && Prism.languages[lang]
+  if (!grammar) {
     return
   }
   const oldSide = hunk.entries.filter(e => e.type !== 'add')
   const newSide = hunk.entries.filter(e => e.type !== 'del')
-  highlightSide(oldSide, lang, 'old')
-  highlightSide(newSide, lang, 'new')
+  highlightSide(oldSide, grammar, lang, 'old')
+  highlightSide(newSide, grammar, lang, 'new')
 }
 
 /**

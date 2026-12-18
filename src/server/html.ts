@@ -16,7 +16,7 @@ export const IMPORT_MAP = {
     diff: '/vendor/diff/index.js',
     marked: '/vendor/marked.js',
     dompurify: '/vendor/purify.js',
-    hljs: '/vendor/highlight.js',
+    prism: '/vendor/prism.js',
     mermaid: '/vendor/mermaid/mermaid.esm.min.mjs',
   },
 } as const

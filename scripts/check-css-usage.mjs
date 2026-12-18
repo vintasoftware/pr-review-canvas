@@ -19,14 +19,14 @@ const SCOPES = [
     name: 'app',
     css: ['static/styles/*.css'],
     sources: ['static/js/**/*.js', 'src/**/*.ts'],
-    // highlight.js writes its token classes at run time.
-    dynamic: [/^hljs(-|$)/, /^(function|class)_$/],
+    // Prism writes its token classes at run time.
+    dynamic: [/^prism-/],
   },
   {
     name: 'site',
     css: ['site/*.css'],
     sources: ['site/*.html', 'site/*.js'],
-    dynamic: [/^hljs(-|$)/, /^(function|class)_$/],
+    dynamic: [],
   },
 ]
 

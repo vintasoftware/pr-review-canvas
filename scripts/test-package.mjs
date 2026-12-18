@@ -130,7 +130,7 @@ try {
     '/static/js/app.js',
     '/vendor/marked.js',
     '/vendor/purify.js',
-    '/vendor/highlight.js',
+    '/vendor/prism.js',
     '/vendor/mermaid/mermaid.esm.min.mjs',
   ]) {
     const response = await fetch(`${origin}${route}`, { signal: AbortSignal.timeout(5_000) })
