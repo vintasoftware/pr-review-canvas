@@ -7,6 +7,7 @@ import { syntheticTour } from '../testing/synthetic-tour.js'
 import { createTourStore, tourPageKey } from './tour-store.js'
 
 const OTHER_SHA = 'c'.repeat(40)
+const NEXT_SHA = 'f'.repeat(40)
 const local = (over = {}) => syntheticTour({ pr: { ...syntheticTour().pr, number: null }, ...over })
 
 let dir: string
@@ -63,6 +64,11 @@ describe('createTourStore', () => {
     expect(await store.findPlan(42, HEAD_SHA)).toBe(HEAD_SHA)
     expect(await store.findPlan(42, OTHER_SHA)).toBe(HEAD_SHA)
     expect(await store.findPlan(7, OTHER_SHA)).toBeNull()
+    // The next commit's tour opens the decisions again, so the plan before it is over.
+    await store.write(NEXT_SHA, syntheticTour({ headSha: NEXT_SHA }))
+    expect(await store.findPlan(42, NEXT_SHA)).toBeNull()
+    await store.recordPlan(NEXT_SHA, 42, '2026-09-11T12:00:00.000Z')
+    expect(await store.findPlan(42, NEXT_SHA)).toBe(NEXT_SHA)
     // The plan of uncommitted work is not the branch's.
     await store.write(OTHER_SHA, local({ headSha: OTHER_SHA }), { worktree: true })
     await store.recordPlan(OTHER_SHA, null, '2026-09-10T12:00:00.000Z')

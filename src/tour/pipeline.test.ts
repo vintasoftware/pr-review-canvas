@@ -538,14 +538,12 @@ describe('tour finish', () => {
     // The answer is now to keep it: the request is withdrawn.
     expect(await finishTour(t.ctx, plan({ changes: [] }))).toMatchObject({ queued: 0, edited: 0 })
     expect(await drafts()).toEqual(['typed in the review app'])
-    // One they already sent is on the pull request, so confirming again does not ask for it twice.
+    // One they already sent is on the pull request: only new words ask for it again.
     await finishTour(t.ctx, asking('sent'))
     const sending = (await t.ctx.state.read(42)).pending.filter(p => p.tourKey !== undefined)
-    const { rev: _rev, ...before } = await t.ctx.state.read(42)
     await t.ctx.state.completePending(42, sending, [])
     expect(await finishTour(t.ctx, asking('sent'))).toMatchObject({ queued: 0, edited: 0 })
     expect(await drafts()).toEqual(['typed in the review app'])
-    await t.ctx.state.update(42, state => ({ ...state, submitted: before.submitted }))
     // A draft the reader reworded by hand is theirs, whatever the next plan says.
     await finishTour(t.ctx, asking('third'))
     const draft = (await t.ctx.state.read(42)).pending.at(-1)!

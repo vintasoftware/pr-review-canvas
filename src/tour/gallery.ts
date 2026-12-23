@@ -1,6 +1,6 @@
-// The scene gallery the generation skill looks at before drawing: real pull requests drawn well.
+// The scene gallery a tour's writer looks at before drawing: real pull requests drawn well.
 // It ships as HTML beside the scene guide and is drawn into pictures on demand, by the same browser
-// the preview uses, so the skill copy a project installs carries no images.
+// the preview uses, so the package carries no images.
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'

@@ -133,7 +133,7 @@ How every scene draws change: added in green, changed in amber, removed in red a
 _Avoid_: Legend, Color scheme, Diff colors
 
 **Gallery**:
-Real pull requests from open-source projects, each drawn with one technique at its best, shipped with the generation skill for a generator to look at before it draws.
+Real pull requests from open-source projects, each drawn with one technique at its best, shipped with the tool for a generator to look at before it draws.
 _Avoid_: Examples, Templates, Showcase
 
 **Micro-world**:

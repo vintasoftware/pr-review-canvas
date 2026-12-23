@@ -1,6 +1,6 @@
 // The icons a scene may use, by Lucide name (https://lucide.dev, ISC license): the ones a picture of
 // a code change reaches for, drawn into the scene when the page is built, since its frame loads
-// nothing. They ship as one file of the skill, because the whole set weighs 130 MB as a dependency.
+// nothing. They ship as one file, because the whole set weighs 130 MB as a dependency.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { PACKAGE_ROOT } from '../paths.js'

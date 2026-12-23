@@ -56,7 +56,10 @@ export interface TourStore {
   findFor(key: ReviewKey, currentHeadSha: string): Promise<string | null>
   /** Records that a plan of this commit was filed; `number` is null for local work. */
   recordPlan(headSha: string, number: number | null, at: string): Promise<void>
-  /** The commit whose plan this review has: its head's, else the newest one of its own, else none. */
+  /**
+   * The commit whose plan this review has: its head's, else the newest one of its own. None once the
+   * head has a tour here: the earlier plan was for the change before it, and this one is still open.
+   */
   findPlan(key: ReviewKey, currentHeadSha: string): Promise<string | null>
   /** The review's artifact, or the one showing this very commit under another review's name. */
   page(key: string, headSha: string): Promise<TourPage | null>
@@ -130,7 +133,11 @@ export function createTourStore(repoRoot: string, worktree: string | null): Tour
         if (index.tours[headSha]?.worktree === true) entry.worktree = true
         index.plans[headSha] = entry
       }),
-    findPlan: async (key, currentHeadSha) => newestOwn((await readIndex()).plans, key, currentHeadSha),
+    findPlan: async (key, currentHeadSha) => {
+      const { plans, tours } = await readIndex()
+      const found = newestOwn(plans, key, currentHeadSha)
+      return found !== currentHeadSha && tours[currentHeadSha] !== undefined ? null : found
+    },
     page: async (key, headSha) => {
       const { pages } = await readIndex()
       return pages[key] ?? Object.values(pages).find(page => page.headSha === headSha) ?? null

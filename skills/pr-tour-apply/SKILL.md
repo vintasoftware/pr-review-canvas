@@ -18,7 +18,8 @@ pr-review tour plan --pr <n>        # or --branch, --uncommitted
 `status: "finished"` gives `planPath`; read that file in full. `"unfinished"` means the author has not
 confirmed a plan that was filed in this clone: give the user the tour's address (`page.url`), or say that
 `/pr-tour` makes one when `page` is null, and stop. `outdated: true` means the change has new commits since
-the tour: say which, and go on only if the user wants the plan on top of them.
+the plan: say which, and whether they already carry it out, and go on only if the user wants the plan on
+top of them.
 
 ## 2. Be on the change
 
