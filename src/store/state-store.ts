@@ -47,7 +47,8 @@ export interface StateStore<K = ReviewKey> {
   addPending(key: K, input: AddPendingInput, diff: DiffedCommit): Promise<PrState>
   /**
    * Makes the drafts that came from a tour the ones its plan asks for now. A draft the reviewer
-   * edited is theirs, so it stays, in place of what the plan has for its decision.
+   * edited is theirs, so it stays, in place of what the plan has for its decision; one already sent
+   * is not asked again.
    */
   setTourDrafts(key: K, drafts: readonly TourDraft[], diff: DiffedCommit): Promise<PrState>
   /**
@@ -208,7 +209,7 @@ export function createStateStore<K = ReviewKey>(
     setTourDrafts: (key, drafts, diff) =>
       update(key, state => {
         const kept = state.pending.filter(p => p.tourKey === undefined || p.updatedAt !== p.createdAt)
-        const held = new Set(kept.map(p => p.tourKey))
+        const held = new Set([...kept, ...state.submitted].map(p => p.tourKey))
         const added = drafts.filter(d => !held.has(d.tourKey)).map(d => ({ ...newDraft(diff), ...d }))
         return { ...state, pending: [...kept, ...added] }
       }),

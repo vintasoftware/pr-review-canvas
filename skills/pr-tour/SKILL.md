@@ -83,6 +83,10 @@ pr-review tour build <tourDir> --agent <your agent id> --harness <claude-code|co
 It answers `title`, `files` (each `as` and `path`, and whether it `changed`), `capabilities`, and
 `page`. `CANVAS_STALE` means the change moved while you worked: tell the user and prepare again.
 
+A linked worktree keeps its tours in the main checkout, which this session may not have been given. When
+the publish tool refuses the files for that, ask the user to add the folder of `pageDir` with `/add-dir`,
+and leave the files where they are.
+
 - **No `page`**: read the files you did not write, as publishing asks of you; the page is small on
   purpose. Publish all of `files` with the `title` and the icon `map`. Then declare `capabilities`
   exactly as printed: they carry the rules that keep each reader's answers their own.

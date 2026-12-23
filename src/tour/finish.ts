@@ -13,7 +13,7 @@ export interface TourFinishResult {
   mode: TourPlan['mode']
   planPath: string
   changes: number
-  /** A reviewer's change requests of this plan, now in their pending review. */
+  /** A reviewer's change requests of this plan, now in their pending review; one sent before is not. */
   queued: number
   /** Drafts of an earlier plan that the reviewer edited since: they were left as they are. */
   edited: number
