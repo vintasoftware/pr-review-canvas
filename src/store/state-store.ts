@@ -21,8 +21,8 @@ export interface StatePersistence<K> {
   write(key: K, state: PrState): Promise<void>
 }
 
-/** A change request of a tour's plan, as a draft; `tourKey` is the decision it came from. */
-export type TourDraft = Pick<PendingComment, 'path' | 'line' | 'side' | 'body'> & { tourKey: string }
+/** A change request of a tour's plan, as a draft; `key` is the decision it is about. */
+export type TourDraft = Pick<PendingComment, 'path' | 'line' | 'side' | 'body'> & { key: string }
 
 /** Per-target local state: reviewed cards, dismissed points, hidden threads, posted comments. */
 export interface StateStore<K = ReviewKey> {
@@ -208,12 +208,17 @@ export function createStateStore<K = ReviewKey>(
     },
     setTourDrafts: (key, drafts, diff) =>
       update(key, state => {
-        const byHand = (p: PendingComment) => p.updatedAt !== p.createdAt
-        const kept = state.pending.filter(p => p.tourKey === undefined || byHand(p))
+        const kept = state.pending.filter(p => p.tour === undefined || p.body !== p.tour.asked)
         const asked = (d: TourDraft) =>
-          kept.some(p => p.tourKey === d.tourKey) ||
-          state.submitted.some(p => p.tourKey === d.tourKey && (p.body === d.body || byHand(p)))
-        const added = drafts.filter(d => !asked(d)).map(d => ({ ...newDraft(diff), ...d }))
+          kept.some(p => p.tour?.key === d.key) ||
+          state.submitted.some(p => p.tour?.key === d.key && p.tour.asked === d.body)
+        const added = drafts
+          .filter(d => !asked(d))
+          .map(({ key: decision, ...d }) => ({
+            ...newDraft(diff),
+            ...d,
+            tour: { key: decision, asked: d.body },
+          }))
         return { ...state, pending: [...kept, ...added] }
       }),
     editPending: (key, id, edit) =>

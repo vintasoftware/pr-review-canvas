@@ -524,8 +524,7 @@ describe('tour finish', () => {
   })
 
   it('makes the drafts what the plan confirmed last says, and leaves the reader their own', async () => {
-    let clock = Date.parse('2026-09-10T12:00:00.000Z')
-    await built({ now: () => new Date((clock += 1000)) })
+    await built()
     const drafts = async () => (await t.ctx.state.read(42)).pending.map(p => p.body)
     const diff = { headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }
     const line = { path: 'src/app.ts', line: 4, side: 'new' as const }
@@ -540,14 +539,27 @@ describe('tour finish', () => {
     expect(await drafts()).toEqual(['typed in the review app'])
     // One they already sent is on the pull request: only new words ask for it again.
     await finishTour(t.ctx, asking('sent'))
-    const sending = (await t.ctx.state.read(42)).pending.filter(p => p.tourKey !== undefined)
-    await t.ctx.state.completePending(42, sending, [])
+    const send = async () => {
+      const { pending } = await t.ctx.state.read(42)
+      const sending = pending.filter(p => p.tour !== undefined)
+      await t.ctx.state.completePending(42, sending, [])
+    }
+    await send()
     expect(await finishTour(t.ctx, asking('sent'))).toMatchObject({ queued: 0, edited: 0 })
     expect(await drafts()).toEqual(['typed in the review app'])
+    // Sending it in their own words changes nothing of that: the plan's words are what is compared.
+    const rewording = async (body: string) => {
+      const draft = (await t.ctx.state.read(42)).pending.at(-1)!
+      await t.ctx.state.editPending(42, draft.id, { body })
+    }
+    await finishTour(t.ctx, asking('second thought'))
+    await rewording('second thought, nicely put')
+    await send()
+    expect(await finishTour(t.ctx, asking('second thought'))).toMatchObject({ queued: 0 })
+    expect(await finishTour(t.ctx, asking('something else'))).toMatchObject({ queued: 1 })
     // A draft the reader reworded by hand is theirs, whatever the next plan says.
     await finishTour(t.ctx, asking('third'))
-    const draft = (await t.ctx.state.read(42)).pending.at(-1)!
-    await t.ctx.state.editPending(42, draft.id, { body: 'by hand' })
+    await rewording('by hand')
     expect(await finishTour(t.ctx, asking('fourth'))).toMatchObject({ queued: 0, edited: 1 })
     expect(await drafts()).toEqual(['typed in the review app', 'by hand'])
   })

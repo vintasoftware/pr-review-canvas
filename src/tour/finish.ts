@@ -86,16 +86,10 @@ export async function finishTour(ctx: AppContext, plan: TourPlan): Promise<TourF
   if (head.headSha !== plan.headSha) return { ...result, outdated: true }
   const { pending } = await ctx.state.setTourDrafts(
     plan.number,
-    plan.changes.map(({ key, path: file, line, comment }) => ({
-      path: file,
-      line,
-      side: 'new',
-      body: comment,
-      tourKey: key,
-    })),
+    plan.changes.map(({ comment, ...change }) => ({ ...change, side: 'new', body: comment })),
     { headSha: plan.headSha, mergeBaseSha: plan.mergeBaseSha }
   )
-  const ours = pending.filter(p => p.tourKey !== undefined)
-  const edited = ours.filter(p => p.updatedAt !== p.createdAt).length
+  const ours = pending.filter(p => p.tour !== undefined)
+  const edited = ours.filter(p => p.body !== p.tour?.asked).length
   return { ...result, queued: ours.length - edited, edited }
 }
