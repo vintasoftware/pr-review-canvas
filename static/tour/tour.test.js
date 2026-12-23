@@ -482,6 +482,14 @@ describe('finishing', () => {
     vi.unstubAllGlobals()
   })
 
+  it('lets a Contributor finish: the rules open every path the page writes', async () => {
+    await open({ hash: '#plan', isOwner: false, docs: { [`${MINE}/state`]: { picks: kept } } })
+    await press('confirm')
+    expect(text()).toContain('Confirmed.')
+    expect(saved('plan')).toMatchObject({ mode: 'reviewer', changes: [{ key: 'export-b' }] })
+    expect(store().docs.get(`record/${READER}`)).not.toHaveProperty('picks')
+  })
+
   it('hands each plan over once, on this commit and on the next', async () => {
     await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks: kept } } })
     await press('confirm')
