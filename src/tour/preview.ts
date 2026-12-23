@@ -209,6 +209,7 @@ export async function previewTour(
 }
 
 const run = promisify(execFile)
+const MIN_LAYOUT_WIDTH = 500
 
 /**
  * One headless run of the browser per page, in a profile of its own that is removed after. Reduced
@@ -223,6 +224,18 @@ export async function headlessScreenshot(
 ): Promise<void> {
   const profile = await mkdtemp(path.join(tmpdir(), 'pr-review-preview-'))
   try {
+    let shown = url
+    if (viewport.width < MIN_LAYOUT_WIDTH) {
+      // Below this width Chrome still lays the page out this wide and crops the picture, so a phone's
+      // page is drawn in a frame as wide as the phone.
+      const phone = path.join(profile, 'phone.html')
+      const size = `width:${viewport.width}px;height:${viewport.height}px`
+      await writeFile(
+        phone,
+        `<!doctype html><body style="margin:0"><iframe src="${url}" style="display:block;border:0;${size}"></iframe>`
+      )
+      shown = pathToFileURL(phone).href
+    }
     await run(
       browser,
       [
@@ -244,7 +257,7 @@ export async function headlessScreenshot(
         `--window-size=${viewport.width},${viewport.height}`,
         '--virtual-time-budget=10000',
         `--screenshot=${file}`,
-        url,
+        shown,
       ],
       { timeout: 60_000 }
     )

@@ -156,7 +156,7 @@ few words and never retold.
    is most likely to break; it is not an inventory of every gap.
 
 **The state landmark.** When the change touches a schema, a migration, or the shape of stored
-data, one `why` landmark is the state landmark, marked `"state": true`: the shape before and
+data, or stores something new, one `why` landmark is the state landmark, marked `"state": true`: the shape before and
 after, what happens to existing rows, and how it is undone. Stored data is the one part of a system
 that cannot be regenerated, so this landmark is never cut by the budget. It carries a `trade-off`
 decision on reversibility when undoing the change loses data, needs a backfill, or does not run on
@@ -198,7 +198,8 @@ read.
 A decision is a choice the change makes that a reasonable engineer could make another way. Both
 sides have a real cost; say the cost in each side's `consequence`. The reader keeps the decision
 or asks to change it, so `keep` is what the code does now and `change` is the one alternative worth
-weighing. Most `recommended` are `keep`; a `change` recommendation must be argued in `context`.
+weighing. Most `recommended` are `keep`; a `change` recommendation must be argued in `context`, which is
+where the reader learns of it: the page marks neither side.
 Spend the decision slots on choices the reader can still weigh: a choice the landmarks already
 argued to its end, or one nobody would make the other way, is not a decision.
 
@@ -248,7 +249,8 @@ pr-review tour validate <model> --tour <tourDir> --human
 
 It prints `ok: …`, or one line per problem in the form `CODE where: message`. Fix exactly what it
 names and run it again until it says ok. Then run `pr-review tour preview <tourDir>` and look at
-the screenshots of every landmark, on a desktop and on a phone; fix what reads badly. Give up after {{MAX_REPAIR_ROUNDS}} failed rounds and report the last output verbatim.
+the screenshots of every landmark, on a desktop and on a phone; fix what reads badly. When validate has
+refused {{MAX_REPAIR_ROUNDS}} rounds, give up and report its last output verbatim.
 Do not weaken the content to pass: shorten, move, or cut, never invent.
 
 ## Schema

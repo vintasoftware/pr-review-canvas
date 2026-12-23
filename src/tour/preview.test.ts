@@ -73,12 +73,18 @@ for arg in "$@"; do case "$arg" in --screenshot=*) printf png > "\${arg#--screen
     expect(await profiles()).toEqual(before)
   })
 
-  it('takes a phone-sized picture when asked', async () => {
+  it('draws a phone in a frame of its width, which the browser gives no window', async () => {
     const dir = await makeTempDir()
-    const log = path.join(dir, 'args.txt')
-    const browser = await fakeBrowser(dir, log)
+    const opened = path.join(dir, 'opened.html')
+    const browser = await executable(
+      dir,
+      'browser',
+      `for arg in "$@"; do case "$arg" in file://*) cp "\${arg#file://}" '${opened}';; esac; done`
+    )
     await headlessScreenshot(browser, 'http://127.0.0.1:9/', path.join(dir, 'phone.png'), PHONE_VIEWPORT)
-    expect((await readFile(log, 'utf8')).split('\n')).toContain('--window-size=390,1600')
+    expect(await readFile(opened, 'utf8')).toContain(
+      '<iframe src="http://127.0.0.1:9/" style="display:block;border:0;width:390px;height:1600px">'
+    )
   })
 
   it('fails when the browser does, and still removes its profile', async () => {
