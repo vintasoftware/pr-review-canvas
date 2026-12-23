@@ -25,7 +25,7 @@ runs the server. An artifact opens in a browser, on a phone too.
 ## How it works
 
 1. `/pr-tour <n>` prepares the change and writes the tour, as before. `pr-review tour build` checks it
-   and writes the page: six fixed files and `tour.json`.
+   and writes the page: nine fixed files and `tour.json`.
 2. The agent publishes the folder with its own artifact tools and declares the database's rules, which
    the CLI prints. The CLI never talks to claude.ai: it has no credentials for it and asks for none.
 3. The reader takes the tour in the page. Answers are saved in their own part of the artifact's
@@ -80,7 +80,8 @@ never the tour.
 ## Consequences
 
 - The tour's text and the excerpts of the diff behind it are stored on claude.ai. A project whose terms
-  do not allow that cannot use the tour. The agent says so before the first publish.
+  do not allow that sets `tour.enabled: false`, and `prepare` refuses. The agent says where the page is
+  kept before the first publish.
 - Taking a tour with a conversation needs Claude Code and artifact tools. Codex can write a tour, and
   has nowhere to publish it.
 - Answers stop when the session does. The page says whether one is watching, and what to run.

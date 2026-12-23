@@ -88,7 +88,8 @@ so before the first publish of a project, and that it starts private to the user
   purpose. Publish all of `files` with the `title` and the icon `map`. Then declare `capabilities`
   exactly as printed: they carry the rules that keep each reader's answers their own.
 - **A `page`**: publish the files that `changed`, to that artifact, over its live version, keeping its
-  sharing as it is. Declare `capabilities` only if they differ from what it declares.
+  sharing as it is. Declare `capabilities` only if they differ from what it declares, and then keep
+  every rule it has: claude.ai refuses a declaration that leaves one out.
 
 Then record it, with `--shared` only when the artifact's read value says other people can open it:
 
