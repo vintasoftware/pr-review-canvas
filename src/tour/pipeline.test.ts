@@ -343,11 +343,29 @@ describe('tour build', () => {
       { kind: 'refs', base: 'main', head: 'feat/b' },
       { force: false, log: () => undefined }
     )
+    // Two refs may hold anyone's commits, so naming them makes nobody their author.
+    expect((await readTourContext(refs.tourDir)).options.ownChange).toBe(false)
     await writeTourFiles(refs.tourDir, refs.scenesDir)
     git.options.refs!['feat/b'] = 'c'.repeat(40)
     await expect(buildTour(t.ctx, refs.tourDir, OPTS)).rejects.toMatchObject({ code: 'CANVAS_STALE' })
     expect(await t.ctx.tours.exists(HEAD_SHA)).toBe(false)
     expect((await buildTour(t.ctx, refs.tourDir, { ...OPTS, allowStale: true })).status).toBe('built')
+  })
+
+  it('builds a tour from before tours were artifacts, in the folder it was given', async () => {
+    const { tourDir, scenesDir } = await prepared()
+    await writeTourFiles(tourDir, scenesDir)
+    const file = path.join(tourDir, 'context.json')
+    const context = JSON.parse(await readFile(file, 'utf8'))
+    for (const key of ['grill', 'dictation', 'ownChange']) delete context.options[key]
+    // The data dir was copied, or moved, since: the context still names where it was.
+    context.tourDir = path.join(t.dataDir, 'where-it-was')
+    await writeFile(file, JSON.stringify(context))
+    await writeFile(path.join(tourDir, '..', 'index.json'), JSON.stringify({ tours: {} }))
+    const result = await buildTour(t.ctx, tourDir, OPTS)
+    expect(result.pageDir).toBe(path.join(tourDir, 'page'))
+    const { options } = JSON.parse(await readFile(path.join(result.pageDir, 'tour.json'), 'utf8'))
+    expect(options).toEqual({ finalQuiz: 'on', grill: true, dictation: true, ownChange: false })
   })
 
   it('names what changed since the artifact was published, and the artifact to update', async () => {

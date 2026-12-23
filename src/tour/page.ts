@@ -106,11 +106,12 @@ export function tourPageData(host: Host, context: TourContext, tour: TourArtifac
 /** Writes the page's folder, `<tourDir>/page`, afresh; `published` is what the artifact serves now. */
 export async function writeTourPage(
   host: Host,
+  tourDir: string,
   context: TourContext,
   tour: TourArtifact,
   published: Readonly<Record<string, string>>
 ): Promise<PageBuild> {
-  const pageDir = path.join(context.tourDir, 'page')
+  const pageDir = path.join(tourDir, 'page')
   await rm(pageDir, { recursive: true, force: true })
   await mkdir(pageDir, { recursive: true })
   await cp(TOUR_STATIC_DIR, pageDir, { recursive: true, filter: file => !/\.test\.js$/.test(file) })

@@ -89,7 +89,6 @@ export const test = base.extend<{ openTour: OpenTour }>({
     await use(async ({ hash = '', options, tour: over, ...runtime } = {}) => {
       const tour = { ...(await fixtureTour()), ...over }
       const context = {
-        tourDir: dir,
         target: { kind: 'pr', number: 67 },
         options: {
           finalQuiz: 'on',
@@ -101,7 +100,7 @@ export const test = base.extend<{ openTour: OpenTour }>({
           ...options,
         },
       } as unknown as TourContext
-      const { pageDir } = await writeTourPage(GITHUB_HOST, context, tour, {})
+      const { pageDir } = await writeTourPage(GITHUB_HOST, dir, context, tour, {})
       const server = await servePage(pageDir)
       closers.push(server.close)
       if (runtime.runtime !== false) {

@@ -132,7 +132,12 @@ export async function servePage(dir: string): Promise<{ origin: string; close():
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   return {
     origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-    close: () => new Promise(resolve => server.close(() => resolve())),
+    close: () =>
+      new Promise(resolve => {
+        server.close(() => resolve())
+        // A browser opens connections it may never use, and closing waits for those.
+        server.closeAllConnections()
+      }),
   }
 }
 
@@ -164,7 +169,7 @@ export async function previewTour(
     generatedAt: context.preparedAt,
     generator: { agent: 'preview', harness: 'other', attempts: 0 },
   })
-  const { pageDir } = await writeTourPage(host, context, tour, {})
+  const { pageDir } = await writeTourPage(host, tourDir, context, tour, {})
   const kit = await sceneKit()
   const server = await servePage(pageDir)
   const screenshots: string[] = []

@@ -184,7 +184,9 @@ export async function prepareTour(
   opts.log('prompt')
   const fullPr = await completeTargetPr(ctx, target, pr, derived)
   const derivedDir = ctx.derived.derivedDir(pr)
-  const ownChange = target.kind !== 'pr' || isAuthor((await ctx.capabilities.get()).login, pr)
+  // Two refs name their author only in a commit, which anyone can write, so they are nobody's own.
+  const ownChange =
+    target.kind === 'local' || (target.kind === 'pr' && isAuthor((await ctx.capabilities.get()).login, pr))
   // Writing a recipe runs the change on this machine, so `auto` does it for the reader's own code only.
   const tryIt =
     config.tour.tryIt === 'auto' ? ownChange && guideHasRunRecipe(guideText) : config.tour.tryIt === 'on'

@@ -1,5 +1,7 @@
 // @vitest-environment node
+import { once } from 'node:events'
 import { chmod, readdir, readFile, writeFile } from 'node:fs/promises'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ghFor42, gitForLocal } from '../testing/synthetic.js'
@@ -96,6 +98,9 @@ describe('servePage', () => {
     await writeFile(path.join(dir, 'index.html'), '<p>tour</p>')
     await writeFile(path.join(dir, 'notes.txt'), 'private')
     const server = await servePage(dir)
+    // Opened and never used, as a browser does; closing the server must not wait for it.
+    const spare = connect(Number(new URL(server.origin).port), '127.0.0.1')
+    await once(spare, 'connect')
     try {
       expect(server.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
       const page = await fetch(`${server.origin}/?preview`)

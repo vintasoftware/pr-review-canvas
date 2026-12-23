@@ -193,7 +193,7 @@ export async function buildTour(
   await ctx.tours.write(context.headSha, artifact, { worktree })
   if (worktree) await ctx.git.anchorCommit(context.headSha)
   const page = await ctx.tours.page(tourPageKey(context.target, context.pr), context.headSha)
-  const built = await writeTourPage(ctx.config.host, context, artifact, page?.files ?? {})
+  const built = await writeTourPage(ctx.config.host, tourDir, context, artifact, page?.files ?? {})
   return {
     status: 'built',
     headSha: context.headSha,

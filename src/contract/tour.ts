@@ -304,10 +304,10 @@ export const TourOptionsSchema = z.object({
   microWorld: z.boolean(),
   tryIt: z.boolean(),
   finalQuiz: z.enum(['on', 'off', 'required']),
-  grill: z.boolean(),
-  dictation: z.boolean(),
+  grill: z.boolean().default(true),
+  dictation: z.boolean().default(true),
   /** The change is the preparing user's own, so the cover starts them as its author. */
-  ownChange: z.boolean(),
+  ownChange: z.boolean().default(false),
 })
 
 /**
