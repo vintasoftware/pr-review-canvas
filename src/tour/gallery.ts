@@ -11,7 +11,7 @@ import { sceneKit } from './page.js'
 import { inlineIcons } from './scene.js'
 
 /** Where the gallery ships: `<slug>.scene.html` and `<slug>.micro.html`, and a README. */
-export const GALLERY_DIR = path.join(PACKAGE_ROOT, 'skills', 'pr-tour', 'gallery')
+export const GALLERY_DIR = path.join(PACKAGE_ROOT, 'tour-kit', 'gallery')
 
 export interface GalleryEntry {
   slug: string

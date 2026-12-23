@@ -16,7 +16,7 @@
     ".claude/skills/**",
     ".codex/**",
     "prompts/**",
-    "skills/pr-tour/gallery/*.html"
+    "tour-kit/gallery/*.html"
   ],
   "embeddedLanguageFormatting": "off",
   "proseWrap": "preserve"

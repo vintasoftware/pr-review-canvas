@@ -35,7 +35,7 @@ const SCOPES = [
     // A kit class no guide example or kit entry names is one no generator will ever write.
     name: 'scene',
     css: [SCENE_KIT],
-    sources: ['skills/pr-tour/scenes.md', 'static/tour/scene-runtime.js', 'static/tour/frame.js'],
+    sources: ['tour-kit/scenes.md', 'static/tour/scene-runtime.js', 'static/tour/frame.js'],
     dynamic: [],
   },
   {

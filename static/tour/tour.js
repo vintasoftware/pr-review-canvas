@@ -16,6 +16,7 @@ import {
   buildSteps,
   freshState,
   modeOf,
+  noteOf,
   openRestatement,
   ownWords,
   pickOf,
@@ -23,6 +24,7 @@ import {
   planDoc,
   readState,
   signOff,
+  stepAsks,
   stepSettled,
   thread,
   waitingOf,
@@ -126,14 +128,14 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /** Draws everything an answer, a message, or the store can change. */
   function draw() {
     const here = step()
-    const said = thread(messages, here.id)
+    const said = thread(messages, here.id, stepAsks(here, tour))
     const waiting = waitingOf(said).length > 0
     const held = !preview && !stepSettled(here, state, options)
     put(
       el('rail'),
       railHtml(steps, at, preview ? -1 : steps.findIndex(s => !stepSettled(s, state, options)), s =>
         s.kind === 'landmark'
-          ? state.seen[s.landmark.id] === true
+          ? state.seen[s.landmark.id] === s.landmark.title
           : s.kind === 'question'
             ? answerOf(state, s.question).right
             : s.kind === 'decision' && stepSettled(s, state, options)
@@ -205,7 +207,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     stage.innerHTML = stepHtml(
       here,
       data,
-      id => drafts[id] ?? (id.startsWith('note-') ? (state.notes[id.slice(5)] ?? '') : '')
+      id => drafts[id] ?? (here.kind === 'landmark' ? noteOf(state, here.landmark) : '')
     )
     const question = /** @type {HTMLTextAreaElement} */ (el('talk-text'))
     question.value = drafts[`ask-${here.id}`] ?? ''
@@ -222,7 +224,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
           title: `${micro ? 'Try it' : 'Picture'}: ${landmark.title}`,
         })
       }
-      if (state.seen[landmark.id] !== true) change(s => void (s.seen[landmark.id] = true))
+      if (state.seen[landmark.id] !== landmark.title) change(s => void (s.seen[landmark.id] = landmark.title))
     }
     draw()
     el('rail').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
@@ -258,7 +260,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   async function send(kind, text, near = el('stage')) {
     if (live === null) return false
     try {
-      await live.send({ place: step().id, kind, text })
+      await live.send({ place: step().id, asked: stepAsks(step(), tour), kind, text })
     } catch {
       trouble = 'unsaved'
       draw()
@@ -313,21 +315,23 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     change(s => void (s.picks[decision] = { pick: 'other', asked: askedOf(here.decision), change: settled }))
   }
 
+  let confirming = false
   async function confirm() {
-    const finishedAt = new Date().toISOString()
+    if (confirming) return
+    confirming = true
+    const now = new Date().toISOString()
     const as = mode()
-    change(
-      s => void (s.finished = { at: finishedAt, headSha: tour.headSha, basis: planBasis(tour, state, as) })
-    )
-    if (live === null) return
-    try {
-      await live.finish(planDoc(data, state, as, finishedAt, author()), signOff(tour, state, as, finishedAt))
-    } catch {
-      trouble = 'unsaved'
-      draw()
-      return
+    const finished = { at: now, headSha: tour.headSha, basis: planBasis(tour, state, as), filed: false }
+    if (live !== null) {
+      try {
+        await live.finish(planDoc(data, state, as, now, author()), signOff(tour, state, as, now))
+        finished.filed = await send('finish', '')
+      } catch {
+        trouble = 'unsaved'
+      }
     }
-    await send('finish', '')
+    confirming = false
+    change(s => void (s.finished = finished))
   }
 
   /** @type {Record<string, (target: HTMLElement) => unknown>} */
@@ -377,7 +381,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     'own-words': () => {
       const here = step()
       if (here.kind !== 'decision') return
-      const said = thread(messages, here.id)
+      const said = thread(messages, here.id, stepAsks(here, tour))
       settle(ownWords(said, typed(`other-${here.decision.key}`), here.decision))
     },
     approve: () => {
@@ -431,7 +435,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     dictation.start().catch(idle)
     const stops = [
       dictation.onFinal((/** @type {{ text: string }} */ { text }) => {
-        box.value = `${box.value}${box.value === '' ? '' : ' '}${text}`
+        // A phrase brings the space that parts it from the one before.
+        box.value = `${box.value}${text}`.trimStart()
         box.dispatchEvent(new Event('input', { bubbles: true }))
       }),
       dictation.onState((/** @type {{ state: string }} */ s) => {
@@ -455,7 +460,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   })
   document.addEventListener('input', event => {
     const { id, value } = /** @type {HTMLTextAreaElement} */ (event.target)
-    if (id.startsWith('note-')) change(s => void (s.notes[id.slice(5)] = value))
+    const here = step()
+    if (id.startsWith('note-') && here.kind === 'landmark')
+      change(s => void (s.notes[here.landmark.id] = { asked: here.landmark.title, text: value }))
     else if (id === 'talk-text') drafts[`ask-${step().id}`] = value
     else if (id.startsWith('other-')) drafts[id] = value
   })
@@ -515,7 +522,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
           ? /** @type {HTMLTextAreaElement | null} */ (document.getElementById(`note-${here.landmark.id}`))
           : null
       if (note !== null && note !== document.activeElement && here.kind === 'landmark')
-        note.value = state.notes[here.landmark.id] ?? ''
+        note.value = noteOf(state, here.landmark)
       if (`#${here.id}` !== (location.hash || '#cover')) follow()
       else draw()
     },

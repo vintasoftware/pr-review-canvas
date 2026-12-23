@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { PACKAGE_ROOT } from '../paths.js'
 
-const ICONS_FILE = path.join(PACKAGE_ROOT, 'skills', 'pr-tour', 'icons.json')
+const ICONS_FILE = path.join(PACKAGE_ROOT, 'tour-kit', 'icons.json')
 
 let icons: Record<string, string> | undefined
 

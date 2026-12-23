@@ -20,6 +20,7 @@
 
 const SLOW_MS = 10_000
 const SAVE_PAUSE_MS = 400
+const RETRY_MS = 5000
 
 /**
  * Connects to the artifact, or answers null where the page has none: opened from a file, or signed
@@ -37,11 +38,15 @@ export async function connect(hears) {
 
   const mine = `data/users/${uid}`
   const talk = db.collection(`${mine}/talk/m`)
-  /** @param {{ code?: string }} error */
-  const refused = error => hears.trouble(error.code === 'invalid_argument' ? 'readonly' : 'unsaved')
   const lost = () => hears.trouble('lost')
   /** @param {{ docs: Array<{ id: string, data(): object }> }} snap */
   const rows = snap => snap.docs.map(d => /** @type {any} */ ({ ...d.data(), id: d.id }))
+
+  /** @type {ReaderState | null} */
+  let unsaved = null
+  let saving = false
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let pause
 
   const slow = setTimeout(() => hears.trouble('slow'), SLOW_MS)
   db.doc(`${mine}/state`).onSnapshot(
@@ -50,7 +55,7 @@ export async function connect(hears) {
       // answer given over it would be written back over the newer one.
       if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return
       clearTimeout(slow)
-      hears.trouble(null)
+      if (unsaved === null) hears.trouble(null)
       hears.state(snap.data())
     },
     () => {
@@ -63,25 +68,27 @@ export async function connect(hears) {
   db.collection('record').onSnapshot((/** @type {any} */ snap) => hears.signOffs(rows(snap)), lost)
   db.doc('live/tour').onSnapshot((/** @type {any} */ snap) => hears.tourDoc(snap.data() ?? {}), lost)
 
-  /** @type {ReaderState | null} */
-  let unsaved = null
-  let saving = false
   async function save() {
     if (saving) return
     saving = true
     while (unsaved !== null) {
       const next = unsaved
       unsaved = null
-      await db
-        .doc(`${mine}/state`)
-        .set(next)
-        .then(() => hears.trouble(null), refused)
+      try {
+        await db.doc(`${mine}/state`).set(next)
+        hears.trouble(null)
+      } catch (error) {
+        // Still unsaved, so the store's older copy does not take the reader's answers back. The next
+        // change sends it all again, and so does a wait when the store was only out of reach.
+        unsaved ??= next
+        const { code } = /** @type {{ code?: string }} */ (error)
+        hears.trouble(code === 'invalid_argument' ? 'readonly' : 'unsaved')
+        if (code === 'unavailable') pause = setTimeout(save, RETRY_MS)
+        break
+      }
     }
     saving = false
   }
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let pause
-
   return {
     /** @type {string} */
     uid,

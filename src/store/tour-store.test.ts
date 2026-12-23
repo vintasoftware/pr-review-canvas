@@ -4,7 +4,7 @@ import path from 'node:path'
 import { makeTempDir } from '../testing/fakes.js'
 import { HEAD_SHA } from '../testing/synthetic.js'
 import { syntheticTour } from '../testing/synthetic-tour.js'
-import { artifactId, createTourStore, tourPageKey } from './tour-store.js'
+import { createTourStore, tourPageKey } from './tour-store.js'
 
 const OTHER_SHA = 'c'.repeat(40)
 const local = (over = {}) => syntheticTour({ pr: { ...syntheticTour().pr, number: null }, ...over })
@@ -27,6 +27,7 @@ describe('createTourStore', () => {
     expect(JSON.parse(await readFile(path.join(dir, 'tours', 'index.json'), 'utf8'))).toEqual({
       tours: { [HEAD_SHA]: { prNumber: 42, generatedAt: tour.generatedAt, source: 'local' } },
       pages: {},
+      plans: {},
     })
     expect(() => store.tourDir('nope')).toThrow('not a commit sha')
   })
@@ -55,6 +56,20 @@ describe('createTourStore', () => {
     expect(await main.findFor('branch', 'd'.repeat(40))).toBeNull()
   })
 
+  it('finds the plan filed for a review, with or without its tour, and after the change moved on', async () => {
+    const store = createTourStore(dir, null)
+    expect(await store.findPlan(42, HEAD_SHA)).toBeNull()
+    await store.recordPlan(HEAD_SHA, 42, '2026-09-10T12:00:00.000Z')
+    expect(await store.findPlan(42, HEAD_SHA)).toBe(HEAD_SHA)
+    expect(await store.findPlan(42, OTHER_SHA)).toBe(HEAD_SHA)
+    expect(await store.findPlan(7, OTHER_SHA)).toBeNull()
+    // The plan of uncommitted work is not the branch's.
+    await store.write(OTHER_SHA, local({ headSha: OTHER_SHA }), { worktree: true })
+    await store.recordPlan(OTHER_SHA, null, '2026-09-10T12:00:00.000Z')
+    expect(await store.findPlan('uncommitted', 'd'.repeat(40))).toBe(OTHER_SHA)
+    expect(await store.findPlan('branch', 'd'.repeat(40))).toBeNull()
+  })
+
   it("remembers a review's artifact, and finds a branch's by its commit once a pull request opens", async () => {
     const store = createTourStore(dir, null)
     const page = { url: 'https://claude.ai/artifact/abc', headSha: HEAD_SHA, files: { 'tour.json': 'x' } }
@@ -72,15 +87,5 @@ describe('naming an artifact', () => {
     expect(tourPageKey({ kind: 'pr', number: 42 }, pr)).toBe('42')
     expect(tourPageKey({ kind: 'local', source: 'branch', base: 'origin/main' }, pr)).toBe('branch:feat/b')
     expect(tourPageKey({ kind: 'refs', base: 'a', head: 'b' }, pr)).toBe(`refs:${HEAD_SHA}`)
-  })
-
-  it('reads the id out of an address, however it was copied', () => {
-    for (const url of [
-      'https://claude.ai/artifact/abc',
-      'https://claude.ai/artifact/abc/?sk=1#plan',
-      'abc',
-    ]) {
-      expect(artifactId(url)).toBe('abc')
-    }
   })
 })

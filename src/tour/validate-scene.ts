@@ -1,5 +1,5 @@
 // Checks a landmark's scene or micro-world before it is published. Both run in a frame with no
-// origin and no network (sceneFramePolicy), and that is the boundary; these checks name what the
+// origin and no network (static/tour/frame.js), and that is the boundary; these checks name what the
 // frame would block or drop, so the generator fixes it instead of the reader seeing a gap.
 import { iconSvg } from './icons.js'
 

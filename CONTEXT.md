@@ -121,7 +121,7 @@ One idea of a tour, told in order: first the world before the change and why the
 _Avoid_: Beat, Semantic layer, Slide, File
 
 **Scene**:
-A picture, drawn for this change, of what a landmark or a decision's side does. It comes right under the landmark's lead, wider than the prose, and carries the landmark's idea.
+A picture, drawn for this change, of what a landmark says. It comes right under the landmark's lead, wider than the prose, and carries the landmark's idea.
 _Avoid_: Screenshot, Illustration
 
 **Technique**:

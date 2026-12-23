@@ -9,27 +9,29 @@
 /** @typedef {'author' | 'reviewer'} Mode */
 /** @typedef {{ what: string, where: string[], unchanged?: string }} Restatement */
 /**
- * A reader's answer to one decision. `asked` is the decision as it read when they answered, so an
- * answer never carries onto a decision rewritten under the same key. `other` is settled once it
- * has the restatement the reader approved.
+ * A reader's answer to one decision. `other` is settled once it has the restatement the reader approved.
  * @typedef {{ pick: 'keep' | 'change' | 'other', asked: string, change?: Restatement }} Pick
  */
 /**
- * What one reader has done, saved in their own part of the artifact's database.
+ * What one reader has done, saved in their own part of the artifact's database. It outlives the tour
+ * it was done on, since a later commit's tour is a new version of the same artifact, so each piece
+ * keeps what it was about (`askedOf`) and counts only while the tour still asks that.
  * @typedef {object} ReaderState
  * @property {Mode} [mode] chosen on the cover
  * @property {Record<string, Pick>} picks
  * @property {Record<string, { asked: string, chosen: number[] }>} quiz the options tried, in order
- * @property {Record<string, string>} notes
- * @property {Record<string, boolean>} seen
- * @property {{ at: string, headSha: string, basis: string }} [finished]
+ * @property {Record<string, { asked: string, text: string }>} notes by landmark
+ * @property {Record<string, string>} seen each landmark read, and what it asked
+ * @property {{ at: string, headSha: string, basis: string, filed?: boolean }} [finished] `filed` once the session was sent it
  * @property {string} [bell] the comment thread that wakes the reader's session
  */
 /**
- * One message between the reader and their Claude. `place` is the step it is about.
+ * One message between the reader and their Claude. `place` is the step it is about, and `asked`, on a
+ * reader's message, what that step asked.
  * @typedef {object} Message
  * @property {string} id
  * @property {string} place
+ * @property {string} [asked]
  * @property {'reader' | 'claude'} role
  * @property {'question' | 'change' | 'enough' | 'finish' | 'apply' | 'update' | 'answer'} kind
  * @property {string} text
@@ -95,6 +97,19 @@ export function buildSteps({ tour, options }) {
 /** @param {Decision} d */
 export function askedOf(d) {
   return `${d.title}\n${d.anchor.path}`
+}
+
+/** What a step asks, the same on a later tour only when it asks the same. @param {Step} step @param {TourData['tour']} tour */
+export function stepAsks(step, tour) {
+  if (step.kind === 'landmark') return step.landmark.title
+  if (step.kind === 'decision') return askedOf(step.decision)
+  return step.kind === 'question' ? step.question.question : tour.headSha
+}
+
+/** @param {ReaderState} state @param {Landmark} l */
+export function noteOf(state, l) {
+  const note = state.notes[l.id]
+  return note?.asked === l.title ? note.text : ''
 }
 
 /**
@@ -173,20 +188,17 @@ export function counted(n, word) {
 // ---- the conversation -------------------------------------------------------------------------
 
 /**
- * The messages of one step, oldest first. The page and the session each stamp their own clock, so
- * an answer sits right after what it answers rather than wherever its time puts it.
+ * What the reader wrote on one step, oldest first, each with its answers. The page and the session
+ * each stamp their own clock, so an answer sits by what it answers, not where its time puts it.
  * @param {readonly Message[]} messages
  * @param {string} place
+ * @param {string} asks
  */
-export function thread(messages, place) {
-  const here = messages.filter(m => m.place === place)
-  const asked = here.filter(m => m.role === 'reader').sort((a, b) => a.at.localeCompare(b.at))
-  const known = new Set(asked.map(m => m.id))
-  const said = here.filter(m => m.role === 'claude').sort((a, b) => a.at.localeCompare(b.at))
-  return [
-    ...asked.flatMap(m => [m, ...said.filter(s => s.replyTo === m.id)]),
-    ...said.filter(s => s.replyTo === undefined || !known.has(s.replyTo)),
-  ]
+export function thread(messages, place, asks) {
+  const inOrder = [...messages].sort((a, b) => a.at.localeCompare(b.at))
+  return inOrder
+    .filter(m => m.role === 'reader' && m.place === place && m.asked === asks)
+    .flatMap(m => [m, ...inOrder.filter(s => s.role === 'claude' && s.replyTo === m.id)])
 }
 
 /**
@@ -247,7 +259,7 @@ export function planOf(tour, state) {
     else if (pick?.change !== undefined) changes.push({ decision, change: pick.change })
   }
   const notes = tour.landmarks.flatMap(landmark => {
-    const text = (state.notes[landmark.id] ?? '').trim()
+    const text = noteOf(state, landmark).trim()
     return text === '' ? [] : [{ landmark, text }]
   })
   return { kept, changes, notes }

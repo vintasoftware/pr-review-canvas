@@ -11,7 +11,7 @@ import { isAuthor } from '../../static/js/host.js'
 import {
   blastRadiusOf,
   computeBudget,
-  effectiveTourCaps,
+  TOUR_CAPS,
   stateRequiredFor,
   type TourArtifact,
   type TourBasis,
@@ -20,12 +20,12 @@ import {
 } from '../contract/tour.js'
 import type { Derived } from '../store/derived-store.js'
 import { fileDelta, findBasis, reviewKeyOf } from '../review/incremental.js'
-import { UNCOMMITTED_STATE } from '../git/local-target.js'
+import { commitLogDescription, UNCOMMITTED_STATE } from '../git/local-target.js'
 import { loadPromptFile } from '../prompt-files.js'
 import { PACKAGE_ROOT } from '../paths.js'
 import type { GenerationModels } from '../project-config.js'
 import { matchesGlob } from '../review/glob.js'
-import { completeTargetPr, resolveTargetPr } from '../review/prepare.js'
+import { countedPr, resolveTargetPr } from '../review/prepare.js'
 import { PublishError } from '../review/publish.js'
 import type { AppContext } from '../server/context.js'
 import { readText, writeJsonAtomic, writeTextAtomic } from '../store/atomic-json.js'
@@ -34,7 +34,7 @@ import { tourSharingOn } from './link.js'
 import { renderTourPrompt } from './prompt.js'
 
 /** The scene guide the generator reads: the tour skill's, as the package ships it. */
-export const SCENE_GUIDE_PATH = path.join(PACKAGE_ROOT, 'skills', 'pr-tour', 'scenes.md')
+export const SCENE_GUIDE_PATH = path.join(PACKAGE_ROOT, 'tour-kit', 'scenes.md')
 
 export interface TourPrepareOptions {
   force: boolean
@@ -140,8 +140,8 @@ export async function prepareTour(
   if (!config.tour.enabled) {
     throw new PublishError(
       'BAD_REQUEST',
-      'this project has turned tours off (tour.enabled in pr-review.config.yml)',
-      'review it with a canvas, which stays on your machine and the pull request: /pr-review-canvas'
+      'tours are off for this project: their page, with excerpts of the diff, is stored on claude.ai',
+      'when the project may keep its code there, set tour.enabled: true in pr-review.config.yml; a canvas needs no such leave'
     )
   }
   const { target, pr } = await resolveTargetPr(ctx, input, opts.log)
@@ -182,7 +182,9 @@ export async function prepareTour(
   }
 
   opts.log('prompt')
-  const fullPr = await completeTargetPr(ctx, target, pr, derived)
+  const fullPr = countedPr(target, pr, derived)
+  // A change with no pull request says what it is for in its commit messages.
+  if (target.kind !== 'pr') fullPr.body = await commitLogDescription(ctx.git, pr)
   const derivedDir = ctx.derived.derivedDir(pr)
   // Two refs name their author only in a commit, which anyone can write, so they are nobody's own.
   const ownChange =
@@ -209,7 +211,7 @@ export async function prepareTour(
     highRisk: config.highRisk,
     blastRadius,
     budget,
-    caps: effectiveTourCaps(),
+    caps: TOUR_CAPS,
     categories: config.tour.categories,
     tests: { patterns: config.tests.patterns },
     guide: { path: guideText === null ? null : guidePath, text: guideText },

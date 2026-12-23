@@ -1550,6 +1550,14 @@ A tour is a guided pass over one change, published as a Claude artifact that the
 session watches. The words are in [CONTEXT.md](../CONTEXT.md), the design in
 [ADR 0007](adr/0007-the-tour-is-an-artifact.md).
 
+The page holds the tour's text and the excerpts of the diff behind it, and is stored on claude.ai, so
+tours are off until the project turns them on in `pr-review.config.yml`:
+
+```yaml
+tour:
+    enabled: true
+```
+
 | Skill                                         | What it does                                                                              |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `/pr-tour <n>`, `branch`, `uncommitted`       | Writes the tour, publishes it, and watches it. With a tour already there, only watches it |
@@ -1573,9 +1581,12 @@ session watches. The words are in [CONTEXT.md](../CONTEXT.md), the design in
 ### What others need
 
 An artifact is private until you share it from its Share menu. A **Viewer** reads the tour. A
-**Contributor** also saves answers and signs off. An **Editor**'s questions also wake their session at
-once; anyone else's session finds them when it next looks, every few minutes. Anyone who should not see
-excerpts of the diff should not be given access.
+**Contributor** from your organization also saves answers and signs off. An **Editor**'s questions also
+wake their session at once; anyone else's session finds them when it next looks, every few minutes.
+
+An Editor can change the page, and so what it sends to everyone's session. Make Editors only of people
+you would let change your code. A session makes the changes of a plan from a shared tour only after its
+own user says so there.
 
 ### The commands behind it
 
@@ -1587,7 +1598,7 @@ pr-review tour validate <tour-model.json> --tour <dir> [--human]
 pr-review tour preview <dir> [--landmark <id>]
 pr-review tour build <dir> --agent <id> --harness claude-code|codex|other [--model <id>] [--allow-stale]
 pr-review tour link <dir> --url <artifact url> [--shared]
-pr-review tour status (--pr <n> | --branch | --uncommitted | --url <artifact url>)
+pr-review tour status (--pr <n> | --branch | --uncommitted)
 pr-review tour finish <plan document file>
 pr-review tour plan (--pr <n> | --branch | --uncommitted)
 pr-review tour gallery [<slug>…] [--out <dir>]
@@ -1601,8 +1612,9 @@ pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
   artifact already has. It publishes nothing: that is the agent's, with its own artifact tools.
 - `link` remembers the artifact, so the next tour of the review updates it. With `--shared` it posts one
   comment on the pull request, or updates it, unless `tour.share` is off.
-- `finish` files the plan the page wrote. For a reviewer it adds each change request to their pending
-  review in the review app, once, while the pull request is still at the tour's commit.
+- `finish` files the plan the page wrote. For a reviewer it makes the tour's drafts in their pending
+  review the plan's change requests, while the pull request is still at the tour's commit. A plan
+  confirmed again replaces them, but for a draft edited in the review app.
 
 ### Tour config
 
@@ -1610,7 +1622,7 @@ The `tour` block of `pr-review.config.yml`:
 
 | Key           | Values                                                                                                                                | Default             |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `enabled`     | `true`, `false`                                                                                                                       | `true`              |
+| `enabled`     | `true`, `false`                                                                                                                       | `false`             |
 | `budget`      | `whyLandmarks`, `decisions`, `quiz`: hard ceilings; `linesPerLandmark`                                                                | 4, 5, 5; 400        |
 | `finalQuiz`   | `on`, `off`, `required` before the plan                                                                                               | `on`                |
 | `grill`       | `on`, `off`: "something else" takes your words as written                                                                             | `on`                |
@@ -1622,9 +1634,6 @@ The `tour` block of `pr-review.config.yml`:
 | `models`      | model per agent id                                                                                                                    | `generation.models` |
 | `guide`       | path of the tour guide, inside the repository                                                                                         | `docs/pr-tour.md`   |
 | `incremental` | `true`, `false`                                                                                                                       | `true`              |
-
-The page holds the tour's text and the excerpts of the diff behind it, and is stored on claude.ai. Set
-`enabled: false` where your terms do not allow that; a canvas stays on your machine and the pull request.
 
 ## Generating from the review app
 

@@ -21,6 +21,9 @@ export interface StatePersistence<K> {
   write(key: K, state: PrState): Promise<void>
 }
 
+/** A change request of a tour's plan, as a draft; `tourKey` is the decision it came from. */
+export type TourDraft = Pick<PendingComment, 'path' | 'line' | 'side' | 'body'> & { tourKey: string }
+
 /** Per-target local state: reviewed cards, dismissed points, hidden threads, posted comments. */
 export interface StateStore<K = ReviewKey> {
   /** Defaults when the file is missing or does not match the schema (an older tool version wrote it). */
@@ -42,6 +45,11 @@ export interface StateStore<K = ReviewKey> {
   addPosted(key: K, entries: readonly PostedEntry[]): Promise<PrState>
   /** Adds one comment to the pending review and returns the state that holds it. */
   addPending(key: K, input: AddPendingInput, diff: DiffedCommit): Promise<PrState>
+  /**
+   * Makes the drafts that came from a tour the ones its plan asks for now. A draft the reviewer
+   * edited is theirs, so it stays, in place of what the plan has for its decision.
+   */
+  setTourDrafts(key: K, drafts: readonly TourDraft[], diff: DiffedCommit): Promise<PrState>
   /**
    * Rewrites one draft's body, and moves it into the review's summary when `inSummary` says so. A
    * draft that is no longer there leaves the state alone.
@@ -109,6 +117,19 @@ export function createStateStore<K = ReviewKey>(
     return chained
   }
 
+  /** What every new draft carries: its own id, the diff it was written on, and when. */
+  const newDraft = (diff: DiffedCommit) => {
+    pendingSeq += 1
+    const at = now().toISOString()
+    return {
+      id: pendingId(now, pendingSeq),
+      headSha: diff.headSha,
+      mergeBaseSha: diff.mergeBaseSha,
+      createdAt: at,
+      updatedAt: at,
+    }
+  }
+
   return {
     read,
     update,
@@ -170,10 +191,8 @@ export function createStateStore<K = ReviewKey>(
         }
       }),
     addPending: (key, input, diff) => {
-      pendingSeq += 1
-      const at = now().toISOString()
       const draft: PendingComment = {
-        id: pendingId(now, pendingSeq),
+        ...newDraft(diff),
         path: input.path,
         line: input.line,
         side: input.side,
@@ -183,13 +202,16 @@ export function createStateStore<K = ReviewKey>(
         ...(input.proposalFingerprint === undefined
           ? {}
           : { proposalFingerprint: input.proposalFingerprint }),
-        headSha: diff.headSha,
-        mergeBaseSha: diff.mergeBaseSha,
-        createdAt: at,
-        updatedAt: at,
       }
       return update(key, state => ({ ...state, pending: [...state.pending, draft] }))
     },
+    setTourDrafts: (key, drafts, diff) =>
+      update(key, state => {
+        const kept = state.pending.filter(p => p.tourKey === undefined || p.updatedAt !== p.createdAt)
+        const held = new Set(kept.map(p => p.tourKey))
+        const added = drafts.filter(d => !held.has(d.tourKey)).map(d => ({ ...newDraft(diff), ...d }))
+        return { ...state, pending: [...kept, ...added] }
+      }),
     editPending: (key, id, edit) =>
       update(key, state => ({
         ...state,

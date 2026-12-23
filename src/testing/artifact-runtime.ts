@@ -3,7 +3,16 @@
 // `installRuntime` into the page, so it stands alone: it uses nothing from around it.
 export const READER = 'u_reader'
 
+/** A rule of the artifact's database, as `tourCapabilities` declares them. */
+export interface AccessRule {
+  path: string
+  read?: string
+  write?: string
+}
+
 export interface RuntimeOptions {
+  /** The rules the page's artifact declares; the stand-in answers by them, as claude.ai does. */
+  rules: readonly AccessRule[]
   /** False opens the page as a file does: no runtime at all. */
   runtime?: boolean
   isOwner?: boolean
@@ -31,13 +40,13 @@ export function installRuntime(
   const meta = { fromCache: false, hasPendingWrites: false }
   const docSnap = (p: string) => ({
     id: p.split('/').at(-1),
-    exists: docs.has(p),
-    data: () => docs.get(p),
+    exists: docs.has(p) && may('read', p),
+    data: () => (may('read', p) ? docs.get(p) : undefined),
     metadata: meta,
   })
   const tell = (l: Listener) => {
     if (!l.collection) return l.next(docSnap(l.path))
-    const rows = [...docs.keys()].filter(p => parent(p) === l.path).sort()
+    const rows = [...docs.keys()].filter(p => parent(p) === l.path && may('read', p)).sort()
     return l.next({ docs: rows.map(docSnap), metadata: meta })
   }
   const write = (p: string, data: unknown) => {
@@ -49,16 +58,35 @@ export function installRuntime(
     setTimeout(tell, opts.slowMs, l)
     return () => listeners.delete(l)
   }
-  const mayWrite = (p: string) =>
-    !opts.readOnly && (opts.isOwner || p.startsWith(`data/users/${opts.uid}/`) || p === `record/${opts.uid}`)
-  let seq = 0
+  /** Whether this reader has the level the nearest rule asks for. A part of `data/users` is its own reader's alone. */
+  const may = (op: 'read' | 'write', p: string) => {
+    const under = (at: string) => at === '' || p === at || p.startsWith(`${at}/`)
+    if (under('data/users') && !under(`data/users/${opts.uid}`)) return false
+    const [nearest] = opts.rules
+      .map(rule => ({ at: rule.path.replace('{self}', opts.uid), level: rule[op] }))
+      .filter(rule => rule.level !== undefined && under(rule.at))
+      .sort((a, b) => b.at.length - a.at.length)
+    const held = opts.isOwner
+      ? ['view', 'interact', 'admin', 'owner']
+      : opts.readOnly
+        ? ['view']
+        : ['view', 'interact']
+    // With no rule, whoever can open the artifact reads, and a Contributor writes.
+    return held.includes(nearest?.level ?? (op === 'read' ? 'view' : 'interact'))
+  }
+  // Ids stay apart from those a page opened before this one gave.
+  let seq = docs.size
   const doc = (p: string) => {
     if (p.split('/').length % 2 !== 0) throw new TypeError(`${p} has an odd number of segments`)
     return {
       id: p.split('/').at(-1),
       path: p,
       set: async (data: unknown) => {
-        if (!mayWrite(p)) throw { code: 'invalid_argument', message: 'refused' }
+        if (!may('write', p)) {
+          // A page sees its own write at once, and the stored document again when it is refused.
+          for (const l of listeners) if (!l.collection && p === l.path) setTimeout(tell, 0, l)
+          throw { code: 'invalid_argument', message: 'refused' }
+        }
         write(p, data)
       },
       onSnapshot: (next: Listener['next']) => listen({ path: p, collection: false, next }),

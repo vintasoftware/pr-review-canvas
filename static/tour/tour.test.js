@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { installRuntime, READER } from '../../src/testing/artifact-runtime.js'
 import { syntheticTour } from '../../src/testing/synthetic-tour.js'
+import { TOUR_DB_RULES } from '../../src/tour/page.js'
 import { askedOf } from './model.js'
 import { startTour } from './tour.js'
 
@@ -84,6 +85,7 @@ async function open({ options = {}, data = {}, hash = '', start = {}, ...runtime
       }
     )
   }
+  vi.spyOn(globalThis, 'setInterval').mockReturnValue(/** @type {any} */ (0))
   const later = globalThis.setTimeout
   vi.spyOn(globalThis, 'setTimeout').mockImplementation((/** @type {any} */ run, ms, ...args) => {
     const timer = later(run, ms, ...args)
@@ -93,6 +95,7 @@ async function open({ options = {}, data = {}, hash = '', start = {}, ...runtime
   Reflect.deleteProperty(window, 'claude')
   if (runtime.runtime !== false) {
     installRuntime({
+      rules: TOUR_DB_RULES,
       runtime: true,
       isOwner: true,
       canSend: 'available',
@@ -123,11 +126,15 @@ beforeEach(() => {
   undo = []
   window.scrollTo = () => undefined
   Element.prototype.scrollIntoView = () => undefined
-  vi.spyOn(globalThis, 'setInterval').mockReturnValue(/** @type {any} */ (0))
 })
-afterEach(() => {
+/** Closes the page, so another can open in its place. */
+function leave() {
   for (const off of undo) off()
+  undo = []
   vi.restoreAllMocks()
+}
+afterEach(() => {
+  leave()
   vi.useRealTimers()
 })
 
@@ -147,7 +154,7 @@ describe('moving through the tour', () => {
     await key('ArrowRight')
     expect(location.hash).toBe('#decision-export-b')
     await settle(450)
-    expect(saved('state').seen).toEqual({ before: true, world: true, sum: true })
+    expect(Object.keys(saved('state').seen)).toEqual(['before', 'world', 'sum'])
   })
 
   it('takes an address past an open decision back to that decision', async () => {
@@ -281,8 +288,11 @@ describe('answering', () => {
     expect($('#talk-text').value).toBe('kept over a reload')
     type('#note-sum', 'why a sum?')
     await settle(450)
-    expect(saved('state').notes).toEqual({ sum: 'why a sum?' })
-    store().write(`${MINE}/state`, { ...saved('state'), notes: { sum: 'from my phone' } })
+    expect(saved('state').notes).toEqual({ sum: { asked: 'Sum, not product', text: 'why a sum?' } })
+    store().write(`${MINE}/state`, {
+      ...saved('state'),
+      notes: { sum: { asked: 'Sum, not product', text: 'from my phone' } },
+    })
     await settle()
     expect($('#note-sum').value).toBe('from my phone')
     type('#talk-text', 'half a question')
@@ -472,6 +482,29 @@ describe('finishing', () => {
     vi.unstubAllGlobals()
   })
 
+  it('hands each plan over once, on this commit and on the next', async () => {
+    await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks: kept } } })
+    await press('confirm')
+    await press('apply')
+    expect($('[data-act="apply"]')).toBeNull()
+    // Another answer makes another plan, which can be carried out too.
+    await goTo('#decision-sum-over-product')
+    await key('a')
+    await goTo('#plan')
+    await press('confirm')
+    await press('apply')
+    // So does the tour of the commit that carried it out: same artifact, same reader's part.
+    await settle(450)
+    const docs = Object.fromEntries(store().docs)
+    leave()
+    const next = syntheticTour({ headSha: 'e'.repeat(40), decisions: [first, second] })
+    await open({ hash: '#plan', docs, data: { tour: next } })
+    expect(text()).not.toContain('Make the changes in the plan.')
+    await press('confirm')
+    await press('apply')
+    expect(sent().filter(m => m.kind === 'apply')).toHaveLength(3)
+  })
+
   it('confirms with no session and no database, and still gives the plan', async () => {
     await open({ hash: '#decision-sum-over-product', runtime: false, options: { ownChange: false } })
     expect($('#notice').textContent).toContain('Nothing is saved here')
@@ -487,7 +520,7 @@ describe('finishing', () => {
 
 describe('when the database does not go along', () => {
   it('says so to a reader who may only read, and lets them go on', async () => {
-    await open({ hash: '#decision-sum-over-product', readOnly: true })
+    await open({ hash: '#decision-sum-over-product', isOwner: false, readOnly: true })
     await key('k')
     await settle(450)
     expect($('#notice').textContent).toContain('ask its owner to make you a Contributor')
@@ -501,7 +534,11 @@ describe('when the database does not go along', () => {
     await goTo('#plan')
     await press('confirm')
     expect($('#notice').textContent).toContain('could not be saved')
-    expect(text()).toContain('Confirmed.')
+    expect(text()).not.toContain('Confirmed.')
+    // They have the text to copy, and may try again; nothing claims it was sent.
+    expect($('#plan-text').textContent).toContain('# Review of PR #42')
+    expect($('[data-act="confirm"]')).not.toBeNull()
+    expect(store().docs.has(`record/${READER}`)).toBe(false)
   })
 
   it('offers its owner an update once the pull request moved', async () => {
@@ -530,8 +567,8 @@ describe('speaking', () => {
     mic.click()
     expect(mic.textContent).toBe('Stop')
     hears['state']?.({ state: 'listening' })
-    hears['final']?.({ text: 'why' })
-    hears['final']?.({ text: 'a sum' })
+    hears['final']?.({ text: ' why' })
+    hears['final']?.({ text: ' a sum' })
     expect($('#note-sum').value).toBe('why a sum')
     mic.click()
     expect(dictation.stop).toHaveBeenCalled()

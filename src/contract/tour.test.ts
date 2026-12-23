@@ -6,7 +6,6 @@ import {
   blastRadiusOf,
   budgetLimits,
   computeBudget,
-  effectiveTourCaps,
   formatTourError,
   stateRequiredFor,
   TOUR_CAPS,
@@ -126,7 +125,6 @@ describe('the tour schemas', () => {
   })
 
   it('has caps a project may raise, and formats an error as code then message', () => {
-    expect(effectiveTourCaps({ lead: 200 })).toEqual({ ...TOUR_CAPS, lead: 200 })
     expect(formatTourError({ code: 'LANDMARK_ORDER', message: 'landmarks: x' })).toBe(
       'LANDMARK_ORDER landmarks: x'
     )

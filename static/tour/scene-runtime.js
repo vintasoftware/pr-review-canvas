@@ -1,6 +1,6 @@
 // @ts-check
-// The runtime of a scene frame. The server inlines it ahead of the scene, so it runs before the
-// scene's own markup and scripts. It tells the tour page how tall the scene is, gives the scene's
+// The runtime of a scene frame. The page writes it into the frame ahead of the scene, so it runs
+// before the scene's own markup and scripts. It tells the tour page how tall the scene is, gives the scene's
 // scripts `window.scene`, and reports what its scripts throw. The frame has no origin and no
 // network: it hears only its tour page, and tells it only its height and its errors.
 ;(() => {

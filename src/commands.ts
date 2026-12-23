@@ -97,7 +97,7 @@ export function printErrorEnvelope(io: CliIo, code: ErrorCode, message: string, 
   printJson(io, { error })
 }
 
-export function shortSha(sha: string): string {
+function shortSha(sha: string): string {
   return sha.slice(0, 7)
 }
 
@@ -193,7 +193,7 @@ export function splitCommonFlags(argv: string[]): {
   }
 }
 
-export function parsePrNumber(raw: string): number {
+function parsePrNumber(raw: string): number {
   const n = Number(raw)
   if (!Number.isInteger(n) || n <= 0) {
     throw new UsageError(`--pr must be a positive integer, got "${raw}"`)

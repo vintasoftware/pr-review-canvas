@@ -59,7 +59,7 @@ describe('sceneProblems', () => {
   })
 
   it('passes every example the scene guide teaches with, using only classes it can style', async () => {
-    const guide = await readFile(path.join(PACKAGE_ROOT, 'skills', 'pr-tour', 'scenes.md'), 'utf8')
+    const guide = await readFile(path.join(PACKAGE_ROOT, 'tour-kit', 'scenes.md'), 'utf8')
     const kit = await readFile(path.join(PACKAGE_ROOT, 'static', 'tour', 'scene.css'), 'utf8')
     // A micro-world example is fenced as ```html micro-world; the rest are scenes.
     const examples = [...guide.matchAll(/```html( micro-world)?\n([\s\S]*?)```/g)].map(m => ({

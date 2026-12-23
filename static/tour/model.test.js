@@ -18,8 +18,10 @@ import {
   planDoc,
   planOf,
   readState,
+  noteOf,
   reviewSuggestion,
   signOff,
+  stepAsks,
   thread,
   waitingOf,
 } from './model.js'
@@ -34,6 +36,11 @@ const dataOf = (options = {}, over = {}) => ({
 const data = dataOf()
 const [decision] = /** @type {[import('./model.js').Decision]} */ (data.tour.decisions)
 const [question] = /** @type {[import('./model.js').QuizQuestion]} */ (data.tour.quiz)
+/** @param {string} id */
+const landmark = id =>
+  /** @type {import('./model.js').Landmark} */ (data.tour.landmarks.find(l => l.id === id))
+/** @param {string} id @param {string} text */
+const note = (id, text) => ({ asked: landmark(id).title, text })
 const change = { what: 'Multiply them', where: ['src/app.ts:4'], unchanged: 'the import' }
 
 /** @param {import('./model.js').Pick['pick']} pick @param {object} [more] @returns {import('./model.js').ReaderState} */
@@ -45,6 +52,7 @@ const picked = (pick, more = {}) => ({
 const message = m => ({
   id: 'm1',
   place: 'plan',
+  asked: 'now',
   role: 'reader',
   kind: 'question',
   text: 't',
@@ -86,11 +94,11 @@ describe('the steps', () => {
 
 describe('what the reader saved', () => {
   it('fills what an older page did not save, and leaves the saved document alone', () => {
-    const saved = Object.freeze({ notes: Object.freeze({ sum: 'why?' }) })
+    const saved = Object.freeze({ seen: Object.freeze({ sum: 'Sum' }) })
     const state = readState(saved)
-    state.notes['sum'] = 'changed'
-    expect(state).toEqual({ ...freshState(), notes: { sum: 'changed' } })
-    expect(saved.notes.sum).toBe('why?')
+    state.seen['sum'] = 'changed'
+    expect(state).toEqual({ ...freshState(), seen: { sum: 'changed' } })
+    expect(saved.seen.sum).toBe('Sum')
     expect(readState(undefined)).toEqual(freshState())
   })
 
@@ -105,6 +113,12 @@ describe('what the reader saved', () => {
     expect(answerOf(state, { ...question, question: 'What now?' })).toEqual({ chosen: [], right: false })
   })
 
+  it('leaves a note with the landmark it was written on, not with the next one of that id', () => {
+    const state = { ...freshState(), notes: { sum: note('sum', 'why?') } }
+    expect(noteOf(state, landmark('sum'))).toBe('why?')
+    expect(noteOf(state, { ...landmark('sum'), title: 'Another idea' })).toBe('')
+  })
+
   it('starts the owner of their own change as the author, until they say otherwise', () => {
     expect(modeOf(freshState(), data.options, true)).toBe('author')
     expect(modeOf(freshState(), data.options, false)).toBe('reviewer')
@@ -114,15 +128,27 @@ describe('what the reader saved', () => {
 })
 
 describe('the conversation', () => {
-  it('puts each answer after its question, whatever the clocks say, and keeps to one step', () => {
+  it('puts each answer after its question, whatever the clocks say, and keeps to one step of one tour', () => {
     const all = [
       message({ id: 'b', at: '2026-01-01T00:02:00Z' }),
       message({ id: 'a', at: '2026-01-01T00:01:00Z' }),
       message({ id: 'to-a', role: 'claude', replyTo: 'a', at: '2025-12-31T23:59:00Z' }),
-      message({ id: 'loose', role: 'claude', replyTo: 'gone', at: '2026-01-01T00:00:00Z' }),
       message({ id: 'x', place: 'cover' }),
+      message({ id: 'before', asked: 'an earlier commit' }),
+      message({ id: 'to-before', role: 'claude', replyTo: 'before' }),
     ]
-    expect(thread(all, 'plan').map(m => m.id)).toEqual(['a', 'to-a', 'b', 'loose'])
+    expect(thread(all, 'plan', 'now').map(m => m.id)).toEqual(['a', 'to-a', 'b'])
+  })
+
+  it('ties a step to what it asks: its words, or for the cover and the plan the commit', () => {
+    const asks = Object.fromEntries(buildSteps(data).map(s => [s.id, stepAsks(s, data.tour)]))
+    expect(asks).toMatchObject({
+      cover: data.tour.headSha,
+      'landmark-sum': landmark('sum').title,
+      'decision-sum-over-product': askedOf(decision),
+      'question-q-run': question.question,
+      plan: data.tour.headSha,
+    })
   })
 
   it('counts a question as waiting until something answers it', () => {
@@ -159,12 +185,15 @@ describe('the plan', () => {
       what: 'Product. Grows faster; the spec would have to change.',
       where: ['src/app.ts:4'],
     })
-    const notes = { ...freshState(), notes: { sum: ' why? ', world: '  ' } }
+    const notes = { ...freshState(), notes: { sum: note('sum', ' why? '), world: note('world', '  ') } }
     expect(planOf(data.tour, notes).notes.map(n => n.text)).toEqual(['why?'])
   })
 
   it('writes the author a prompt that carries the changes out and keeps the rest closed', () => {
-    const text = authorPrompt(data, { ...picked('other', { change }), notes: { sum: 'check the docs' } })
+    const text = authorPrompt(data, {
+      ...picked('other', { change }),
+      notes: { sum: note('sum', 'check the docs') },
+    })
     expect(text).toMatch(/^# Re-implement PR #42 as the tour settled it\n/)
     expect(text).toContain('## What a change must respect\nA later change adds to the sum')
     expect(text).toContain(
@@ -233,9 +262,11 @@ describe('the plan', () => {
 
   it('knows when an answer changed after it was confirmed', () => {
     const before = planBasis(data.tour, picked('keep'), 'author')
-    expect(planBasis(data.tour, { ...picked('keep'), seen: { sum: true } }, 'author')).toBe(before)
+    expect(planBasis(data.tour, { ...picked('keep'), seen: { sum: 'x' } }, 'author')).toBe(before)
     expect(planBasis(data.tour, picked('change'), 'author')).not.toBe(before)
-    expect(planBasis(data.tour, { ...picked('keep'), notes: { sum: 'x' } }, 'author')).not.toBe(before)
+    expect(planBasis(data.tour, { ...picked('keep'), notes: { sum: note('sum', 'x') } }, 'author')).not.toBe(
+      before
+    )
     expect(planBasis(data.tour, picked('keep'), 'reviewer')).not.toBe(before)
   })
 

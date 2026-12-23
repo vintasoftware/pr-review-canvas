@@ -1,5 +1,5 @@
 // The tour: what the generator writes, what the store keeps, and what `tour prepare` records for
-// `tour publish` to validate against. The words are CONTEXT.md's: landmark, scene, micro-world,
+// `tour build` to validate against. The words are CONTEXT.md's: landmark, scene, micro-world,
 // decision, quiz, not toured, blast radius, guide.
 import { z } from 'zod'
 import { GeneratorSchema, PrSchema, RepoSchema, FileEntrySchema, type FileEntry } from './review-artifact.js'
@@ -11,7 +11,6 @@ import { HighRiskRuleSchema, TOUR_CATEGORIES } from '../project-config.js'
  * each part is the way it is, and what a later change must respect.
  */
 export const TOUR_STAGES = ['background', 'world', 'why', 'respect'] as const
-export type TourStage = (typeof TOUR_STAGES)[number]
 
 /** The six decision categories of the design (`TOUR_CATEGORIES`); a project may turn some off. */
 export type DecisionCategory = (typeof TOUR_CATEGORIES)[number]
@@ -61,7 +60,6 @@ export const TOUR_LIMITS = {
   /** A tour needs a background, a world, and a respect landmark at the least. */
   minLandmarks: 3,
 } as const
-export type TourLimits = { -readonly [K in keyof typeof TOUR_LIMITS]: number }
 
 /**
  * How much tour this change gets. Background, world, and respect are one landmark each, so only the
@@ -98,9 +96,6 @@ function mapCaps(fn: (key: keyof TourCaps) => number): TourCaps {
   const out = {} as TourCaps
   for (const key of Object.keys(TOUR_CAPS) as Array<keyof TourCaps>) out[key] = fn(key)
   return out
-}
-export function effectiveTourCaps(overrides?: Partial<TourCaps> | undefined): TourCaps {
-  return mapCaps(key => overrides?.[key] ?? TOUR_CAPS[key])
 }
 export function hardTourCaps(caps: TourCaps): TourCaps {
   return mapCaps(key => caps[key] * TOUR_HARD_CAP_FACTOR)
@@ -243,7 +238,6 @@ export type TourModel = z.infer<typeof TourModelSchema>
 export type Landmark = TourModel['landmarks'][number]
 export type Decision = TourModel['decisions'][number]
 export type QuizQuestion = TourModel['quiz'][number]
-export type CodeChunk = z.infer<ReturnType<typeof codeChunkSchema>>
 
 /** The stored tour: `tour.json`. Read back under the generous hard ceilings, as a canvas is. */
 export const TourArtifactSchema = z.object({
@@ -311,7 +305,7 @@ export const TourOptionsSchema = z.object({
 })
 
 /**
- * `context.json` of a tour: everything the generator and `tour publish` need. Written by
+ * `context.json` of a tour: everything the generator and `tour build` need. Written by
  * `tour prepare`, so a config change between the two commands does not change the rules.
  */
 export const TourBasisSchema = z.object({

@@ -298,16 +298,19 @@ export function codeHtml(l, blobBase, view) {
         .join('')
 }
 
+/** A file's path, opening it on the forge when there is one. @param {string} path @param {string | null} blobBase @param {string} [line] */
+function fileHtml(path, blobBase, line = '') {
+  const url = `${blobBase}${path.split('/').map(encodeURIComponent).join('/')}${line}`
+  return blobBase === null ? esc(path) : `<a href="${esc(url)}">${esc(path)}</a>`
+}
+
 /** One chunk of the diff, its lines numbered on both sides. @param {{ path: string, diff: string }} chunk @param {string | null} blobBase */
 export function chunkHtml({ path, diff }, blobBase) {
   const [header = '', ...lines] = diff.split('\n')
   const from = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(header)
   let old = Number(from?.[1] ?? 1)
   let now = Number(from?.[2] ?? 1)
-  const name =
-    blobBase === null
-      ? esc(path)
-      : `<a href="${esc(blobBase + path.split('/').map(encodeURIComponent).join('/'))}#L${now}">${esc(path)}</a>`
+  const name = fileHtml(path, blobBase, `#L${now}`)
   const rows = lines.map(line => {
     const mark = line[0]
     if (mark === '\\') return `<tr><td></td><td></td><td>${esc(line)}</td></tr>`
@@ -404,13 +407,13 @@ export function answersHtml(q, state, landmark) {
 }
 
 /** @param {TourData} data */
-function planHtml({ tour }) {
+function planHtml({ tour, blobBase }) {
   return `<p class="tag">The plan</p><h2 tabindex="-1">What you settled</h2>
 <div data-part="plan"></div>
 ${
   tour.notToured.length === 0
     ? ''
-    : `<details><summary>What the tour left out</summary><ul>${tour.notToured.map(n => `<li>${esc(n.title)}: ${n.paths.map(p => `<code>${esc(p)}</code>`).join(', ')}</li>`).join('')}</ul></details>`
+    : `<details><summary>What the tour left out</summary><ul>${tour.notToured.map(n => `<li>${esc(n.title)}: ${n.paths.map(p => fileHtml(p, blobBase)).join(', ')}</li>`).join('')}</ul></details>`
 }
 <div data-part="handoff"></div>`
 }
@@ -455,8 +458,17 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
     return `<p class="lead">${finished?.headSha === data.tour.headSha ? 'You changed something after confirming. Confirm the plan again to use it.' : mode === 'author' ? 'Confirming writes the prompt that carries it out, and shows your decisions to everyone who takes the tour.' : 'Confirming writes a suggestion for your review, and shows that you finished the tour.'}</p>
 <p class="row">${button('confirm', 'Confirm the plan', 'class="go"')}</p>`
   }
-  const text = mode === 'author' ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
-  const applied = said.some(m => m.kind === 'apply')
+  const settling = mode === 'author'
+  const text = settling ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
+  const copy = button('copy', settling ? 'Copy the prompt' : 'Copy the suggestion')
+  const written = `<details><summary>${settling ? 'The prompt' : 'The suggestion'}</summary><pre id="plan-text">${esc(text)}</pre></details>`
+  if (live && finished.filed !== true) {
+    return `<p class="lead">The plan could not be saved, so your Claude does not have it. Try again, or copy it.</p>
+<p class="row">${button('confirm', 'Confirm the plan', 'class="go"')}${copy}</p>
+${written}`
+  }
+  // Asked once for each confirmed plan: a plan confirmed later, or on a later commit, is another one.
+  const applied = said.some(m => m.kind === 'apply' && m.at >= finished.at)
   const next =
     mode === 'author'
       ? changes.length === 0
@@ -467,7 +479,7 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
         : 'Your Claude puts each change request on its line in your pending review, where you send it, or not, with your verdict.'
   return `<p class="lead">Confirmed. ${next}</p>
 ${live ? watchHtml(watching, command) : ''}
-<p class="row">${live && mode === 'author' && changes.length > 0 && !applied ? button('apply', 'Ask Claude to make the changes', 'class="go"') : ''}${button('copy', mode === 'author' ? 'Copy the prompt' : 'Copy the suggestion')}</p>
+<p class="row">${live && settling && changes.length > 0 && !applied ? button('apply', 'Ask Claude to make the changes', 'class="go"') : ''}${copy}</p>
 <div>${threadHtml(said, waiting, watching)}</div>
-<details><summary>${mode === 'author' ? 'The prompt' : 'The suggestion'}</summary><pre id="plan-text">${esc(text)}</pre></details>`
+${written}`
 }

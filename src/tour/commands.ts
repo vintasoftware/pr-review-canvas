@@ -13,11 +13,11 @@ import {
 } from '../commands.js'
 import { HARNESSES } from '../contract/review-artifact.js'
 import { budgetLimits, formatTourError } from '../contract/tour.js'
-import { PublishError } from '../review/publish.js'
 import { reviewKeyOf } from '../review/incremental.js'
 import { resolveTargetPr } from '../review/prepare.js'
+import type { ReviewKey } from '../contract/review-key.js'
 import type { AppContext } from '../server/context.js'
-import { artifactId, tourPageKey } from '../store/tour-store.js'
+import { tourPageKey } from '../store/tour-store.js'
 import { buildTour, checkTour, readTourContext } from './build.js'
 import { finishTour, readPlan, readPlanFile } from './finish.js'
 import { renderGallery } from './gallery.js'
@@ -176,41 +176,34 @@ const REVIEW_OPTIONS = {
   uncommitted: { type: 'boolean' },
 } as const
 
-/** What a session that reads code for a tour needs to know, and nothing generated again. */
-async function tourStatus(ctx: AppContext, values: PrepareFlags) {
+/** The review as it is now, and the artifact its tour was published to. */
+async function currentReview(ctx: AppContext, values: PrepareFlags) {
   const { target, pr } = await resolveTargetPr(ctx, parsePrepareTarget(values), () => undefined)
-  const key = reviewKeyOf(target)
-  const headSha = key === undefined ? null : await ctx.tours.findFor(key, pr.headSha)
   const page = await ctx.tours.page(tourPageKey(target, pr), pr.headSha)
   return {
-    status: headSha === null ? 'missing' : headSha === pr.headSha ? 'ready' : 'outdated',
-    currentHeadSha: pr.headSha,
-    mergeBaseSha: pr.mergeBaseSha,
-    headSha,
-    tourDir: headSha === null ? null : ctx.tours.tourDir(headSha),
+    // The options leave out two refs, the one target with no key.
+    key: reviewKeyOf(target) as ReviewKey,
+    pr,
     page: page === null ? null : { url: page.url, headSha: page.headSha },
   }
 }
 
 /**
- * `tour status (--pr <n> | --branch | --uncommitted | --url <artifact url>)`: the tour a review has,
- * whether the change moved on since, and its artifact. `--url` names the review of an artifact
- * published from this machine; for any other, the artifact's own `live/tour` document says it.
+ * `tour status (--pr <n> | --branch | --uncommitted)`: the tour a review has here, whether the
+ * change moved on since, and its artifact.
  */
 async function runTourStatus(ctx: AppContext, argv: string[], io: CliIo): Promise<number> {
-  const { values } = parseArgs({
-    args: argv,
-    options: { ...REVIEW_OPTIONS, url: { type: 'string' } },
-    strict: true,
+  const { values } = parseArgs({ args: argv, options: REVIEW_OPTIONS, strict: true })
+  const { key, pr, page } = await currentReview(ctx, values)
+  const headSha = await ctx.tours.findFor(key, pr.headSha)
+  printJson(io, {
+    status: headSha === null ? 'missing' : headSha === pr.headSha ? 'ready' : 'outdated',
+    currentHeadSha: pr.headSha,
+    mergeBaseSha: pr.mergeBaseSha,
+    headSha,
+    tourDir: headSha === null ? null : ctx.tours.tourDir(headSha),
+    page,
   })
-  if (values.url === undefined) {
-    printJson(io, await tourStatus(ctx, values))
-    return EXIT.ok
-  }
-  const id = artifactId(values.url)
-  const { pages } = await ctx.tours.readIndex()
-  const review = Object.entries(pages).find(([, page]) => artifactId(page.url) === id)?.[0]
-  printJson(io, review === undefined ? { status: 'unknown', id } : { status: 'known', id, review })
   return EXIT.ok
 }
 
@@ -221,26 +214,29 @@ async function runTourFinish(ctx: AppContext, argv: string[], io: CliIo): Promis
   return EXIT.ok
 }
 
-/** `tour plan (--pr <n> | --branch | --uncommitted)`: the author's plan, for the apply skill. */
+/**
+ * `tour plan (--pr <n> | --branch | --uncommitted)`: the author's plan, for the apply skill. It is
+ * the one filed in this clone, whoever built the tour.
+ */
 async function runTourPlan(ctx: AppContext, argv: string[], io: CliIo): Promise<number> {
   const { values } = parseArgs({ args: argv, options: REVIEW_OPTIONS, strict: true })
-  const found = await tourStatus(ctx, values)
-  if (found.headSha === null) {
-    throw new PublishError('NOT_FOUND', 'this review has no tour', 'generate one with /pr-tour')
-  }
-  const plan = await readPlan(ctx, found.headSha)
-  if (plan === null || plan.mode !== 'author') {
-    printJson(io, { ...found, status: 'unfinished' })
+  const { key, pr, page } = await currentReview(ctx, values)
+  const headSha = await ctx.tours.findPlan(key, pr.headSha)
+  const plan = headSha === null ? null : await readPlan(ctx, headSha)
+  if (headSha === null || plan === null || plan.mode !== 'author') {
+    printJson(io, { status: 'unfinished', page })
     return EXIT.ok
   }
   printJson(io, {
-    ...found,
     status: 'finished',
-    outdated: found.status === 'outdated',
-    planPath: path.join(ctx.tours.tourDir(found.headSha), 'plan.md'),
+    headSha,
+    currentHeadSha: pr.headSha,
+    outdated: headSha !== pr.headSha,
+    planPath: path.join(ctx.tours.tourDir(headSha), 'plan.md'),
     finishedAt: plan.at,
     changes: plan.changes.length,
     kept: plan.kept,
+    page,
   })
   return EXIT.ok
 }

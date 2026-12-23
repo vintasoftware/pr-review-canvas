@@ -68,7 +68,7 @@ export async function readTourModel(
     throw new PublishError(
       'NOT_FOUND',
       `${file} does not exist`,
-      'write the tour model there and publish again'
+      'write the tour model there and build again'
     )
   }
   const parsed = parseModelText(text, path.basename(file))

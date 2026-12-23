@@ -100,7 +100,7 @@ const TourBudgetConfigSchema = z.strictObject({
 
 /** The tour's settings, under `tour:`. */
 export const TourConfigSchema = z.strictObject({
-  /** False refuses tours: their page, with excerpts of the diff, is stored on claude.ai. */
+  /** Off until a project turns it on: a tour's page, with excerpts of the diff, is stored on claude.ai. */
   enabled: z.boolean(),
   budget: TourBudgetConfigSchema,
   /** `required`: the plan opens only once every question was answered right. */
@@ -117,8 +117,7 @@ export const TourConfigSchema = z.strictObject({
   share: z.enum(['on', 'off', 'auto']),
   /** The model each agent generates tours with; falls back to `generation.models`. */
   models: GenerationModelsSchema,
-  /** The committed guide, relative to the repository root. */
-  /** A file of the repository: its text goes into the prompt, and from there into the tour. */
+  /** The committed guide, a file of the repository: its text goes into the prompt, and from there into the tour. */
   guide: z
     .string()
     .min(1)
@@ -136,7 +135,7 @@ const PartialTourConfigSchema = TourConfigSchema.extend({
 }).partial()
 
 export const DEFAULT_TOUR_CONFIG: TourConfig = {
-  enabled: true,
+  enabled: false,
   budget: { whyLandmarks: 4, decisions: 5, quiz: 5, linesPerLandmark: 400 },
   finalQuiz: 'on',
   grill: 'on',

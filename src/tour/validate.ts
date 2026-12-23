@@ -337,5 +337,3 @@ export function validateTourModel(raw: unknown, input: TourValidationInput): Tou
 
   return { ok: errors.length === 0, errors, output: errors.length === 0 ? model : null }
 }
-
-export { TOUR_LIMITS }

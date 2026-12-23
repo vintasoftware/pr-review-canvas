@@ -161,8 +161,8 @@ the [skills installed](#optional-install-the-skill):
 
 Claude writes the tour, publishes it private to you, and stays to answer what you ask on the page. Later,
 or on a tour a teammate shared with you, `/pr-tour <the tour's address>` brings your Claude back to it.
-The page is stored on claude.ai with excerpts of the diff; a project can
-[turn tours off](docs/reference.md#the-tour).
+The page is stored on claude.ai with excerpts of the diff, so a project first
+[turns tours on](docs/reference.md#the-tour).
 
 ## Documentation
 

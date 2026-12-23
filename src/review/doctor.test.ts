@@ -64,7 +64,7 @@ describe('runDoctorChecks', () => {
         deps({
           dataDirOverride: await makeTempDir(),
           readSkill: async file =>
-            path.basename(file) === 'scenes.md'
+            path.basename(file) === 'watch.md'
               ? edit
               : path.dirname(file).endsWith('pr-tour') && edit === null
                 ? null

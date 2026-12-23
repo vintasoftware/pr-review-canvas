@@ -183,7 +183,7 @@ export function metaMarkdown(
 export function bodyMarkdown(pr: Pr): string {
   const body = pr.body.trim()
   if (body === '') {
-    return pr.number === null ? '_No pull request yet, and no commit messages._' : '_No description._'
+    return '_No description._'
   }
   const quoted = `> ${body.replace(/\n/g, '\n> ')}`
   return pr.number === null

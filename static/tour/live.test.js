@@ -94,13 +94,18 @@ describe('connect', () => {
 describe('saving', () => {
   it('writes one state at a time, the latest, and says what a refusal means', async () => {
     vi.useFakeTimers()
-    const { set } = runtime()
+    const { set, listeners } = runtime()
     const heard = hears()
     const live = await connect(heard)
     /** @type {Array<() => void>} */
     const done = []
     set.mockImplementation(() => new Promise(resolve => done.push(() => resolve(undefined))))
-    const state = (/** @type {string} */ note) => ({ picks: {}, quiz: {}, notes: { a: note }, seen: {} })
+    const state = (/** @type {string} */ note) => ({
+      picks: {},
+      quiz: {},
+      notes: { a: { asked: 'A', text: note } },
+      seen: {},
+    })
     live?.save(state('1'))
     live?.save(state('2'))
     expect(live?.dirty).toBe(true)
@@ -124,6 +129,27 @@ describe('saving', () => {
     live?.save(state('6'))
     await vi.advanceTimersByTimeAsync(400)
     expect(heard.trouble).toHaveBeenLastCalledWith('readonly')
+    // It stays the reader's: the store's older copy must wait, and does not say that all is well.
+    expect(live?.dirty).toBe(true)
+    listeners[STATE]?.next(snap({ notes: {} }))
+    expect(heard.trouble).toHaveBeenLastCalledWith('readonly')
+  })
+
+  it('sends it again by itself when the store was only out of reach', async () => {
+    vi.useFakeTimers()
+    const { set } = runtime()
+    const live = await connect(hears())
+    const state = { picks: {}, quiz: {}, notes: {}, seen: {} }
+    set.mockRejectedValueOnce({ code: 'unavailable' })
+    live?.save(state)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(live?.dirty).toBe(true)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(set.mock.calls).toEqual([
+      [STATE, state],
+      [STATE, state],
+    ])
+    expect(live?.dirty).toBe(false)
   })
 })
 

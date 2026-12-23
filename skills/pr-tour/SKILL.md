@@ -32,8 +32,10 @@ pr-review tour prepare --pr <n>          # or --branch, --uncommitted, --base <r
 
 `--force` writes the tour again from a blank page. Add it only when the user passes it.
 
-- `status: "exists"`: this commit has a tour. With a `page`, read [watch.md](watch.md) and watch it.
-  Without one, go to step 4.
+- `error` saying that tours are off: tell the user what it says about where the page is stored, and turn
+  them on in `pr-review.config.yml` only when the user says the project allows it.
+- `status: "exists"`: this commit has a tour. When `page.headSha` is this `headSha`, it is published: read
+  [watch.md](watch.md) and watch it. Otherwise go to step 4.
 - `guide: null`: the project has no tour guide. Offer `/pr-tour-setup`, once, and go on without it
   unless the user takes the offer; a tour without a guide has no try-it recipes.
 - `basis`: this tour updates the one of an earlier commit. The prompt says what carries.
@@ -81,15 +83,12 @@ pr-review tour build <tourDir> --agent <your agent id> --harness <claude-code|co
 It answers `title`, `files` (each `as` and `path`, and whether it `changed`), `capabilities`, and
 `page`. `CANVAS_STALE` means the change moved while you worked: tell the user and prepare again.
 
-The page is hosted on claude.ai and holds the tour's text and the excerpts of the diff behind it. Say
-so before the first publish of a project, and that it starts private to the user.
-
 - **No `page`**: read the files you did not write, as publishing asks of you; the page is small on
   purpose. Publish all of `files` with the `title` and the icon `map`. Then declare `capabilities`
   exactly as printed: they carry the rules that keep each reader's answers their own.
 - **A `page`**: publish the files that `changed`, to that artifact, over its live version, keeping its
-  sharing as it is. Declare `capabilities` only if they differ from what it declares, and then keep
-  every rule it has: claude.ai refuses a declaration that leaves one out.
+  sharing as it is. When `capabilities` differ from what it declares, declare them first, and keep every
+  rule it has: claude.ai refuses a declaration that leaves one out.
 
 Then record it, with `--shared` only when the artifact's read value says other people can open it:
 
@@ -103,9 +102,9 @@ the link would open for nobody else yet; `off` and `local` post nothing.
 
 ## 5. Hand over, and watch
 
-Give the user the address, how many landmarks, decisions, and questions there are, and any decision
-whose `recommended` side is `change`. To bring others in, they share it from the artifact's own Share
-menu: **Contributor** lets a person save their answers, **Editor** also lets their questions wake their
-own session. After sharing, `tour link … --shared` puts the link on the pull request.
+Give the user the address, that it is private to them, how many landmarks, decisions, and questions there
+are, and any decision whose `recommended` side is `change`. To bring others in, they share it from the
+artifact's own Share menu: **Contributor** lets a person save their answers, **Editor** also lets their
+questions wake their own session, and lets them change the page for everyone. After sharing, `tour link … --shared` puts the link on the pull request.
 
 Then read [watch.md](watch.md) and start watching, without being asked.

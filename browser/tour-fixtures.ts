@@ -8,7 +8,7 @@ import { type Page, test as base } from '@playwright/test'
 import { TourArtifactSchema, type TourArtifact, type TourContext } from '../src/contract/tour.js'
 import { GITHUB_HOST } from '../src/host/host.js'
 import { installRuntime, READER, type RuntimeOptions, type Store } from '../src/testing/artifact-runtime.js'
-import { writeTourPage } from '../src/tour/page.js'
+import { TOUR_DB_RULES, writeTourPage } from '../src/tour/page.js'
 import { servePage } from '../src/tour/preview.js'
 
 /** The session's side: it reads the database and writes to it, as the artifact tools let it. */
@@ -73,7 +73,7 @@ export async function fixtureTour(): Promise<TourArtifact> {
 }
 
 export type OpenTour = (
-  opts?: RuntimeOptions & {
+  opts?: Partial<RuntimeOptions> & {
     hash?: string
     options?: Partial<TourContext['options']>
     tour?: Partial<TourArtifact>
@@ -106,6 +106,7 @@ export const test = base.extend<{ openTour: OpenTour }>({
       if (runtime.runtime !== false) {
         await page.addInitScript(installRuntime, {
           runtime: true,
+          rules: TOUR_DB_RULES,
           isOwner: true,
           canSend: 'available',
           docs: {},

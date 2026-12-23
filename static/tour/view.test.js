@@ -122,7 +122,9 @@ describe('the steps', () => {
   })
 
   it('say on the plan what the tour left out, when it left something', () => {
-    expect(html('plan')).toContain('The renamed file: <code>src/new-name.ts</code>')
+    expect(html('plan')).toContain(
+      'The renamed file: <a href="https://github.com/acme/widgets/blob/abc/src/new-name.ts">src/new-name.ts</a>'
+    )
     const whole = { ...data, tour: { ...tour, notToured: [] } }
     expect(stepHtml(/** @type {any} */ (buildSteps(whole).at(-1)), whole, () => '')).not.toContain('left out')
   })
@@ -247,7 +249,12 @@ describe('handing the plan over', () => {
   /** @param {import('./model.js').Mode} mode @param {'keep' | 'change'} pick @param {object} [at] @param {import('./model.js').TourData} [of] */
   const handed = (mode, pick, at = {}, of = data) => {
     const state = { ...freshState(), picks: { [decision.key]: { pick, asked } } }
-    const finished = { at: '', headSha: tour.headSha, basis: planBasis(tour, state, mode) }
+    const finished = {
+      at: '2026-01-02',
+      headSha: tour.headSha,
+      basis: planBasis(tour, state, mode),
+      filed: true,
+    }
     return handoffHtml(of, { ...base, mode, state: { ...state, finished }, ...at })
   }
 
@@ -270,8 +277,12 @@ describe('handing the plan over', () => {
     expect(handed('author', 'change')).toContain('data-act="apply"')
     expect(handed('author', 'keep')).not.toContain('data-act="apply"')
     expect(handed('author', 'keep')).toContain('nothing to carry out')
-    const said = [{ id: 'm', place: 'plan', role: 'reader', kind: 'apply', text: 'go', at: '' }]
-    expect(handed('author', 'change', { said })).not.toContain('data-act="apply"')
+    const askedOn = (/** @type {string} */ at) => ({
+      said: [{ id: 'm', place: 'plan', role: 'reader', kind: 'apply', text: 'go', at }],
+    })
+    expect(handed('author', 'change', askedOn('2026-01-03'))).not.toContain('data-act="apply"')
+    // What was asked of an earlier plan was not asked of this one.
+    expect(handed('author', 'change', askedOn('2026-01-01'))).toContain('data-act="apply"')
     const alone = handed('author', 'change', { live: false })
     expect(alone).not.toContain('data-act="apply"')
     expect(alone).toContain('Copy the prompt')

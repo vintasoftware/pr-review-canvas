@@ -14,8 +14,9 @@
 - `/pr-tour-setup` writes the project's tour guide, and `/pr-tour-apply` carries out a plan.
 - `pr-review install-skill` and `pr-review upgrade` install and refresh every bundled skill.
   `pr-review doctor` says when one is missing or outdated.
-- The `tour` block of `pr-review.config.yml` sets its size, its parts, and whether the pull request
-  links it. `tour.enabled: false` turns tours off for the project.
+- Tours are off until a project sets `tour.enabled: true` in `pr-review.config.yml`, since the page is
+  stored on claude.ai with excerpts of the diff. The `tour` block also sets its size, its parts, and
+  whether the pull request links it.
 
 ### Fixes
 

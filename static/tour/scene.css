@@ -1,6 +1,6 @@
 /* The scene kit: what a landmark's scene or micro-world is built with. A scene is a small HTML
    fragment the tour generator writes; these classes lay it out (the browser does the aligning),
-   color it, and move it, and its own styles and scripts may go further. The server inlines this
+   color it, and move it, and its own styles and scripts may go further. The page writes this
    sheet into the scene's frame, which is as wide as the tour's stage and as tall as the scene.
    Everything is sized in rem, and the root size follows the frame's width, so a scene scales
    between a phone and a desktop. */

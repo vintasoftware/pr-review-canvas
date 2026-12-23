@@ -13,8 +13,10 @@ export interface TourFinishResult {
   mode: TourPlan['mode']
   planPath: string
   changes: number
-  /** A reviewer's change requests added to their pending review by this run. */
+  /** A reviewer's change requests of this plan, now in their pending review. */
   queued: number
+  /** Drafts of an earlier plan that the reviewer edited since: they were left as they are. */
+  edited: number
   /** Set when none were queued because the pull request moved on: a line there is another line now. */
   outdated?: true
 }
@@ -70,40 +72,30 @@ export async function finishTour(ctx: AppContext, plan: TourPlan): Promise<TourF
   const planPath = path.join(dir, 'plan.md')
   await writeTextAtomic(planPath, `${plan.text}\n`)
   await writeJsonAtomic(planFile(ctx, plan.headSha), plan)
+  await ctx.tours.recordPlan(plan.headSha, plan.number, plan.at)
   const result: TourFinishResult = {
     status: 'filed',
     mode: plan.mode,
     planPath,
     changes: plan.changes.length,
     queued: 0,
+    edited: 0,
   }
-  if (plan.mode === 'author' || plan.number === null || plan.changes.length === 0) return result
+  if (plan.mode === 'author' || plan.number === null) return result
   const head = await createPrLoader(ctx).currentTarget(plan.number)
   if (head.headSha !== plan.headSha) return { ...result, outdated: true }
-  return { ...result, queued: await queueChanges(ctx, plan.number, plan) }
-}
-
-/** Each change request on its decision's line, once however often the tour is finished. */
-async function queueChanges(ctx: AppContext, number: number, plan: TourPlan): Promise<number> {
-  const queued = new Set((await ctx.state.read(number)).pending.map(p => p.proposalFingerprint))
-  const diff = { headSha: plan.headSha, mergeBaseSha: plan.mergeBaseSha }
-  let added = 0
-  for (const change of plan.changes) {
-    const proposalFingerprint = `tour:${change.key}`
-    if (queued.has(proposalFingerprint)) continue
-    await ctx.state.addPending(
-      number,
-      {
-        path: change.path,
-        line: change.line,
-        side: 'new',
-        body: change.comment,
-        proposalFingerprint,
-        ...diff,
-      },
-      diff
-    )
-    added += 1
-  }
-  return added
+  const { pending } = await ctx.state.setTourDrafts(
+    plan.number,
+    plan.changes.map(({ key, path: file, line, comment }) => ({
+      path: file,
+      line,
+      side: 'new',
+      body: comment,
+      tourKey: key,
+    })),
+    { headSha: plan.headSha, mergeBaseSha: plan.mergeBaseSha }
+  )
+  const ours = pending.filter(p => p.tourKey !== undefined)
+  const edited = ours.filter(p => p.updatedAt !== p.createdAt).length
+  return { ...result, queued: ours.length - edited, edited }
 }

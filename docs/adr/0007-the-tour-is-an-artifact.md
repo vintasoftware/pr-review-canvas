@@ -46,8 +46,9 @@ its sharing, and the answers on decisions that still stand stay.
 **Each reader talks to their own session.** The rules give every reader a private part that nobody
 else reads, the artifact's owner included, and the session a reader starts runs as that reader. The
 other way, one owner's session answering everyone, would need no setup from a teammate, and would let
-anyone who can open the page put words in front of an agent that can read the owner's machine. A
-teammate runs `/pr-tour <url>` in their own clone, or takes the tour without a session: everything but
+anyone who can open the page put words in front of an agent that can read the owner's machine. An
+Editor of the artifact still can, by changing the page a reader opens, so a session watching a shared
+tour carries out a plan only after its own user says so in the session. A teammate runs `/pr-tour <url>` in their own clone, or takes the tour without a session: everything but
 the conversation works.
 
 **The database holds the conversation, and a comment is only the bell.** Comments alone would have
@@ -58,9 +59,14 @@ looks on a timer.
 
 **Two kinds of document leave a reader's private part.** Finishing writes a sign-off everybody sees:
 who, when, on which commit, and, for the author alone, what they decided. Only that person can write
-it, the owner cannot, so it stands as their own act. Whether they are the author is their word, so the
+it, the owner cannot, so it stands as their own act for as long as the owner and the Editors leave the
+rules as they are. Whether they are the author is their word, so the
 page names whoever answered as the author beside the answer. A reviewer's answers and everyone's quiz stay
 private.
+
+**Everything saved says what it was about.** The database outlives each tour, since a later commit's
+tour is a new version of the same artifact. An answer, a note, or a message counts only while the tour
+still asks the same thing at that step.
 
 **The page builds the plan.** A reader without a session still gets the prompt or the review
 suggestion, to copy. The CLI checks the plan's shape and files it; it does not build it again.
@@ -84,9 +90,8 @@ never the tour.
 
 ## Consequences
 
-- The tour's text and the excerpts of the diff behind it are stored on claude.ai. A project whose terms
-  do not allow that sets `tour.enabled: false`, and `prepare` refuses. The agent says where the page is
-  kept before the first publish.
+- The tour's text and the excerpts of the diff behind it are stored on claude.ai. Tours are therefore
+  off until a project sets `tour.enabled: true`, and `prepare` refuses with that hint.
 - Taking a tour with a conversation needs Claude Code and artifact tools. Codex can write a tour, and
   has nowhere to publish it.
 - Answers stop when the session does. The page says whether one is watching, and what to run.

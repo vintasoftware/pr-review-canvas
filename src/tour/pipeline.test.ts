@@ -7,7 +7,8 @@ import path from 'node:path'
 import { type CliIo, reportFailure } from '../commands.js'
 import { TourContextSchema, type TourPlan } from '../contract/tour.js'
 import { gitlabHost } from '../host/host.js'
-import { DEFAULT_PROJECT_CONFIG } from '../project-config.js'
+import { DEFAULT_PROJECT_CONFIG as SHIPPED_CONFIG } from '../project-config.js'
+import { installRuntime, READER } from '../testing/artifact-runtime.js'
 import { ghPost, makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
 import {
   BASE_SHA,
@@ -18,15 +19,18 @@ import {
   HEAD_SHA,
   SYNTHETIC_DIFF,
 } from '../testing/synthetic.js'
-import { syntheticTour, syntheticTourModel, writeTourFiles } from '../testing/synthetic-tour.js'
+import { syntheticTour, syntheticTourModel, toursOn, writeTourFiles } from '../testing/synthetic-tour.js'
 import { buildTour, readTourContext, TourInvalidError } from './build.js'
 import { runTour } from './commands.js'
 import { finishTour, readPlanFile } from './finish.js'
 import { linkTour, TOUR_COMMENT_MARKER, tourComment } from './link.js'
 import { namedTourDir } from './named-dir.js'
-import { tourPageData } from './page.js'
+import { type TOUR_DB_RULES, tourCapabilities, tourPageData } from './page.js'
 import { guideHasRunRecipe, prepareTour } from './prepare.js'
 import { renderTourPrompt } from './prompt.js'
+
+const TOURS_ON = toursOn()
+const DEFAULT_PROJECT_CONFIG = TOURS_ON.config
 
 let t: TestContext
 afterEach(() => t?.cleanup())
@@ -46,7 +50,7 @@ function capture(): { io: CliIo; out: string[]; err: string[]; last: () => Recor
 }
 
 async function prepared(extra: Parameters<typeof makeTestContext>[0] = {}) {
-  t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), ...extra })
+  t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON, ...extra })
   return prepareTour(t.ctx, { kind: 'pr', number: 42 }, { force: false, log: () => undefined })
 }
 
@@ -90,7 +94,7 @@ describe('tour prepare', () => {
       budget: { why: 1, whyMax: 4, decisions: 5, quiz: 5 },
       guide: null,
     })
-    expect(result.sceneGuidePath).toMatch(/skills\/pr-tour\/scenes\.md$/)
+    expect(result.sceneGuidePath).toMatch(/tour-kit\/scenes\.md$/)
     const context = TourContextSchema.parse(JSON.parse(await readFile(result.contextPath, 'utf8')))
     expect(context.stateRequired).toBe(false)
     expect(context.options).toEqual({
@@ -161,7 +165,7 @@ describe('tour prepare', () => {
   })
 
   it('reads the guide, turns try-it on when it has a run recipe, and says when a tour exists', async () => {
-    t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
+    t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON })
     t.ctx.config.repoRoot = t.dataDir
     await mkdir(path.join(t.dataDir, 'docs'), { recursive: true })
     await writeFile(
@@ -195,7 +199,7 @@ describe('tour prepare', () => {
   })
 
   it('names the local review it prepared', async () => {
-    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
+    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42(), projectConfig: TOURS_ON })
     const result = await prepareTour(
       t.ctx,
       { kind: 'local', source: 'uncommitted' },
@@ -212,11 +216,12 @@ describe('tour prepare', () => {
     expect((await readTourContext(result.tourDir)).options.ownChange).toBe(true)
   })
 
-  it('refuses a project that turned tours off, before it fetches anything', async () => {
-    const config = { ...DEFAULT_PROJECT_CONFIG, tour: { ...DEFAULT_PROJECT_CONFIG.tour, enabled: false } }
-    await expect(prepared({ projectConfig: { config, warnings: [], source: null } })).rejects.toThrow(
-      'turned tours off'
-    )
+  it('refuses until the project turns tours on, before it fetches anything', async () => {
+    const shipped = { config: SHIPPED_CONFIG, warnings: [], source: null }
+    await expect(prepared({ projectConfig: shipped })).rejects.toMatchObject({
+      message: expect.stringContaining('stored on claude.ai'),
+      hint: expect.stringContaining('tour.enabled: true'),
+    })
   })
 
   it('knows a run recipe when a heading names running and a fence follows', () => {
@@ -266,21 +271,9 @@ describe('tour build', () => {
     expect(await t.ctx.tours.read(HEAD_SHA)).toMatchObject({ headSha: HEAD_SHA })
   })
 
-  it("keeps each reader's part of the database to themselves, and a sign-off to its own author", async () => {
+  it('declares what the page uses, and leaves dictation out where the project does', async () => {
     const { capabilities } = await built()
-    expect(capabilities).toEqual({
-      db: {
-        rules: [
-          { path: '', read: 'view', write: 'owner' },
-          { path: 'data/users/{self}', write: 'interact' },
-          { path: 'record', read: 'view', write: 'self' },
-          { path: 'record/{self}', read: 'view', write: 'interact' },
-        ],
-      },
-      user: { scopes: ['profile'] },
-      comments: {},
-      dictation: {},
-    })
+    expect(Object.keys(capabilities)).toEqual(['db', 'user', 'comments', 'dictation'])
     await t.cleanup()
     const config = {
       ...DEFAULT_PROJECT_CONFIG,
@@ -337,7 +330,7 @@ describe('tour build', () => {
     await expect(buildTour(t.ctx, elsewhere, OPTS)).rejects.toMatchObject({ code: 'CANVAS_ELSEWHERE' })
     await t.cleanup()
     const git = gitFor42()
-    t = await makeTestContext({ git, gh: ghFor42() })
+    t = await makeTestContext({ git, gh: ghFor42(), projectConfig: TOURS_ON })
     const refs = await prepareTour(
       t.ctx,
       { kind: 'refs', base: 'main', head: 'feat/b' },
@@ -377,7 +370,7 @@ describe('tour build', () => {
   })
 
   it('builds a tour of uncommitted work, keeps its commit, and links to no forge', async () => {
-    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
+    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42(), projectConfig: TOURS_ON })
     const local = await prepareTour(
       t.ctx,
       { kind: 'local', source: 'uncommitted' },
@@ -399,6 +392,54 @@ describe('tour build', () => {
     const tour = await t.ctx.tours.read(HEAD_SHA)
     const data = tourPageData(gitlabHost('gitlab.example.com'), await readTourContext(tourDir), tour!)
     expect(data.blobBase).toBe(`https://gitlab.example.com/acme/widgets/-/blob/${HEAD_SHA}/`)
+  })
+})
+
+describe('the rules of the database', () => {
+  const ANA = `data/users/${READER}`
+  /** Who may write where, asked of the stand-in for claude.ai with the rules `build` prints. */
+  async function writes(reader: { isOwner?: boolean; readOnly?: boolean }) {
+    const { db } = tourCapabilities(true) as { db: { rules: typeof TOUR_DB_RULES } }
+    const page = {} as {
+      claude: { use(name: string): Promise<{ doc(at: string): { set(data: object): Promise<void> } }> }
+    }
+    vi.stubGlobal('window', page)
+    installRuntime({
+      rules: db.rules,
+      runtime: true,
+      isOwner: false,
+      canSend: 'available',
+      docs: {},
+      readOnly: false,
+      slowMs: 0,
+      uid: READER,
+      ...reader,
+    })
+    vi.unstubAllGlobals()
+    const store = await page.claude.use('db')
+    const allowed: string[] = []
+    for (const at of [
+      `${ANA}/state`,
+      'data/users/u_bo/state',
+      `record/${READER}`,
+      'record/u_bo',
+      'live/tour',
+    ]) {
+      await store
+        .doc(at)
+        .set({})
+        .then(
+          () => allowed.push(at),
+          () => undefined
+        )
+    }
+    return allowed
+  }
+
+  it("give each reader their own part and their own sign-off, and the tour's document to its owner", async () => {
+    expect(await writes({})).toEqual([`${ANA}/state`, `record/${READER}`])
+    expect(await writes({ isOwner: true })).toEqual([`${ANA}/state`, `record/${READER}`, 'live/tour'])
+    expect(await writes({ readOnly: true })).toEqual([])
   })
 })
 
@@ -473,13 +514,36 @@ describe('tour finish', () => {
   it("files a reviewer's plan and queues each change once in their pending review", async () => {
     await built()
     const result = await finishTour(t.ctx, plan())
-    expect(result).toMatchObject({ status: 'filed', mode: 'reviewer', changes: 1, queued: 1 })
+    expect(result).toMatchObject({ status: 'filed', mode: 'reviewer', changes: 1, queued: 1, edited: 0 })
     expect(await readFile(result.planPath, 'utf8')).toBe('# Review of PR #42 from its tour\n')
-    expect((await finishTour(t.ctx, plan())).queued).toBe(0)
+    expect((await finishTour(t.ctx, plan())).queued).toBe(1)
     const { pending } = await t.ctx.state.read(42)
     expect(pending).toMatchObject([
       { path: 'src/app.ts', line: 4, side: 'new', body: '**Change requested:** product', headSha: HEAD_SHA },
     ])
+  })
+
+  it('makes the drafts what the plan confirmed last says, and leaves the reader their own', async () => {
+    let clock = Date.parse('2026-09-10T12:00:00.000Z')
+    await built({ now: () => new Date((clock += 1000)) })
+    const drafts = async () => (await t.ctx.state.read(42)).pending.map(p => p.body)
+    const diff = { headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }
+    const line = { path: 'src/app.ts', line: 4, side: 'new' as const }
+    await t.ctx.state.addPending(42, { ...line, body: 'typed in the review app', ...diff }, diff)
+    const [change] = plan().changes
+    const asking = (comment: string) => plan({ changes: [{ ...change!, comment }] })
+    await finishTour(t.ctx, asking('first'))
+    await finishTour(t.ctx, asking('reworded'))
+    expect(await drafts()).toEqual(['typed in the review app', 'reworded'])
+    // The answer is now to keep it: the request is withdrawn.
+    expect(await finishTour(t.ctx, plan({ changes: [] }))).toMatchObject({ queued: 0, edited: 0 })
+    expect(await drafts()).toEqual(['typed in the review app'])
+    // A draft the reader reworded by hand is theirs, whatever the next plan says.
+    await finishTour(t.ctx, asking('third'))
+    const draft = (await t.ctx.state.read(42)).pending.at(-1)!
+    await t.ctx.state.editPending(42, draft.id, { body: 'by hand' })
+    expect(await finishTour(t.ctx, asking('fourth'))).toMatchObject({ queued: 0, edited: 1 })
+    expect(await drafts()).toEqual(['typed in the review app', 'by hand'])
   })
 
   it('queues nothing for the author, for local work, or on a pull request that moved', async () => {
@@ -515,12 +579,22 @@ describe('tour finish', () => {
 
 describe('the tour CLI', () => {
   it('runs each step and prints what the skills read', async () => {
-    t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
+    t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON })
     const { io, out, err, last } = capture()
     const run = (...argv: string[]) => runTour(t.ctx, argv, io)
     expect(await run('status', '--pr', '42')).toBe(0)
     expect(last()).toMatchObject({ status: 'missing', headSha: null, tourDir: null, page: null })
-    await expect(run('plan', '--pr', '42')).rejects.toThrow('this review has no tour')
+    expect(await run('plan', '--pr', '42')).toBe(0)
+    expect(last()).toEqual({ status: 'unfinished', page: null })
+    // The author took the tour a teammate built, and filed the plan here: it is found here.
+    const doc = path.join(t.dataDir, 'their-tour.json')
+    await writeFile(doc, JSON.stringify(plan({ mode: 'author', text: '# Theirs' })))
+    expect(await run('finish', doc)).toBe(0)
+    expect(await run('plan', '--pr', '42')).toBe(0)
+    expect(last()).toMatchObject({ status: 'finished', headSha: HEAD_SHA, outdated: false, changes: 1 })
+    expect(await readFile(String(last()['planPath']), 'utf8')).toBe('# Theirs\n')
+    await writeFile(doc, JSON.stringify(plan()))
+    expect(await run('finish', doc)).toBe(0)
 
     expect(await run('prepare', '--pr', '42')).toBe(0)
     expect(err).toContain('prompt')
@@ -537,10 +611,6 @@ describe('the tour CLI', () => {
     expect(await run('link', tourDir, '--url', URL)).toBe(0)
     expect(await run('status', '--pr', '42')).toBe(0)
     expect(last()).toMatchObject({ status: 'ready', headSha: HEAD_SHA, tourDir, page: { url: URL } })
-    expect(await run('status', '--url', `${URL}?sk=x`)).toBe(0)
-    expect(last()).toEqual({ status: 'known', id: '9Yf3Yu8gcqNS', review: '42' })
-    expect(await run('status', '--url', 'https://claude.ai/artifact/other')).toBe(0)
-    expect(last()).toEqual({ status: 'unknown', id: 'other' })
 
     expect(await run('plan', '--pr', '42')).toBe(0)
     expect(last()).toMatchObject({ status: 'unfinished', page: { url: URL } })
@@ -616,7 +686,7 @@ describe('the tour CLI', () => {
     [['hunk', 'x', 'h', '--from', '2'], 'usage: pr-review tour hunk'],
     [['hunk', 'x', 'h', '--from', '0', '--to', '2'], 'usage: pr-review tour hunk'],
   ])('refuses %j', async (argv, message) => {
-    t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
+    t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON })
     await expect(runTour(t.ctx, argv, capture().io)).rejects.toThrow(message)
   })
 
@@ -674,7 +744,7 @@ describe('a tour that updates an earlier one', () => {
     Object.assign(git.options.refs ?? {}, { old: OLD })
     Object.assign(git.options.diffs ?? {}, { [`${BASE_SHA}..${OLD}`]: SYNTHETIC_DIFF })
     git.options.ancestors = { ...git.options.ancestors, [`${OLD}..${HEAD_SHA}`]: true }
-    t = await makeTestContext({ git, gh: ghFor42() })
+    t = await makeTestContext({ git, gh: ghFor42(), projectConfig: TOURS_ON })
     oldGit = git
     t.ctx.projectConfig = {
       config: { ...DEFAULT_PROJECT_CONFIG, tour: { ...DEFAULT_PROJECT_CONFIG.tour, incremental } },

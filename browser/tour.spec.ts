@@ -141,7 +141,8 @@ test('a reviewer who cannot save or ring still takes the tour and leaves with a 
   await page.getByRole('button', { name: 'Confirm the plan' }).click()
   await page.getByText('The suggestion', { exact: true }).click()
   await expect(page.locator('#plan-text')).toContainText('# Review of PR #67 from its tour')
-  await expect(page.locator('#stage').getByText(`/pr-tour ${url}`)).toBeVisible()
+  await expect(page.locator('#stage')).toContainText('could not be saved')
+  await expect(page.getByRole('button', { name: 'Confirm the plan' })).toBeVisible()
 })
 
 test('the page opened with no runtime is whole, and says nothing is saved', async ({ page, openTour }) => {

@@ -5,7 +5,7 @@ import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ghFor42, gitForLocal } from '../testing/synthetic.js'
-import { syntheticTourModel, writeTourFiles } from '../testing/synthetic-tour.js'
+import { syntheticTourModel, toursOn, writeTourFiles } from '../testing/synthetic-tour.js'
 import { makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
 import { prepareTour } from './prepare.js'
 import { findBrowser, headlessScreenshot, PHONE_VIEWPORT, previewTour, servePage } from './preview.js'
@@ -117,7 +117,7 @@ describe('servePage', () => {
 
 describe('previewTour', () => {
   async function preparedLocal() {
-    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
+    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42(), projectConfig: toursOn() })
     const prepared = await prepareTour(
       t.ctx,
       { kind: 'local', source: 'uncommitted' },

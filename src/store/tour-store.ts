@@ -25,8 +25,11 @@ export type TourPage = z.infer<typeof TourPageSchema>
 
 export const TourIndexSchema = z.object({
   tours: CanvasIndexSchema.shape.canvases,
-  /** By `tourPageKey`; an index written before tours were artifacts has none. */
+  // An index written before tours were artifacts has neither of these.
+  /** By `tourPageKey`. */
   pages: z.record(z.string(), TourPageSchema).default({}),
+  /** The plans filed here, by commit. The tour itself may be another clone's. */
+  plans: CanvasIndexSchema.shape.canvases.default({}),
 })
 export type TourIndex = z.infer<typeof TourIndexSchema>
 
@@ -37,17 +40,6 @@ export type TourIndex = z.infer<typeof TourIndexSchema>
 export function tourPageKey(target: PrepareTarget, pr: Pick<Pr, 'headRef' | 'headSha'>): string {
   if (target.kind === 'pr') return String(target.number)
   return target.kind === 'local' ? `${target.source}:${pr.headRef}` : `refs:${pr.headSha}`
-}
-
-/** An artifact's id: the last part of its address, whatever query or hash was copied with it. */
-export function artifactId(url: string): string {
-  return (
-    url
-      .replace(/[?#].*$/, '')
-      .replace(/\/+$/, '')
-      .split('/')
-      .at(-1) ?? ''
-  )
 }
 
 export interface TourStore {
@@ -62,6 +54,10 @@ export interface TourStore {
   write(headSha: string, artifact: TourArtifact, flags?: { worktree?: boolean }): Promise<void>
   /** The commit whose tour this review shows: its head's, else the newest one of its own, else none. */
   findFor(key: ReviewKey, currentHeadSha: string): Promise<string | null>
+  /** Records that a plan of this commit was filed; `number` is null for local work. */
+  recordPlan(headSha: string, number: number | null, at: string): Promise<void>
+  /** The commit whose plan this review has: its head's, else the newest one of its own, else none. */
+  findPlan(key: ReviewKey, currentHeadSha: string): Promise<string | null>
   /** The review's artifact, or the one showing this very commit under another review's name. */
   page(key: string, headSha: string): Promise<TourPage | null>
   setPage(key: string, page: TourPage): Promise<void>
@@ -78,7 +74,7 @@ export function createTourStore(repoRoot: string, worktree: string | null): Tour
     return path.join(root, headSha)
   }
   const readIndex = async (): Promise<TourIndex> =>
-    (await readJson(indexFile, TourIndexSchema)) ?? { tours: {}, pages: {} }
+    (await readJson(indexFile, TourIndexSchema)) ?? { tours: {}, pages: {}, plans: {} }
 
   const updateIndex = async (update: (index: TourIndex) => Promise<void> | void): Promise<void> => {
     await mkdir(root, { recursive: true })
@@ -97,6 +93,20 @@ export function createTourStore(repoRoot: string, worktree: string | null): Tour
   }
 
   const belongsTo = (entry: CanvasEntry, key: ReviewKey): boolean => canvasBelongsTo(entry, key, worktree)
+  /** A local review is this checkout's own; a pull request's is every worktree's. */
+  const entryOf = (number: number | null, at: string): CanvasEntry => {
+    const entry: CanvasEntry = { generatedAt: at, source: 'local' }
+    if (number !== null) entry.prNumber = number
+    else if (worktree !== null) entry.checkout = worktree
+    return entry
+  }
+  const newestOwn = (entries: TourIndex['tours'], key: ReviewKey, currentHeadSha: string): string | null => {
+    if (entries[currentHeadSha] !== undefined) return currentHeadSha
+    const own = Object.entries(entries)
+      .filter(([, entry]) => belongsTo(entry, key))
+      .sort(([, a], [, b]) => b.generatedAt.localeCompare(a.generatedAt))
+    return own[0]?.[0] ?? null
+  }
 
   return {
     belongsTo,
@@ -108,21 +118,19 @@ export function createTourStore(repoRoot: string, worktree: string | null): Tour
     write: (headSha, artifact, flags) =>
       updateIndex(async index => {
         await writeJsonAtomic(path.join(tourDir(headSha), 'tour.json'), artifact)
-        const entry: CanvasEntry = { generatedAt: artifact.generatedAt, source: 'local' }
-        if (artifact.pr.number !== null) entry.prNumber = artifact.pr.number
+        const entry = entryOf(artifact.pr.number, artifact.generatedAt)
         if (flags?.worktree === true) entry.worktree = true
-        // A local review is this checkout's own; a pull request's tour is every worktree's.
-        if (artifact.pr.number === null && worktree !== null) entry.checkout = worktree
         index.tours[headSha] = entry
       }),
-    findFor: async (key, currentHeadSha) => {
-      const { tours } = await readIndex()
-      if (tours[currentHeadSha] !== undefined) return currentHeadSha
-      const own = Object.entries(tours)
-        .filter(([, entry]) => belongsTo(entry, key))
-        .sort(([, a], [, b]) => b.generatedAt.localeCompare(a.generatedAt))
-      return own[0]?.[0] ?? null
-    },
+    findFor: async (key, currentHeadSha) => newestOwn((await readIndex()).tours, key, currentHeadSha),
+    recordPlan: (headSha, number, at) =>
+      updateIndex(index => {
+        const entry = entryOf(number, at)
+        // Uncommitted work is told from the branch by the tour it was filed for.
+        if (index.tours[headSha]?.worktree === true) entry.worktree = true
+        index.plans[headSha] = entry
+      }),
+    findPlan: async (key, currentHeadSha) => newestOwn((await readIndex()).plans, key, currentHeadSha),
     page: async (key, headSha) => {
       const { pages } = await readIndex()
       return pages[key] ?? Object.values(pages).find(page => page.headSha === headSha) ?? null
