@@ -1,0 +1,284 @@
+// @vitest-environment node
+// @ts-check
+import { syntheticTour } from '../../src/testing/synthetic-tour.js'
+import { askedOf, buildSteps, freshState, planBasis } from './model.js'
+import {
+  chunkHtml,
+  codeHtml,
+  handoffHtml,
+  headerHtml,
+  inline,
+  modeHtml,
+  navHtml,
+  noticeHtml,
+  optionsHtml,
+  peopleHtml,
+  railHtml,
+  restatementHtml,
+  rich,
+  stepHtml,
+  threadHtml,
+  watchHtml,
+} from './view.js'
+
+const tour = syntheticTour()
+/** @type {import('./model.js').TourData} */
+const data = {
+  tour,
+  key: '42',
+  options: { finalQuiz: 'on', grill: true, dictation: true, ownChange: true },
+  blobBase: 'https://github.com/acme/widgets/blob/abc/',
+}
+const [decision] = /** @type {[import('./model.js').Decision]} */ (tour.decisions)
+const XSS = '<img src=x onerror=alert(1)>'
+
+describe('text from data', () => {
+  it('is escaped wherever it is drawn', () => {
+    expect(inline(`${XSS} \`<b>\``)).toBe('&lt;img src=x onerror=alert(1)&gt; <code>&lt;b&gt;</code>')
+    const evil = {
+      ...data,
+      tour: {
+        ...tour,
+        pr: { ...tour.pr, title: XSS, author: XSS },
+        blastRadius: [XSS],
+        landmarks: tour.landmarks.map(l => ({ ...l, title: XSS, lead: XSS, body: [XSS] })),
+        decisions: [{ ...decision, title: XSS, context: XSS, keep: { label: XSS, consequence: XSS } }],
+        notToured: [{ title: XSS, paths: [XSS] }],
+      },
+    }
+    const drawn = [
+      headerHtml(evil),
+      ...buildSteps(evil).map(s => stepHtml(s, evil, () => XSS)),
+      railHtml(buildSteps(evil), 0, -1, () => false),
+      optionsHtml(/** @type {any} */ (evil.tour.decisions[0]), undefined, undefined),
+      peopleHtml([{ id: 'u', headSha: 'a', mode: 'author', at: XSS }], { u: { name: XSS } }, 'a'),
+      restatementHtml({ what: XSS, where: [XSS], unchanged: XSS }),
+      threadHtml(
+        [{ id: 'm', place: 'plan', role: 'claude', kind: 'answer', text: XSS, at: '' }],
+        false,
+        true
+      ),
+    ].join('')
+    expect(drawn).not.toContain('<img')
+    expect(drawn).toContain('&lt;img')
+  })
+
+  it('of a message is light Markdown, with links left as written', () => {
+    expect(
+      rich(
+        'It is **kept**:\n\n- `a.ts:1` reads it\n- [x](https://evil.example)\n\n```ts\nif (a < b) {}\n```\nend'
+      )
+    ).toBe(
+      '<p>It is <strong>kept</strong>:</p><ul><li><code>a.ts:1</code> reads it</li><li>[x](https://evil.example)</li></ul><pre>if (a &lt; b) {}\n</pre><p>end</p>'
+    )
+  })
+})
+
+describe('the steps', () => {
+  const steps = buildSteps(data)
+  const html = (/** @type {string} */ id) =>
+    stepHtml(
+      /** @type {any} */ (steps.find(s => s.id === id)),
+      data,
+      () => ''
+    )
+
+  it('list on the cover what there is to read and decide', () => {
+    expect(html('cover')).toContain('4 landmarks to read, 1 decision to make, then 1 question')
+    const bare = {
+      ...data,
+      options: { ...data.options, finalQuiz: /** @type {const} */ ('off') },
+      tour: { ...tour, decisions: [] },
+    }
+    expect(stepHtml(/** @type {any} */ (buildSteps(bare)[0]), bare, () => '')).toContain(
+      '0 decisions to make. At'
+    )
+  })
+
+  it('show a landmark with its picture, its words, its code explained, and a place for a note', () => {
+    const world = html('landmark-world')
+    expect(world).toContain('data-frame="scene"')
+    expect(world).not.toContain('data-frame="micro"')
+    expect(world).toContain('data-view="literate" aria-pressed="true"')
+    expect(world).toContain('The import first, then the sum:')
+    expect(world).toContain('id="note-world"')
+    // The background has no code, so it offers none.
+    expect(html('landmark-before')).not.toContain('The code behind it')
+    const micro = {
+      ...data,
+      tour: { ...tour, landmarks: tour.landmarks.map(l => ({ ...l, micro: '<p>x</p>', literate: [] })) },
+    }
+    const drawn = stepHtml(/** @type {any} */ (buildSteps(micro)[2]), micro, () => '')
+    expect(drawn).toContain('data-frame="micro"')
+    expect(drawn).not.toContain('data-view="literate"')
+  })
+
+  it('show how to try a decision, a bare command as code', () => {
+    const tryIt = { steps: ['pnpm start', 'Open `/review/1`'], look: ['The sum is 3'], verified: true }
+    const tried = { ...data, blobBase: null, tour: { ...tour, decisions: [{ ...decision, tryIt }] } }
+    const drawn = stepHtml(/** @type {any} */ (buildSteps(tried)[5]), tried, () => '')
+    expect(drawn).toContain('<li><code>pnpm start</code></li><li>Open <code>/review/1</code></li>')
+    expect(drawn).toContain('· src/app.ts:4</p>')
+  })
+
+  it('say on the plan what the tour left out, when it left something', () => {
+    expect(html('plan')).toContain('The renamed file: <code>src/new-name.ts</code>')
+    const whole = { ...data, tour: { ...tour, notToured: [] } }
+    expect(stepHtml(/** @type {any} */ (buildSteps(whole).at(-1)), whole, () => '')).not.toContain('left out')
+  })
+})
+
+describe('the route and the way on', () => {
+  const steps = buildSteps(data)
+
+  it('mark where the reader is, what is done, and what is still closed', () => {
+    const rail = railHtml(steps, 5, 5, s => s.id === 'landmark-before')
+    expect(rail).toContain('<li class="landmark done"><a href="#landmark-before"')
+    expect(rail).toContain(
+      '<li class="decision here"><a href="#decision-sum-over-product"  aria-current="step"'
+    )
+    expect(rail.match(/aria-disabled/g)).toHaveLength(2)
+  })
+
+  it('hold the next step while this one is not settled, and end at the plan', () => {
+    expect(navHtml(steps, 0, false)).toContain('>Start<')
+    expect(navHtml(steps, 5, true)).toMatch(/data-act="next" class="go" disabled>Next</)
+    expect(navHtml(steps, 6, false)).toContain('>To the plan<')
+    expect(navHtml(steps, 7, false)).not.toContain('data-act="next"')
+  })
+})
+
+describe('the code', () => {
+  const chunk = {
+    path: 'src/a b.ts',
+    diff: '@@ -3,3 +3,3 @@ run\n keep\n-old\n+new\n\\ No newline at end of file',
+  }
+
+  it('numbers both sides and opens the file on the forge', () => {
+    const html = chunkHtml(chunk, data.blobBase)
+    expect(html).toContain(
+      '<a href="https://github.com/acme/widgets/blob/abc/src/a%20b.ts#L3">src/a b.ts</a>'
+    )
+    expect(html).toContain('<tr><td>3</td><td>3</td><td> keep</td></tr>')
+    expect(html).toContain('<tr class="del"><td>4</td><td></td><td>-old</td></tr>')
+    expect(html).toContain('<tr class="add"><td></td><td>4</td><td>+new</td></tr>')
+    expect(html).toContain('<td>\\ No newline at end of file</td>')
+    expect(chunkHtml(chunk, null)).not.toContain('<a ')
+    expect(chunkHtml({ path: 'a', diff: 'no header\n x' }, null)).toContain('<td>1</td><td>1</td>')
+  })
+
+  it('embeds the same chunks in the prose, and a snippet the raw view lacks', () => {
+    const l = {
+      ...tour.landmarks[1],
+      code: [chunk],
+      literate: ['First:', { chunk: 0 }, { chunk: 7 }, { ...chunk, path: 'other.ts' }],
+    }
+    const explained = codeHtml(/** @type {any} */ (l), null, 'literate')
+    expect(explained.match(/<figure/g)).toHaveLength(2)
+    expect(codeHtml(/** @type {any} */ (l), null, 'raw').match(/<figure/g)).toHaveLength(1)
+  })
+})
+
+describe('the answers', () => {
+  const asked = askedOf(decision)
+
+  it('choose nothing for the reader, and show what the author answered for reference', () => {
+    const fresh = optionsHtml(decision, undefined, { pick: 'keep', asked })
+    expect(fresh).not.toContain('aria-pressed="true"')
+    expect(fresh).toContain('For reference: the author kept it.')
+    expect(fresh).not.toContain('Undo')
+    const change = { what: 'Multiply', where: [] }
+    const settled = optionsHtml(decision, { pick: 'other', asked, change }, undefined)
+    expect(settled).toContain('Multiply')
+    expect(settled).toContain('Undo')
+    expect(optionsHtml(decision, { pick: 'other', asked }, undefined)).not.toContain('Undo')
+  })
+
+  it('say on the cover what each part means for who sees the answers', () => {
+    expect(modeHtml('author')).toContain('shown to everyone')
+    expect(modeHtml('reviewer')).toContain('stay yours')
+  })
+
+  it('name who took the tour, and on which commit', () => {
+    const people = peopleHtml(
+      [
+        { id: 'a', headSha: 'x', mode: 'author', at: '2026-01-02T00:00:00Z' },
+        { id: 'b', headSha: 'old', mode: 'reviewer', at: '2026-01-01T00:00:00Z' },
+      ],
+      { a: { name: 'Ana' }, b: { name: '' } },
+      'x'
+    )
+    expect(people).toContain('Ana, as the author, on 2026-01-02<')
+    expect(people).toContain('Someone, as a reviewer, on 2026-01-01 (an earlier commit)')
+    expect(peopleHtml([], {}, 'x')).toBe('')
+  })
+})
+
+describe('what the reader is told', () => {
+  it('says whether a session is there, and what to run when none is', () => {
+    expect(watchHtml(true, '/pr-tour 42')).toContain('is watching')
+    expect(watchHtml(false, '/pr-tour 42')).toContain('<code>/pr-tour 42</code>')
+    expect(threadHtml([], true, true)).toContain('reading the code')
+    expect(threadHtml([], true, false)).toContain('waits until your Claude is watching')
+  })
+
+  it('says what is wrong with saving, and that the pull request moved', () => {
+    expect(noticeHtml({ trouble: null, outdated: null, isOwner: true })).toBe('')
+    expect(noticeHtml({ trouble: 'readonly', outdated: null, isOwner: false })).toContain('Contributor')
+    expect(noticeHtml({ trouble: null, outdated: 'abcdef0123', isOwner: true })).toMatch(
+      /abcdef0<.*data-act="update"/
+    )
+    expect(noticeHtml({ trouble: null, outdated: 'abcdef0123', isOwner: false })).toContain(
+      'Its owner can update it'
+    )
+  })
+})
+
+describe('handing the plan over', () => {
+  const asked = askedOf(decision)
+  const base = {
+    authorPicks: {},
+    live: true,
+    watching: true,
+    command: '/pr-tour 42',
+    said: [],
+    waiting: false,
+  }
+  /** @param {import('./model.js').Mode} mode @param {'keep' | 'change'} pick @param {object} [at] @param {import('./model.js').TourData} [of] */
+  const handed = (mode, pick, at = {}, of = data) => {
+    const state = { ...freshState(), picks: { [decision.key]: { pick, asked } } }
+    const finished = { at: '', headSha: tour.headSha, basis: planBasis(tour, state, mode) }
+    return handoffHtml(of, { ...base, mode, state: { ...state, finished }, ...at })
+  }
+
+  it('asks to confirm, and again when something changed since', () => {
+    const state = freshState()
+    expect(handoffHtml(data, { ...base, mode: 'author', state })).toContain('writes the prompt')
+    expect(handoffHtml(data, { ...base, mode: 'reviewer', state })).toContain('writes a suggestion')
+    const finished = { at: '', headSha: tour.headSha, basis: 'older' }
+    expect(handoffHtml(data, { ...base, mode: 'author', state: { ...state, finished } })).toContain(
+      'Confirm the plan again'
+    )
+    // A plan confirmed on an earlier commit was another plan.
+    const earlier = { ...finished, headSha: 'c'.repeat(40) }
+    expect(
+      handoffHtml(data, { ...base, mode: 'author', state: { ...state, finished: earlier } })
+    ).not.toContain('again')
+  })
+
+  it('offers the author to have the changes made, once', () => {
+    expect(handed('author', 'change')).toContain('data-act="apply"')
+    expect(handed('author', 'keep')).not.toContain('data-act="apply"')
+    expect(handed('author', 'keep')).toContain('nothing to carry out')
+    const said = [{ id: 'm', place: 'plan', role: 'reader', kind: 'apply', text: 'go', at: '' }]
+    expect(handed('author', 'change', { said })).not.toContain('data-act="apply"')
+    const alone = handed('author', 'change', { live: false })
+    expect(alone).not.toContain('data-act="apply"')
+    expect(alone).toContain('Copy the prompt')
+  })
+
+  it('points a reviewer to their pending review, when there is one to use', () => {
+    expect(handed('reviewer', 'change')).toContain('pending review')
+    expect(handed('reviewer', 'keep')).toContain('Copy the suggestion into your review')
+  })
+})

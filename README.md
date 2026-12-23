@@ -38,16 +38,16 @@ If only the skill is missing, you can still generate from the review app or with
 
 ### Optional: install the skill
 
-Install the generation skill to run `/pr-review-canvas` in Claude Code or Codex, or to
-customize it for the project:
+Install the skills to run `/pr-review-canvas` and `/pr-tour` in Claude Code or Codex, or to
+customize them for the project:
 
 ```bash
 pr-review install-skill
 ```
 
-`install-skill` copies the skill to `.claude/skills/pr-review-canvas` and
-`.agents/skills/pr-review-canvas`. Commit these copies so your team can use them. Restart your
-coding agent if the skill does not appear. Repeat this for each project.
+`install-skill` copies the skills, each in its own directory, to `.claude/skills` and
+`.agents/skills`. Commit these copies so your team can use them. Restart your coding agent if a
+skill does not appear. Repeat this for each project.
 
 Generations from the review app follow the project's copy when there is one, with any changes
 the project made to it. `pr-review upgrade` replaces a changed copy with the shipped skill, so
@@ -147,6 +147,22 @@ One server serves all your projects:
 - Each project has its own path, `http://localhost:3010/r/<owner>/<repo>/`. A linked worktree
   gets `/r/<owner>/<repo>~<worktree>/`, since its branch and working tree differ from the main
   checkout's.
+
+## Take a tour of a change
+
+A tour is a guided pass over one pull request, for its author or a reviewer: landmarks that explain the
+change with pictures, decisions to keep or change, a few questions, and a plan at the end. It is a
+Claude artifact, so it opens in a browser, and you talk to your own Claude in it. In Claude Code, with
+the [skills installed](#optional-install-the-skill):
+
+```text
+/pr-tour 123
+```
+
+Claude writes the tour, publishes it private to you, and stays to answer what you ask on the page. Later,
+or on a tour a teammate shared with you, `/pr-tour <the tour's address>` brings your Claude back to it.
+The page is stored on claude.ai with excerpts of the diff; a project can
+[turn tours off](docs/reference.md#the-tour).
 
 ## Documentation
 

@@ -1,0 +1,433 @@
+// @ts-check
+// What a tour is made of and what a reader's answers add up to: the steps, what is settled, the
+// conversation, and the plan. Nothing here draws, saves, or talks to the artifact.
+/** @typedef {import('../../src/tour/page.js').TourPageData} TourData */
+/** @typedef {import('../../src/contract/tour.js').Landmark} Landmark */
+/** @typedef {import('../../src/contract/tour.js').Decision} Decision */
+/** @typedef {import('../../src/contract/tour.js').QuizQuestion} QuizQuestion */
+/** @typedef {import('../../src/contract/tour.js').TourPlan} TourPlan */
+/** @typedef {'author' | 'reviewer'} Mode */
+/** @typedef {{ what: string, where: string[], unchanged?: string }} Restatement */
+/**
+ * A reader's answer to one decision. `asked` is the decision as it read when they answered, so an
+ * answer never carries onto a decision rewritten under the same key. `other` is settled once it
+ * has the restatement the reader approved.
+ * @typedef {{ pick: 'keep' | 'change' | 'other', asked: string, change?: Restatement }} Pick
+ */
+/**
+ * What one reader has done, saved in their own part of the artifact's database.
+ * @typedef {object} ReaderState
+ * @property {Mode} [mode] chosen on the cover
+ * @property {Record<string, Pick>} picks
+ * @property {Record<string, { asked: string, chosen: number[] }>} quiz the options tried, in order
+ * @property {Record<string, string>} notes
+ * @property {Record<string, boolean>} seen
+ * @property {{ at: string, headSha: string, basis: string }} [finished]
+ * @property {string} [bell] the comment thread that wakes the reader's session
+ */
+/**
+ * One message between the reader and their Claude. `place` is the step it is about.
+ * @typedef {object} Message
+ * @property {string} id
+ * @property {string} place
+ * @property {'reader' | 'claude'} role
+ * @property {'question' | 'change' | 'enough' | 'finish' | 'apply' | 'update' | 'answer'} kind
+ * @property {string} text
+ * @property {string} at
+ * @property {'waiting' | 'done'} [status] on a reader's message
+ * @property {string} [replyTo] on Claude's: the message it answers
+ * @property {Restatement} [change] on Claude's: the reader's change in its own words
+ */
+/**
+ * @typedef {{ kind: 'cover', id: 'cover', title: string } | { kind: 'plan', id: 'plan', title: string }
+ *   | { kind: 'landmark', id: string, title: string, landmark: Landmark }
+ *   | { kind: 'decision', id: string, title: string, decision: Decision }
+ *   | { kind: 'question', id: string, title: string, question: QuizQuestion }} Step
+ */
+
+/** @returns {ReaderState} */
+export function freshState() {
+  return { picks: {}, quiz: {}, notes: {}, seen: {} }
+}
+
+/**
+ * The saved document as a state: a part that is missing, or was written by an older page, is empty.
+ * @param {Record<string, unknown> | undefined} saved
+ * @returns {ReaderState}
+ */
+export function readState(saved) {
+  const state = /** @type {ReaderState} */ ({ ...freshState(), ...structuredClone(saved ?? {}) })
+  return state
+}
+
+/**
+ * The steps in order. A step's id is its address: the page shows it at `#<id>`.
+ * @param {TourData} data
+ * @returns {Step[]}
+ */
+export function buildSteps({ tour, options }) {
+  return [
+    { kind: 'cover', id: 'cover', title: 'Cover' },
+    ...tour.landmarks.map(l => /** @type {Step} */ ({
+      kind: 'landmark',
+      id: `landmark-${l.id}`,
+      title: l.title,
+      landmark: l,
+    })),
+    ...tour.decisions.map(d => /** @type {Step} */ ({
+      kind: 'decision',
+      id: `decision-${d.key}`,
+      title: d.title,
+      decision: d,
+    })),
+    ...(options.finalQuiz === 'off'
+      ? []
+      : tour.quiz.map((q, i) => /** @type {Step} */ ({
+          kind: 'question',
+          id: `question-${q.id}`,
+          title: `Question ${i + 1}`,
+          question: q,
+        }))),
+    { kind: 'plan', id: 'plan', title: 'The plan' },
+  ]
+}
+
+/** @param {Decision} d */
+export function askedOf(d) {
+  return `${d.title}\n${d.anchor.path}`
+}
+
+/**
+ * @param {ReaderState} state
+ * @param {Decision} d
+ * @returns {Pick | undefined}
+ */
+export function pickOf(state, d) {
+  const pick = state.picks[d.key]
+  return pick?.asked === askedOf(d) ? pick : undefined
+}
+
+/** @param {Pick | undefined} pick */
+export function pickSettled(pick) {
+  return pick !== undefined && (pick.pick !== 'other' || pick.change !== undefined)
+}
+
+/**
+ * The options tried on a question, and whether the last one was right.
+ * @param {ReaderState} state
+ * @param {QuizQuestion} q
+ */
+export function answerOf(state, q) {
+  const saved = state.quiz[q.id]
+  const chosen = saved?.asked === q.question ? saved.chosen : []
+  return { chosen, right: chosen.at(-1) === q.answer }
+}
+
+/**
+ * A decision holds the way until it is settled; a question only where the project requires the quiz.
+ * @param {Step} step
+ * @param {ReaderState} state
+ * @param {TourData['options']} options
+ */
+export function stepSettled(step, state, options) {
+  if (step.kind === 'decision') return pickSettled(pickOf(state, step.decision))
+  if (step.kind === 'question')
+    return options.finalQuiz !== 'required' || answerOf(state, step.question).right
+  return true
+}
+
+/**
+ * The first step before `i` that holds the way, or -1 when `i` is open.
+ * @param {Step[]} steps
+ * @param {number} i
+ * @param {ReaderState} state
+ * @param {TourData['options']} options
+ */
+export function blockedBy(steps, i, state, options) {
+  return steps.findIndex((step, at) => at < i && !stepSettled(step, state, options))
+}
+
+/**
+ * How the reader takes the tour: as they said on the cover, else as the author when the change and
+ * the artifact are both theirs.
+ * @param {ReaderState} state
+ * @param {TourData['options']} options
+ * @param {boolean} isOwner
+ * @returns {Mode}
+ */
+export function modeOf(state, options, isOwner) {
+  return state.mode ?? (isOwner && options.ownChange ? 'author' : 'reviewer')
+}
+
+/** @param {TourData['tour']} tour about how many minutes it takes */
+export function minutesOf(tour) {
+  const minutes = tour.landmarks.length * 1.2 + tour.decisions.length * 0.8 + tour.quiz.length * 0.4
+  return Math.max(3, Math.round(minutes))
+}
+
+/** @param {number} n @param {string} word */
+export function counted(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`
+}
+
+// ---- the conversation -------------------------------------------------------------------------
+
+/**
+ * The messages of one step, oldest first. The page and the session each stamp their own clock, so
+ * an answer sits right after what it answers rather than wherever its time puts it.
+ * @param {readonly Message[]} messages
+ * @param {string} place
+ */
+export function thread(messages, place) {
+  const here = messages.filter(m => m.place === place)
+  const asked = here.filter(m => m.role === 'reader').sort((a, b) => a.at.localeCompare(b.at))
+  const known = new Set(asked.map(m => m.id))
+  const said = here.filter(m => m.role === 'claude').sort((a, b) => a.at.localeCompare(b.at))
+  return [
+    ...asked.flatMap(m => [m, ...said.filter(s => s.replyTo === m.id)]),
+    ...said.filter(s => s.replyTo === undefined || !known.has(s.replyTo)),
+  ]
+}
+
+/**
+ * The reader's messages nobody answered yet.
+ * @param {readonly Message[]} messages
+ */
+export function waitingOf(messages) {
+  const answered = new Set(messages.map(m => m.replyTo))
+  return messages.filter(m => m.role === 'reader' && m.status === 'waiting' && !answered.has(m.id))
+}
+
+/**
+ * The restatement waiting for the reader's word: Claude's latest, unless they have written since.
+ * @param {readonly Message[]} said one step's thread
+ */
+export function openRestatement(said) {
+  const last = said.at(-1)
+  return last?.role === 'claude' ? last.change : undefined
+}
+
+/**
+ * The reader's own words as the change, for when they would rather not talk it through.
+ * @param {readonly Message[]} said
+ * @param {string} draft
+ * @param {Decision} d
+ * @returns {Restatement | null}
+ */
+export function ownWords(said, draft, d) {
+  const words = [
+    ...said.filter(m => m.role === 'reader' && m.kind === 'change').map(m => m.text),
+    draft.trim(),
+  ]
+  const what = words.filter(w => w !== '').join('\n')
+  return what === '' ? null : { what, where: [`${d.anchor.path}:${d.anchor.line}`] }
+}
+
+// ---- the plan ---------------------------------------------------------------------------------
+
+/** @param {Decision} d @returns {Restatement} the tour's alternative, as the change it asks for */
+function alternative(d) {
+  return { what: `${d.change.label}. ${d.change.consequence}`, where: [`${d.anchor.path}:${d.anchor.line}`] }
+}
+
+/**
+ * What the settled answers add up to.
+ * @param {TourData['tour']} tour
+ * @param {ReaderState} state
+ */
+export function planOf(tour, state) {
+  /** @type {Decision[]} */
+  const kept = []
+  /** @type {Array<{ decision: Decision, change: Restatement }>} */
+  const changes = []
+  for (const decision of tour.decisions) {
+    const pick = pickOf(state, decision)
+    if (pick?.pick === 'keep') kept.push(decision)
+    else if (pick?.pick === 'change') changes.push({ decision, change: alternative(decision) })
+    else if (pick?.change !== undefined) changes.push({ decision, change: pick.change })
+  }
+  const notes = tour.landmarks.flatMap(landmark => {
+    const text = (state.notes[landmark.id] ?? '').trim()
+    return text === '' ? [] : [{ landmark, text }]
+  })
+  return { kept, changes, notes }
+}
+
+/**
+ * The plan summed up, kept when it is confirmed, so an answer changed after shows as a plan to
+ * confirm again.
+ * @param {TourData['tour']} tour
+ * @param {ReaderState} state
+ * @param {Mode} mode
+ */
+export function planBasis(tour, state, mode) {
+  const { kept, changes, notes } = planOf(tour, state)
+  return JSON.stringify([
+    mode,
+    kept.map(d => d.key),
+    changes.map(c => [c.decision.key, c.change]),
+    notes.map(n => [n.landmark.id, n.text]),
+  ])
+}
+
+/** @param {Restatement} change @param {string} indent */
+function changeLines(change, indent) {
+  return [
+    `${indent}What: ${change.what}`,
+    `${indent}Where: ${change.where.join(', ')}`,
+    ...(change.unchanged ? [`${indent}Stays the same: ${change.unchanged}`] : []),
+  ]
+}
+
+/** @param {TourData} data */
+function headLines({ tour, key }) {
+  return [
+    `Change: ${tour.pr.title} (${tour.repo.owner}/${tour.repo.name}, head ${tour.headSha.slice(0, 7)}).`,
+    `Tour: ${key}`,
+  ]
+}
+
+/**
+ * The author's plan as a prompt: the intent, what to respect, the decisions kept, and the changes.
+ * @param {TourData} data
+ * @param {ReaderState} state
+ */
+export function authorPrompt(data, state) {
+  const { tour, key } = data
+  const { kept, changes, notes } = planOf(tour, state)
+  const what = tour.pr.number === null ? `the ${key} change` : `PR #${tour.pr.number}`
+  const world = tour.landmarks.find(l => l.stage === 'world')
+  const respect = tour.landmarks.find(l => l.stage === 'respect')
+  return [
+    `# ${changes.length > 0 ? 'Re-implement' : 'Keep'} ${what} as the tour settled it`,
+    '',
+    ...headLines(data),
+    ...(world === undefined ? [] : ['', '## Intent', world.lead, ...world.body]),
+    ...(respect === undefined ? [] : ['', '## What a change must respect', respect.lead, ...respect.body]),
+    '',
+    '## The change, landmark by landmark',
+    ...tour.landmarks.map(l => {
+      const paths = [...new Set(l.code.map(c => c.path))]
+      return `- ${l.title}: ${l.lead}${paths.length === 0 ? '' : ` (${paths.join(', ')})`}`
+    }),
+    '',
+    '## Decisions kept (do not reopen)',
+    ...(kept.length === 0 ? ['- none'] : []),
+    ...kept.flatMap(d => [
+      `- ${d.key}: ${d.keep.label} (${d.anchor.path}:${d.anchor.line})`,
+      `  The question was: ${d.title} ${d.context}`,
+    ]),
+    ...(changes.length === 0 ? [] : ['', '## Changes to make']),
+    ...changes.flatMap(({ decision, change }, i) => [
+      `${i + 1}. ${decision.title}`,
+      ...changeLines(change, '   '),
+    ]),
+    ...noteLines(notes),
+    '',
+    '## Then',
+    tour.guide === null
+      ? '- Run the project checks.'
+      : `- Run the project checks, as the guide (${tour.guide}, "The agent may run") names them.`,
+    `- Run /pr-tour ${key} again: the answers carry onto the decisions that still stand.`,
+  ].join('\n')
+}
+
+/** @param {ReturnType<typeof planOf>['notes']} notes */
+function noteLines(notes) {
+  return notes.length === 0
+    ? []
+    : ['', '## Notes left while reading', ...notes.map(n => `- On "${n.landmark.title}": ${n.text}`)]
+}
+
+/** @param {Pick | undefined} pick an answer the author shared */
+export function answerLine(pick) {
+  if (pick === undefined) return null
+  if (pick.pick === 'keep') return 'the author kept it'
+  if (pick.pick === 'change') return 'the author asked for the alternative'
+  return `the author asked for something else: ${pick.change?.what ?? ''}`
+}
+
+/**
+ * A reviewer's plan as a suggestion for their review: each decision with their answer beside the
+ * author's, their notes, and the changes they ask for. Nothing of the quiz.
+ * @param {TourData} data
+ * @param {ReaderState} state
+ * @param {Record<string, Pick>} authorPicks
+ */
+export function reviewSuggestion(data, state, authorPicks) {
+  const { tour, key } = data
+  const { kept, changes, notes } = planOf(tour, state)
+  /** @param {Decision} d */
+  const beside = d => {
+    const line = answerLine(pickOf({ ...freshState(), picks: authorPicks }, d))
+    return line === null ? '' : ` (${line})`
+  }
+  return [
+    `# Review of ${tour.pr.number === null ? `the ${key} change` : `PR #${tour.pr.number}`} from its tour`,
+    '',
+    ...headLines(data),
+    '',
+    '## Decisions',
+    ...kept.map(d => `- ${d.title} Keep: ${d.keep.label}${beside(d)}.`),
+    ...changes.flatMap(({ decision, change }) => [
+      `- ${decision.title} Change${beside(decision)}.`,
+      ...changeLines(change, '  '),
+    ]),
+    ...noteLines(notes),
+    '',
+    '## Verdict',
+    changes.length === 0
+      ? '- Nothing to change from the tour; the verdict is yours.'
+      : `- ${counted(changes.length, 'change')} requested above.`,
+  ].join('\n')
+}
+
+/**
+ * The confirmed plan as `pr-review tour finish` reads it.
+ * @param {TourData} data
+ * @param {ReaderState} state
+ * @param {Mode} mode
+ * @param {string} at
+ * @param {Record<string, Pick>} authorPicks
+ * @returns {TourPlan}
+ */
+export function planDoc(data, state, mode, at, authorPicks) {
+  const { tour } = data
+  const { kept, changes } = planOf(tour, state)
+  return {
+    repo: `${tour.repo.owner}/${tour.repo.name}`,
+    number: tour.pr.number,
+    headSha: tour.headSha,
+    mergeBaseSha: tour.mergeBaseSha,
+    mode,
+    at,
+    kept: kept.length,
+    text: mode === 'author' ? authorPrompt(data, state) : reviewSuggestion(data, state, authorPicks),
+    changes: changes.map(({ decision, change }) => ({
+      key: decision.key,
+      path: decision.anchor.path,
+      line: decision.anchor.line,
+      comment: [`**Change requested in the tour:** ${decision.title}`, ...changeLines(change, '')].join(
+        '\n\n'
+      ),
+    })),
+  }
+}
+
+/**
+ * A reader's sign-off, which everyone the artifact is shared with can read: that they finished, on
+ * which commit, and, for the author alone, what they decided. Nothing of the quiz or the notes.
+ * @param {TourData['tour']} tour
+ * @param {ReaderState} state
+ * @param {Mode} mode
+ * @param {string} at
+ */
+export function signOff(tour, state, mode, at) {
+  const picks = Object.fromEntries(
+    tour.decisions.flatMap(d => {
+      const pick = pickOf(state, d)
+      return pick === undefined || !pickSettled(pick) ? [] : [[d.key, pick]]
+    })
+  )
+  return { headSha: tour.headSha, mode, at, ...(mode === 'author' ? { picks } : {}) }
+}

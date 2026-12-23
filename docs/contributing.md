@@ -29,4 +29,16 @@ keep branch coverage at least 96%, above CI's 95% minimum. Each Verify job uploa
 Run `pr-review --help` for CLI commands, or `pr-review <command> --help` for one command's flags.
 Local data goes in the project's `.pr-review/` directory; keep it out of Git.
 
+## The tour's page
+
+`static/tour/` is the page of a [tour](reference.md#the-tour), published as it is: plain modules, no
+build step. Keep it small, since an agent reads every file before it publishes one. The specs run it
+against a stand-in for the artifact runtime (`src/testing/artifact-runtime.ts`), so after a change to
+`live.js` or to the database rules, publish a tour and try on claude.ai, signed in as its owner:
+
+1. An answer is still there after a reload.
+2. A question wakes a session that is watching, and its answer shows on the step without a reload.
+3. A picture draws, and a micro-world takes clicks.
+4. Signed in as a Contributor, answers save, and the owner's session sees none of them.
+
 See [Publishing to npm](publishing.md) for release checks and first-publish instructions.

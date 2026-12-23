@@ -1,0 +1,99 @@
+# The tour is a Claude artifact that the reader's own session watches
+
+A **tour** is a guided pass over one change that builds the reader's theory of it: landmarks that
+explain with pictures, decisions the reader keeps or changes, a quiz, and a plan. The words are in the
+"Tour" section of [CONTEXT.md](../../CONTEXT.md). It stands beside the canvas, and neither needs the
+other.
+
+Pull request #74 designed the tour and drew it as a page of this tool's local server, with its own AI
+Chat, its own state on disk, and its own copy shared as a ZIP in a comment. This record keeps that
+design's content (what a landmark, a decision, and a scene are, and how they are written) and changes
+where the tour lives: it is a page on claude.ai, an artifact, and the agent it talks to is a Claude
+Code session in the reader's clone that watches it.
+
+## Why
+
+The tour is a conversation with an agent that knows the code. The first design built every part of that
+by hand: a page, a server for it, an agent run in the background, a store, and a way to pass a tour to
+a teammate, some 9,000 lines of page and chat. An artifact brings those: a hosted page, a small
+database with access rules, comments that wake a session, dictation, and a Share menu. What is left to
+write is the tour.
+
+It also changes who can take one. A tour drawn by the local server could be read only by someone who
+runs the server. An artifact opens in a browser, on a phone too.
+
+## How it works
+
+1. `/pr-tour <n>` prepares the change and writes the tour, as before. `pr-review tour build` checks it
+   and writes the page: six fixed files and `tour.json`.
+2. The agent publishes the folder with its own artifact tools and declares the database's rules, which
+   the CLI prints. The CLI never talks to claude.ai: it has no credentials for it and asks for none.
+3. The reader takes the tour in the page. Answers are saved in their own part of the artifact's
+   database.
+4. A question, or a change the reader wants to talk through, is a document in that same part with the
+   status `waiting`. The page then sends Claude a comment, which claude.ai delivers to the session
+   watching the artifact. The session reads the code, writes its answer beside the question, and the
+   page draws it.
+5. Confirming the plan writes it to the database. The session files it with `pr-review tour finish`,
+   which puts a reviewer's change requests in their pending review, and carries out an author's plan
+   when they ask for it on the page.
+
+One pull request has one artifact. A tour of a later commit is a new version of it, so its address,
+its sharing, and the answers on decisions that still stand stay.
+
+## Decisions
+
+**Each reader talks to their own session.** The rules give every reader a private part that nobody
+else reads, the artifact's owner included, and the session a reader starts runs as that reader. The
+other way, one owner's session answering everyone, would need no setup from a teammate, and would let
+anyone who can open the page put words in front of an agent that can read the owner's machine. A
+teammate runs `/pr-tour <url>` in their own clone, or takes the tour without a session: everything but
+the conversation works.
+
+**The database holds the conversation, and a comment is only the bell.** Comments alone would have
+been less code, but a page cannot read them, so an answer could not appear on the step it is about,
+nor a restated change as a card to approve. A bell alone is not enough either: it reaches a session
+only for a reader who can edit the artifact, and only while that session is idle. So the session also
+looks on a timer.
+
+**Two kinds of document leave a reader's private part.** Finishing writes a sign-off everybody sees:
+who, when, on which commit, and, for the author alone, what they decided. Only that person can write
+it, the owner cannot, so it stands as their own act. A reviewer's answers and everyone's quiz stay
+private.
+
+**The page builds the plan.** A reader without a session still gets the prompt or the review
+suggestion, to copy. The CLI checks the plan's shape and files it; it does not build it again.
+
+**The page is small, plain modules.** An agent has to read every file it publishes and did not write,
+so each kilobyte costs every first publish. Nothing is bundled, code in the diff is not colored, and a
+new version sends only the files that changed.
+
+**Scenes stay in a frame with no origin.** A scene is generated HTML with scripts. Its frame runs under
+`sandbox="allow-scripts"` with a policy of its own that shuts the network, so it can reach neither the
+page, nor the database, nor claude.ai. Validation names what the frame would block; it is a lint, and
+the frame is the boundary.
+
+**The link waits for sharing.** An artifact starts private. A comment that links it is posted on the
+pull request only once other people can open it, and the comment holds the link and what the tour has,
+never the tour.
+
+## Consequences
+
+- The tour's text and the excerpts of the diff behind it are stored on claude.ai. A project whose terms
+  do not allow that cannot use the tour. The agent says so before the first publish.
+- Taking a tour with a conversation needs Claude Code and artifact tools. Codex can write a tour, and
+  has nowhere to publish it.
+- Answers stop when the session does. The page says whether one is watching, and what to run.
+- The local app has no tour page, no tour generation, and no tour chat, and the canvas's own chat stays
+  as it was.
+- An artifact cannot ask the forge anything, so the page learns that the pull request moved only from a
+  watching session.
+
+## Considered options
+
+- **Keep the page local and only share an artifact copy.** Two pages to keep alike, and the copy would
+  be the one without the conversation.
+- **Draw the tour without fixed code, as a page the model writes each time.** Nothing to maintain, but
+  the steps, the saved answers, the keyboard, and the rules would be different and untested each time.
+- **Let the page ask Claude itself** (`sample`). It answers at once with no session, but knows only what
+  the page tells it: the tour, and none of the code.

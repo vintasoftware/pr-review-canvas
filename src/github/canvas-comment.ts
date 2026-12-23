@@ -12,12 +12,13 @@ export async function shareGithubCanvas(
   client: HostClient,
   repo: Repo,
   number: number,
-  body: string
+  body: string,
+  marker?: string
 ): Promise<IssueComment> {
   const user = z.object({ login: z.string() }).parse(await client.api('user'))
   const base = `repos/${repo.owner}/${repo.name}`
   const comments = (await fetchAllPages(client, `${base}/issues/${number}/comments`)).map(mapIssueComment)
-  const existing = ownCanvasComment(comments, user.login)
+  const existing = ownCanvasComment(comments, user.login, marker)
   const response =
     existing === undefined
       ? await client.post(`${base}/issues/${number}/comments`, { body })

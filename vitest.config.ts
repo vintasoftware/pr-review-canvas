@@ -10,6 +10,7 @@ const appRoot = path.dirname(fileURLToPath(import.meta.url))
 const TEST_PATTERNS = [
   'src/**/*.test.ts',
   'static/js/**/*.test.js',
+  'static/tour/**/*.test.js',
   'viewer/**/*.test.ts',
   'worker/**/*.test.ts',
 ]
@@ -40,7 +41,14 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts', 'src/git/**/*.mjs', 'static/js/**/*.js', 'viewer/**/*.ts', 'worker/**/*.ts'],
+      include: [
+        'src/**/*.ts',
+        'src/git/**/*.mjs',
+        'static/js/**/*.js',
+        'static/tour/**/*.js',
+        'viewer/**/*.ts',
+        'worker/**/*.ts',
+      ],
       exclude: [
         'src/cli.ts',
         // The viewer's entry and build shims, run by the Playwright specs in browser/viewer/.
@@ -54,9 +62,12 @@ export default defineConfig({
         'worker/**/*.test.ts',
         'src/server/html.ts',
         'static/js/app.js',
+        // Runs inside a scene's sandboxed frame, where the browser specs drive it.
+        'static/tour/scene-runtime.js',
         'static/vendor/**',
         'src/**/*.test.ts',
         'static/js/**/*.test.js',
+        'static/tour/**/*.test.js',
         'static/js/**/*.d.ts',
         'src/**/*.d.ts',
       ],

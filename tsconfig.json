@@ -36,6 +36,7 @@
     "src/**/*.ts",
     "static/js/**/*.js",
     "static/js/**/*.d.ts",
+    "static/tour/**/*.js",
     "vitest.config.ts",
     "vitest.setup.ts",
     "browser/**/*.ts",

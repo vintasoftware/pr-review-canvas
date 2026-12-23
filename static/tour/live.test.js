@@ -1,0 +1,152 @@
+// @vitest-environment happy-dom
+// @ts-check
+// The page's calls to the artifact when they fail: a store that is slow or lost, a comment thread
+// that is gone, and a viewer claude.ai says nothing about.
+import { connect } from './live.js'
+
+/** A store whose listeners and writes the test holds. */
+function runtime() {
+  /** @type {Record<string, { next: (snap: any) => void, error: (e: any) => void }>} */
+  const listeners = {}
+  const set = vi.fn(async (/** @type {string} */ _path, /** @type {any} */ _data) => undefined)
+  const doc = (/** @type {string} */ path) => ({
+    set: (/** @type {any} */ data) => set(path, data),
+    onSnapshot: (/** @type {any} */ next, /** @type {any} */ error) =>
+      void (listeners[path] = { next, error }),
+  })
+  const db = {
+    doc,
+    collection: (/** @type {string} */ path) => ({ ...doc(path), doc: () => doc(`${path}/new`) }),
+  }
+  const user = { id: async () => 'u_me', isOwner: async () => false, profiles: vi.fn(async () => ({})) }
+  const comments = {
+    canSendToClaude: vi.fn(async () => 'available'),
+    anchorFor: vi.fn(async () => 'anchor'),
+    sendToClaude: vi.fn(async (/** @type {any} */ target) => ({ threadId: target.threadId ?? 'fresh' })),
+  }
+  /** @type {Record<string, unknown>} */
+  const spaces = { db, user, comments }
+  vi.stubGlobal('claude', { use: async (/** @type {string} */ name) => spaces[name] ?? null })
+  return { listeners, set, comments, spaces }
+}
+const hears = () => ({
+  state: vi.fn(),
+  messages: vi.fn(),
+  watch: vi.fn(),
+  signOffs: vi.fn(),
+  tourDoc: vi.fn(),
+  trouble: vi.fn(),
+})
+/** @param {object | undefined} data @param {object} [metadata] */
+const snap = (data, metadata) => ({
+  data: () => data,
+  metadata: { fromCache: false, hasPendingWrites: false, ...metadata },
+})
+const STATE = 'data/users/u_me/state'
+const near = document.createElement('p')
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('connect', () => {
+  it('answers null where the page has no runtime, no database, or no one signed in', async () => {
+    expect(await connect(hears())).toBeNull()
+    const { spaces } = runtime()
+    spaces['user'] = { id: async () => null }
+    expect(await connect(hears())).toBeNull()
+    spaces['user'] = null
+    expect(await connect(hears())).toBeNull()
+    vi.stubGlobal('claude', { use: () => Promise.reject(new Error('gone')) })
+    expect(await connect(hears())).toBeNull()
+  })
+
+  it('waits for the store itself, not a copy kept from an earlier visit', async () => {
+    const { listeners } = runtime()
+    const heard = hears()
+    await connect(heard)
+    listeners[STATE]?.next(snap({ notes: {} }, { fromCache: true }))
+    listeners[STATE]?.next(snap({ notes: {} }, { hasPendingWrites: true }))
+    expect(heard.state).not.toHaveBeenCalled()
+    listeners[STATE]?.next(snap(undefined))
+    expect(heard.state).toHaveBeenCalledWith(undefined)
+    listeners['data/users/u_me/watch']?.next(snap(undefined))
+    expect(heard.watch).toHaveBeenCalledWith(null)
+    listeners['live/tour']?.next(snap(undefined))
+    expect(heard.tourDoc).toHaveBeenCalledWith({})
+  })
+
+  it('says when the answers are slow to come, and when a listener is lost', async () => {
+    vi.useFakeTimers()
+    const { listeners } = runtime()
+    const heard = hears()
+    await connect(heard)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(heard.trouble).toHaveBeenLastCalledWith('slow')
+    listeners[STATE]?.next(snap({}))
+    expect(heard.trouble).toHaveBeenLastCalledWith(null)
+    listeners[STATE]?.error({ code: 'revoked' })
+    expect(heard.trouble).toHaveBeenLastCalledWith('lost')
+  })
+})
+
+describe('saving', () => {
+  it('writes one state at a time, the latest, and says what a refusal means', async () => {
+    vi.useFakeTimers()
+    const { set } = runtime()
+    const heard = hears()
+    const live = await connect(heard)
+    /** @type {Array<() => void>} */
+    const done = []
+    set.mockImplementation(() => new Promise(resolve => done.push(() => resolve(undefined))))
+    const state = (/** @type {string} */ note) => ({ picks: {}, quiz: {}, notes: { a: note }, seen: {} })
+    live?.save(state('1'))
+    live?.save(state('2'))
+    expect(live?.dirty).toBe(true)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(set.mock.calls).toEqual([[STATE, state('2')]])
+    live?.save(state('3'))
+    live?.save(state('4'))
+    await vi.advanceTimersByTimeAsync(400)
+    expect(set).toHaveBeenCalledTimes(1)
+    done[0]?.()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(set.mock.calls.at(-1)).toEqual([STATE, state('4')])
+    done[1]?.()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(live?.dirty).toBe(false)
+    set.mockRejectedValueOnce({ code: 'quota_exceeded' })
+    live?.save(state('5'))
+    await vi.advanceTimersByTimeAsync(400)
+    expect(heard.trouble).toHaveBeenLastCalledWith('unsaved')
+    set.mockRejectedValueOnce({ code: 'invalid_argument' })
+    live?.save(state('6'))
+    await vi.advanceTimersByTimeAsync(400)
+    expect(heard.trouble).toHaveBeenLastCalledWith('readonly')
+  })
+})
+
+describe('ring', () => {
+  it('uses the thread it has, and starts another when that one is gone or full', async () => {
+    const { comments } = runtime()
+    const live = await connect(hears())
+    expect(await live?.ring('look', near, 'old')).toBe('old')
+    expect(comments.anchorFor).not.toHaveBeenCalled()
+    comments.sendToClaude.mockRejectedValueOnce({ code: 'not_found' })
+    expect(await live?.ring('look', near, 'old')).toBe('fresh')
+    comments.sendToClaude.mockRejectedValueOnce({ code: 'reply_limit' })
+    expect(await live?.ring('look', near, 'old')).toBe('fresh')
+  })
+
+  it('leaves the message to wait when no comment can be sent', async () => {
+    const { comments, spaces } = runtime()
+    const live = await connect(hears())
+    comments.sendToClaude.mockRejectedValueOnce({ code: 'consent_required' })
+    expect(await live?.ring('look', near, 'old')).toBeNull()
+    comments.canSendToClaude.mockResolvedValueOnce('no_session')
+    expect(await live?.ring('look', near, undefined)).toBeNull()
+    spaces['comments'] = null
+    expect(await (await connect(hears()))?.ring('look', near, undefined)).toBeNull()
+  })
+})

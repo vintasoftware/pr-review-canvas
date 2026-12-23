@@ -1,0 +1,110 @@
+// A stand-in for the runtime claude.ai gives an artifact's page (`window.claude`), which does what the
+// capabilities' type definitions say of the calls the tour's page makes. The browser specs pass
+// `installRuntime` into the page, so it stands alone: it uses nothing from around it.
+export const READER = 'u_reader'
+
+export interface RuntimeOptions {
+  /** False opens the page as a file does: no runtime at all. */
+  runtime?: boolean
+  isOwner?: boolean
+  /** What `canSendToClaude` answers. */
+  canSend?: string
+  /** Documents the database already holds, by path. */
+  docs?: Record<string, object>
+  /** A reader whose access only reads: every write is refused. */
+  readOnly?: boolean
+  /** How long the store takes to answer its first read. */
+  slowMs?: number
+  /** What `claude.use('dictation')` answers; null, as in most browsers, unless a test says. */
+  dictation?: unknown
+}
+
+/** Puts the runtime on the page's window, and its store beside it for the test to reach. */
+export function installRuntime(
+  opts: Required<Omit<RuntimeOptions, 'dictation'>> & Pick<RuntimeOptions, 'dictation'> & { uid: string }
+): void {
+  type Listener = { path: string; collection: boolean; next: (snap: unknown) => void }
+  const docs = new Map<string, unknown>(Object.entries(opts.docs))
+  const listeners = new Set<Listener>()
+  const comments: Array<{ text: string; threadId: string }> = []
+  const parent = (p: string) => p.slice(0, p.lastIndexOf('/'))
+  const meta = { fromCache: false, hasPendingWrites: false }
+  const docSnap = (p: string) => ({
+    id: p.split('/').at(-1),
+    exists: docs.has(p),
+    data: () => docs.get(p),
+    metadata: meta,
+  })
+  const tell = (l: Listener) => {
+    if (!l.collection) return l.next(docSnap(l.path))
+    const rows = [...docs.keys()].filter(p => parent(p) === l.path).sort()
+    return l.next({ docs: rows.map(docSnap), metadata: meta })
+  }
+  const write = (p: string, data: unknown) => {
+    docs.set(p, structuredClone(data))
+    for (const l of listeners) if (l.collection ? parent(p) === l.path : p === l.path) setTimeout(tell, 0, l)
+  }
+  const listen = (l: Listener) => {
+    listeners.add(l)
+    setTimeout(tell, opts.slowMs, l)
+    return () => listeners.delete(l)
+  }
+  const mayWrite = (p: string) =>
+    !opts.readOnly && (opts.isOwner || p.startsWith(`data/users/${opts.uid}/`) || p === `record/${opts.uid}`)
+  let seq = 0
+  const doc = (p: string) => {
+    if (p.split('/').length % 2 !== 0) throw new TypeError(`${p} has an odd number of segments`)
+    return {
+      id: p.split('/').at(-1),
+      path: p,
+      set: async (data: unknown) => {
+        if (!mayWrite(p)) throw { code: 'invalid_argument', message: 'refused' }
+        write(p, data)
+      },
+      onSnapshot: (next: Listener['next']) => listen({ path: p, collection: false, next }),
+    }
+  }
+  const namespaces: Record<string, unknown> = {
+    dictation: opts.dictation,
+    db: {
+      doc,
+      collection: (p: string) => {
+        if (p.split('/').length % 2 !== 1) throw new TypeError(`${p} has an even number of segments`)
+        return {
+          doc: (id = `m${String((seq += 1)).padStart(4, '0')}`) => doc(`${p}/${id}`),
+          onSnapshot: (next: Listener['next']) => listen({ path: p, collection: true, next }),
+        }
+      },
+    },
+    user: {
+      id: async () => opts.uid,
+      isOwner: async () => opts.isOwner,
+      profiles: async (ids: string[]) =>
+        Object.fromEntries(ids.map(id => [id, { id, name: id === 'u_ghost' ? '' : `Name of ${id}` }])),
+    },
+    comments: {
+      canSendToClaude: async () => opts.canSend,
+      anchorFor: async () => ({ path: '#stage', x: 0, y: 0 }),
+      sendToClaude: async (target: { text: string; threadId?: string }) => {
+        const threadId = target.threadId ?? `thread-${comments.length + 1}`
+        comments.push({ text: target.text, threadId })
+        return { threadId, commentId: `c${comments.length}` }
+      },
+    },
+  }
+  Object.assign(window, {
+    claude: { use: async (name: string) => namespaces[name] ?? null },
+    artifactStore: { docs, write, comments },
+  })
+}
+
+export type Store = {
+  docs: Map<string, Record<string, unknown>>
+  write(path: string, data: unknown): void
+  comments: Array<{ text: string; threadId: string }>
+}
+declare global {
+  interface Window {
+    artifactStore: Store
+  }
+}

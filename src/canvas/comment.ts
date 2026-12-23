@@ -5,9 +5,13 @@ import type { CanvasZip } from './zip.js'
 
 export const CANVAS_COMMENT_MARKER = '<!-- pr-review-canvas:v1\n'
 
-/** The comment that sharing as `login` replaces: that login's own one holding a canvas. */
-export function ownCanvasComment(comments: readonly IssueComment[], login: string): IssueComment | undefined {
-  return comments.find(c => c.author === login && c.body.includes(CANVAS_COMMENT_MARKER))
+/** The comment that sharing as `login` replaces: that login's own one carrying `marker`. */
+export function ownCanvasComment(
+  comments: readonly IssueComment[],
+  login: string,
+  marker: string = CANVAS_COMMENT_MARKER
+): IssueComment | undefined {
+  return comments.find(c => c.author === login && c.body.includes(marker))
 }
 
 /**

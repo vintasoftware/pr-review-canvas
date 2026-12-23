@@ -325,14 +325,14 @@ Relative custom paths resolve from the command's working directory. For example:
 pr-review install-skill --codex-dir ~/.codex/skills
 ```
 
-Installation copies the bundled skill on every platform. The copies and their `.pr-review-install`
+Installation copies every bundled skill on every platform. The copies and their `.pr-review-install`
 marker files can be committed to Git. Re-running the command refreshes managed copies and replaces
 legacy symlinks. An unmanaged directory requires `--force` to replace it.
 
 Each installed `SKILL.md` records `metadata.body-sha256` in its YAML frontmatter. The SHA-256 hash
 covers the body after the closing frontmatter delimiter, with CRLF normalized to LF. `doctor`
 compares the recorded hash and actual body against the skill bundled with the running CLI. Any
-outdated or modified copy in `.claude/skills` or `.agents/skills` fails the skill check, even if the
+outdated, modified, or missing copy in `.claude/skills` or `.agents/skills` fails the skill check, even if the
 other copy is current. Refresh copies with `pr-review upgrade` or `pr-review install-skill` (repeat
 any custom directory flags used during installation). Automatic discovery checks the two default directories.
 
@@ -355,11 +355,11 @@ pr-review upgrade [--yes] [--only package,acpx,skill] [--repo <dir>]
 
 `upgrade` checks three things, prints a plan to stderr, and asks `Proceed? [y/N]`:
 
-| What              | When it changes                                                             | How                                                        |
-| ----------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| pr-review         | npm has a newer version, and this copy is the global npm install            | `npm install -g @vintasoftware/pr-review-canvas@<version>` |
-| acpx              | npm has a newer version, and the acpx on PATH is the global npm install     | `npm install -g acpx@<version>`                            |
-| The project skill | A copy in `.claude/skills` or `.agents/skills` differs from the bundled one | The same copy `install-skill` makes                        |
+| What               | When it changes                                                                            | How                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| pr-review          | npm has a newer version, and this copy is the global npm install                           | `npm install -g @vintasoftware/pr-review-canvas@<version>` |
+| acpx               | npm has a newer version, and the acpx on PATH is the global npm install                    | `npm install -g acpx@<version>`                            |
+| The project skills | A copy in `.claude/skills` or `.agents/skills` differs from the bundled one, or is missing | The same copies `install-skill` makes                      |
 
 When pr-review itself upgrades, the skill step covers every copy, since the new version may ship
 a new skill. After installing, it runs the new version as
@@ -392,7 +392,7 @@ stderr says to commit and push it.
 ### Output and exit codes
 
 Help prints to stdout, so `pr-review --help | less` works.
-`prepare`, `validate`, and `publish` print a JSON result on stdout: the skill reads it.
+`prepare`, `validate`, `publish`, and `tour` print a JSON result on stdout: the skill reads it.
 Preparation progress goes to stderr. `validate --human` prints text, and a failed `publish` prints
 validation diagnostics before its JSON error. `serve` stays running and writes its startup message
 to stderr.
@@ -516,6 +516,7 @@ The `prompts` map in `pr-review.config.yml` accepts these keys:
 | `layering-guidance.md`                | Guidance for grouping related changes                       |
 | `writing.md`                          | How generated text is written                               |
 | `chat-seed.md`                        | Opening AI Chat instructions                                |
+| `tour.md`                             | How a [tour](#the-tour) is written                          |
 
 Each configured file replaces a whole template. Paths resolve from the project root,
 including when running from a subdirectory or using `--repo`. Absolute paths work for
@@ -1542,6 +1543,88 @@ With `checkoutIdleDays: -1`, neither removes anything unless you pass `--all` or
 Cleanup never touches canvases or review state. The **Checkouts** tab of the settings dialog
 lists the current checkouts and edits these settings. Set `checkoutEnabled: false` to read your
 own checkout, as before review checkouts existed.
+
+## The tour
+
+A tour is a guided pass over one change, published as a Claude artifact that the reader's own Claude Code
+session watches. The words are in [CONTEXT.md](../CONTEXT.md), the design in
+[ADR 0007](adr/0007-the-tour-is-an-artifact.md).
+
+| Skill                                         | What it does                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `/pr-tour <n>`, `branch`, `uncommitted`       | Writes the tour, publishes it, and watches it. With a tour already there, only watches it |
+| `/pr-tour --base <ref> --head <ref>`          | The same for two refs                                                                     |
+| `/pr-tour <artifact-url>`                     | Watches a tour, yours or one shared with you, from a clone of its repository              |
+| `/pr-tour-setup`                              | Interviews you and writes the project's tour guide, `docs/pr-tour.md`                     |
+| `/pr-tour-apply <n>`, `branch`, `uncommitted` | Carries out the plan of a tour you finished as the author                                 |
+
+### Taking a tour
+
+- The first page, the cover, asks whether you are settling the change as its author. The author's
+  decisions are shown to everyone who takes the tour. A reviewer's stay private.
+- A decision has three answers: keep it, take the alternative, or something else, which you talk through
+  with Claude until it restates the change for you to approve. **Use my words** skips the talk.
+- **Ask Claude** asks about the step you are on. The page says whether a session is watching; a message
+  sent without one waits for it.
+- Confirming the plan gives the author a prompt, which Claude can carry out in your clone, and gives a
+  reviewer a review suggestion, with each change request on its line in their pending review.
+- `←` and `→` move, `k`, `a`, and `c` answer a decision, `i` shows the code, `/` asks, `?` lists the keys.
+
+### What others need
+
+An artifact is private until you share it from its Share menu. A **Viewer** reads the tour. A
+**Contributor** also saves answers and signs off. An **Editor**'s questions also wake their session at
+once; anyone else's session finds them when it next looks, every few minutes. Anyone who should not see
+excerpts of the diff should not be given access.
+
+### The commands behind it
+
+The skill runs these from the repository root. Each prints one JSON line.
+
+```text
+pr-review tour prepare (--pr <n> | --branch | --uncommitted | --base <ref> --head <ref>) [--force]
+pr-review tour validate <tour-model.json> --tour <dir> [--human]
+pr-review tour preview <dir> [--landmark <id>]
+pr-review tour build <dir> --agent <id> --harness claude-code|codex|other [--model <id>] [--allow-stale]
+pr-review tour link <dir> --url <artifact url> [--shared]
+pr-review tour status (--pr <n> | --branch | --uncommitted | --url <artifact url>)
+pr-review tour finish <plan document file>
+pr-review tour plan (--pr <n> | --branch | --uncommitted)
+pr-review tour gallery [<slug>…] [--out <dir>]
+pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
+```
+
+- `prepare` writes the prompt and the context to `.pr-review/repos/<owner>--<repo>/tours/<headSha>/`. A
+  later commit starts from the newest tour of a commit it was built on, unless `--force`.
+- `preview` needs Chrome, Chromium, or Edge on this machine, or `PR_REVIEW_BROWSER` naming one.
+- `build` writes the page to `page/` there, with the rules its database needs, and says which files the
+  artifact already has. It publishes nothing: that is the agent's, with its own artifact tools.
+- `link` remembers the artifact, so the next tour of the review updates it. With `--shared` it posts one
+  comment on the pull request, or updates it, unless `tour.share` is off.
+- `finish` files the plan the page wrote. For a reviewer it adds each change request to their pending
+  review in the review app, once, while the pull request is still at the tour's commit.
+
+### Tour config
+
+The `tour` block of `pr-review.config.yml`:
+
+| Key           | Values                                                                 | Default             |
+| ------------- | ---------------------------------------------------------------------- | ------------------- |
+| `enabled`     | `true`, `false`                                                        | `true`              |
+| `budget`      | `whyLandmarks`, `decisions`, `quiz`: hard ceilings; `linesPerLandmark` | 4, 5, 5; 400        |
+| `finalQuiz`   | `on`, `off`, `required` before the plan                                | `on`                |
+| `grill`       | `on`, `off`: "something else" takes your words as written              | `on`                |
+| `dictation`   | `on`, `off`                                                            | `on`                |
+| `microWorld`  | `on`, `off`                                                            | `on`                |
+| `tryIt`       | `on`, `off`, `auto`: when the guide says how to run the app            | `auto`              |
+| `categories`  | the kinds of decision to raise                                         | all six             |
+| `share`       | `on`, `off`, `auto`: as `sharing.canvasComment`                        | `auto`              |
+| `models`      | model per agent id                                                     | `generation.models` |
+| `guide`       | path of the tour guide                                                 | `docs/pr-tour.md`   |
+| `incremental` | `true`, `false`                                                        | `true`              |
+
+The page holds the tour's text and the excerpts of the diff behind it, and is stored on claude.ai. Set
+`enabled: false` where your terms do not allow that; a canvas stays on your machine and the pull request.
 
 ## Generating from the review app
 
