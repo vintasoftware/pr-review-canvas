@@ -233,6 +233,8 @@ export async function headlessScreenshot(
         // itself. In one process, the frames load, report their heights, and paint within the budget.
         '--disable-site-isolation-trials',
         '--disable-features=IsolateOrigins,site-per-process',
+        // A picture on its own is a file with no page around it to refuse it an address, and needs none.
+        ...(url.startsWith('file:') ? ['--host-resolver-rules=MAP * ~NOTFOUND'] : []),
         `--user-data-dir=${profile}`,
         `--window-size=${viewport.width},${viewport.height}`,
         '--virtual-time-budget=10000',

@@ -440,7 +440,7 @@ describe('talking to Claude', () => {
     expect($('[data-part="people"]').textContent).toContain('Name of u_ana, as the author')
     expect($('[data-part="people"]').textContent).toContain('Someone, as the author')
     await goTo('#decision-sum-over-product')
-    expect(text()).toContain('For reference: the author kept it.')
+    expect(text()).toContain('For reference: Name of u_ana, as the author, kept it.')
     expect($('[data-act="pick"][aria-pressed="true"]')).toBeNull()
   })
 })

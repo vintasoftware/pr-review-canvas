@@ -184,7 +184,10 @@ export async function prepareTour(
   opts.log('prompt')
   const fullPr = await completeTargetPr(ctx, target, pr, derived)
   const derivedDir = ctx.derived.derivedDir(pr)
-  const tryIt = config.tour.tryIt === 'auto' ? guideHasRunRecipe(guideText) : config.tour.tryIt === 'on'
+  const ownChange = target.kind !== 'pr' || isAuthor((await ctx.capabilities.get()).login, pr)
+  // Writing a recipe runs the change on this machine, so `auto` does it for the reader's own code only.
+  const tryIt =
+    config.tour.tryIt === 'auto' ? ownChange && guideHasRunRecipe(guideText) : config.tour.tryIt === 'on'
   const context: TourContext = {
     version: 1,
     target,
@@ -218,7 +221,7 @@ export async function prepareTour(
       finalQuiz: config.tour.finalQuiz,
       grill: config.tour.grill === 'on',
       dictation: config.tour.dictation === 'on',
-      ownChange: target.kind !== 'pr' || isAuthor((await ctx.capabilities.get()).login, pr),
+      ownChange,
     },
     maxRepairRounds: config.generation.maxRepairRounds,
     preparedAt: ctx.now().toISOString(),

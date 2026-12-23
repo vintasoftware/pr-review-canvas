@@ -339,12 +339,20 @@ function noteLines(notes) {
     : ['', '## Notes left while reading', ...notes.map(n => `- On "${n.landmark.title}": ${n.text}`)]
 }
 
-/** @param {Pick | undefined} pick an answer the author shared */
-export function answerLine(pick) {
-  if (pick === undefined) return null
-  if (pick.pick === 'keep') return 'the author kept it'
-  if (pick.pick === 'change') return 'the author asked for the alternative'
-  return `the author asked for something else: ${pick.change?.what ?? ''}`
+/**
+ * What the author shared, and the name claude.ai has for whoever shared it: anyone who can sign off
+ * may say they are the author, so the reader is told who did.
+ * @typedef {{ name: string, picks: Record<string, Pick> }} AuthorAnswers
+ */
+
+/** @param {AuthorAnswers | null} author @param {Decision} d */
+export function answerLine(author, d) {
+  const pick = author === null ? undefined : pickOf({ ...freshState(), picks: author.picks }, d)
+  if (author === null || pick === undefined) return null
+  const who = `${author.name}, as the author,`
+  if (pick.pick === 'keep') return `${who} kept it`
+  if (pick.pick === 'change') return `${who} asked for the alternative`
+  return `${who} asked for something else: ${pick.change?.what ?? ''}`
 }
 
 /**
@@ -352,14 +360,14 @@ export function answerLine(pick) {
  * author's, their notes, and the changes they ask for. Nothing of the quiz.
  * @param {TourData} data
  * @param {ReaderState} state
- * @param {Record<string, Pick>} authorPicks
+ * @param {AuthorAnswers | null} author
  */
-export function reviewSuggestion(data, state, authorPicks) {
+export function reviewSuggestion(data, state, author) {
   const { tour, key } = data
   const { kept, changes, notes } = planOf(tour, state)
   /** @param {Decision} d */
   const beside = d => {
-    const line = answerLine(pickOf({ ...freshState(), picks: authorPicks }, d))
+    const line = answerLine(author, d)
     return line === null ? '' : ` (${line})`
   }
   return [
@@ -388,10 +396,10 @@ export function reviewSuggestion(data, state, authorPicks) {
  * @param {ReaderState} state
  * @param {Mode} mode
  * @param {string} at
- * @param {Record<string, Pick>} authorPicks
+ * @param {AuthorAnswers | null} author
  * @returns {TourPlan}
  */
-export function planDoc(data, state, mode, at, authorPicks) {
+export function planDoc(data, state, mode, at, author) {
   const { tour } = data
   const { kept, changes } = planOf(tour, state)
   return {
@@ -402,7 +410,7 @@ export function planDoc(data, state, mode, at, authorPicks) {
     mode,
     at,
     kept: kept.length,
-    text: mode === 'author' ? authorPrompt(data, state) : reviewSuggestion(data, state, authorPicks),
+    text: mode === 'author' ? authorPrompt(data, state) : reviewSuggestion(data, state, author),
     changes: changes.map(({ decision, change }) => ({
       key: decision.key,
       path: decision.anchor.path,

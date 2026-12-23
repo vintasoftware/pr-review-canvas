@@ -15,7 +15,7 @@ const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
 
 /**
  * What a scene's scripts may not use, because the frame blocks it: the network, loading code,
- * eval, workers, and storage. The frame is the boundary; naming these catches the attempt early.
+ * eval, workers, storage, and going elsewhere. The frame is the boundary; naming these catches the attempt early.
  */
 const BLOCKED_APIS: ReadonlyArray<readonly [RegExp, string]> = [
   // The global, called bare or through a global object; a method of that name (`client.fetch()`,
@@ -30,6 +30,10 @@ const BLOCKED_APIS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bimport\s*\(|\bimportScripts\b/, 'import()'],
   [/\b(?:Shared)?Worker\s*\(|\bserviceWorker\b/, 'workers'],
   [/\beval\s*\(|\bFunction\s*\(/, 'eval'],
+  [
+    /(?<![\w$.#-])(?:(?:window|self|document|globalThis)\s*\.\s*)?location\s*(?:=(?!=)|\.\s*(?:href\s*=(?!=)|assign\b|replace\b))|\bwindow\s*\.\s*open\b/,
+    'navigation',
+  ],
   [/\b(?:localStorage|sessionStorage|indexedDB)\b|\bdocument\.cookie\b/, 'storage'],
 ]
 
@@ -104,7 +108,7 @@ export function sceneProblems(html: string, checks: SceneChecks = {}): string[] 
   ]
   if (blocked.length > 0) {
     problems.push(
-      `its script uses ${blocked.join(', ')}; the frame has no network, storage, eval, or workers, and blocks them`
+      `its script uses ${blocked.join(', ')}; the frame has no network, storage, eval, or workers, goes nowhere, and blocks them`
     )
   }
   const unknown = [...new Set(sceneIcons(markup).filter(name => iconSvg(name) === null))]

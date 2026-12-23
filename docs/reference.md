@@ -1608,20 +1608,20 @@ pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
 
 The `tour` block of `pr-review.config.yml`:
 
-| Key           | Values                                                                 | Default             |
-| ------------- | ---------------------------------------------------------------------- | ------------------- |
-| `enabled`     | `true`, `false`                                                        | `true`              |
-| `budget`      | `whyLandmarks`, `decisions`, `quiz`: hard ceilings; `linesPerLandmark` | 4, 5, 5; 400        |
-| `finalQuiz`   | `on`, `off`, `required` before the plan                                | `on`                |
-| `grill`       | `on`, `off`: "something else" takes your words as written              | `on`                |
-| `dictation`   | `on`, `off`                                                            | `on`                |
-| `microWorld`  | `on`, `off`                                                            | `on`                |
-| `tryIt`       | `on`, `off`, `auto`: when the guide says how to run the app            | `auto`              |
-| `categories`  | the kinds of decision to raise                                         | all six             |
-| `share`       | `on`, `off`, `auto`: as `sharing.canvasComment`                        | `auto`              |
-| `models`      | model per agent id                                                     | `generation.models` |
-| `guide`       | path of the tour guide                                                 | `docs/pr-tour.md`   |
-| `incremental` | `true`, `false`                                                        | `true`              |
+| Key           | Values                                                                                                                                | Default             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `enabled`     | `true`, `false`                                                                                                                       | `true`              |
+| `budget`      | `whyLandmarks`, `decisions`, `quiz`: hard ceilings; `linesPerLandmark`                                                                | 4, 5, 5; 400        |
+| `finalQuiz`   | `on`, `off`, `required` before the plan                                                                                               | `on`                |
+| `grill`       | `on`, `off`: "something else" takes your words as written                                                                             | `on`                |
+| `dictation`   | `on`, `off`                                                                                                                           | `on`                |
+| `microWorld`  | `on`, `off`                                                                                                                           | `on`                |
+| `tryIt`       | `on`, `off`, `auto`: for your own changes, when the guide says how to run the app. `on` also runs other people's code on your machine | `auto`              |
+| `categories`  | the kinds of decision to raise                                                                                                        | all six             |
+| `share`       | `on`, `off`, `auto`: as `sharing.canvasComment`                                                                                       | `auto`              |
+| `models`      | model per agent id                                                                                                                    | `generation.models` |
+| `guide`       | path of the tour guide, inside the repository                                                                                         | `docs/pr-tour.md`   |
+| `incremental` | `true`, `false`                                                                                                                       | `true`              |
 
 The page holds the tour's text and the excerpts of the diff behind it, and is stored on claude.ai. Set
 `enabled: false` where your terms do not allow that; a canvas stays on your machine and the pull request.

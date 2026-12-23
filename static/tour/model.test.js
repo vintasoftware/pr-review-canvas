@@ -190,33 +190,33 @@ describe('the plan', () => {
   })
 
   it("writes a reviewer a suggestion with the author's answers beside theirs, and nothing of the quiz", () => {
-    const author = picked('keep').picks
+    const author = { name: 'Ana', picks: picked('keep').picks }
     const text = reviewSuggestion(data, picked('change'), author)
     expect(text).toMatch(/^# Review of PR #42 from its tour\n/)
-    expect(text).toContain('- Sum over product? Change (the author kept it).\n  What: Product.')
+    expect(text).toContain('- Sum over product? Change (Ana, as the author, kept it).\n  What: Product.')
     expect(text).toContain('- 1 change requested above.')
     expect(text).not.toContain(question.question)
     const local = dataOf({}, { pr: { ...data.tour.pr, number: null } })
-    const kept = reviewSuggestion({ ...local, key: 'branch' }, picked('keep'), {})
+    const kept = reviewSuggestion({ ...local, key: 'branch' }, picked('keep'), null)
     expect(kept).toMatch(/^# Review of the branch change/)
     expect(kept).toContain('- Sum over product? Keep: Sum.')
     expect(kept).toContain('the verdict is yours')
   })
 
-  it('says what the author answered', () => {
-    const asked = askedOf(decision)
-    expect(answerLine(undefined)).toBeNull()
-    expect(answerLine({ pick: 'keep', asked })).toBe('the author kept it')
-    expect(answerLine({ pick: 'change', asked })).toBe('the author asked for the alternative')
-    expect(answerLine({ pick: 'other', asked, change })).toBe(
-      'the author asked for something else: Multiply them'
-    )
-    expect(answerLine({ pick: 'other', asked })).toBe('the author asked for something else: ')
+  it('says what the author answered, and who that is', () => {
+    const said = (/** @type {import('./model.js').Pick['pick']} */ pick, more = {}) =>
+      answerLine({ name: 'Ana', picks: picked(pick, more).picks }, decision)
+    expect(answerLine(null, decision)).toBeNull()
+    expect(answerLine({ name: 'Ana', picks: {} }, decision)).toBeNull()
+    expect(said('keep')).toBe('Ana, as the author, kept it')
+    expect(said('change')).toBe('Ana, as the author, asked for the alternative')
+    expect(said('other', { change })).toBe('Ana, as the author, asked for something else: Multiply them')
+    expect(said('other')).toBe('Ana, as the author, asked for something else: ')
   })
 
   it('is one the CLI files, in either mode', () => {
     const at = '2026-09-10T13:00:00.000Z'
-    const reviewer = planDoc(data, picked('other', { change }), 'reviewer', at, {})
+    const reviewer = planDoc(data, picked('other', { change }), 'reviewer', at, null)
     expect(TourPlanSchema.parse(reviewer)).toEqual(reviewer)
     expect(reviewer.changes).toEqual([
       {
@@ -227,7 +227,7 @@ describe('the plan', () => {
           '**Change requested in the tour:** Sum over product?\n\nWhat: Multiply them\n\nWhere: src/app.ts:4\n\nStays the same: the import',
       },
     ])
-    const author = planDoc(data, picked('keep'), 'author', at, {})
+    const author = planDoc(data, picked('keep'), 'author', at, null)
     expect(TourPlanSchema.parse(author)).toMatchObject({ mode: 'author', kept: 1, changes: [] })
   })
 

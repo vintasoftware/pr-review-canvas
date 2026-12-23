@@ -21,6 +21,7 @@ would misunderstand the change or decide badly; the rest is left to the code and
 
 - Read-only, except for `<model>`, the files under `<scenes>`, and the checkouts below. Do not check
   anything out in the repository itself.
+- {{RUNNING}}
 - To run anything (a try-it recipe, or a script the change adds or edits, to draw its real output),
   take a checkout of your own: `git worktree add --detach <tourDir>/run/head {{HEAD_SHA}}`, and
   `<tourDir>/run/base` at `{{MERGE_BASE_SHA}}` for the screen before the change. Run there and nowhere

@@ -136,10 +136,10 @@ describe('sceneProblems', () => {
   it('names what a script would find blocked: the network, storage, eval, and workers', () => {
     const script = (code: string) => sceneProblems(`<p>x</p><script>${code}</script>`)
     expect(script("fetch('/api/x'); new WebSocket('ws://x'); navigator.sendBeacon('/x')")).toEqual([
-      'its script uses fetch, WebSocket, sendBeacon; the frame has no network, storage, eval, or workers, and blocks them',
+      'its script uses fetch, WebSocket, sendBeacon; the frame has no network, storage, eval, or workers, goes nowhere, and blocks them',
     ])
     expect(script('new RTCPeerConnection(); localStorage.x = 1; eval("1"); new Worker("w.js")')).toEqual([
-      'its script uses RTCPeerConnection, workers, eval, storage; the frame has no network, storage, eval, or workers, and blocks them',
+      'its script uses RTCPeerConnection, workers, eval, storage; the frame has no network, storage, eval, or workers, goes nowhere, and blocks them',
     ])
     // Words that only contain those names are fine.
     expect(script('const prefetched = myFunction(1); node.parentElement')).toEqual([])
@@ -166,5 +166,24 @@ describe('sceneProblems', () => {
     expect(sceneProblems('<div><i data-icon="user"></i></div>', { interactive: true })).toEqual([
       'shows no text in its markup; a micro-world says what happens with words the page lays out, not only ones a script draws',
     ])
+  })
+
+  it('names a script that would leave the frame, and passes one that only has the word', () => {
+    const scene = (script: string) =>
+      sceneProblems(`<div class="scene"><p>a</p><script>${script}</script></div>`)
+    for (const script of [
+      "location = 'https://x.example'",
+      "window.location.href = 'https://x.example'",
+      "document.location.assign('https://x.example')",
+      "window.open('https://x.example')",
+    ]) {
+      expect(scene(script)).toEqual([expect.stringContaining('uses navigation')])
+    }
+    for (const script of [
+      "const row = { location: 'src/a.ts' }",
+      "if (row.location === 'a') row.location = 'b'",
+    ]) {
+      expect(scene(script)).toEqual([])
+    }
   })
 })

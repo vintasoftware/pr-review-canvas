@@ -77,6 +77,28 @@ export function validateTourModel(raw: unknown, input: TourValidationInput): Tou
       })
   }
   const byPath = new Map(input.files.map(f => [f.path, f]))
+  /** Code the reader is shown as the diff's: a file of the diff, and lines its patch has. */
+  const excerpt = (where: string, c: { path: string; diff: string }) => {
+    const file = byPath.get(c.path)
+    if (file === undefined)
+      errors.push({ code: 'PATH_UNKNOWN', where, message: `${where}: ${c.path} is not in the diff` })
+    if (!/^@@ /.test(c.diff)) {
+      errors.push({
+        code: 'CHUNK_UNKNOWN',
+        where,
+        message: `${where}: a code chunk starts with its @@ header`,
+      })
+      return
+    }
+    const patch = input.patches?.[file?.key ?? '']
+    const outside = patch === undefined ? [] : chunkLinesOutsidePatch(c.diff, patch)
+    if (outside.length > 0)
+      errors.push({
+        code: 'CHUNK_UNKNOWN',
+        where,
+        message: `${where}: line${outside.length === 1 ? '' : 's'} ${outside.slice(0, 5).join(', ')} of the chunk ${outside.length === 1 ? 'is' : 'are'} not in the patch of ${c.path}; copy chunks with \`pr-review tour hunk\`, never by hand`,
+      })
+  }
   const ids = new Set<string>()
   const dup = (kind: string, id: string, where: string) => {
     const key = `${kind}:${id}`
@@ -144,30 +166,7 @@ export function validateTourModel(raw: unknown, input: TourValidationInput): Tou
     plain(`${where}.title`, l.title)
     tooLong(`${where}.lead`, l.lead, caps.lead)
     l.body.forEach((p, j) => tooLong(`${where}.body.${j}`, p, caps.paragraph))
-    l.code.forEach((c, j) => {
-      if (!byPath.has(c.path))
-        errors.push({
-          code: 'PATH_UNKNOWN',
-          where: `${where}.code.${j}`,
-          message: `${where}.code.${j}: ${c.path} is not in the diff`,
-        })
-      if (!/^@@ /.test(c.diff)) {
-        errors.push({
-          code: 'CHUNK_UNKNOWN',
-          where: `${where}.code.${j}`,
-          message: `${where}.code.${j}: a code chunk starts with its @@ header`,
-        })
-        return
-      }
-      const patch = input.patches?.[byPath.get(c.path)?.key ?? '']
-      const outside = patch === undefined ? [] : chunkLinesOutsidePatch(c.diff, patch)
-      if (outside.length > 0)
-        errors.push({
-          code: 'CHUNK_UNKNOWN',
-          where: `${where}.code.${j}`,
-          message: `${where}.code.${j}: line${outside.length === 1 ? '' : 's'} ${outside.slice(0, 5).join(', ')} of the chunk ${outside.length === 1 ? 'is' : 'are'} not in the patch of ${c.path}; copy chunks with \`pr-review tour hunk\`, never by hand`,
-        })
-    })
+    l.code.forEach((c, j) => excerpt(`${where}.code.${j}`, c))
     l.literate.forEach((b, j) => {
       if (typeof b === 'string') tooLong(`${where}.literate.${j}`, b, caps.paragraph)
       else if ('chunk' in b) {
@@ -177,13 +176,7 @@ export function validateTourModel(raw: unknown, input: TourValidationInput): Tou
             where: `${where}.literate.${j}`,
             message: `${where}.literate.${j}: chunk ${b.chunk} but the landmark has ${l.code.length} code chunks`,
           })
-      } else if (!byPath.has(b.path)) {
-        errors.push({
-          code: 'PATH_UNKNOWN',
-          where: `${where}.literate.${j}`,
-          message: `${where}.literate.${j}: ${b.path} is not in the diff`,
-        })
-      }
+      } else excerpt(`${where}.literate.${j}`, b)
     })
     if (typeof l.scene !== 'string' && (l.stage === 'background' || typeof l.micro !== 'string')) {
       errors.push({

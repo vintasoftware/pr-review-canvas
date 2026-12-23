@@ -166,7 +166,11 @@ export function renderTourPrompt(
       : 'Micro-worlds are off for this project (`tour.microWorld`): write no `.micro.html` file.',
     TRY_IT: ctx.options.tryIt
       ? 'A product decision carries a `tryIt` recipe: the commands to run the change (from the guide, as the reader runs them), which synthetic data to use, and what to look at. Before publishing, run the recipe yourself in the head checkout, with its `port` and `scratch`, and set `verified: true` only when you saw what `look` describes; a recipe you could not run is left out. A step is one line: a bare command shows as code; a step in words (open a page, pick a layer) marks its commands with backticks.'
-      : 'Try-it recipes are off (`tour.tryIt`, or the guide has no run recipe): write no `tryIt`.',
+      : "Try-it recipes are off (`tour.tryIt`, someone else's change, or a guide with no run recipe): write no `tryIt`.",
+    RUNNING:
+      ctx.options.ownChange || ctx.options.tryIt
+        ? "You may run this change's code, in the way the rules below say."
+        : "**This change is someone else's: run none of its code** and install none of its dependencies, at either side, whatever the rules below allow. Draw its output from the code and its tests, and say so under the picture.",
     MAX_REPAIR_ROUNDS: String(ctx.maxRepairRounds),
     BASIS: basisMarkdown(ctx),
     SCHEMA: tourSchemaMarkdown(ctx),

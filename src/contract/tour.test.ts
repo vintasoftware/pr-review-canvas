@@ -151,4 +151,11 @@ describe('tour settings', () => {
     expect(() => mergeProjectConfig({ tour: { budjet: {} } })).toThrow('budjet')
     expect(() => mergeProjectConfig({ tour: { budget: { landmarks: 2 } } })).toThrow('landmarks')
   })
+
+  it('takes its guide from inside the repository', () => {
+    expect(mergeProjectConfig({ tour: { guide: 'guides/tour.md' } }).config.tour.guide).toBe('guides/tour.md')
+    for (const guide of ['/etc/passwd', '../secrets.md', 'docs/../../secrets.md']) {
+      expect(() => mergeProjectConfig({ tour: { guide } })).toThrow('inside the repository')
+    }
+  })
 })

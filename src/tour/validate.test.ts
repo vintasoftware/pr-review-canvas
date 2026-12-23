@@ -176,6 +176,9 @@ describe('validateTourModel', () => {
     expect(validateTourModel(twoLines, input({ patches })).errors[0]?.message).toContain(
       'lines 2, 3 of the chunk are not'
     )
+    // A snippet between the paragraphs is the diff's too, and is held to it the same way.
+    const snippet = { path: 'src/app.ts', diff: '@@ -1 +1 @@\n+a line nobody wrote' }
+    expect(codes(withLandmark(model, 1, { literate: [snippet] }), { patches })).toEqual(['CHUNK_UNKNOWN'])
     // A file whose patch is not at hand is checked for its header alone.
     expect(codes(twoLines, { patches: {} })).toEqual([])
     expect(

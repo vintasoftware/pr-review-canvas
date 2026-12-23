@@ -10,7 +10,6 @@
 /** @typedef {import('./model.js').Mode} Mode */
 /** @typedef {import('./live.js').SignOff} SignOff */
 import {
-  answerLine,
   answerOf,
   authorPrompt,
   counted,
@@ -241,6 +240,9 @@ export function modeHtml(mode) {
   }</p>`
 }
 
+/** @param {Record<string, { name: string }>} names @param {string} id */
+export const nameOf = (names, id) => names[id]?.name || 'Someone'
+
 /**
  * Who finished the tour, on this commit or an earlier one.
  * @param {SignOff[]} signOffs @param {Record<string, { name: string }>} names @param {string} headSha
@@ -250,7 +252,7 @@ export function peopleHtml(signOffs, names, headSha) {
   return `<h3>Taken by</h3><ul class="entries">${signOffs
     .map(
       s =>
-        `<li>${esc(names[s.id]?.name || 'Someone')}, as ${s.mode === 'author' ? 'the author' : 'a reviewer'}, on ${esc(String(s.at).slice(0, 10))}${s.headSha === headSha ? '' : ' (an earlier commit)'}</li>`
+        `<li>${esc(nameOf(names, s.id))}, as ${s.mode === 'author' ? 'the author' : 'a reviewer'}, on ${esc(String(s.at).slice(0, 10))}${s.headSha === headSha ? '' : ' (an earlier commit)'}</li>`
     )
     .join('')}</ul>`
 }
@@ -345,9 +347,9 @@ ${
 
 /**
  * The three answers. Nothing is chosen until the reader chooses, and choosing again undoes it.
- * @param {import('./model.js').Decision} d @param {Pick | undefined} pick @param {Pick | undefined} author
+ * @param {import('./model.js').Decision} d @param {Pick | undefined} pick @param {string | null} shared what the author answered, for reference
  */
-export function optionsHtml(d, pick, author) {
+export function optionsHtml(d, pick, shared) {
   const option = (
     /** @type {Pick['pick']} */ side,
     /** @type {string} */ label,
@@ -355,9 +357,8 @@ export function optionsHtml(d, pick, author) {
     /** @type {string} */ key
   ) =>
     `<button type="button" class="option" data-act="pick" data-pick="${side}" aria-pressed="${pick?.pick === side}"><kbd>${key}</kbd><strong>${esc(label)}</strong><span>${inline(text)}</span></button>`
-  const answered = answerLine(author)
   return `<div class="options">${option('keep', d.keep.label, d.keep.consequence, 'k')}${option('change', d.change.label, d.change.consequence, 'a')}${option('other', 'Something else', pick?.change?.what ?? 'Say what you would rather have, and Claude turns it into a change.', 'c')}</div>
-${answered === null ? '' : `<p class="hint">For reference: ${esc(answered)}.</p>`}
+${shared === null ? '' : `<p class="hint">For reference: ${esc(shared)}.</p>`}
 ${pickSettled(pick) ? `<p class="row">${button('undo', 'Undo', 'class="quiet"')}</p>` : ''}`
 }
 
@@ -443,9 +444,9 @@ export function planListHtml({ tour }, state) {
 /**
  * Confirming the plan, and what to do with it once confirmed.
  * @param {TourData} data
- * @param {{ state: ReaderState, mode: Mode, authorPicks: Record<string, Pick>, live: boolean, watching: boolean, command: string, said: Message[], waiting: boolean }} at
+ * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: boolean, command: string, said: Message[], waiting: boolean }} at
  */
-export function handoffHtml(data, { state, mode, authorPicks, live, watching, command, said, waiting }) {
+export function handoffHtml(data, { state, mode, author, live, watching, command, said, waiting }) {
   const { finished } = state
   const { changes } = planOf(data.tour, state)
   const current =
@@ -454,7 +455,7 @@ export function handoffHtml(data, { state, mode, authorPicks, live, watching, co
     return `<p class="lead">${finished?.headSha === data.tour.headSha ? 'You changed something after confirming. Confirm the plan again to use it.' : mode === 'author' ? 'Confirming writes the prompt that carries it out, and shows your decisions to everyone who takes the tour.' : 'Confirming writes a suggestion for your review, and shows that you finished the tour.'}</p>
 <p class="row">${button('confirm', 'Confirm the plan', 'class="go"')}</p>`
   }
-  const text = mode === 'author' ? authorPrompt(data, state) : reviewSuggestion(data, state, authorPicks)
+  const text = mode === 'author' ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
   const applied = said.some(m => m.kind === 'apply')
   const next =
     mode === 'author'

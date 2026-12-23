@@ -112,6 +112,15 @@ test('a scene is drawn at its own height, reaches nothing, and follows the theme
   expect(reach).toEqual({ origin: 'null', page: 'refused', store: 'refused', net: 'refused' })
   await page.evaluate(() => (document.documentElement.dataset['theme'] = 'dark'))
   await expect(inside.locator('html')).toHaveAttribute('data-theme', 'dark')
+  // Nor can it leave for an address that would tell someone what it knows.
+  const asked: string[] = []
+  await page.route('https://elsewhere.example/**', route => {
+    asked.push(route.request().url())
+    return route.fulfill({ body: 'reached' })
+  })
+  await inside.locator('body').evaluate(() => void (location.href = 'https://elsewhere.example/?told'))
+  await page.waitForTimeout(500)
+  expect(asked).toEqual([])
 })
 
 test('a reviewer who cannot save or ring still takes the tour and leaves with a suggestion', async ({

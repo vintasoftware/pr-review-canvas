@@ -58,7 +58,8 @@ looks on a timer.
 
 **Two kinds of document leave a reader's private part.** Finishing writes a sign-off everybody sees:
 who, when, on which commit, and, for the author alone, what they decided. Only that person can write
-it, the owner cannot, so it stands as their own act. A reviewer's answers and everyone's quiz stay
+it, the owner cannot, so it stands as their own act. Whether they are the author is their word, so the
+page names whoever answered as the author beside the answer. A reviewer's answers and everyone's quiz stay
 private.
 
 **The page builds the plan.** A reader without a session still gets the prompt or the review
@@ -69,9 +70,13 @@ so each kilobyte costs every first publish. Nothing is bundled, code in the diff
 new version sends only the files that changed.
 
 **Scenes stay in a frame with no origin.** A scene is generated HTML with scripts. Its frame runs under
-`sandbox="allow-scripts"` with a policy of its own that shuts the network, so it can reach neither the
-page, nor the database, nor claude.ai. Validation names what the frame would block; it is a lint, and
+`sandbox="allow-scripts"` with a policy of its own that shuts the network, and the page's policy refuses
+it any address to go to, so it can reach neither the page, nor the database, nor claude.ai, nor anyone
+else. Validation names what the frame would block; it is a lint, and
 the frame is the boundary.
+
+**Only the reader's own change is run.** Writing a tour may run the change, for a try-it recipe or to
+draw real output. For someone else's change it runs nothing, unless the project sets `tour.tryIt: on`.
 
 **The link waits for sharing.** An artifact starts private. A comment that links it is posted on the
 pull request only once other people can open it, and the comment holds the link and what the tour has,

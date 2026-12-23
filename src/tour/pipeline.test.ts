@@ -8,7 +8,7 @@ import { type CliIo, reportFailure } from '../commands.js'
 import { TourContextSchema, type TourPlan } from '../contract/tour.js'
 import { gitlabHost } from '../host/host.js'
 import { DEFAULT_PROJECT_CONFIG } from '../project-config.js'
-import { ghPost, makeTestContext, type TestContext } from '../testing/fakes.js'
+import { ghPost, makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
 import {
   BASE_SHA,
   GH_ISSUE_COMMENTS,
@@ -115,6 +115,40 @@ describe('tour prepare', () => {
     const login = { canComment: true, tokenKind: 'classic' as const, login: 'reviewer' }
     const { tourDir } = await prepared({ capabilities: { get: async () => login } })
     expect((await readTourContext(tourDir)).options.ownChange).toBe(false)
+  })
+
+  it("runs a stranger's change only for a project that says so", async () => {
+    const stranger = { canComment: true, tokenKind: 'classic' as const, login: 'reviewer' }
+    const promptFor = async (tryIt: 'auto' | 'on', capabilities?: object) => {
+      const config = { ...DEFAULT_PROJECT_CONFIG, tour: { ...DEFAULT_PROJECT_CONFIG.tour, tryIt } }
+      t = await makeTestContext({
+        git: gitFor42(),
+        gh: ghFor42(),
+        projectConfig: { config, warnings: [], source: null },
+        repoRoot: await makeTempDir(),
+        ...capabilities,
+      })
+      await mkdir(path.join(t.ctx.config.repoRoot, 'docs'), { recursive: true })
+      await writeFile(
+        path.join(t.ctx.config.repoRoot, 'docs', 'pr-tour.md'),
+        '## Run the app\n```\npnpm start\n```\n'
+      )
+      const { promptPath } = await prepareTour(
+        t.ctx,
+        { kind: 'pr', number: 42 },
+        { force: false, log: () => undefined }
+      )
+      const text = await readFile(promptPath, 'utf8')
+      await t.cleanup()
+      return {
+        runs: text.includes("You may run this change's code"),
+        recipe: text.includes('carries a `tryIt`'),
+      }
+    }
+    const theirs = { capabilities: { get: async () => stranger } }
+    expect(await promptFor('auto')).toEqual({ runs: true, recipe: true })
+    expect(await promptFor('auto', theirs)).toEqual({ runs: false, recipe: false })
+    expect(await promptFor('on', theirs)).toEqual({ runs: true, recipe: true })
   })
 
   it('raises the budget and requires a state landmark when the change touches a schema pattern', async () => {

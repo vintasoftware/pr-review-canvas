@@ -120,7 +120,8 @@ tour:
   grill: on # Claude talks "something else" through; off takes the reader's words as written
   dictation: on # speaking instead of typing, through claude.ai
   microWorld: on # models of the changed behavior the reader plays with
-  tryIt: auto # recipes to run the change; auto: when the guide says how to run the app
+  tryIt: auto # recipes to run the change. auto: your own changes, when the guide says how to run the
+  # app. on: everyone's, which runs a pull request's code on the machine of whoever makes the tour
   categories: [trade-off, architecture, product, pokayoke, nfr, spec]
   share: auto # link the tour on the pull request once others can open it; auto follows canvasComment
   # models: # the model each agent writes tours with; falls back to generation.models

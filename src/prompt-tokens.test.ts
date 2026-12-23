@@ -74,6 +74,7 @@ const AT_0_9_0: Record<keyof PromptOverrides, readonly string[]> = {
     'META',
     'MICRO_WORLD',
     'PATHS',
+    'RUNNING',
     'SCENE_GUIDE',
     'SCHEMA',
     'TARGET_WORD',

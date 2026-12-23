@@ -9,6 +9,7 @@
 import { listenToFrames, mountFrame, tellFramesTheme } from './frame.js'
 import { connect } from './live.js'
 import {
+  answerLine,
   answerOf,
   askedOf,
   blockedBy,
@@ -33,6 +34,7 @@ import {
   headerHtml,
   helpHtml,
   modeHtml,
+  nameOf,
   navHtml,
   noticeHtml,
   optionsHtml,
@@ -91,10 +93,12 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     watch?.state === 'watching' && Date.now() - Date.parse(watch.at) < (watch.every * 2 + 2) * 60_000
   const command = () => `/pr-tour ${live?.isOwner === false && doc.url ? doc.url : key}`
   /** The latest decisions the author shared for this commit. */
-  const authorPicks = () =>
-    signOffs
+  const author = () => {
+    const [last] = signOffs
       .filter(s => s.mode === 'author' && s.headSha === tour.headSha)
-      .sort((a, b) => b.at.localeCompare(a.at))[0]?.picks ?? {}
+      .sort((a, b) => b.at.localeCompare(a.at))
+    return last === undefined ? null : { name: nameOf(names, last.id), picks: last.picks ?? {} }
+  }
 
   /** @param {(s: ReaderState) => void} make */
   function change(make) {
@@ -153,7 +157,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
         handoffHtml(data, {
           state,
           mode: mode(),
-          authorPicks: authorPicks(),
+          author: author(),
           live: live !== null,
           watching: watching(),
           command: command(),
@@ -165,9 +169,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       const chosen = pickOf(state, here.decision)
       const talks = options.grill && live !== null
       const open = chosen?.pick === 'other' && chosen.change === undefined
-      const author =
-        mode() === 'author' ? undefined : pickOf({ ...freshState(), picks: authorPicks() }, here.decision)
-      put(part('options'), optionsHtml(here.decision, chosen, author))
+      const shared = mode() === 'author' ? null : answerLine(author(), here.decision)
+      put(part('options'), optionsHtml(here.decision, chosen, shared))
       part('other-box')?.toggleAttribute('hidden', !open)
       put(part('watch'), talks ? status : '')
       put(part('thread'), threadHtml(said, waiting, watching()))
@@ -318,10 +321,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     )
     if (live === null) return
     try {
-      await live.finish(
-        planDoc(data, state, as, finishedAt, authorPicks()),
-        signOff(tour, state, as, finishedAt)
-      )
+      await live.finish(planDoc(data, state, as, finishedAt, author()), signOff(tour, state, as, finishedAt))
     } catch {
       trouble = 'unsaved'
       draw()

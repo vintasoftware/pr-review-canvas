@@ -118,7 +118,14 @@ export const TourConfigSchema = z.strictObject({
   /** The model each agent generates tours with; falls back to `generation.models`. */
   models: GenerationModelsSchema,
   /** The committed guide, relative to the repository root. */
-  guide: z.string().min(1),
+  /** A file of the repository: its text goes into the prompt, and from there into the tour. */
+  guide: z
+    .string()
+    .min(1)
+    .refine(
+      p => !path.isAbsolute(p) && !p.split(/[\\/]/).includes('..'),
+      'names a file inside the repository'
+    ),
   /** A tour of a later commit updates the newest tour of an ancestor, rather than starting blank. */
   incremental: z.boolean(),
 })

@@ -50,7 +50,7 @@ describe('text from data', () => {
       headerHtml(evil),
       ...buildSteps(evil).map(s => stepHtml(s, evil, () => XSS)),
       railHtml(buildSteps(evil), 0, -1, () => false),
-      optionsHtml(/** @type {any} */ (evil.tour.decisions[0]), undefined, undefined),
+      optionsHtml(/** @type {any} */ (evil.tour.decisions[0]), undefined, null),
       peopleHtml([{ id: 'u', headSha: 'a', mode: 'author', at: XSS }], { u: { name: XSS } }, 'a'),
       restatementHtml({ what: XSS, where: [XSS], unchanged: XSS }),
       threadHtml(
@@ -183,15 +183,15 @@ describe('the answers', () => {
   const asked = askedOf(decision)
 
   it('choose nothing for the reader, and show what the author answered for reference', () => {
-    const fresh = optionsHtml(decision, undefined, { pick: 'keep', asked })
+    const fresh = optionsHtml(decision, undefined, 'Ana, as the author, kept it')
     expect(fresh).not.toContain('aria-pressed="true"')
-    expect(fresh).toContain('For reference: the author kept it.')
+    expect(fresh).toContain('For reference: Ana, as the author, kept it.')
     expect(fresh).not.toContain('Undo')
     const change = { what: 'Multiply', where: [] }
-    const settled = optionsHtml(decision, { pick: 'other', asked, change }, undefined)
+    const settled = optionsHtml(decision, { pick: 'other', asked, change }, null)
     expect(settled).toContain('Multiply')
     expect(settled).toContain('Undo')
-    expect(optionsHtml(decision, { pick: 'other', asked }, undefined)).not.toContain('Undo')
+    expect(optionsHtml(decision, { pick: 'other', asked }, null)).not.toContain('Undo')
   })
 
   it('say on the cover what each part means for who sees the answers', () => {
@@ -237,7 +237,7 @@ describe('what the reader is told', () => {
 describe('handing the plan over', () => {
   const asked = askedOf(decision)
   const base = {
-    authorPicks: {},
+    author: null,
     live: true,
     watching: true,
     command: '/pr-tour 42',
