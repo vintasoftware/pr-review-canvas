@@ -111,7 +111,7 @@ export function createFakeGit(options: FakeGitOptions = {}): FakeGit {
     },
     isAncestor: async (a, b) => {
       calls.push(['merge-base', '--is-ancestor', a, b])
-      return a === b || options.ancestors?.[`${a}..${b}`] === true
+      return a === (refs[b] ?? b) || options.ancestors?.[`${a}..${b}`] === true
     },
     countCommitsBetween: async (a, b) => {
       calls.push(['rev-list', '--count', `${a}..${b}`])

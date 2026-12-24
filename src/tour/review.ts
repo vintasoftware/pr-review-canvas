@@ -13,7 +13,8 @@ export interface TourReview {
 
 /**
  * A pull request with no artifact yet takes over the one of the branch it was opened from, and so its
- * readers' answers. The commit it shows has to be in the pull request: a fork may use the same name.
+ * readers' answers. Only when its commit is on that branch in this clone: a fork may use the same name,
+ * and its change must not replace the tour of the user's own.
  */
 export async function tourReview(ctx: AppContext, target: PrepareTarget, pr: Pr): Promise<TourReview> {
   const review = tourReviewOf(target, pr)
@@ -22,7 +23,9 @@ export async function tourReview(ctx: AppContext, target: PrepareTarget, pr: Pr)
   if (target.kind !== 'pr' || page !== null) return { review, tour, page }
   const branch = `branch:${pr.headRef}`
   const taken = await ctx.tours.page(branch)
-  if (taken === null || !(await ctx.git.isAncestor(taken.headSha, pr.headSha))) return { review, tour, page }
+  if (taken === null || !(await ctx.git.isAncestor(pr.headSha, `refs/heads/${pr.headRef}`))) {
+    return { review, tour, page }
+  }
   const basis = tour ?? (await ctx.tours.find(branch, pr))
   return { review, tour: basis && { ...basis, current: tour?.current === true }, page: taken }
 }

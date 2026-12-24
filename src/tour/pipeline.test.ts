@@ -876,6 +876,7 @@ describe('a tour that updates an earlier one', () => {
     await t.cleanup()
     t = await makeTestContext({ git: oldGit, gh: ghFor42() })
     const { headRef } = syntheticTour().pr
+    oldGit.options.refs![`refs/heads/${headRef}`] = HEAD_SHA
     const page = { url: URL, headSha, files: {} }
     const pr = { ...syntheticTour().pr, number: null, headSha }
     await t.ctx.tours.write(syntheticTour({ headSha, pr }), `branch:${headRef}`)
@@ -901,9 +902,10 @@ describe('a tour that updates an earlier one', () => {
     }
   })
 
-  it('leaves alone the artifact of a branch that only has the same name', async () => {
+  it('leaves alone the artifact of a branch that only has the same name, as a fork may give its own', async () => {
+    // The fork built on the user's branch, so its commit has theirs behind it, and theirs has not its own.
     await withBranchTour(OLD)
-    delete oldGit.options.ancestors?.[`${OLD}..${HEAD_SHA}`]
+    oldGit.options.refs![`refs/heads/${syntheticTour().pr.headRef}`] = OLD
     const result = await prepare()
     expect(result.page).toBeNull()
     expect(result.basis).toBeUndefined()
