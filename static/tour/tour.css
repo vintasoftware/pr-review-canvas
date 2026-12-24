@@ -315,6 +315,7 @@ h1 {
 .meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 2px 12px;
   margin-top: 4px;
   color: var(--fg-muted);
