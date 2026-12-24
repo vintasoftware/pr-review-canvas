@@ -70,11 +70,6 @@ describe('a message as Markdown', () => {
     expect(md('```\na')).toBe('<div class="block"><pre tabindex="0">a</pre></div>')
     expect(md('````\n```\n````')).toBe('<div class="block"><pre tabindex="0">```</pre></div>')
   })
-
-  it('stops nesting at some depth, whatever it is given', () => {
-    expect(md(`${'>'.repeat(3000)} deep`)).toContain('deep')
-    expect(md(`${'- '.repeat(3000)}deep`)).toContain('deep')
-  })
 })
 
 describe('the names of places in the code', () => {

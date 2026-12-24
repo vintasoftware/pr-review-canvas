@@ -11,12 +11,7 @@ function runtime() {
   const set = vi.fn(async (/** @type {string} */ _path, /** @type {any} */ _data) => undefined)
   /** The messages, as the store has them. @type {Map<string, Record<string, unknown>>} */
   const messages = new Map()
-  const change = vi.fn(async (/** @type {string} */ id, /** @type {any} */ data) => {
-    if (!messages.has(id)) throw { code: 'invalid_argument' }
-    messages.set(id, { ...messages.get(id), ...data })
-  })
   const message = (/** @type {string} */ id) => ({
-    update: (/** @type {any} */ data) => change(id, data),
     get: vi.fn(async () => ({ exists: messages.has(id), ...snap(messages.get(id)) })),
     delete: async () => void messages.delete(id),
   })
@@ -41,7 +36,7 @@ function runtime() {
   /** @type {Record<string, unknown>} */
   const spaces = { db, user, comments }
   vi.stubGlobal('claude', { use: async (/** @type {string} */ name) => spaces[name] ?? null })
-  return { listeners, set, comments, spaces, messages, change }
+  return { listeners, set, comments, spaces, messages }
 }
 const hears = () => ({
   state: vi.fn(),
@@ -201,21 +196,13 @@ describe('taking a message back', () => {
     expect(messages.has('m')).toBe(false)
   })
 
-  it('leaves the session one it took first, though the page still showed it as waiting', async () => {
-    const { messages, change } = runtime()
-    messages.set('m', { status: 'waiting', text: 'Why?' })
+  it('leaves one that the session took, or that is gone', async () => {
+    const { messages } = runtime()
+    const taken = { status: 'reading', text: 'Why?' }
+    messages.set('m', taken)
     const live = await connect(hears())
-    // The session's mark lands just before the page's.
-    change.mockImplementationOnce(async (id, data) => {
-      messages.set(id, { ...messages.get(id), status: 'reading', ...data })
-    })
     expect(await live?.takeBack('m')).toBe(false)
-    expect(messages.get('m')).toEqual({ status: 'reading', text: 'Why?', withdrawn: false })
-  })
-
-  it('says no to one that is gone already', async () => {
-    runtime()
-    const live = await connect(hears())
-    await expect(live?.takeBack('m')).rejects.toMatchObject({ code: 'invalid_argument' })
+    expect(messages.get('m')).toEqual(taken)
+    expect(await live?.takeBack('gone')).toBe(false)
   })
 })

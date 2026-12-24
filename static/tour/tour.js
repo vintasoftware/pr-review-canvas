@@ -64,7 +64,6 @@ import {
 /** Where the browser remembers that the reader closed AI Chat beside the tour. */
 const CHAT_KEY = 'pr-tour.chat'
 /** Where it remembers the commit of the last notice they dismissed: the next commit shows a new one. */
-const WRAP_KEY = 'pr-tour.wrap'
 const DISMISSED_KEY = 'pr-tour.dismissed'
 
 /** @param {string} id @returns {HTMLElement} */
@@ -115,9 +114,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   const phone = matchMedia('(max-width: 599px)')
   let chatting = wide.matches && remembered(CHAT_KEY) !== 'closed'
   let dismissed = remembered(DISMISSED_KEY)
-  let wraps = remembered(WRAP_KEY) !== 'off'
-  /** The conversation AI Chat has on screen, and how much Claude had said in it. */
-  let reading = { step: '', answers: 0 }
+  /** The step whose conversation AI Chat has on screen. */
+  let reading = ''
   /** The reader took the mark off the landmark on screen. */
   let unticked = false
 
@@ -281,11 +279,14 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     put(el('thread'), threadHeadHtml(here, fresh))
     put(el('threads'), threadsHtml(steps, { at, held, state: threadOf }))
     const joined = live !== null
-    const link = (live?.canRing && doc.url) || null
-    put(el('chat-watch'), chatStatusHtml({ trouble, joined, watching: watching(), command: command(), link }))
+    const rings = live?.canRing === true && doc.url !== undefined
+    put(
+      el('chat-watch'),
+      chatStatusHtml({ trouble, joined, watching: watching(), command: command(), rings })
+    )
     const transcript = el('transcript')
     const { scrollTop } = transcript
-    const same = shown && reading.step === here.id
+    const same = shown && reading === here.id
     const atEnd = !same || transcript.scrollHeight - scrollTop - transcript.clientHeight < 48
     // What still waits stands apart, with what the reader can do to it, until the session takes it.
     const waiting = open.filter(queued)
@@ -301,8 +302,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       restatementHtml(here.kind === 'decision' && !reopened[here.decision.key] ? proposed : undefined)
     )
     messageBox().rows = el('proposal').innerHTML === '' ? 3 : 1
-    const answers = said.filter(m => m.role === 'claude').length
-    const answered = same && answers > reading.answers
+    const answered = threadOf(here)?.unread === true
     if (!same) el('latest').hidden = true
     if (!same || told || queue || waits || offered) {
       // Someone reading further up stays there, and is told what came.
@@ -312,10 +312,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
         if (answered) el('latest').hidden = false
       }
     }
-    reading = { step: shown ? here.id : '', answers }
-    el('layout').classList.toggle('runs-on', !wraps)
-    for (const button of document.querySelectorAll('.wrap'))
-      button.setAttribute('aria-pressed', String(wraps))
+    reading = shown ? here.id : ''
     fit()
     messageBox().placeholder =
       changing() !== null && options.grill
@@ -508,8 +505,16 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     change(s => void (s.picks[decision] = { pick: 'other', asked: askedOf(here.decision), change: settled }))
   }
 
-  /** Messages on their way back to the reader. @type {Set<string>} */
-  const leaving = new Set()
+  /** Copies a text, or selects it for the reader's own copy where there is no clipboard. @param {HTMLElement} text */
+  async function copied(text) {
+    try {
+      await navigator.clipboard.writeText(text.textContent ?? '')
+      return true
+    } catch {
+      getSelection()?.selectAllChildren(text)
+      return false
+    }
+  }
 
   let confirming = false
   async function confirm() {
@@ -657,22 +662,18 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       el('transcript').focus({ preventScroll: true })
       draw()
     },
-    wrap: () => {
-      wraps = !wraps
-      remember(WRAP_KEY, wraps ? 'on' : 'off')
-      draw()
-    },
+    wrap: t => t.setAttribute('aria-pressed', String(!t.closest('.block')?.classList.toggle('runs-on'))),
     'take-back': async t => {
       const message = messages.find(m => m.id === t.dataset['id'])
-      if (live === null || message === undefined || leaving.has(message.id)) return
-      leaving.add(message.id)
+      if (live === null || message === undefined) return
+      t.toggleAttribute('disabled', true)
       let back = false
       try {
         back = await live.takeBack(message.id)
       } catch {
         trouble = 'unsaved'
       }
-      leaving.delete(message.id)
+      t.toggleAttribute('disabled', false)
       draw()
       if (!back || t.dataset['edit'] === undefined) return
       // To be edited, it goes back to the box it came from, before what was written since.
@@ -684,42 +685,23 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     },
     'copy-code': async t => {
       const code = /** @type {HTMLElement} */ (t.closest('.block')?.querySelector('pre'))
-      const said = (/** @type {boolean} */ copied) => {
-        t.toggleAttribute('data-done', copied)
-        t.title = copied ? 'Copied' : 'Copy'
+      const said = (/** @type {boolean} */ done) => {
+        t.toggleAttribute('data-done', done)
+        t.title = done ? 'Copied' : 'Copy'
         t.ariaLabel = t.title
       }
-      try {
-        await navigator.clipboard.writeText(code.textContent ?? '')
-        said(true)
-        setTimeout(said, 2000, false)
-      } catch {
-        getSelection()?.selectAllChildren(code)
-      }
-    },
-    'copy-link': async t => {
-      const link = t.dataset['link'] ?? ''
-      try {
-        await navigator.clipboard.writeText(link)
-        t.textContent = 'Copied. Paste it in Claude Code'
-      } catch {
-        const shown = document.createElement('code')
-        shown.textContent = link
-        t.replaceWith('Paste this in Claude Code:', shown)
-        getSelection()?.selectAllChildren(shown)
-      }
+      if (!(await copied(code))) return
+      said(true)
+      setTimeout(said, 2000, false)
     },
     copy: async t => {
       const text = /** @type {HTMLElement} */ (
         t.previousElementSibling?.matches('code') ? t.previousElementSibling : el('plan-text')
       )
-      try {
-        await navigator.clipboard.writeText(text.textContent ?? '')
-        t.textContent = 'Copied'
-      } catch {
-        // No clipboard here: the text is shown and selected, for the reader's own copy.
+      if (await copied(text)) t.textContent = t.dataset['copied'] ?? 'Copied'
+      else {
+        text.hidden = false
         text.closest('details')?.setAttribute('open', '')
-        getSelection()?.selectAllChildren(text)
       }
     },
     mic: t => speak(/** @type {HTMLTextAreaElement} */ (el(t.dataset['for'] ?? '')), t),
@@ -748,9 +730,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       dictation.stop()
       return
     }
-    // The words in the box that claude.ai may still change, and whether it took them back.
+    // The words in the box that claude.ai may still change.
     let guess = ''
-    let dropped = false
     /** The box as the last settled phrase left it. @type {string | null} */
     let settled = null
     const saved = () => box.dispatchEvent(new Event('input', { bubbles: true }))
@@ -778,7 +759,6 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       // A phrase brings the space that parts it from the phrase before, and knows nothing of typed words.
       const apart = (!final || before !== settled) && /\S$/.test(before) && /^[\p{L}\p{N}]/u.test(words)
       swap(before === '' ? words.trimStart() : (apart ? ' ' : '') + words)
-      dropped = false
       if (!final) return
       settled = before + guess
       guess = ''
@@ -802,15 +782,12 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     dictation.start().catch(end)
     const stops = [
       dictation.onPartial((/** @type {{ text: string }} */ { text }) => {
-        // An empty one says that the phrase has settled, and comes about when its final words do.
-        if (text === '') dropped = guess !== ''
-        else write(text, false)
+        // An empty one says that the phrase has settled: its final words take its place.
+        if (text !== '') write(text, false)
       }),
       dictation.onFinal((/** @type {{ text: string }} */ { text }) => write(text, true)),
       dictation.onState((/** @type {{ state: string }} */ s) => {
-        if (s.state !== 'idle') return
-        if (dropped) swap('')
-        end()
+        if (s.state === 'idle') end()
       }),
     ]
   }
@@ -944,7 +921,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       else draw()
     },
     messages: all => {
-      messages = all.filter(m => m.withdrawn !== true)
+      messages = all
       draw()
     },
     watch: now => {

@@ -39,22 +39,6 @@ describe('createTourStore', () => {
     expect(await createTourStore(dir).read(HEAD_SHA)).toBeNull()
   })
 
-  it('takes tours indexed in another shape as none, and keeps the artifacts it knows', async () => {
-    const page = { url: 'https://claude.ai/artifact/abc', headSha: HEAD_SHA, files: {} }
-    const old = { [HEAD_SHA]: { prNumber: 42, generatedAt: '2026-09-10T12:00:00.000Z', source: 'local' } }
-    await mkdir(path.join(dir, 'tours'))
-    await writeFile(
-      path.join(dir, 'tours', 'index.json'),
-      JSON.stringify({ tours: old, plans: old, pages: { 42: page } })
-    )
-    const store = createTourStore(dir)
-    expect(await store.find('42', at(HEAD_SHA))).toBeNull()
-    expect(await store.findPlan('42', at(HEAD_SHA))).toBeNull()
-    expect(await store.page('42')).toEqual(page)
-    await store.write(syntheticTour(), '42')
-    expect(await store.find('42', at(HEAD_SHA))).toMatchObject({ headSha: HEAD_SHA })
-  })
-
   it("finds the tour of this very diff, else the review's newest one", async () => {
     const store = createTourStore(dir)
     await store.write(syntheticTour(), '42')

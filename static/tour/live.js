@@ -116,23 +116,15 @@ export async function connect(hears) {
     },
 
     /**
-     * Takes back a message the session has not taken yet, and answers whether it did. A page's write goes
-     * over any other, so it marks the message first and then reads which came first: the session takes a
-     * message only as it last read it, so after the mark it cannot.
+     * Takes back a message the session has not taken yet, and answers whether it did. The session's write
+     * to a message that is gone is refused, so nothing answers it.
      * @param {string} id
      */
     async takeBack(id) {
       const message = talk.doc(id)
-      await message.update({ withdrawn: true })
-      const now = await message.get().catch(() => null)
-      if (now?.exists === false) return false
-      if (now?.data().status === 'waiting' && !now.metadata.fromCache) {
-        // Marked, it is as good as gone.
-        await message.delete().catch(() => undefined)
-        return true
-      }
-      await message.update({ withdrawn: false })
-      return false
+      if ((await message.get()).data()?.status !== 'waiting') return false
+      await message.delete()
+      return true
     },
 
     /**

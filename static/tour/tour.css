@@ -1012,7 +1012,7 @@ button.option::before {
 .block.long pre {
   padding-right: 68px;
 }
-.runs-on .block pre {
+.block.runs-on pre {
   white-space: pre;
   overflow-wrap: normal;
 }

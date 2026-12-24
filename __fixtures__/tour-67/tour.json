@@ -35,6 +35,16 @@
     "quiz": 3
   },
   "guide": "docs/pr-tour.md",
+  "background": [
+    {
+      "topic": "JSON line",
+      "explanation": "The one line that a command prints last on stdout, for an agent or a script to parse."
+    },
+    {
+      "topic": "Skill",
+      "explanation": "The instructions that an agent follows to make a canvas. It runs the commands and parses what they print."
+    }
+  ],
   "landmarks": [
     {
       "id": "l0",

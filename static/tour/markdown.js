@@ -72,8 +72,6 @@ const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
 const QUOTE = /^ {0,3}> ?/
 const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])(\s+|$)/
 const COLUMNS = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
-/** Nested deeper than this, text is only text. */
-const DEEPEST = 8
 
 /** Whether a line ends the paragraph before it. A sentence may begin with a year, so only `1.` starts a list there. @param {string} line */
 const begins = line =>
@@ -89,10 +87,10 @@ const cells = row =>
     .split(/(?<!\\)\|/)
     .map(cell => cell.trim().replaceAll('\\|', '|'))
 
-/** @param {string[]} lines @param {string | null} blobBase @param {number} depth @returns {string} */
-function blocks(lines, blobBase, depth) {
+/** @param {string[]} lines @param {string | null} blobBase @returns {string} */
+function blocks(lines, blobBase) {
   const at = (/** @type {number} */ n) => lines[n] ?? ''
-  const within = (/** @type {string[]} */ inner) => blocks(inner, blobBase, depth + 1)
+  const within = (/** @type {string[]} */ inner) => blocks(inner, blobBase)
   const table = (/** @type {number} */ n) =>
     at(n).includes('|') && at(n + 1).includes('|') && COLUMNS.test(at(n + 1))
   let html = ''
@@ -103,7 +101,6 @@ function blocks(lines, blobBase, depth) {
       i += 1
       continue
     }
-    const nests = depth < DEEPEST
     const fence = FENCE.exec(line)?.[1]
     if (fence !== undefined) {
       const from = (i += 1)
@@ -117,7 +114,7 @@ function blocks(lines, blobBase, depth) {
     } else if (RULE.test(line)) {
       html += '<hr>'
       i += 1
-    } else if (nests && QUOTE.test(line)) {
+    } else if (QUOTE.test(line)) {
       const inner = []
       while (i < lines.length && QUOTE.test(at(i))) inner.push(at(i++).replace(QUOTE, ''))
       html += `<blockquote>${within(inner)}</blockquote>`
@@ -129,7 +126,7 @@ function blocks(lines, blobBase, depth) {
       let rows = ''
       for (i += 2; at(i).includes('|'); i += 1) rows += row('td', cells(at(i)))
       html += `<div class="table" tabindex="0"><table><thead>${row('th', heads)}</thead><tbody>${rows}</tbody></table></div>`
-    } else if (nests && ITEM.test(line)) {
+    } else if (ITEM.test(line)) {
       const [, , mark = ''] = ITEM.exec(line) ?? []
       const ordered = /\d/.test(mark)
       const sibling = (/** @type {string} */ l) =>
@@ -173,7 +170,7 @@ function blocks(lines, blobBase, depth) {
 function codeHtml(code) {
   const long = code.split('\n').some(line => line.length > 40)
   const wrap = long
-    ? '<button type="button" data-act="wrap" class="icon wrap" aria-label="Wrap lines" title="Wrap lines"></button>'
+    ? '<button type="button" data-act="wrap" class="icon wrap" aria-pressed="true" aria-label="Wrap lines" title="Wrap lines"></button>'
     : ''
   return `<div class="block${long ? ' long' : ''}"><pre tabindex="0">${esc(code)}</pre><div class="tools">${wrap}<button type="button" data-act="copy-code" class="icon copy" aria-label="Copy" title="Copy"></button></div></div>`
 }
@@ -184,5 +181,5 @@ function codeHtml(code) {
  * @param {string | null} [blobBase] where the forge shows the files of the commit the message is about
  */
 export function rich(text, blobBase = null) {
-  return blocks(text.replace(/\r\n?/g, '\n').replaceAll('\t', '    ').split('\n'), blobBase, 0)
+  return blocks(text.replace(/\r\n?/g, '\n').replaceAll('\t', '    ').split('\n'), blobBase)
 }

@@ -477,7 +477,7 @@ describe('talking to Claude', () => {
     expect($('#chat-watch').textContent).toContain('could not be saved')
   })
 
-  it('lets long lines of code run on, and remembers it', async () => {
+  it('lets the long lines of one block of code run on', async () => {
     const long = `${'x'.repeat(50)}`
     await open({ hash: '#landmark-sum' })
     type('#message', 'How?')
@@ -486,10 +486,7 @@ describe('talking to Claude', () => {
     expect($('.wrap').getAttribute('aria-pressed')).toBe('true')
     await press('wrap')
     expect($('.wrap').getAttribute('aria-pressed')).toBe('false')
-    expect($('#layout').classList.contains('runs-on')).toBe(true)
-    leave()
-    await open()
-    expect($('#layout').classList.contains('runs-on')).toBe(true)
+    expect($('.block').classList.contains('runs-on')).toBe(true)
   })
 
   it('copies the code of an answer, or selects it where there is no clipboard', async () => {
@@ -511,7 +508,7 @@ describe('talking to Claude', () => {
     vi.unstubAllGlobals()
   })
 
-  it('gives the link that lets the page wake the session, to a reader whose comments can', async () => {
+  it('gives the message that lets the page wake the session, to a reader whose comments can', async () => {
     const url = 'https://claude.ai/artifact/9Yf3Yu8gcqNS'
     const watch = { state: 'watching', at: new Date().toISOString(), every: 5, wakes: false }
     const docs = {
@@ -521,19 +518,22 @@ describe('talking to Claude', () => {
     const write = vi.fn(async (/** @type {string} */ _text) => undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText: write } })
     await open({ docs })
-    await press('copy-link')
-    expect(write).toHaveBeenCalledWith(url)
-    expect($('[data-act="copy-link"]').textContent).toContain('Paste it in Claude Code')
+    const faster = $('#chat-watch [data-act="copy"]')
+    faster.click()
+    await settle()
+    expect(write).toHaveBeenCalledWith(`Watch this tour with pr-tour: ${url}`)
+    expect(faster.textContent).toContain('Paste it in Claude Code')
     leave()
     write.mockRejectedValue(new Error('no clipboard'))
     await open({ docs })
-    await press('copy-link')
-    expect($('#chat-watch code').textContent).toBe(url)
+    $('#chat-watch [data-act="copy"]').click()
+    await settle()
+    expect($('#chat-watch code').hidden).toBe(false)
     leave()
-    // A Contributor's comments wake nobody, so the link would change nothing.
+    // A Contributor's comments wake nobody, so the message would change nothing.
     await open({ docs, isOwner: false, canSend: 'no_access' })
-    expect($('#chat-watch').textContent).toContain('every few minutes')
-    expect($('[data-act="copy-link"]')).toBeNull()
+    expect($('#chat-watch').textContent).toContain('from time to time')
+    expect($('#chat-watch [data-act="copy"]')).toBeNull()
     vi.unstubAllGlobals()
   })
 
@@ -546,7 +546,7 @@ describe('talking to Claude', () => {
     expect($('#chat-watch').textContent).toContain('No Claude is watching')
     store().write(`${MINE}/watch`, { state: 'watching', at: old, every: 30 })
     await settle()
-    expect($('#chat-watch').textContent).toContain('checks this tour every few minutes')
+    expect($('#chat-watch').textContent).toContain('checks this tour from time to time')
     store().write(`${MINE}/watch`, { state: 'away', at: new Date().toISOString(), every: 5 })
     await settle()
     expect($('#chat-watch').textContent).toContain('/pr-tour 42')
@@ -1049,96 +1049,89 @@ describe('when the database does not go along', () => {
 })
 
 describe('speaking', () => {
-  describe('speaking', () => {
-    const say = (/** @type {'partial' | 'final' | 'state'} */ kind, /** @type {string} */ words) =>
-      store().say(kind, words)
-    const note = () => $('#note-sum')
-    const mic = () => $('.mic[data-for="note-sum"]')
+  const say = (/** @type {'partial' | 'final' | 'state'} */ kind, /** @type {string} */ words) =>
+    store().say(kind, words)
+  const note = () => $('#note-sum')
+  const mic = () => $('.mic[data-for="note-sum"]')
 
-    it('writes the words as they are heard, and corrects them in place', async () => {
-      await open({ hash: '#landmark-sum', dictation: true })
-      expect(mic().hidden).toBe(false)
-      mic().click()
-      expect(mic().title).toBe('Stop')
-      say('state', 'listening')
-      say('partial', 'why')
-      say('partial', 'why some')
-      expect(note().value).toBe('why some')
-      say('partial', '')
-      say('final', 'why a sum')
-      expect(note().value).toBe('why a sum')
-      say('partial', 'and')
-      expect(note().value).toBe('why a sum and')
-      say('final', ', and of what')
-      expect(note().value).toBe('why a sum, and of what')
-      // Saved as they settle, and the saved copy does not take the words being said.
-      say('partial', 'of')
-      await settle(450)
-      expect(saved('state').notes['sum'].text).toBe('why a sum, and of what')
-      expect(note().value).toBe('why a sum, and of what of')
-      mic().click()
-      say('state', 'finishing')
-      expect(mic().title).toBe('Stop')
-      say('final', ' of what?')
-      say('state', 'idle')
-      expect(mic().title).toBe('Speak')
-      expect(note().value).toBe('why a sum, and of what of what?')
-    })
+  it('writes the words as they are heard, and corrects them in place', async () => {
+    await open({ hash: '#landmark-sum', dictation: true })
+    expect(mic().hidden).toBe(false)
+    mic().click()
+    expect(mic().title).toBe('Stop')
+    say('state', 'listening')
+    say('partial', 'why')
+    say('partial', 'why some')
+    expect(note().value).toBe('why some')
+    say('partial', '')
+    say('final', 'why a sum')
+    expect(note().value).toBe('why a sum')
+    say('partial', 'and')
+    expect(note().value).toBe('why a sum and')
+    say('final', ', and of what')
+    expect(note().value).toBe('why a sum, and of what')
+    // Saved as they settle, and the saved copy does not take the words being said.
+    say('partial', 'of')
+    await settle(450)
+    expect(saved('state').notes['sum'].text).toBe('why a sum, and of what')
+    expect(note().value).toBe('why a sum, and of what of')
+    mic().click()
+    say('state', 'finishing')
+    expect(mic().title).toBe('Stop')
+    say('final', ' of what?')
+    say('state', 'idle')
+    expect(mic().title).toBe('Speak')
+    expect(note().value).toBe('why a sum, and of what of what?')
+  })
 
-    it('goes on after typed words, and leaves the caret and what is typed meanwhile', async () => {
-      await open({ hash: '#landmark-sum', dictation: true })
-      type('#note-sum', 'Typed')
-      note().setSelectionRange(2, 2)
-      mic().click()
-      say('partial', 'then sad')
-      expect(note().value).toBe('Typed then sad')
-      expect(note().selectionStart).toBe(2)
-      note().value += '\nMore'
-      say('final', 'then said')
-      expect(note().value).toBe('Typed then said\nMore')
-      say('final', ' at the end')
-      expect(note().value).toBe('Typed then said\nMore at the end')
-    })
+  it('goes on after typed words, and leaves the caret and what is typed meanwhile', async () => {
+    await open({ hash: '#landmark-sum', dictation: true })
+    type('#note-sum', 'Typed')
+    note().setSelectionRange(2, 2)
+    mic().click()
+    say('partial', 'then sad')
+    expect(note().value).toBe('Typed then sad')
+    expect(note().selectionStart).toBe(2)
+    note().value += '\nMore'
+    say('final', 'then said')
+    expect(note().value).toBe('Typed then said\nMore')
+    say('final', ' at the end')
+    expect(note().value).toBe('Typed then said\nMore at the end')
+  })
 
-    it('takes back a phrase that came to nothing, and keeps one that never settled', async () => {
-      await open({ hash: '#landmark-sum', dictation: true })
-      mic().click()
-      say('partial', 'hm')
-      say('partial', '')
-      say('state', 'idle')
-      expect(note().value).toBe('')
-      mic().click()
-      say('partial', 'cut short')
-      say('state', 'idle')
-      await settle(450)
-      expect(saved('state').notes['sum'].text).toBe('cut short')
-    })
+  it('keeps a phrase that never settled', async () => {
+    await open({ hash: '#landmark-sum', dictation: true })
+    mic().click()
+    say('partial', 'cut short')
+    say('state', 'idle')
+    await settle(450)
+    expect(saved('state').notes['sum'].text).toBe('cut short')
+  })
 
-    it('sends what is in the box, and adds nothing to it after', async () => {
-      await open({ hash: '#landmark-sum', dictation: true })
-      $('.mic[data-for="message"]').click()
-      say('partial', 'Why a sum')
-      await press('send')
-      expect(sent()).toMatchObject([{ text: 'Why a sum' }])
-      say('final', 'Why a sum?')
-      expect($('#message').value).toBe('')
-      // Leaving a step keeps the words on it.
-      $('.mic[data-for="message"]').click()
-      say('partial', 'And')
-      await goTo('#landmark-before')
-      say('final', 'And then?')
-      expect($('#message').value).toBe('')
-      await goTo('#landmark-sum')
-      expect($('#message').value).toBe('And')
-    })
+  it('sends what is in the box, and adds nothing to it after', async () => {
+    await open({ hash: '#landmark-sum', dictation: true })
+    $('.mic[data-for="message"]').click()
+    say('partial', 'Why a sum')
+    await press('send')
+    expect(sent()).toMatchObject([{ text: 'Why a sum' }])
+    say('final', 'Why a sum?')
+    expect($('#message').value).toBe('')
+    // Leaving a step keeps the words on it.
+    $('.mic[data-for="message"]').click()
+    say('partial', 'And')
+    await goTo('#landmark-before')
+    say('final', 'And then?')
+    expect($('#message').value).toBe('')
+    await goTo('#landmark-sum')
+    expect($('#message').value).toBe('And')
+  })
 
-    it('says so when the reader does not let it listen', async () => {
-      await open({ hash: '#landmark-sum', dictation: true })
-      Object.assign(store(), { deaf: true })
-      mic().click()
-      await settle()
-      expect(mic().title).toBe('Speak')
-    })
+  it('says so when the reader does not let it listen', async () => {
+    await open({ hash: '#landmark-sum', dictation: true })
+    Object.assign(store(), { deaf: true })
+    mic().click()
+    await settle()
+    expect(mic().title).toBe('Speak')
   })
 
   it('offers no button where the project or the browser has none', async () => {

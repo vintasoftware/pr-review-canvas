@@ -60,10 +60,9 @@ session is idle. A comment that no session takes goes to a Claude that claude.ai
 answers without the reader's clone or their rules. So the session says whether a comment reaches it, the
 page sends none otherwise, and the session also looks on a timer.
 
-**A message is the reader's until the session takes it.** They can edit or remove one that waits. A page's
-write to the database goes over any other, and the session's can be refused when the document changed. So the
-session takes a message by marking it at the version it read, and the page marks the message it takes back and
-then reads which came first. An answer to words the reader took back is refused.
+**A message is the reader's until the session takes it.** They can edit or remove one that waits. The session
+takes a message by marking it at the version it read, and the page deletes the one the reader takes back. A
+session's write to a deleted message is refused, so words the reader took back get no answer.
 
 **Two kinds of document leave a reader's private part.** Finishing writes a sign-off everybody sees:
 who, when, on which commit, and, for the author alone, what they decided. Only that person can write

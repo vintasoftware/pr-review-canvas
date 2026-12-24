@@ -179,25 +179,24 @@ export function helpHtml() {
 /**
  * Whether anyone is there to answer.
  * @param {Watching} watching @param {string} command
- * @param {string | null} [link] the tour's, when pasting it lets the page wake the session
+ * @param {boolean} [rings] whether a session started with the command could be woken by the page
  */
-export function watchHtml(watching, command, link = null) {
+export function watchHtml(watching, command, rings = false) {
   if (watching === 'wakes') return '<p class="watch on">Your Claude is watching this tour.</p>'
-  const about = "Copy the tour's link. Paste it in Claude Code, and Claude answers right away."
-  const faster =
-    link === null ? '' : button('copy-link', 'Answer faster', `data-link="${esc(link)}" title="${about}"`)
+  const about = 'Copy a message to send in Claude Code. Claude then answers right away.'
+  const faster = `<code hidden>${esc(command)}</code> ${button('copy', 'Answer faster', `data-copied="Copied. Paste it in Claude Code" title="${about}"`)}`
   return watching === 'checks'
-    ? `<p class="watch on">Your Claude checks this tour every few minutes. ${faster}</p>`
+    ? `<p class="watch on">Your Claude checks this tour from time to time. ${rings ? faster : ''}</p>`
     : `<p class="watch off">No Claude is watching. To get answers, send this to Claude Code in your clone: <code>${esc(command)}</code> ${button('copy', 'Copy')}</p>`
 }
 
 /**
  * What the reader should know before they write: what keeps a message from being sent, or who reads it.
- * @param {{ trouble: string | null, joined: boolean, watching: Watching, command: string, link?: string | null }} at
+ * @param {{ trouble: string | null, joined: boolean, watching: Watching, command: string, rings?: boolean }} at
  */
-export function chatStatusHtml({ trouble, joined, watching, command, link }) {
+export function chatStatusHtml({ trouble, joined, watching, command, rings }) {
   if (trouble !== null) return `<p class="watch off">${TROUBLE[trouble]}</p>`
-  return joined ? watchHtml(watching, command, link) : '<p class="hint">Connecting…</p>'
+  return joined ? watchHtml(watching, command, rings) : '<p class="hint">Connecting…</p>'
 }
 
 /** Whether the reader can still take a message back: the session has not taken it. @param {Message} m */

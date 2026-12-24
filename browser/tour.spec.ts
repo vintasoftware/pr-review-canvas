@@ -189,6 +189,14 @@ test('an answer leaves the reader where they are reading, and says it came', asy
   await expect(page.locator('#latest')).toBeVisible()
   await transcript.evaluate(t => t.scrollTo(0, t.scrollHeight))
   await expect(page.locator('#latest')).toBeHidden()
+
+  // One that came while the chat was closed opens where it begins too.
+  await ask('Fourth?')
+  await page.locator('[data-act="close-chat"]').click()
+  await session.answer(`A late start.\n\n${long}`)
+  await expect(page.locator('#ask-new')).toHaveText('1 new')
+  await page.locator('#ask').click()
+  await expect(page.getByText('A late start.')).toBeInViewport()
 })
 
 test('up and down pick another answer, and right goes on with the one picked', async ({ page, openTour }) => {

@@ -112,6 +112,8 @@ export function installRuntime(
       },
       get: async () => docSnap(p),
       delete: async () => {
+        if (store.hold !== undefined) await store.hold
+        if (!may('write', p)) throw { code: 'invalid_argument', message: 'refused' }
         docs.delete(p)
         for (const l of listeners)
           if (l.collection ? parent(p) === l.path : p === l.path) setTimeout(tell, 0, l)

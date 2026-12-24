@@ -26,11 +26,11 @@ export type TourEntry = z.infer<typeof TourEntrySchema>
 
 export const TourIndexSchema = z.object({
   /** By head commit. */
-  tours: z.record(z.string(), TourEntrySchema).catch({}),
+  tours: z.record(z.string(), TourEntrySchema),
   /** By review. */
   pages: z.record(z.string(), TourPageSchema),
   /** The plans filed here, by head commit. The tour itself may be another clone's. */
-  plans: z.record(z.string(), TourEntrySchema).catch({}),
+  plans: z.record(z.string(), TourEntrySchema),
 })
 export type TourIndex = z.infer<typeof TourIndexSchema>
 

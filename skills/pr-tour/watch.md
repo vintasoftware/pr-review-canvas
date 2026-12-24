@@ -48,7 +48,7 @@ a `kind`, and the reader's `text`. The tour itself is in `tour.json`, one of the
 (`<tourDir>/page/tour.json` here, when this clone built it); read the step a message is about.
 
 **Take one message at a time, before you act on it.** The reader can edit or remove a message for as long as
-it waits. So for the oldest one that has no `withdrawn: true`, merge `{ "status": "reading" }` into it, with the
+it waits. So for the oldest one, merge `{ "status": "reading" }` into it, with the
 version you read it at:
 
 - taken: its text at that version is what to answer, and the page no longer offers to change it;
@@ -64,8 +64,7 @@ Query again after each answer too, instead of going on from the list you had. Wh
 "at": "<now>", "replyTo": "<the message's id>" }`, with `change` when it restates one (below);
 - merge `{ "status": "done" }` into the message, with the version that taking it gave.
 
-When this is refused, read the message again. If it is gone, write nothing. Otherwise write the same answer
-with its version now.
+When this is refused, the reader took the message back: write nothing.
 
 Then resolve the comment thread that rang, without a reply: the answer is on the page. Its author reads
 as the page itself, and it says nothing but where to look. A comment the

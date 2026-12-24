@@ -73,8 +73,8 @@ export function tourCapabilities(dictation: boolean): Record<string, unknown> {
   }
 }
 
-export function tourTitle(tour: Pick<TourArtifact, 'pr'>): string {
-  return tour.pr.number === null ? `Tour of ${tour.pr.headRef}` : `Tour of PR ${tour.pr.number}`
+function tourTitle({ nounShort }: Host, { pr }: TourArtifact): string {
+  return `Tour of ${pr.number === null ? pr.headRef : `${nounShort} ${pr.number}`}`
 }
 
 function escapeHtml(text: string): string {
@@ -122,7 +122,7 @@ export async function writeTourPage(
   await mkdir(pageDir, { recursive: true })
   await cp(TOUR_STATIC_DIR, pageDir, { recursive: true, filter: file => !/\.test\.js$/.test(file) })
   const index = path.join(pageDir, 'index.html')
-  const title = tourTitle(tour)
+  const title = tourTitle(host, tour)
   // A function, so a `$&` in a branch name is text and not a replacement pattern.
   await writeFile(
     index,
