@@ -117,7 +117,7 @@ tour:
     decisions: 5
     quiz: 5
     linesPerLandmark: 400 # about one why landmark per this many changed lines
-  finalQuiz: on # off, or required: every question answered right before the plan opens
+  finalQuiz: on # off, or required: every question answered right before the plan is confirmed
   grill: on # Claude talks "something else" through; off takes the reader's words as written
   dictation: on # speaking instead of typing, through claude.ai
   microWorld: on # models of the changed behavior the reader plays with
@@ -128,6 +128,10 @@ tour:
   # A pull request's tour is for everyone in your claude.ai organization: while it is private, Claude asks
   # its owner to share it, since only they can. Set false where not everyone there may read this code.
   shareWithOrganization: true
+  # Where the tour links the pull request's canvas: local (the review app on the reader's machine, on its
+  # default port), viewer (the one sharing.viewerLink names, or local when it names none), another
+  # viewer's address, or off. A GitLab project gets local, since the viewer reads GitHub only.
+  canvasLink: local
   # models: # the model each agent writes tours with; falls back to generation.models
   #   claude: opus
   guide: docs/pr-tour.md # the committed guide /pr-tour-setup writes

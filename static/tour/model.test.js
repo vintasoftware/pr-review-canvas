@@ -7,11 +7,11 @@ import {
   answerOf,
   askedOf,
   authorPrompt,
-  blockedBy,
   buildSteps,
   freshState,
   modeOf,
   openRestatement,
+  openSteps,
   outcomeOf,
   ownWords,
   pickOf,
@@ -36,6 +36,7 @@ const dataOf = (options = {}, over = {}) => ({
   key: '42',
   options: { finalQuiz: 'on', grill: true, dictation: true, ownChange: true, ...options },
   blobBase: null,
+  canvas: null,
 })
 const data = dataOf()
 const [decision] = /** @type {[import('./model.js').Decision]} */ (data.tour.decisions)
@@ -81,18 +82,18 @@ describe('the steps', () => {
     expect(ids(dataOf({ finalQuiz: 'off' }))).not.toContain('question-q-run')
   })
 
-  it('stop at a decision until it is settled, and at a question only when the quiz is required', () => {
+  it('leave the plan waiting for every decision, and for the questions only when the quiz is required', () => {
     const steps = buildSteps(data)
-    const plan = steps.length - 1
-    expect(blockedBy(steps, plan, freshState(), data.options)).toBe(5)
-    expect(blockedBy(steps, 5, freshState(), data.options)).toBe(-1)
-    expect(blockedBy(steps, plan, picked('other'), data.options)).toBe(5)
-    expect(blockedBy(steps, plan, picked('other', { change }), data.options)).toBe(-1)
-    expect(blockedBy(steps, plan, picked('keep'), data.options)).toBe(-1)
+    const left = (/** @type {import('./model.js').ReaderState} */ state, options = data.options) =>
+      openSteps(steps, state, options).map(s => s.kind)
+    expect(left(freshState())).toEqual(['decision'])
+    expect(left(picked('other'))).toEqual(['decision'])
+    expect(left(picked('other', { change }))).toEqual([])
+    expect(left(picked('keep'))).toEqual([])
     const required = dataOf({ finalQuiz: 'required' }).options
-    expect(blockedBy(steps, plan, picked('keep'), required)).toBe(6)
+    expect(left(picked('keep'), required)).toEqual(['question'])
     const answered = { ...picked('keep'), quiz: { 'q-run': { asked: question.question, chosen: [0, 1] } } }
-    expect(blockedBy(steps, plan, answered, required)).toBe(-1)
+    expect(left(answered, required)).toEqual([])
   })
 })
 

@@ -80,14 +80,18 @@ const rowsHtml = (title, rows, tag = 'ul') =>
 // ---- around the steps -------------------------------------------------------------------------
 
 /** @param {TourData} data */
-export function headerHtml({ tour }) {
+export function headerHtml({ tour, canvas }) {
   const { pr } = tour
   const number =
     pr.number === null
       ? ''
       : `<a class="num" href="${esc(pr.url)}" title="Open the pull request">#${pr.number}</a> `
   const touches = tour.blastRadius.map(b => `<span class="pill">${esc(b)}</span>`).join(' ')
-  return `<h1>${number}${esc(pr.title)}</h1>
+  const open =
+    canvas === null
+      ? ''
+      : ` <a class="pill canvas" href="${esc(canvas)}" target="_blank" rel="noopener" title="${canvas.startsWith('http://localhost') ? 'Open it in the review app on this computer, where pr-review serve runs' : 'Open it in the viewer'}">canvas available</a>`
+  return `<h1>${number}${esc(pr.title)}${open}</h1>
 <p class="meta"><span>by <b>${esc(pr.author)}</b></span><span class="stat"><span class="plus">+${pr.additions}</span> <span class="minus">−${pr.deletions}</span></span><span>${counted(pr.changedFiles, 'file')}</span>${touches === '' ? '' : `<span>touches ${touches}</span>`}</p>`
 }
 
@@ -95,22 +99,19 @@ const MARKS = {
   done: 'done',
   wrong: 'not right yet',
   open: '',
-  closed: 'Answer the earlier steps first',
 }
 
 /**
  * Every step, grouped by kind and marked as GitHub marks its checks.
  * @param {Step[]} steps
- * @param {{ at: number, held: number, progress: (step: Step) => 'done' | 'wrong' | 'open', unread: (step: Step) => boolean }} now
- *   `held` is the first step that holds the way, or -1
+ * @param {{ at: number, progress: (step: Step) => 'done' | 'wrong' | 'open', unread: (step: Step) => boolean }} now
  */
-export function stepsHtml(steps, { at, held, progress, unread }) {
+export function stepsHtml(steps, { at, progress, unread }) {
   const row = (/** @type {Step} */ s) => {
     const i = steps.indexOf(s)
-    const closed = held !== -1 && i > held
-    const mark = closed ? 'closed' : progress(s)
+    const mark = progress(s)
     const notes = [MARKS[mark], unread(s) ? 'new answer' : ''].filter(n => n !== '')
-    return `<li><a href="#${s.id}" ${s.kind === 'cover' ? '' : `data-mark="${mark}"`} ${closed ? `aria-disabled="true" title="${MARKS.closed}"` : ''} ${i === at ? 'aria-current="step"' : ''}><span class="t">${inline(s.title)}</span>${notes.length === 0 ? '' : ` <span class="sr">(${notes.join(', ')})</span>`}${unread(s) ? '<span class="new" aria-hidden="true">new</span>' : ''}</a></li>`
+    return `<li><a href="#${s.id}" ${s.kind === 'cover' ? '' : `data-mark="${mark}"`} ${i === at ? 'aria-current="step"' : ''}><span class="t">${inline(s.title)}</span>${notes.length === 0 ? '' : ` <span class="sr">(${notes.join(', ')})</span>`}${unread(s) ? '<span class="new" aria-hidden="true">new</span>' : ''}</a></li>`
   }
   return GROUPS.map(([kind, name]) => {
     const group = steps.filter(s => s.kind === kind)
@@ -126,13 +127,10 @@ export function whereHtml(steps, at) {
   return `<span class="n">${at + 1} of ${steps.length}</span> <span class="t">${inline(steps[at]?.title ?? '')}</span>`
 }
 
-/** @param {Step[]} steps @param {number} at @param {string | null} held what the reader does before going on */
-export function navHtml(steps, at, held) {
-  const on =
-    at === steps.length - 1
-      ? ''
-      : button('next', at === 0 ? 'Start' : 'Next', `class="go" ${held === null ? '' : 'disabled'}`)
-  return `${button('back', 'Back', at === 0 ? 'disabled' : '')}<span class="hint">${held ?? `<span class="n">${at + 1} of ${steps.length}</span>`}</span>${on}`
+/** @param {Step[]} steps @param {number} at */
+export function navHtml(steps, at) {
+  const on = at === steps.length - 1 ? '' : button('next', at === 0 ? 'Start' : 'Next', 'class="go"')
+  return `${button('back', 'Back', at === 0 ? 'disabled' : '')}<span class="hint n">${at + 1} of ${steps.length}</span>${on}`
 }
 
 /** @type {Record<string, string>} */
@@ -164,8 +162,8 @@ export function helpHtml() {
   const keys = [
     ['← →', 'the step before, the step after'],
     ['k', 'keep'],
-    ['a', 'take the alternative'],
-    ['c', 'something else'],
+    ['c', 'change'],
+    ['s', 'something else'],
     ['i', 'show the code behind a landmark'],
     ['/', 'write to Claude about this step'],
     ['Esc', 'close AI Chat'],
@@ -265,15 +263,15 @@ export function threadHeadHtml(step, fresh) {
 /**
  * Every conversation of the tour, by step. Choosing one goes to its step.
  * @param {Step[]} steps
- * @param {{ at: number, held: number, state: (step: Step) => { count: number, waiting: boolean, unread: boolean } | null }} now
+ * @param {{ at: number, state: (step: Step) => { count: number, waiting: boolean, unread: boolean } | null }} now
  */
-export function threadsHtml(steps, { at, held, state }) {
+export function threadsHtml(steps, { at, state }) {
   const rows = steps.flatMap((s, i) => {
     const thread = state(s)
     if (thread === null) return []
     const fresh = !thread.waiting && thread.unread
     const said = thread.waiting ? 'waiting' : fresh ? 'new answer' : counted(thread.count, 'message')
-    return `<li><a href="#${s.id}" ${held !== -1 && i > held ? 'aria-disabled="true"' : ''} ${i === at ? 'aria-current="step"' : ''}><span class="t">${s.kind === 'cover' ? 'The whole tour' : inline(s.title)}</span><span class="${fresh ? 'new' : 'hint'}">${said}</span></a></li>`
+    return `<li><a href="#${s.id}" ${i === at ? 'aria-current="step"' : ''}><span class="t">${s.kind === 'cover' ? 'The whole tour' : inline(s.title)}</span><span class="${fresh ? 'new' : 'hint'}">${said}</span></a></li>`
   })
   return rows.length === 0
     ? '<p class="hint">No conversations yet. Ask from any step.</p>'
@@ -469,14 +467,14 @@ export function optionsHtml(d, pick, shared) {
     /** @type {string} */ label,
     /** @type {string} */ html,
     /** @type {string} */ key,
-    where = ''
+    word = ''
   ) =>
-    `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${inline(label)}${where && ` <span class="pill">${where}</span>`}</b> ${html}</span> <kbd>${key}</kbd></label>`
+    `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${word}${inline(label)}${side === 'keep' ? ' <span class="pill">In the code</span>' : ''}</b> ${html}</span> <kbd>${key}</kbd></label>`
   const weighed = (/** @type {import('./model.js').Decision['keep']} */ { good, bad }) =>
     `<span class="good"><i>Good:</i> ${inline(good)}</span> <span class="bad">${bad === null ? 'No real downside.' : `<i>Bad:</i> ${inline(bad)}`}</span>`
   const other = pick?.change?.what ?? 'Tell Claude what you want instead.'
-  const settled = `<p class="row"><span class="watch on">In your plan.</span>${pick?.pick === 'other' ? button('revise', 'Edit') : ''}${button('undo', 'Clear answer')}</p>`
-  return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, weighed(d.keep), 'k', 'In the code')}${option('change', d.change.label, weighed(d.change), 'a', 'Not in the code')}${option('other', 'Something else', `<span>${inline(other)}</span>`, 'c')}</fieldset>
+  const settled = `<p class="row">${pick?.pick === 'keep' ? '' : '<span class="watch on">In your plan.</span>'}${pick?.pick === 'other' ? button('revise', 'Edit') : ''}${button('undo', 'Clear answer')}</p>`
+  return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, weighed(d.keep), 'k', 'Keep: ')}${option('change', d.change.label, weighed(d.change), 'c', 'Change: ')}${option('other', 'Something else', `<span>${inline(other)}</span>`, 's')}</fieldset>
 ${shared === null ? '' : `<p class="hint">For reference: ${esc(shared)}.</p>`}
 ${pickSettled(pick) ? settled : ''}`
 }
@@ -531,10 +529,14 @@ ${left.length === 0 ? '' : fold('What the tour left out', `<ul>${left.join('')}<
 <section class="card merge" aria-label="Confirm the plan" data-part="handoff"></section>`
 }
 
-/** @param {TourData} data @param {ReaderState} state */
-export function planListHtml({ tour }, state) {
+/** @param {TourData} data @param {ReaderState} state @param {Step[]} left what the plan still waits for */
+export function planListHtml({ tour }, state, left) {
   const { kept, changes, notes } = planOf(tour, state)
   return (
+    rowsHtml(
+      'To answer',
+      left.map(s => `<a href="#${s.id}">${inline(s.title)}</a>`)
+    ) +
     rowsHtml(
       'To change',
       changes.map(
@@ -556,28 +558,42 @@ export function planListHtml({ tour }, state) {
 }
 
 /**
- * Confirming the plan, and what to do with it once confirmed.
+ * Confirming the plan, and what to do with it once confirmed. With every decision kept and no note there
+ * is no plan: the reader only says that they are done.
  * @param {TourData} data
- * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: Watching, command: string, said: Message[], due: Message | undefined }} at
- *   `said` is what came of this very plan, and `due` what of it nobody answered yet
+ * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: Watching, command: string, left: Step[], said: Message[], due: Message | undefined }} at
+ *   `left` is what the plan still waits for, `said` what came of this very plan, and `due` what of it nobody answered yet
  */
-export function handoffHtml(data, { state, mode, author, live, watching, command, said, due }) {
+export function handoffHtml(data, { state, mode, author, live, watching, command, left, said, due }) {
   const { finished } = state
-  const { kept, changes } = planOf(data.tour, state)
+  const { kept, changes, notes } = planOf(data.tour, state)
+  if (left.length > 0) return '<p>Answer what is left to finish the tour.</p>'
+  const plan = changes.length + notes.length > 0
+  const again = finished?.headSha === data.tour.headSha
+  const current = again && finished.basis === planBasis(data.tour, state, mode)
+  const seen =
+    mode === 'author'
+      ? 'everyone who takes the tour can see your decisions'
+      : 'others can see that you finished the tour'
+  const go = button('confirm', plan ? 'Confirm plan' : 'Finish tour', 'class="go"')
+  const lost = live && current && finished.filed !== true
+  if (!plan) {
+    const nothing = '<p class="watch on">There is nothing to change.</p>'
+    if (lost) return `${nothing}<p>This could not be saved. Try again.</p><p class="row">${go}</p>`
+    return current
+      ? `${nothing}<p><b>Finished.</b></p>${threadHtml(said, data.blobBase)}${waitingHtml(due, watching)}`
+      : `${nothing}<p>When you finish, ${seen}.</p><p class="row">${go}</p>`
+  }
   const status = `<p class="watch on">${counted(kept.length + changes.length, 'decision')} settled: ${kept.length} kept, ${changes.length} to change.</p>${live ? watchHtml(watching, command) : ''}`
-  const current =
-    finished?.headSha === data.tour.headSha && finished.basis === planBasis(data.tour, state, mode)
   if (!current) {
-    const next =
-      finished?.headSha === data.tour.headSha
-        ? 'You changed an answer after confirming. Confirm the plan again to update it.'
-        : mode !== 'author'
-          ? 'When you confirm, you get a suggestion for your review, and others can see that you finished the tour.'
-          : changes.length === 0
-            ? 'When you confirm, everyone who takes the tour can see your decisions.'
-            : 'When you confirm, you get a prompt for making these changes, and everyone who takes the tour can see your decisions.'
-    return `${status}<p>${next}</p>
-<p class="row">${button('confirm', 'Confirm plan', 'class="go"')}</p>`
+    const gets =
+      mode !== 'author'
+        ? 'you get a suggestion for your review, and '
+        : changes.length === 0
+          ? ''
+          : 'you get a prompt for making these changes, and '
+    return `${status}<p>${again ? 'You changed an answer after confirming. Confirm the plan again to update it.' : `When you confirm, ${gets}${seen}.`}</p>
+<p class="row">${go}</p>`
   }
   const settling = mode === 'author'
   const text = settling ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
@@ -586,9 +602,9 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
     settling ? 'The prompt' : 'The suggestion',
     `<pre id="plan-text" tabindex="0">${esc(text)}</pre>`
   )
-  if (live && finished.filed !== true) {
+  if (lost) {
     return `${status}<p>The plan could not be saved. Try again, or copy it.</p>
-<p class="row">${button('confirm', 'Confirm plan', 'class="go"')}${copy}</p>
+<p class="row">${go}${copy}</p>
 ${written}`
   }
   const applied = said.some(m => m.kind === 'apply')

@@ -1573,7 +1573,8 @@ tour:
   decisions are shown to everyone who takes the tour. A reviewer's stay private.
 - Going on from a landmark with **Next** marks it as **Viewed**. The checkbox at its top right marks it by
   hand, or takes the mark off to come back to it.
-- A decision has three answers: keep it, take the alternative, or something else, which you talk through
+- The steps can be taken in any order. The plan lists what you still have to answer.
+- A decision has three answers: **Keep** what is in the code, **Change** it to the alternative, or something else, which you talk through
   with Claude until it restates the change for you to approve. **Add to plan** takes your own words as they are.
 - **AI Chat** holds one conversation for each step and follows you from step to step. Its list opens any
   other one, and an answer you have not read is marked **new**. It says whether a session is watching; a
@@ -1583,8 +1584,11 @@ tour:
   copies it and, when it has long lines, one that lets them run on. An answer that comes while you read further up leaves you there and shows
   **New message**.
 - Confirming the plan gives the author a prompt, which Claude can carry out in your clone, and gives a
-  reviewer a review suggestion, with each change request on its line in their pending review.
-- `←` and `→` move, `k`, `a`, and `c` answer a decision, `i` shows the code, `/` writes to
+  reviewer a review suggestion, with each change request on its line in their pending review. When you keep
+  everything and write no note there is no plan: **Finish tour** only tells the others that you are done.
+- **canvas available**, beside the title, opens the pull request's canvas in the review app on your machine, or
+  where `tour.canvasLink` says. It shows when the pull request had a canvas as the tour was built.
+- `←` and `→` move, `k`, `c`, and `s` answer a decision, `i` shows the code, `/` writes to
   Claude, `Esc` closes AI Chat, and `?` lists the keys.
 
 ### What others need
@@ -1654,6 +1658,7 @@ The `tour` block of `pr-review.config.yml`:
 | `categories`            | the kinds of decision to raise                                                                                                        | all six             |
 | `share`                 | `on`, `off`, `auto`: as `sharing.canvasComment`                                                                                       | `auto`              |
 | `shareWithOrganization` | `true`, `false`: while a pull request's tour is private, Claude asks its owner to share it with their organization                    | `true`              |
+| `canvasLink`            | `local` (the review app), `viewer` (`sharing.viewerLink`), a viewer's address, or `off`: where the canvas opens                       | `local`             |
 | `models`                | model per agent id                                                                                                                    | `generation.models` |
 | `guide`                 | path of the tour guide, inside the repository                                                                                         | `docs/pr-tour.md`   |
 | `incremental`           | `true`, `false`                                                                                                                       | `true`              |

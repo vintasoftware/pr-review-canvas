@@ -144,7 +144,7 @@ export function answerOf(state, q) {
 }
 
 /**
- * A decision holds the way until it is settled; a question only where the project requires the quiz.
+ * The plan waits for every decision, and for the questions only where the project requires the quiz.
  * @param {Step} step
  * @param {ReaderState} state
  * @param {TourData['options']} options
@@ -176,14 +176,13 @@ export function progressOf(step, state, tour) {
 }
 
 /**
- * The first step before `i` that holds the way, or -1 when `i` is open.
+ * The steps the plan still waits for.
  * @param {Step[]} steps
- * @param {number} i
  * @param {ReaderState} state
  * @param {TourData['options']} options
  */
-export function blockedBy(steps, i, state, options) {
-  return steps.findIndex((step, at) => at < i && !stepSettled(step, state, options))
+export function openSteps(steps, state, options) {
+  return steps.filter(step => !stepSettled(step, state, options))
 }
 
 /**

@@ -50,6 +50,8 @@ export interface TourPageData {
   }
   /** Where a file of the head opens on the forge, up to the path; null for work with no pull request. */
   blobBase: string | null
+  /** Where the pull request's canvas opens, when it has one. */
+  canvas: string | null
 }
 
 /**
@@ -90,7 +92,12 @@ function flagsOf(target: PrepareTarget): string {
   return target.kind === 'local' ? target.source : `--base ${target.base} --head ${target.head}`
 }
 
-export function tourPageData(host: Host, context: TourContext, tour: TourArtifact): TourPageData {
+export function tourPageData(
+  host: Host,
+  context: TourContext,
+  tour: TourArtifact,
+  canvas: string | null = null
+): TourPageData {
   const { finalQuiz, grill, dictation, ownChange } = context.options
   const { owner, name } = tour.repo
   const blob = host.kind === 'gitlab' ? '-/blob' : 'blob'
@@ -106,6 +113,7 @@ export function tourPageData(host: Host, context: TourContext, tour: TourArtifac
     key: flagsOf(context.target),
     options: { finalQuiz, grill, dictation, ownChange },
     blobBase: tour.pr.number === null ? null : `${host.webBase}/${owner}/${name}/${blob}/${tour.headSha}/`,
+    canvas,
   }
 }
 
@@ -115,7 +123,8 @@ export async function writeTourPage(
   tourDir: string,
   context: TourContext,
   tour: TourArtifact,
-  published: Readonly<Record<string, string>>
+  published: Readonly<Record<string, string>>,
+  canvas: string | null = null
 ): Promise<PageBuild> {
   const pageDir = path.join(tourDir, 'page')
   await rm(pageDir, { recursive: true, force: true })
@@ -128,7 +137,7 @@ export async function writeTourPage(
     index,
     (await readFile(index, 'utf8')).replaceAll('{{TITLE}}', () => escapeHtml(title))
   )
-  await writeFile(path.join(pageDir, 'tour.json'), JSON.stringify(tourPageData(host, context, tour)))
+  await writeFile(path.join(pageDir, 'tour.json'), JSON.stringify(tourPageData(host, context, tour, canvas)))
   const hashes = await pageHashes(pageDir)
   return {
     title,

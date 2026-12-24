@@ -103,7 +103,7 @@ export const TourConfigSchema = z.strictObject({
   /** A tour's page, with excerpts of the diff, is stored on claude.ai: off for a project that may not keep them there. */
   enabled: z.boolean(),
   budget: TourBudgetConfigSchema,
-  /** `required`: the plan opens only once every question was answered right. */
+  /** `required`: the plan can be confirmed only once every question was answered right. */
   finalQuiz: z.enum(['on', 'off', 'required']),
   /** Whether Claude talks a reader's own change through, or the page takes their words as written. */
   grill: OnOff,
@@ -117,6 +117,14 @@ export const TourConfigSchema = z.strictObject({
   share: z.enum(['on', 'off', 'auto']),
   /** Whether a pull request's tour is meant for everyone in the organization: while it is private, the skill asks its owner to share it. */
   shareWithOrganization: z.boolean(),
+  /**
+   * Where a pull request's tour links its canvas: the review app on the reader's machine, the viewer that
+   * `sharing.viewerLink` names, another viewer by its address, or nowhere.
+   */
+  canvasLink: z.union([
+    z.enum(['local', 'viewer', 'off']),
+    z.string().refine(isViewerAddress, 'local, viewer, off, or the address of a static viewer'),
+  ]),
   /** The model each agent generates tours with; falls back to `generation.models`. */
   models: GenerationModelsSchema,
   /** The committed guide, a file of the repository: its text goes into the prompt, and from there into the tour. */
@@ -147,6 +155,7 @@ export const DEFAULT_TOUR_CONFIG: TourConfig = {
   categories: [...TOUR_CATEGORIES],
   share: 'auto',
   shareWithOrganization: true,
+  canvasLink: 'local',
   models: {},
   guide: 'docs/pr-tour.md',
   incremental: true,

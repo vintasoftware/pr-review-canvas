@@ -144,6 +144,7 @@ async function open({ options = {}, data = {}, hash = '', start = {}, ...runtime
       key: '42',
       options: { finalQuiz: 'on', grill: true, dictation: true, ownChange: true, ...options },
       blobBase: null,
+      canvas: null,
       ...data,
     },
     { kit: 'k{}', runtime: 'void 0' },
@@ -173,7 +174,7 @@ afterEach(() => {
 })
 
 describe('moving through the tour', () => {
-  it('goes on with the button and the arrow keys, holds at an open decision, and marks what was read', async () => {
+  it('goes on with the button and the arrow keys, past an open decision too, and marks what was read', async () => {
     await open()
     await press('next')
     expect(location.hash).toBe('#landmark-before')
@@ -182,9 +183,6 @@ describe('moving through the tour', () => {
     await key('ArrowLeft')
     expect(location.hash).toBe('#landmark-world')
     await goTo('#decision-sum-over-product')
-    await key('ArrowRight')
-    expect(location.hash).toBe('#decision-sum-over-product')
-    await key('k')
     await key('ArrowRight')
     expect(location.hash).toBe('#decision-export-b')
     await settle(450)
@@ -219,34 +217,21 @@ describe('moving through the tour', () => {
     expect(Object.keys(saved('state').seen)).toEqual(['world'])
   })
 
-  it('takes an address past an open decision back to that decision', async () => {
-    await open()
+  it('takes the decisions in any order, and the plan once all are answered', async () => {
+    await open({ hash: '#plan' })
+    expect($('[data-part="plan"]').textContent).toContain('To answer')
+    expect($('[data-act="confirm"]')).toBeNull()
+    await goTo('#decision-export-b')
+    await key('k')
     await goTo('#plan')
-    expect(location.hash).toBe('#decision-sum-over-product')
-    expect($('#stage').dataset.kind).toBe('decision')
-    // A link to a closed step does nothing.
-    $('#steps a[href="#plan"]').click()
+    $('[data-part="plan"] a').click()
     await settle()
     expect(location.hash).toBe('#decision-sum-over-product')
+    await key('k')
+    await goTo('#plan')
+    expect($('[data-act="confirm"]').textContent).toBe('Finish tour')
     await goTo('#no-such-step')
     expect($('#stage').dataset.kind).toBe('cover')
-  })
-
-  it('opens where the reader was, once their saved answers say they got there', async () => {
-    const picks = { [first.key]: { pick: 'keep', asked: askedOf(first) } }
-    await open({ hash: '#decision-export-b', docs: { [`${MINE}/state`]: { picks } }, slowMs: 60 })
-    expect($('#stage').dataset.kind).toBe('decision')
-    expect(text()).toContain('Sum over product?')
-    expect(location.hash).toBe('#decision-export-b')
-    await settle(100)
-    expect($('#stage h2').textContent).toBe('Export b?')
-  })
-
-  it('leads on from a step it fell back to while the address still names a later one', async () => {
-    await open({ hash: '#decision-export-b', runtime: false })
-    await key('k')
-    await press('next')
-    expect($('#stage h2').textContent).toBe('Export b?')
   })
 
   it('opens every step for the screenshots', async () => {
@@ -318,8 +303,8 @@ describe('answering', () => {
     expect(chosen()).toBe('change')
     await press('undo')
     expect(chosen()).toBeUndefined()
-    await key('a')
-    await key('a')
+    await key('c')
+    await key('c')
     expect(chosen()).toBe('change')
     await choose('keep')
     // With the focus still on the answer, going on leaves it as it is.
@@ -571,7 +556,7 @@ describe('talking to Claude', () => {
 
   it('talks a change through, and puts in the plan what the reader approved as they edited it', async () => {
     await open({ hash: '#decision-sum-over-product' })
-    await key('c')
+    await key('s')
     expect(document.activeElement?.id).toBe('other-sum-over-product')
     type('#other-sum-over-product', 'a product')
     await press('say')
@@ -620,7 +605,7 @@ describe('talking to Claude', () => {
     await settle(450)
     expect(saved('state').picks[first.key].change).toEqual({ ...change, what: 'Multiply both' })
     // Writing again sets it aside, for Claude to restate.
-    await key('c')
+    await key('s')
     type('#message', 'on second thought')
     await press('send')
     expect(
@@ -639,7 +624,7 @@ describe('talking to Claude', () => {
 
   it("takes the reader's words as they are when the project turned the talk off, or they would rather", async () => {
     await open({ hash: '#decision-sum-over-product', options: { grill: false } })
-    await key('c')
+    await key('s')
     expect($('[data-act="say"]')).toBeNull()
     await press('own-words')
     expect($('[data-part="other"]').hidden).toBe(false)
@@ -758,7 +743,7 @@ describe('AI Chat', () => {
   })
 
   it('files the plan under the plan, wherever the reader went since', async () => {
-    const picks = Object.fromEntries([first, second].map(d => [d.key, { pick: 'keep', asked: askedOf(d) }]))
+    const picks = Object.fromEntries([first, second].map(d => [d.key, { pick: 'change', asked: askedOf(d) }]))
     const watch = { state: 'watching', at: new Date().toISOString(), every: 5, wakes: true }
     await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks }, [`${MINE}/watch`]: watch } })
     $('[data-act="confirm"]').click()
@@ -769,7 +754,7 @@ describe('AI Chat', () => {
   })
 
   it('leaves an answer to a question about the plan as new, when only the filing is on screen', async () => {
-    const picks = Object.fromEntries([first, second].map(d => [d.key, { pick: 'keep', asked: askedOf(d) }]))
+    const picks = Object.fromEntries([first, second].map(d => [d.key, { pick: 'change', asked: askedOf(d) }]))
     await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks } } })
     await press('chat')
     type('#message', 'Who applies it?')
@@ -854,10 +839,7 @@ describe('AI Chat', () => {
     expect($('#thread').getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe($('#thread'))
     expect($('#chat').hidden).toBe(false)
-    // A step that is closed yet says why, and leaves the list open.
     await press('pop', '#where')
-    $('#steps a[href="#plan"]').click()
-    expect($('#where').getAttribute('aria-expanded')).toBe('true')
     $('#stage h2').click()
     expect($('#where').getAttribute('aria-expanded')).toBe('false')
   })
@@ -961,7 +943,7 @@ describe('finishing', () => {
     expect($('[data-act="apply"]')).toBeNull()
     // Another answer makes another plan, which can be carried out too.
     await goTo('#decision-sum-over-product')
-    await key('a')
+    await key('c')
     await goTo('#plan')
     await press('confirm')
     await press('apply')
@@ -982,11 +964,30 @@ describe('finishing', () => {
     expect($('#notice').textContent).toContain('Nothing is saved here')
     await key('k')
     await goTo('#decision-export-b')
-    await key('k')
+    await key('c')
     await goTo('#plan')
     await press('confirm')
     expect($('#plan-text').textContent).toContain('# Review of PR #42')
     expect($('#ask').hidden).toBe(true)
+  })
+
+  it('tells Claude nothing when everything is kept, unless a plan it filed is to be taken back', async () => {
+    const all = Object.fromEntries([first, second].map(d => [d.key, { pick: 'keep', asked: askedOf(d) }]))
+    await open({ hash: '#plan', isOwner: false, docs: { [`${MINE}/state`]: { picks: all } } })
+    await press('confirm')
+    expect(text()).toContain('Finished.')
+    expect(store().docs.get(`record/${READER}`)).toMatchObject({ mode: 'reviewer' })
+    expect(sent()).toEqual([])
+    await goTo('#decision-export-b')
+    await key('c')
+    await goTo('#plan')
+    await press('confirm')
+    await goTo('#decision-export-b')
+    await key('k')
+    await goTo('#plan')
+    await press('confirm')
+    expect(sent().map(m => m.kind)).toEqual(['finish', 'finish'])
+    expect(saved('plan')).toMatchObject({ changes: [] })
   })
 })
 
@@ -1008,7 +1009,7 @@ describe('when the database does not go along', () => {
     expect($('#message').value).toBe('')
     await goTo('#decision-export-b')
     expect($('#message').value).toBe('Why?')
-    await key('k')
+    await key('c')
     await goTo('#plan')
     await press('confirm')
     expect($('#notice').textContent).toContain('could not be saved')

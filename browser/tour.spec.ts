@@ -42,8 +42,7 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
   await page.getByRole('button', { name: 'Close AI Chat' }).click()
 
   await goTo(page, 'decision-pipe-means-json')
-  await expect(next).toBeDisabled()
-  await page.getByRole('radio', { name: /A pipe means JSON/ }).check()
+  await page.getByRole('radio', { name: /Keep: A pipe means JSON/ }).check()
   await next.click()
   await page.getByRole('radio', { name: /Something else/ }).check()
   await page.getByLabel('What would you rather have?').fill('Only when the parent runs in a terminal.')
@@ -101,8 +100,6 @@ test('the steps, the step, and AI Chat each stay in reach, and none covers the w
   const plan = steps.getByRole('link', { name: 'The plan' })
   await plan.scrollIntoViewIfNeeded()
   expect((await box('#steps a[href="#plan"]')).bottom).toBeLessThanOrEqual((await box('#bar')).bottom)
-  // Closed until the decisions are settled: pressing it goes nowhere.
-  await expect(plan).toHaveAttribute('aria-disabled', 'true')
   await steps.getByRole('link', { name: 'What a new command must respect' }).click()
   await expect(page.locator('#stage h2')).toHaveText('What a new command must respect')
   if (size.width < 1000) await expect(steps).toBeHidden()
@@ -283,7 +280,7 @@ test('a reviewer who cannot save or ring still takes the tour and leaves with a 
   await goTo(page, 'decision-pipe-means-json')
   for (let i = 0; i < 3; i += 1) {
     await expect(page.locator('#stage')).toHaveAttribute('data-kind', 'decision')
-    await page.keyboard.press('k')
+    await page.keyboard.press(i === 0 ? 'c' : 'k')
     await page.getByRole('button', { name: 'Next' }).click()
   }
   await expect(page.locator('#notice')).toContainText('make you a Contributor')

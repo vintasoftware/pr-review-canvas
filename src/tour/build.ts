@@ -15,6 +15,7 @@ import { currentHead, parseModelText, PublishError, recordAttempt } from '../rev
 import type { AppContext } from '../server/context.js'
 import { readJson, readText } from '../store/atomic-json.js'
 import type { TourPage } from '../store/tour-store.js'
+import { canvasUrl } from './canvas.js'
 import { type PageBuild, writeTourPage } from './page.js'
 import { tourReview } from './review.js'
 import { type TourValidationInput, type TourValidationResult, validateTourModel } from './validate.js'
@@ -195,7 +196,8 @@ export async function buildTour(
   const { review, page } = await tourReview(ctx, context.target, context.pr)
   await ctx.tours.write(artifact, review)
   if (worktree) await ctx.git.anchorCommit(context.headSha)
-  const built = await writeTourPage(ctx.config.host, tourDir, context, artifact, page?.files ?? {})
+  const canvas = await canvasUrl(ctx, context)
+  const built = await writeTourPage(ctx.config.host, tourDir, context, artifact, page?.files ?? {}, canvas)
   return {
     status: 'built',
     headSha: context.headSha,

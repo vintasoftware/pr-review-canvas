@@ -12,23 +12,23 @@ import {
   answerLine,
   answerOf,
   askedOf,
-  blockedBy,
   buildSteps,
   freshState,
   modeOf,
   noteOf,
   openRestatement,
+  openSteps,
   outcomeOf,
   ownWords,
   pickOf,
   planBasis,
   planDoc,
+  planOf,
   progressOf,
   viewedAs,
   readState,
   signOff,
   stepAsks,
-  stepSettled,
   thread,
   threadState,
   waitingOf,
@@ -184,8 +184,6 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     return true
   }
 
-  /** The first step that holds the way, or -1. */
-  const heldAt = () => (preview ? -1 : steps.findIndex(s => !stepSettled(s, state, options)))
   const chatShown = () => chatting && !alone
   /** @param {import('./model.js').Step} s */
   const threadOf = s => threadState(messages, s, tour, state)
@@ -200,26 +198,18 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /** The plan as confirmed on this very tour: what came of an earlier one's is only in the conversation. */
   const finished = () => (state.finished?.headSha === tour.headSha ? state.finished : undefined)
 
-  /** What the reader does before the next step opens, or null. */
-  function toGoOn() {
-    if (preview || stepSettled(step(), state, options)) return null
-    if (changing() !== null) return 'Add your change to the plan to go on'
-    return step().kind === 'decision' ? 'Pick an answer to go on' : 'Find the answer to go on'
-  }
-
   /** Draws everything an answer, a message, or the store can change. */
   function draw() {
     const here = step()
     const said = thread(messages, here.id, stepAsks(here))
     const open = waitingOf(said)
     const due = open.find(m => m.status === 'reading') ?? open.at(-1)
-    const held = heldAt()
     const shown = chatShown()
     const unread = (/** @type {import('./model.js').Step} */ s) =>
       threadOf(s)?.unread === true && !(shown && s === here)
-    put(el('steps'), stepsHtml(steps, { at, held, progress: s => progressOf(s, state, tour), unread }))
+    put(el('steps'), stepsHtml(steps, { at, progress: s => progressOf(s, state, tour), unread }))
     put(el('where'), whereHtml(steps, at))
-    put(el('nav'), navHtml(steps, at, toGoOn()))
+    put(el('nav'), navHtml(steps, at))
     // Just after an update, the document still speaks of the tour before this one.
     const moved = doc.headSha === tour.headSha && doc.prHead !== tour.headSha ? doc.prHead : undefined
     const outdated = moved === undefined || moved === dismissed ? null : moved
@@ -235,7 +225,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       const landmark = tour.landmarks.find(l => l.id === here.question.landmark)
       put(part('answers'), answersHtml(here.question, state, landmark?.title ?? ''))
     } else if (here.kind === 'plan') {
-      put(part('plan'), planListHtml(data, state))
+      const left = openSteps(steps, state, options)
+      put(part('plan'), planListHtml(data, state, left))
       const outcome = outcomeOf(said, finished())
       put(
         part('handoff'),
@@ -246,6 +237,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
           live: live !== null,
           watching: watching(),
           command: command(),
+          left,
           said: outcome,
           due: waitingOf(outcome).at(-1),
         })
@@ -277,7 +269,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     el('chat').setAttribute('aria-modal', String(sheet))
     for (const id of ['header', 'notice', 'rail', 'page']) el(id).toggleAttribute('inert', sheet)
     put(el('thread'), threadHeadHtml(here, fresh))
-    put(el('threads'), threadsHtml(steps, { at, held, state: threadOf }))
+    put(el('threads'), threadsHtml(steps, { at, state: threadOf }))
     const joined = live !== null
     const rings = live?.canRing === true && doc.url !== undefined
     put(
@@ -385,15 +377,11 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     el('layout').style.setProperty('--above', `${above}px`)
   }
 
-  /** The step the address names, or the first one still held open before it. */
+  /** The step the address names, or the first one. */
   function follow() {
     endSpeech()
     const wanted = steps.findIndex(s => `#${s.id}` === location.hash)
-    const to = wanted === -1 ? 0 : wanted
-    const held = preview ? -1 : blockedBy(steps, to, state, options)
-    at = held === -1 ? to : held
-    // Before the saved answers arrive nothing is settled, so the address keeps where the reader was.
-    if (held !== -1 && early === null) history.replaceState(null, '', `#${step().id}`)
+    at = wanted === -1 ? 0 : wanted
     show()
   }
 
@@ -419,7 +407,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /** Going on from a landmark marks it as viewed, unless the reader just said it is not. @param {number} to */
   function go(to) {
     const next = steps[to]
-    if (next === undefined || (to > at && !preview && !stepSettled(step(), state, options))) return
+    if (next === undefined) return
     const here = step()
     if (here.kind === 'landmark' && to > at && !unticked && !viewed(here.landmark)) mark(here.landmark, true)
     location.hash = next.id
@@ -524,10 +512,13 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     const now = new Date().toISOString()
     const as = mode()
     const confirmed = { at: now, headSha: tour.headSha, basis: planBasis(tour, state, as), filed: false }
+    const { changes, notes } = planOf(tour, state)
+    // With nothing to carry out, Claude has work only where a plan it filed before is to be taken back.
+    const asks = changes.length + notes.length > 0 || messages.some(m => m.kind === 'finish')
     if (live !== null) {
       try {
         await live.finish(planDoc(data, state, as, now, author()), signOff(tour, state, as, now))
-        confirmed.filed = await send('finish', '', here)
+        confirmed.filed = !asks || (await send('finish', '', here))
       } catch {
         trouble = 'unsaved'
       }
@@ -795,10 +786,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   // ---- events
   document.addEventListener('click', event => {
     const target = /** @type {Element} */ (event.target)
-    if (target.closest('a[aria-disabled="true"]') !== null) event.preventDefault()
     const acting = /** @type {HTMLElement | null} */ (target.closest('[data-act]'))
     // A press outside an open list closes it, and so does the link chosen in it.
-    const inList = target.closest('.pop') !== null && target.closest('a:not([aria-disabled])') === null
+    const inList = target.closest('.pop') !== null && target.closest('a') === null
     if (acting?.dataset['pop'] === undefined && !inList) pop(null)
     if (acting !== null) acts[acting.dataset['act'] ?? '']?.(acting)
   })
@@ -847,8 +837,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       ArrowRight: () => go(at + 1),
       ArrowLeft: () => go(at - 1),
       k: () => pick('keep'),
-      a: () => pick('change'),
-      c: () => {
+      c: () => pick('change'),
+      s: () => {
         pick('other')
         part('other')?.querySelector('textarea')?.focus()
       },

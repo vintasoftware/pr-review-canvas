@@ -13,6 +13,7 @@ import {
   noticeHtml,
   optionsHtml,
   peopleHtml,
+  planListHtml,
   restatementHtml,
   stepHtml,
   stepsHtml,
@@ -32,6 +33,7 @@ const data = {
   key: '42',
   options: { finalQuiz: 'on', grill: true, dictation: true, ownChange: true },
   blobBase: 'https://github.com/acme/widgets/blob/abc/',
+  canvas: null,
 }
 const [decision] = /** @type {[import('./model.js').Decision]} */ (tour.decisions)
 const XSS = '<img src=x onerror=alert(1)>'
@@ -53,14 +55,13 @@ describe('text from data', () => {
     const drawn = [
       headerHtml(evil),
       ...buildSteps(evil).map(s => stepHtml(s, evil, () => XSS)),
-      stepsHtml(buildSteps(evil), { at: 0, held: -1, progress: () => 'open', unread: () => true }),
+      stepsHtml(buildSteps(evil), { at: 0, progress: () => 'open', unread: () => true }),
       threadsHtml(buildSteps(evil), {
         at: 0,
-        held: -1,
         state: () => ({ count: 1, waiting: false, unread: false }),
       }),
       ...buildSteps(evil).flatMap((s, i) => [threadHeadHtml(s, 1), whereHtml(buildSteps(evil), i)]),
-      ...buildSteps(evil).map((_, i) => navHtml(buildSteps(evil), i, null)),
+      ...buildSteps(evil).map((_, i) => navHtml(buildSteps(evil), i)),
       watchHtml(null, XSS),
       optionsHtml(/** @type {any} */ (evil.tour.decisions[0]), undefined, null),
       peopleHtml([{ id: 'u', headSha: 'a', mode: 'author', at: XSS }], { u: { name: XSS } }, 'a'),
@@ -168,30 +169,23 @@ describe('the steps', () => {
 describe('the list of steps and the way on', () => {
   const steps = buildSteps(data)
 
-  it('mark where the reader is, what is done, and what is still closed', () => {
+  it('mark where the reader is and what is done', () => {
     const list = stepsHtml(steps, {
       at: 5,
-      held: 5,
       progress: s => (s.id === 'landmark-before' ? 'done' : 'open'),
       unread: s => s.id === 'landmark-sum',
     })
     expect(list).toContain('<a href="#landmark-before" data-mark="done"')
     expect(list).toContain('<span class="sr">1 of 4 done</span>')
-    expect(list).toContain('<a href="#decision-sum-over-product" data-mark="open"  aria-current="step"')
-    expect(
-      list.match(/data-mark="closed" aria-disabled="true" title="Answer the earlier steps/g)
-    ).toHaveLength(2)
+    expect(list).toContain('<a href="#decision-sum-over-product" data-mark="open" aria-current="step"')
     expect(list).toContain('(new answer)')
     expect(whereHtml(steps, 5)).toContain('6 of 8')
   })
 
-  it('hold the next step while this one is not settled, and end at the plan', () => {
-    expect(navHtml(steps, 0, null)).toContain('>Start<')
-    const held = navHtml(steps, 5, 'Pick an answer to go on')
-    expect(held).toMatch(/data-act="next" class="go" disabled>Next</)
-    expect(held).toContain('Pick an answer to go on')
-    expect(navHtml(steps, 6, null)).toContain('>Next<')
-    expect(navHtml(steps, 7, null)).not.toContain('data-act="next"')
+  it('go on from every step, and end at the plan', () => {
+    expect(navHtml(steps, 0)).toContain('>Start<')
+    expect(navHtml(steps, 5)).toContain('>Next<')
+    expect(navHtml(steps, 7)).not.toContain('data-act="next"')
   })
 
   it('say where each conversation stands', () => {
@@ -201,9 +195,9 @@ describe('the list of steps and the way on', () => {
       'landmark-sum': { count: 1, waiting: true, unread: false },
       plan: { count: 3, waiting: false, unread: true },
     }
-    const list = threadsHtml(steps, { at: 0, held: 5, state: s => states[s.id] ?? null })
-    expect(list).toMatch(/The whole tour<.*2 messages.*waiting.*#plan" aria-disabled.*new answer/)
-    expect(threadsHtml(steps, { at: 0, held: -1, state: () => null })).toContain('No conversations yet')
+    const list = threadsHtml(steps, { at: 0, state: s => states[s.id] ?? null })
+    expect(list).toMatch(/The whole tour<.*2 messages.*waiting.*#plan".*new answer/)
+    expect(threadsHtml(steps, { at: 0, state: () => null })).toContain('No conversations yet')
   })
 })
 
@@ -238,14 +232,27 @@ describe('the code', () => {
   })
 })
 
+describe('the head of the page', () => {
+  it('links the canvas, where there is one', () => {
+    expect(headerHtml(data)).not.toContain('canvas')
+    const local = headerHtml({ ...data, canvas: 'http://localhost:3010/r/acme/widgets/review/42' })
+    expect(local).toMatch(
+      /href="http:\/\/localhost:3010\/r\/acme\/widgets\/review\/42".*review app.*canvas available/
+    )
+    expect(headerHtml({ ...data, canvas: 'https://viewer.example/?pr=acme/widgets/42' })).toContain(
+      'in the viewer'
+    )
+  })
+})
+
 describe('the answers', () => {
   const asked = askedOf(decision)
 
   it('choose nothing for the reader, and show what the author answered for reference', () => {
     const fresh = optionsHtml(decision, undefined, 'Ana, as the author, kept it')
     expect(fresh).not.toContain('checked')
-    expect(fresh).toContain(`${decision.keep.label} <span class="pill">In the code</span>`)
-    expect(fresh).toContain(`${decision.change.label} <span class="pill">Not in the code</span>`)
+    expect(fresh).toContain(`<b>Keep: ${decision.keep.label} <span class="pill">In the code</span></b>`)
+    expect(fresh).toContain(`<b>Change: ${decision.change.label}</b>`)
     expect(fresh).toContain('For reference: Ana, as the author, kept it.')
     expect(fresh).not.toContain('Clear answer')
     const change = { what: 'Multiply', where: [] }
@@ -255,7 +262,11 @@ describe('the answers', () => {
     expect(settled).toContain('>Edit<')
     expect(settled).toContain('<i>Bad:</i> The spec would have to change.')
     expect(settled).toContain('<span class="bad">No real downside.')
-    expect(optionsHtml(decision, { pick: 'keep', asked }, null)).not.toContain('>Edit<')
+    expect(settled).toContain('In your plan.')
+    // What is kept is in no plan.
+    const kept = optionsHtml(decision, { pick: 'keep', asked }, null)
+    expect(kept).toContain('Clear answer')
+    expect(kept).not.toMatch(/>Edit<|In your plan/)
     expect(optionsHtml(decision, { pick: 'other', asked }, null)).not.toContain('Clear answer')
   })
 
@@ -347,6 +358,7 @@ describe('handing the plan over', () => {
     live: true,
     watching: /** @type {const} */ ('wakes'),
     command: '/pr-tour 42',
+    left: [],
     said: [],
     due: undefined,
   }
@@ -363,14 +375,9 @@ describe('handing the plan over', () => {
   }
 
   it('asks to confirm, and again when something changed since', () => {
-    const state = freshState()
-    const changing = { ...state, picks: { [decision.key]: { pick: /** @type {const} */ ('change'), asked } } }
-    expect(handoffHtml(data, { ...base, mode: 'author', state: changing })).toContain('you get a prompt')
-    // With everything kept there are no changes to speak of.
-    const keeping = { ...state, picks: { [decision.key]: { pick: /** @type {const} */ ('keep'), asked } } }
-    const kept = handoffHtml(data, { ...base, mode: 'author', state: keeping })
-    expect(kept).toContain('When you confirm, everyone who takes the tour can see your decisions.')
-    expect(kept).not.toContain('prompt')
+    const picks = { [decision.key]: { pick: /** @type {const} */ ('change'), asked } }
+    const state = { ...freshState(), picks }
+    expect(handoffHtml(data, { ...base, mode: 'author', state })).toContain('you get a prompt')
     expect(handoffHtml(data, { ...base, mode: 'reviewer', state })).toContain('you get a suggestion')
     const finished = { at: '', headSha: tour.headSha, basis: 'older' }
     expect(handoffHtml(data, { ...base, mode: 'author', state: { ...state, finished } })).toContain(
@@ -381,12 +388,36 @@ describe('handing the plan over', () => {
     expect(
       handoffHtml(data, { ...base, mode: 'author', state: { ...state, finished: earlier } })
     ).not.toContain('again')
+    const left = buildSteps(data).filter(s => s.kind === 'decision')
+    const waits = handoffHtml(data, { ...base, mode: 'author', state: freshState(), left })
+    expect(waits).toContain('Answer what is left')
+    expect(waits).not.toContain('<button')
+    expect(planListHtml(data, freshState(), left)).toContain(`href="#decision-${decision.key}"`)
+  })
+
+  it('makes no plan when everything is kept, but for the notes', () => {
+    const picks = { [decision.key]: { pick: /** @type {const} */ ('keep'), asked } }
+    const state = { ...freshState(), picks }
+    const kept = handoffHtml(data, { ...base, mode: 'author', state })
+    expect(kept).toContain('>Finish tour<')
+    expect(kept).toContain('There is nothing to change.')
+    expect(kept).not.toMatch(/prompt|plan|watching/)
+    const done = handed('reviewer', 'keep')
+    expect(done).toContain('Finished.')
+    expect(done).not.toMatch(/<button|suggestion/)
+    const finished = { at: '', headSha: tour.headSha, basis: planBasis(tour, state, 'author'), filed: false }
+    expect(handoffHtml(data, { ...base, mode: 'author', state: { ...state, finished } })).toContain(
+      'Try again'
+    )
+    const [landmark] = /** @type {[import('./model.js').Landmark]} */ (tour.landmarks)
+    const notes = { [landmark.id]: { asked: landmark.title, text: 'Rename it.' } }
+    expect(handoffHtml(data, { ...base, mode: 'author', state: { ...state, notes } })).toContain(
+      'Confirm plan'
+    )
   })
 
   it('offers the author to have the changes made, once', () => {
     expect(handed('author', 'change')).toContain('data-act="apply"')
-    expect(handed('author', 'keep')).not.toContain('data-act="apply"')
-    expect(handed('author', 'keep')).toContain('nothing to change')
     const said = [{ id: 'm', place: 'plan', role: 'reader', kind: 'apply', text: 'go', at: '2026-01-03' }]
     expect(handed('author', 'change', { said })).not.toContain('data-act="apply"')
     const alone = handed('author', 'change', { live: false })
@@ -396,6 +427,5 @@ describe('handing the plan over', () => {
 
   it('points a reviewer to their pending review, when there is one to use', () => {
     expect(handed('reviewer', 'change')).toContain('pending review')
-    expect(handed('reviewer', 'keep')).toContain('Copy the suggestion into your review')
   })
 })
