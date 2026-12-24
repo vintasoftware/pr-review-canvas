@@ -323,6 +323,11 @@ export function validateTourModel(raw: unknown, input: TourValidationInput): Tou
       })
     }
   })
+  model.background.forEach((b, i) => {
+    tooLong(`background.${i}.topic`, b.topic, caps.backgroundTopic)
+    plain(`background.${i}.topic`, b.topic)
+    tooLong(`background.${i}.explanation`, b.explanation, caps.backgroundExplanation)
+  })
   model.notToured.forEach((n, i) => {
     tooLong(`notToured.${i}.title`, n.title, caps.notToured)
     plain(`notToured.${i}.title`, n.title)

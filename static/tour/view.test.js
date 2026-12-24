@@ -44,6 +44,7 @@ describe('text from data', () => {
         ...tour,
         pr: { ...tour.pr, title: XSS, author: XSS },
         blastRadius: [XSS],
+        background: [{ topic: XSS, explanation: XSS }],
         landmarks: tour.landmarks.map(l => ({ ...l, title: XSS, lead: XSS, body: [XSS] })),
         decisions: [{ ...decision, title: XSS, context: XSS, keep: { label: XSS, good: XSS, bad: XSS } }],
         notToured: [{ title: XSS, paths: [XSS] }],
@@ -96,6 +97,16 @@ describe('text from data', () => {
     }
     expect(threadHtml([asked, answer], data.blobBase)).toContain(`/blob/${'b'.repeat(40)}/src/a.ts#L3`)
     expect(threadHtml([answer], data.blobBase)).toContain('/blob/abc/src/a.ts#L3')
+  })
+})
+
+describe('the overview', () => {
+  const cover = (/** @type {Partial<typeof tour>} */ over) =>
+    stepHtml({ kind: 'cover', id: 'cover', title: '' }, { ...data, tour: { ...tour, ...over } }, () => '')
+
+  it('explains the terms the tour uses, when it uses any', () => {
+    expect(cover({})).toContain('<dt>run()</dt><dd>What the app calls to get its number.</dd>')
+    expect(cover({ background: [] })).not.toContain('Background')
   })
 })
 

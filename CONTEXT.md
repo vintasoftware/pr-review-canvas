@@ -116,6 +116,9 @@ _Avoid_: Live review, live AI chat
 A guided pass over one change that builds the reader's theory of it: landmarks that explain, decisions the reader keeps or changes, a quiz, and a plan. It is written once per head commit and published as an artifact, so the author and every reviewer take the same tour; it stands beside the canvas, and either can be used without the other.
 _Avoid_: Self-review, Walkthrough, Deck, Onboarding
 
+**Background** (of a tour):
+The terms of the project and its field that a tour uses, each with a short explanation, in the overview. It lets the tour use them without stopping to define them. The first landmark's stage has the same name: that one is the world before the change.
+
 **Landmark**:
 One idea of a tour, told in order: first the world before the change and why the change matters, then what the change means to the world, then why each part is the way it is, last what a later change must respect. The code behind a landmark is available but never required.
 _Avoid_: Beat, Semantic layer, Slide, File

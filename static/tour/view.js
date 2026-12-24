@@ -310,6 +310,16 @@ export function stepHtml(step, data, draft) {
   return planHtml(data)
 }
 
+/** The words of the project and its field that the tour uses, for a reader who does not know them. @param {TourData['tour']['background']} topics */
+const backgroundHtml = topics =>
+  topics.length === 0
+    ? ''
+    : fold(
+        'Background',
+        `<dl class="terms">${topics.map(t => `<dt>${inline(t.topic)}</dt><dd>${inline(t.explanation)}</dd>`).join('')}</dl>`,
+        'open'
+      )
+
 /** @param {TourData} data */
 function coverHtml({ tour, options }) {
   const quiz = options.finalQuiz === 'off' ? [] : tour.quiz
@@ -318,6 +328,7 @@ function coverHtml({ tour, options }) {
   return `<article class="card">${cardHead(KIND.cover, `about ${minutesOf(tour)} minutes`, 'What is in this tour')}
 <div class="card-b"><p class="lead">${counted(tour.landmarks.length, 'landmark')} to read, ${counted(tour.decisions.length, 'decision')} to make${quiz.length === 0 ? '' : `, then ${counted(quiz.length, 'question')} on what you read`}. At the end you get a plan to act on.</p>
 <div data-part="mode"></div></div>
+${backgroundHtml(tour.background)}
 ${rowsHtml(
   'Landmarks',
   tour.landmarks.map(l => link(`landmark-${l.id}`, l.title)),

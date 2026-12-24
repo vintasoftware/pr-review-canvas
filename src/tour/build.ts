@@ -151,6 +151,7 @@ export function tourArtifactOf(
     blastRadius: context.blastRadius,
     budget: context.budget,
     guide: context.guide.path,
+    background: model.background,
     landmarks: model.landmarks,
     decisions: model.decisions,
     quiz: model.quiz,

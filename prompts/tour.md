@@ -69,10 +69,10 @@ text a reader sees: titles, leads, bodies, labels and captions in the pictures, 
 
 - **A landmark's title names its topic**, the way a page of good documentation does: "How a failed job is
   retried", "What happens to queued jobs after a deploy". The overview lists every title before the first
-  landmark, so use only words the reader has by then: what a user sees, or the plain name of a part of the
-  system.
+  landmark, so use only words the reader has by then: what a user sees, the plain name of a part of the
+  system, or a term that `background` explains.
 - **The lead answers the title**, in one or two short sentences. Someone who reads only the title and the
-  lead has the main fact.
+  lead has the main fact. It names its subject ("A failed job…"), and does not open with "It" or "They".
 - **A decision's title is a question** about the behavior the reader decides on: "Should a job be retried
   after the user cancels it?".
 - **Keep it short and in plain words.** Say what happens. Leave out what a reader does not need in order to
@@ -82,6 +82,9 @@ text a reader sees: titles, leads, bodies, labels and captions in the pictures, 
   that has them. Elsewhere say what the thing does: "the list of jobs that can be retried". A command that a
   person types, or a setting that they set, may be named. A picture may show code when the
   code itself is what it explains.
+- **Use the project's terms.** Its glossary, its docs, and its screens have a word for most things in the
+  change, and its field has others. Use that word from the first sentence, without describing the thing in its
+  place or stopping to define it: `background` has explained it before the first landmark.
 - **Name people by their role**: the author, a reviewer, a user, an admin. Say what each of them does,
   sees, or gets.
 - **Use the literal verb.** A command prints, passes, or refuses. A page shows, saves, or hides. When the
@@ -99,6 +102,7 @@ The same facts, from an unrelated change, as a tour gets them wrong and as it sh
 | Landmark title | "A retry keeps the slot and the attempts that count" | "How a failed job is retried" |
 | Landmark title | "Add a new type to `RETRYABLE`, or the silent failure comes back" | "How the queue knows which jobs to retry" |
 | Lead | "The queue remembers; the worker only asks." | "The queue saves the state of each job. When a job fails, a worker runs it again up to five times." |
+| Lead | "The tool shows the work that waits, by team. The project calls this page a board." | "The board shows the jobs that wait, by team." |
 | Body | "`scheduleRetry()` backs off by `2 ** n` seconds up to `MAX_DELAY`, and only `RETRYABLE` types are held." | "The queue waits a little longer before each new attempt. Other jobs keep running in the meantime." |
 | Body | "Your place in the rota decides what a failure becomes." | "The person on call gets a page when a job fails. Everyone else sees it in the daily report." |
 | Decision title | "Retries outlive a cancel" | "Should a job be retried after the user cancels it?" |
@@ -153,9 +157,22 @@ of them takes under eight minutes. What the budget leaves out is listed as `notT
 knows what they did not see: each entry is one reason (its `title`) and the `paths` of the diff it
 covers, so files left out for the same reason share an entry ("CSS notation only", five files).
 
+## Background
+
+`background` is a short list in the overview, before the first landmark: the terms of the project and of its
+field that the tour uses and a newcomer would not know. It is what lets every other text use them freely. Read
+the project's glossary when it has one (`CONTEXT.md`, `GLOSSARY.md`, a page of its docs), and keep its words
+and its meaning.
+
+- Two to five terms are usual, six at most, the one the others build on first. Take a term only when the
+  tour uses it. Leave out what any developer knows. A change that needs none has `"background": []`.
+- `topic` is the term as the tour writes it. `explanation` says what it is and what it is for, in one or two
+  short sentences, as "Writing" says. A term that this change introduces is one of them when the titles use it.
+  How the change works, and what it changes about the others, belongs to the landmarks.
+
 ## Landmarks
 
-Landmarks open with a background, then follow the stages listed below. Every landmark has an `id`
+Landmarks open with the world before the change, then follow the stages listed below. Every landmark has an `id`
 (a slug), a `stage`, a `title`, a `lead` (one or two sentences), a scene, a `body`, and the code behind it.
 The page shows them in that order: the title and the lead, then the scene, wide, then the body. The
 reader looks at the scene before reading the body, so the scene carries the idea and the
@@ -179,7 +196,7 @@ few words and never retold.
   the reader.
 
 1. `background`, exactly one, first: the world before the change and why the change matters. The
-   part of the existing system the change touches, told for a reader who does not know it, and
+   part of the existing system the change touches, told in the terms that `background` explained, and
    the cost of leaving it as it was: what users asked for, what broke, what the old shape made
    hard. Describe the old behavior as it was, and say when it is what this change replaces. It
    teaches the one rule the rest of the tour builds on, on the fewest rows or parts that show it;

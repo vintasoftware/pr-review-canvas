@@ -10,6 +10,7 @@ const SCENE = (text: string, technique: string) =>
 
 export function syntheticTourModel(): TourModel {
   return {
+    background: [{ topic: 'run()', explanation: 'What the app calls to get its number.' }],
     landmarks: [
       {
         id: 'before',

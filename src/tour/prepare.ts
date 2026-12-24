@@ -84,6 +84,7 @@ async function clearTourDir(tourDir: string): Promise<void> {
 /** A stored tour as the model the generator writes: its pictures go to their own files. */
 export function tourModelOf(artifact: TourArtifact): TourModel {
   return {
+    background: artifact.background,
     landmarks: artifact.landmarks.map(({ scene: _scene, micro: _micro, ...rest }) => rest),
     decisions: artifact.decisions,
     quiz: artifact.quiz,

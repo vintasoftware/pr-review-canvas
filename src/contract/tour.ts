@@ -20,6 +20,8 @@ export const PICKS = ['keep', 'change'] as const
 
 /** Visible-character caps on the generator's prose. Numbers, so the prompt can print them. */
 export const TOUR_CAPS = {
+  backgroundTopic: 60,
+  backgroundExplanation: 240,
   landmarkTitle: 80,
   lead: 200,
   /** One paragraph of a landmark's body, or of a literate diff: about 60 words. */
@@ -43,6 +45,8 @@ export const TOUR_LIMITS = {
   sceneChars: 12_000,
   /** Characters of one code chunk's diff. */
   diffChars: 6_000,
+  /** Terms the overview explains before the first landmark. */
+  backgroundTopics: 6,
   codePerLandmark: 3,
   /** Paragraphs and embedded chunks of a literate diff: up to three chunks, a few snippets, and the prose between them. */
   literateBlocks: 12,
@@ -146,6 +150,14 @@ export function literateBlockSchema(caps: TourCaps) {
   ])
 }
 
+/** A term the tour uses, explained in the overview to a reader who does not know the project or its field. */
+export function tourBackgroundSchema(caps: TourCaps) {
+  return z.object({
+    topic: text(caps, 'backgroundTopic'),
+    explanation: text(caps, 'backgroundExplanation'),
+  })
+}
+
 export function landmarkSchema(caps: TourCaps) {
   return z.object({
     id: slug(),
@@ -231,6 +243,7 @@ export function notTouredSchema(caps: TourCaps) {
 export function tourModelSchema(visibleCaps: TourCaps) {
   const caps = hardTourCaps(visibleCaps)
   return z.object({
+    background: z.array(tourBackgroundSchema(caps)).max(TOUR_LIMITS.backgroundTopics).default([]),
     landmarks: z.array(landmarkSchema(caps)).min(TOUR_LIMITS.minLandmarks),
     /** Why the tour needs one why landmark over the budget; validation asks for it then. */
     overBudget: text(caps, 'overBudget').optional(),
@@ -257,6 +270,7 @@ export const TourArtifactSchema = z.object({
   budget: TourBudgetSchema,
   /** The guide the tour was generated with, relative to the repository, or null without one. */
   guide: z.string().nullable(),
+  background: z.array(tourBackgroundSchema(TOUR_ARTIFACT_HARD_CAPS)).default([]),
   landmarks: z.array(landmarkSchema(TOUR_ARTIFACT_HARD_CAPS)),
   decisions: z.array(decisionSchema(TOUR_ARTIFACT_HARD_CAPS)),
   quiz: z.array(quizQuestionSchema(TOUR_ARTIFACT_HARD_CAPS)),

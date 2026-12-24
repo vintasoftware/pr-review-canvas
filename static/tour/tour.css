@@ -645,6 +645,19 @@ button .t code {
   font-weight: 400;
 }
 
+.terms {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+}
+.terms dt {
+  font-weight: 600;
+}
+.terms dd {
+  margin: 0 0 8px;
+}
+
 /* ---- Code ---- */
 .tabs {
   display: flex;

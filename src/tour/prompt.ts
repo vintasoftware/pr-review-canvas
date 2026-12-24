@@ -67,6 +67,7 @@ function capsMarkdown(ctx: TourContext): string {
     `- landmark title: ${c.landmarkTitle}; lead: ${c.lead}; each body paragraph and literate paragraph: ${c.paragraph}; a body: ${TOUR_LIMITS.bodyParagraphs} paragraphs`,
     `- decision title: ${c.decisionTitle}; context: ${c.context}; each side's label: ${c.sideLabel}; its good and its bad: ${c.tradeOff} each`,
     `- quiz question: ${c.question}; option: ${c.option}; why: ${c.why}`,
+    `- background topic: ${c.backgroundTopic}, and its explanation: ${c.backgroundExplanation}`,
     `- try-it step or look line: ${c.tryItLine}; not-toured title: ${c.notToured}`,
     '- a scene or micro-world: 12,000 characters of HTML; a code chunk: 6,000 characters of diff',
   ].join('\n')
