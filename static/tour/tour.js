@@ -18,6 +18,7 @@ import {
   modeOf,
   noteOf,
   openRestatement,
+  outcomeOf,
   ownWords,
   pickOf,
   planBasis,
@@ -33,6 +34,7 @@ import {
 } from './model.js'
 import {
   answersHtml,
+  chatStatusHtml,
   codeHtml,
   emptyHtml,
   handoffHtml,
@@ -53,7 +55,6 @@ import {
   threadHtml,
   threadsHtml,
   waitingHtml,
-  watchHtml,
   whereHtml,
 } from './view.js'
 
@@ -186,17 +187,16 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   function draw() {
     const here = step()
     const said = thread(messages, here.id, stepAsks(here, tour))
-    const waiting = waitingOf(said).length > 0
+    const due = waitingOf(said).at(-1)
     const held = heldAt()
     const shown = chatShown()
     const unread = (/** @type {import('./model.js').Step} */ s) =>
-      (threadOf(s)?.unread ?? null) !== null && !(shown && s === here)
+      threadOf(s)?.unread === true && !(shown && s === here)
     put(el('steps'), stepsHtml(steps, { at, held, progress: s => progressOf(s, state, tour), unread }))
     put(el('where'), whereHtml(steps, at))
     put(el('nav'), navHtml(steps, at, toGoOn()))
     const outdated = doc.prHead !== undefined && doc.prHead !== tour.headSha ? doc.prHead : null
     put(el('notice'), noticeHtml({ trouble, outdated, isOwner: live?.isOwner ?? false }))
-    const status = live === null ? '' : watchHtml(watching(), command())
     const proposed = changing() === null ? undefined : openRestatement(said)
     const talks = options.grill && !alone
 
@@ -208,7 +208,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       put(part('answers'), answersHtml(here.question, state, landmark?.title ?? ''))
     } else if (here.kind === 'plan') {
       put(part('plan'), planListHtml(data, state))
-      const outcome = said.filter(ofThePlan)
+      const outcome = outcomeOf(said, state.finished)
       put(
         part('handoff'),
         handoffHtml(data, {
@@ -219,7 +219,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
           watching: watching(),
           command: command(),
           said: outcome,
-          waiting: waitingOf(outcome).length > 0,
+          due: waitingOf(outcome).at(-1),
         })
       )
     } else if (here.kind === 'decision') {
@@ -230,7 +230,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       put(part('options'), optionsHtml(here.decision, pickOf(state, here.decision), shared))
       part('other')?.toggleAttribute('hidden', changing() === null)
       part('words')?.toggleAttribute('hidden', again !== undefined || (talks && begun))
-      const talk = { talks, begun, waiting, proposed: proposed !== undefined }
+      const talk = { talks, begun, waiting: due !== undefined, proposed: proposed !== undefined }
       put(part('talk'), again === undefined ? talkHtml(talk) : '')
       put(part('proposal'), restatementHtml(again))
     }
@@ -248,9 +248,10 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     for (const id of ['header', 'notice', 'rail', 'page']) el(id).toggleAttribute('inert', sheet)
     put(el('thread'), threadHeadHtml(here, fresh))
     put(el('threads'), threadsHtml(steps, { at, held, state: threadOf }))
-    put(el('chat-watch'), status)
+    const joined = live !== null
+    put(el('chat-watch'), chatStatusHtml({ trouble, joined, watching: watching(), command: command() }))
     const told = say(threadHtml(said) || emptyHtml(here))
-    const due = put(el('waiting'), waitingHtml(waiting, watching()))
+    const waits = put(el('waiting'), waitingHtml(due, watching()))
     const offered = put(
       el('proposal'),
       restatementHtml(
@@ -260,7 +261,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     // A proposed change is read from its top; anything else said, at its end.
     const transcript = el('transcript')
     messageBox().rows = el('proposal').innerHTML === '' ? 3 : 1
-    if (told || due || offered)
+    if (told || waits || offered)
       transcript.scrollTop =
         el('proposal').innerHTML === '' ? transcript.scrollHeight : el('proposal').offsetTop - 12
     fit()
@@ -280,17 +281,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
    * @param {import('./model.js').Step} here @param {Message[]} said
    */
   function hear(here, said) {
-    const unread = threadOf(here)?.unread ?? null
-    if (unread === null) return
-    const answer = said.find(m => m.id === unread)
-    if (chatShown() || (here.kind === 'plan' && answer !== undefined && ofThePlan(answer)))
-      change(s => void (s.heard[here.id] = unread))
-  }
-
-  /** Whether a message is what came of the plan, which the plan's own box shows. @param {Message} m */
-  const ofThePlan = m => {
-    const asked = m.role === 'reader' ? m : messages.find(a => a.id === m.replyTo)
-    return asked?.kind === 'finish' || asked?.kind === 'apply'
+    const onScreen = chatShown() ? said : here.kind === 'plan' ? outcomeOf(said, state.finished) : []
+    const fresh = onScreen.filter(m => m.role === 'claude' && !state.heard.includes(m.id)).map(m => m.id)
+    if (fresh.length > 0) change(s => void s.heard.push(...fresh))
   }
 
   /** Draws the step at `at` whole: its text boxes, its frames, and then its changing parts. */
@@ -358,17 +351,18 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   }
 
   /** @param {Message['kind']} kind @param {string} text @param {Element} [near] */
-  async function send(kind, text, near = el('stage')) {
+  async function send(kind, text, here = step(), near = el('stage')) {
     if (live === null) return false
     try {
-      await live.send({ place: step().id, asked: stepAsks(step(), tour), kind, text })
+      await live.send({ place: here.id, asked: stepAsks(here, tour), kind, text })
     } catch {
-      trouble = 'unsaved'
+      // That they may only read says more, and what to do about it.
+      if (trouble !== 'readonly') trouble = 'unsaved'
       draw()
       return false
     }
     const bell = await live.ring(
-      `On the tour, at “${step().title}”. The message is in the tour's database.`,
+      `On the tour, at “${here.title}”. The message is in the tour's database.`,
       near,
       state.bell
     )
@@ -377,19 +371,22 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   }
 
   /**
-   * Sends what a box holds, and empties it at once. What could not be sent is put back.
+   * Sends what a box holds, and empties it at once. What could not be sent is put back, before what
+   * was written since. Answers whether it was sent.
    * @param {Message['kind']} kind @param {string} id @param {string} draft
    */
   async function sendBox(kind, id, draft) {
     const box = /** @type {HTMLTextAreaElement} */ (el(id))
     const text = box.value.trim()
-    if (text === '') return
+    if (text === '' || live === null) return false
     box.value = ''
     delete drafts[draft]
-    if (await send(kind, text)) return
-    drafts[draft] = text
+    if (await send(kind, text)) return true
+    const words = [text, drafts[draft] ?? ''].filter(w => w !== '').join('\n')
+    drafts[draft] = words
     // The message box is every step's: it takes the words back only on the step they are about.
-    if (id !== 'message' || draft === `ask-${step().id}`) box.value = text
+    if (id !== 'message' || draft === `ask-${step().id}`) box.value = words
+    return false
   }
 
   /** @param {import('./model.js').Pick['pick']} side */
@@ -409,10 +406,10 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     if (here.kind === 'decision') change(s => void delete s.picks[here.decision.key])
   }
 
-  /** @param {import('./model.js').Restatement | null} settled */
+  /** @param {import('./model.js').Restatement} settled */
   function settle(settled) {
     const here = step()
-    if (here.kind !== 'decision' || settled === null) return
+    if (here.kind !== 'decision') return
     const { key: decision } = here.decision
     delete drafts[`other-${decision}`]
     delete reopened[decision]
@@ -423,13 +420,14 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   async function confirm() {
     if (confirming) return
     confirming = true
+    const here = step()
     const now = new Date().toISOString()
     const as = mode()
     const finished = { at: now, headSha: tour.headSha, basis: planBasis(tour, state, as), filed: false }
     if (live !== null) {
       try {
         await live.finish(planDoc(data, state, as, now, author()), signOff(tour, state, as, now))
-        finished.filed = await send('finish', '')
+        finished.filed = await send('finish', '', here)
       } catch {
         trouble = 'unsaved'
       }
@@ -502,10 +500,13 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     chat: () => setChat(!chatting),
     'open-chat': () => setChat(true),
     'close-chat': () => setChat(false),
-    send: () => {
+    send: async () => {
       const d = options.grill ? changing() : null
-      if (d !== null && typed('message') !== '') delete reopened[d.key]
-      return sendBox(d === null ? 'question' : 'change', 'message', `ask-${step().id}`)
+      const sent = await sendBox(d === null ? 'question' : 'change', 'message', `ask-${step().id}`)
+      if (!sent || d === null) return
+      // What they said since is what the change is now: Claude restates it.
+      delete reopened[d.key]
+      draw()
     },
     say: () => {
       const d = changing()
@@ -520,7 +521,11 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       if (here.kind !== 'decision') return
       const said = thread(messages, here.id, stepAsks(here, tour))
       const draft = [typed(`other-${here.decision.key}`), changing() === null ? '' : typed('message')]
-      settle(ownWords(said, draft.filter(w => w !== '').join('\n'), here.decision))
+      const words = ownWords(said, draft.filter(w => w !== '').join('\n'), here.decision)
+      if (words === null) return
+      messageBox().value = ''
+      delete drafts[`ask-${here.id}`]
+      settle(words)
     },
     approve: () => {
       const where = typed('re-where')
@@ -528,8 +533,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
         .map(w => w.trim())
         .filter(w => w !== '')
       const unchanged = typed('re-same')
-      if (typed('re-what') !== '')
-        settle({ what: typed('re-what'), where, ...(unchanged === '' ? {} : { unchanged }) })
+      if (typed('re-what') === '') return
+      settle({ what: typed('re-what'), where, ...(unchanged === '' ? {} : { unchanged }) })
       // What was settled is on the step, which a floating chat would cover.
       if (chatShown() && !wide.matches) setChat(false)
       const next = /** @type {HTMLElement | null} */ (el('nav').querySelector('[data-act="next"]'))
@@ -539,7 +544,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     apply: () => send('apply', 'Make the changes in the plan.'),
     update: () => {
       setChat(true)
-      return send('update', 'Update the tour to the pull request as it is now.', el('notice'))
+      return send('update', 'Update the tour to the pull request as it is now.', step(), el('notice'))
     },
     copy: async t => {
       const text = /** @type {HTMLElement} */ (

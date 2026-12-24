@@ -12,6 +12,7 @@ import {
   freshState,
   modeOf,
   openRestatement,
+  outcomeOf,
   ownWords,
   pickOf,
   planBasis,
@@ -175,17 +176,35 @@ describe('the conversation', () => {
     })
   })
 
+  it('gives a confirmed plan only what was asked of it since, and the answers to that', () => {
+    const at = '2026-01-02T00:00:00Z'
+    const said = [
+      message({ id: 'old', kind: 'finish' }),
+      message({ id: 'to-old', role: 'claude', kind: 'answer', replyTo: 'old', at: '2026-01-03T00:00:00Z' }),
+      message({ id: 'new', kind: 'finish', at }),
+      message({ id: 'to-new', role: 'claude', kind: 'answer', replyTo: 'new', at }),
+      message({ id: 'why', at }),
+      message({ id: 'do', kind: 'apply', at }),
+    ]
+    expect(outcomeOf(said, { at, headSha: '', basis: '' }).map(m => m.id)).toEqual(['new', 'to-new', 'do'])
+    expect(outcomeOf(said, undefined)).toEqual([])
+  })
+
   it('sums up a step: how much was said, whether an answer is due, and which one is unread', () => {
     const [cover] = /** @type {[import('./model.js').Step]} */ (buildSteps(data))
     const about = { place: 'cover', asked: data.tour.headSha }
     const all = [message({ id: 'a', status: 'waiting', ...about })]
-    const state = (/** @type {Record<string, string>} */ heard = {}) =>
+    const state = (/** @type {string[]} */ heard = []) =>
       threadState(all, cover, data.tour, { ...freshState(), heard })
     expect(threadState([], cover, data.tour, freshState())).toBeNull()
-    expect(state()).toEqual({ count: 1, waiting: true, unread: null })
+    expect(state()).toEqual({ count: 1, waiting: true, unread: false })
     all.push(message({ id: 'r', role: 'claude', replyTo: 'a', ...about }))
-    expect(state()).toEqual({ count: 2, waiting: false, unread: 'r' })
-    expect(state({ cover: 'r' })).toMatchObject({ unread: null })
+    expect(state()).toEqual({ count: 2, waiting: false, unread: true })
+    expect(state(['r'])).toMatchObject({ unread: false })
+    // An answer that comes late to an earlier question is new too, though a later one was read.
+    all.push(message({ id: 'b', at: '2026-01-02T00:00:00Z', ...about }))
+    all.push(message({ id: 'to-b', role: 'claude', replyTo: 'b', ...about }))
+    expect(state(['to-b'])).toMatchObject({ unread: true })
   })
 
   it('counts a question as waiting until something answers it', () => {

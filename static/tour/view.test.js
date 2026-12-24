@@ -3,6 +3,7 @@
 import { syntheticTour } from '../../src/testing/synthetic-tour.js'
 import { askedOf, buildSteps, freshState, planBasis } from './model.js'
 import {
+  chatStatusHtml,
   chunkHtml,
   codeHtml,
   handoffHtml,
@@ -58,7 +59,7 @@ describe('text from data', () => {
       threadsHtml(buildSteps(evil), {
         at: 0,
         held: -1,
-        state: () => ({ count: 1, waiting: false, unread: null }),
+        state: () => ({ count: 1, waiting: false, unread: false }),
       }),
       ...buildSteps(evil).flatMap((s, i) => [threadHeadHtml(s, 1), whereHtml(buildSteps(evil), i)]),
       ...buildSteps(evil).map((_, i) => navHtml(buildSteps(evil), i, null)),
@@ -169,9 +170,9 @@ describe('the list of steps and the way on', () => {
   it('say where each conversation stands', () => {
     /** @type {Record<string, any>} */
     const states = {
-      cover: { count: 2, waiting: false, unread: null },
-      'landmark-sum': { count: 1, waiting: true, unread: null },
-      plan: { count: 3, waiting: false, unread: 'r' },
+      cover: { count: 2, waiting: false, unread: false },
+      'landmark-sum': { count: 1, waiting: true, unread: false },
+      plan: { count: 3, waiting: false, unread: true },
     }
     const list = threadsHtml(steps, { at: 0, held: 5, state: s => states[s.id] ?? null })
     expect(list).toMatch(/The whole tour<.*2 messages.*waiting.*#plan" aria-disabled.*new answer/)
@@ -260,9 +261,23 @@ describe('what the reader is told', () => {
   it('says whether a session is there, and what to run when none is', () => {
     expect(watchHtml(true, '/pr-tour 42')).toContain('is watching')
     expect(watchHtml(false, '/pr-tour 42')).toContain('<code>/pr-tour 42</code>')
-    expect(waitingHtml(true, true)).toContain('reading the code')
-    expect(waitingHtml(true, false)).toContain('waits until your Claude is watching')
-    expect(waitingHtml(false, true)).toBe('')
+    const at = { trouble: null, joined: true, watching: true, command: '/pr-tour 42' }
+    expect(chatStatusHtml(at)).toContain('is watching')
+    expect(chatStatusHtml({ ...at, joined: false })).toContain('Connecting')
+    expect(chatStatusHtml({ ...at, trouble: 'readonly' })).toContain('ask its owner')
+    /** @param {import('./model.js').Message['kind']} kind */
+    const due = kind => ({
+      id: 'm',
+      place: 'plan',
+      role: /** @type {const} */ ('reader'),
+      kind,
+      text: '',
+      at: '',
+    })
+    expect(waitingHtml(due('question'), true)).toContain('reading the code')
+    expect(waitingHtml(due('finish'), true)).toContain('filing the plan')
+    expect(waitingHtml(due('finish'), false)).toContain('waits until your Claude is watching')
+    expect(waitingHtml(undefined, true)).toBe('')
   })
 
   it('says what is wrong with saving, and that the pull request moved', () => {
@@ -285,7 +300,7 @@ describe('handing the plan over', () => {
     watching: true,
     command: '/pr-tour 42',
     said: [],
-    waiting: false,
+    due: undefined,
   }
   /** @param {import('./model.js').Mode} mode @param {'keep' | 'change'} pick @param {object} [at] @param {import('./model.js').TourData} [of] */
   const handed = (mode, pick, at = {}, of = data) => {
@@ -318,12 +333,8 @@ describe('handing the plan over', () => {
     expect(handed('author', 'change')).toContain('data-act="apply"')
     expect(handed('author', 'keep')).not.toContain('data-act="apply"')
     expect(handed('author', 'keep')).toContain('nothing to carry out')
-    const askedOn = (/** @type {string} */ at) => ({
-      said: [{ id: 'm', place: 'plan', role: 'reader', kind: 'apply', text: 'go', at }],
-    })
-    expect(handed('author', 'change', askedOn('2026-01-03'))).not.toContain('data-act="apply"')
-    // What was asked of an earlier plan was not asked of this one.
-    expect(handed('author', 'change', askedOn('2026-01-01'))).toContain('data-act="apply"')
+    const said = [{ id: 'm', place: 'plan', role: 'reader', kind: 'apply', text: 'go', at: '2026-01-03' }]
+    expect(handed('author', 'change', { said })).not.toContain('data-act="apply"')
     const alone = handed('author', 'change', { live: false })
     expect(alone).not.toContain('data-act="apply"')
     expect(alone).toContain('Copy the prompt')

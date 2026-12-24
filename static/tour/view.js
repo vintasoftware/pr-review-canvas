@@ -234,6 +234,15 @@ export function watchHtml(watching, command) {
     : `<p class="watch off">No Claude is watching. What you write waits until you run <code>${esc(command)}</code> ${button('copy', 'Copy')} in your clone.</p>`
 }
 
+/**
+ * What the reader should know before they write: what keeps a message from being sent, or who reads it.
+ * @param {{ trouble: string | null, joined: boolean, watching: boolean, command: string }} at
+ */
+export function chatStatusHtml({ trouble, joined, watching, command }) {
+  if (trouble !== null) return `<p class="watch off">${TROUBLE[trouble]}</p>`
+  return joined ? watchHtml(watching, command) : '<p class="hint">Connecting…</p>'
+}
+
 /** One step's conversation. @param {Message[]} said */
 export function threadHtml(said) {
   return said
@@ -244,10 +253,18 @@ export function threadHtml(said) {
     .join('')
 }
 
-/** What becomes of a message nobody answered yet. @param {boolean} waiting @param {boolean} watching */
-export function waitingHtml(waiting, watching) {
-  if (!waiting) return ''
-  return `<p class="waiting">${watching ? 'Claude is reading the code to answer…' : 'Sent. It waits until your Claude is watching.'}</p>`
+/** @type {Partial<Record<Message['kind'], string>>} */
+const DOING = {
+  enough: 'Claude is restating the change…',
+  finish: 'Claude is filing the plan…',
+  apply: 'Claude is making the changes…',
+  update: 'Claude is updating the tour…',
+}
+
+/** What becomes of a message nobody answered yet. @param {Message | undefined} due @param {boolean} watching */
+export function waitingHtml(due, watching) {
+  if (due === undefined) return ''
+  return `<p class="waiting">${watching ? (DOING[due.kind] ?? 'Claude is reading the code to answer…') : 'Sent. It waits until your Claude is watching.'}</p>`
 }
 
 /** What the pane says where nobody asked anything yet. @param {Step} step */
@@ -269,13 +286,13 @@ export function threadHeadHtml(step, fresh) {
 /**
  * Every conversation of the tour, by step. Choosing one goes to its step.
  * @param {Step[]} steps
- * @param {{ at: number, held: number, state: (step: Step) => { count: number, waiting: boolean, unread: string | null } | null }} now
+ * @param {{ at: number, held: number, state: (step: Step) => { count: number, waiting: boolean, unread: boolean } | null }} now
  */
 export function threadsHtml(steps, { at, held, state }) {
   const rows = steps.flatMap((s, i) => {
     const thread = state(s)
     if (thread === null) return []
-    const fresh = !thread.waiting && thread.unread !== null
+    const fresh = !thread.waiting && thread.unread
     const said = thread.waiting ? 'waiting' : fresh ? 'new answer' : counted(thread.count, 'message')
     return `<li><a href="#${s.id}" ${held !== -1 && i > held ? 'aria-disabled="true"' : ''} ${i === at ? 'aria-current="step"' : ''}><span class="t">${s.kind === 'cover' ? 'The whole tour' : inline(s.title)}</span><span class="${fresh ? 'new' : 'hint'}">${said}</span></a></li>`
   })
@@ -544,10 +561,10 @@ export function planListHtml({ tour }, state) {
 /**
  * Confirming the plan, and what to do with it once confirmed.
  * @param {TourData} data
- * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: boolean, command: string, said: Message[], waiting: boolean }} at
- *   `said` is what came of the plan itself; a question about it stays in AI Chat
+ * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: boolean, command: string, said: Message[], due: Message | undefined }} at
+ *   `said` is what came of this very plan, and `due` what of it nobody answered yet
  */
-export function handoffHtml(data, { state, mode, author, live, watching, command, said, waiting }) {
+export function handoffHtml(data, { state, mode, author, live, watching, command, said, due }) {
   const { finished } = state
   const { kept, changes } = planOf(data.tour, state)
   const status = `<p class="watch on">${counted(kept.length + changes.length, 'decision')} settled: ${kept.length} kept, ${changes.length} to change.</p>${live ? watchHtml(watching, command) : ''}`
@@ -569,8 +586,7 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
 <p class="row">${button('confirm', 'Confirm the plan', 'class="go"')}${copy}</p>
 ${written}`
   }
-  // Asked once for each confirmed plan: a plan confirmed later, or on a later commit, is another one.
-  const applied = said.some(m => m.kind === 'apply' && m.at >= finished.at)
+  const applied = said.some(m => m.kind === 'apply')
   const next =
     mode === 'author'
       ? changes.length === 0
@@ -581,6 +597,6 @@ ${written}`
         : 'Your Claude puts each change request on its line in your pending review, where you send it, or not, with your verdict.'
   return `${status}<p><b>Confirmed.</b> ${next}</p>
 <p class="row">${live && settling && changes.length > 0 && !applied ? button('apply', 'Ask Claude to make the changes', 'class="go"') : ''}${copy}</p>
-${threadHtml(said)}${waitingHtml(waiting, watching)}
+${threadHtml(said)}${waitingHtml(due, watching)}
 ${written}`
 }

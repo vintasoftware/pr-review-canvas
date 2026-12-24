@@ -22,7 +22,7 @@
  * @property {Record<string, { asked: string, chosen: number[] }>} quiz the options tried, in order
  * @property {Record<string, { asked: string, text: string }>} notes by landmark
  * @property {Record<string, string>} seen each landmark read, and what it asked
- * @property {Record<string, string>} heard the last answer read on each step, by its id
+ * @property {string[]} heard the answers read, by their ids
  * @property {{ at: string, headSha: string, basis: string, filed?: boolean }} [finished] `filed` once the session was sent it
  * @property {string} [bell] the comment thread that wakes the reader's session
  */
@@ -50,7 +50,7 @@
 
 /** @returns {ReaderState} */
 export function freshState() {
-  return { picks: {}, quiz: {}, notes: {}, seen: {}, heard: {} }
+  return { picks: {}, quiz: {}, notes: {}, seen: {}, heard: [] }
 }
 
 /**
@@ -230,8 +230,21 @@ export function waitingOf(messages) {
 }
 
 /**
- * One step's conversation in short: how much was said, whether an answer is due, and whether the
- * last one was read. Null where nothing was said.
+ * What came of the plan as it was last confirmed: what the page asked for since, and the answers. An
+ * earlier plan's stay in the conversation, and say nothing of this one.
+ * @param {readonly Message[]} said the plan's thread
+ * @param {ReaderState['finished']} finished
+ */
+export function outcomeOf(said, finished) {
+  const asked = said.filter(
+    m => (m.kind === 'finish' || m.kind === 'apply') && finished !== undefined && m.at >= finished.at
+  )
+  return said.filter(m => asked.some(a => a === m || a.id === m.replyTo))
+}
+
+/**
+ * One step's conversation in short: how much was said, whether an answer is due, and whether one is
+ * there that was not read. Null where nothing was said.
  * @param {readonly Message[]} messages
  * @param {Step} step
  * @param {TourData['tour']} tour
@@ -240,11 +253,10 @@ export function waitingOf(messages) {
 export function threadState(messages, step, tour, state) {
   const said = thread(messages, step.id, stepAsks(step, tour))
   if (said.length === 0) return null
-  const answer = said.findLast(m => m.role === 'claude')
   return {
     count: said.filter(m => m.text !== '').length,
     waiting: waitingOf(said).length > 0,
-    unread: answer !== undefined && state.heard[step.id] !== answer.id ? answer.id : null,
+    unread: said.some(m => m.role === 'claude' && !state.heard.includes(m.id)),
   }
 }
 

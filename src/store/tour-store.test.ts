@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { makeTempDir } from '../testing/fakes.js'
 import { HEAD_SHA } from '../testing/synthetic.js'
@@ -31,6 +31,15 @@ describe('createTourStore', () => {
       plans: {},
     })
     expect(() => store.tourDir('nope')).toThrow('not a commit sha')
+  })
+
+  it('takes an index of another shape as empty, so a new tour can be written over it', async () => {
+    await mkdir(path.join(dir, 'tours'))
+    await writeFile(path.join(dir, 'tours', 'index.json'), JSON.stringify({ tours: {} }))
+    const store = createTourStore(dir, null)
+    expect(await store.findFor(42, HEAD_SHA)).toBeNull()
+    await store.write(HEAD_SHA, syntheticTour())
+    expect(await store.findFor(42, HEAD_SHA)).toBe(HEAD_SHA)
   })
 
   it("finds the head's tour, else the newest one of the same review", async () => {

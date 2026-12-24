@@ -444,6 +444,7 @@ describe('talking to Claude', () => {
     ).toEqual(['change', 'change', 'enough'])
     $('#re-what').value = ''
     await press('approve')
+    expect($('#chat').hidden).toBe(false)
     expect($('#re-what')).not.toBeNull()
     $('#re-what').value = 'Multiply both'
     $('#re-same').value = ''
@@ -571,6 +572,66 @@ describe('AI Chat', () => {
     expect($('#page').hasAttribute('inert')).toBe(false)
   })
 
+  it('keeps what was written while a message was on its way, and the change it was about', async () => {
+    const settled = { [first.key]: { pick: 'other', asked: askedOf(first), change } }
+    await open({ hash: '#decision-sum-over-product', docs: { [`${MINE}/state`]: { picks: settled } } })
+    await press('revise')
+    await press('chat')
+    type('#message', 'on second thought')
+    /** @type {(reason: Error) => void} */
+    let refuse = () => undefined
+    store().hold = new Promise((_, reject) => (refuse = reject))
+    await press('send')
+    expect($('#message').value).toBe('')
+    type('#message', 'and another thing')
+    refuse(new Error('unavailable'))
+    await settle()
+    expect($('#message').value).toBe('on second thought\nand another thing')
+    expect($('#chat-watch').textContent).toContain('could not be saved')
+    expect($('[data-part="proposal"] #re-what').value).toBe('Multiply them')
+  })
+
+  it('files the plan under the plan, wherever the reader went since', async () => {
+    const picks = Object.fromEntries([first, second].map(d => [d.key, { pick: 'keep', asked: askedOf(d) }]))
+    await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks } } })
+    $('[data-act="confirm"]').click()
+    await goTo('#landmark-sum')
+    await settle()
+    expect(sent()).toMatchObject([{ kind: 'finish', place: 'plan' }])
+    expect(store().comments[0]?.text).toContain('The plan')
+  })
+
+  it('leaves an answer to a question about the plan as new, when only the filing is on screen', async () => {
+    const picks = Object.fromEntries([first, second].map(d => [d.key, { pick: 'keep', asked: askedOf(d) }]))
+    await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks } } })
+    await press('chat')
+    type('#message', 'Who applies it?')
+    await press('send')
+    await press('close-chat')
+    const asked = sent().at(-1)
+    await press('confirm')
+    await claudeSays({ text: 'Filed.' })
+    await claudeSays({ text: 'You do.', replyTo: asked.id })
+    expect($('.merge').textContent).toContain('Filed.')
+    expect($('#ask-new').textContent).toBe('1 new')
+    await press('chat')
+    expect($('#ask-new').hidden).toBe(true)
+  })
+
+  it('says it is connecting until the database answers, and keeps what was written', async () => {
+    windowOf(1440)
+    const ready = open({ hash: '#landmark-sum', slowUse: 60 })
+    await settle(40)
+    expect($('#chat-watch').textContent).toBe('Connecting…')
+    type('#message', 'Why?')
+    await key('Enter', $('#message'))
+    expect($('#message').value).toBe('Why?')
+    await ready
+    await settle(60)
+    await key('Enter', $('#message'))
+    expect(sent()).toHaveLength(1)
+  })
+
   it('sends with Enter, but not a new line or a word still being composed', async () => {
     await open({ hash: '#landmark-sum' })
     await press('chat')
@@ -599,7 +660,7 @@ describe('AI Chat', () => {
     expect($('#said').textContent).toContain('Because.')
     expect($('#ask-new').hidden).toBe(true)
     await settle(450)
-    expect(saved('state').heard).toEqual({ 'landmark-sum': 'r' })
+    expect(saved('state').heard).toEqual(['r'])
     expect($('#threads').textContent).toContain('2 messages')
   })
 
@@ -737,6 +798,7 @@ describe('when the database does not go along', () => {
     await press('chat')
     type('#message', 'Why?')
     await press('send')
+    expect($('#chat-watch').textContent).toContain('ask its owner to make you a Contributor')
     // What could not be sent is back in its box, on the step it is about and on no other.
     expect($('#message').value).toBe('Why?')
     await goTo('#decision-sum-over-product')

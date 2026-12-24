@@ -87,7 +87,9 @@ A linked worktree keeps its tours in the main checkout, which this session may n
 the publish tool refuses the files for that, ask the user to add the folder of `pageDir` with `/add-dir`,
 and leave the files where they are.
 
-- **No `page`**: read the files you did not write, as publishing asks of you; the page is small on
+- **No `page`**: say first that the page, with excerpts of the diff, will be stored on claude.ai, private to
+  the user. When the repository holds health information, or its docs say that code may not leave the
+  company, ask before you go on. Read the files you did not write, as publishing asks of you; the page is small on
   purpose. Publish all of `files` with the `title` and the icon `map`. Then declare `capabilities`
   exactly as printed: they carry the rules that keep each reader's answers their own.
 - **A `page`**: publish the files that `changed`, to that artifact, over its live version, keeping its

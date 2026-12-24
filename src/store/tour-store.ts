@@ -11,7 +11,7 @@ import { CanvasIndexSchema } from '../contract/canvas-manifest.js'
 import type { Pr } from '../contract/review-artifact.js'
 import type { ReviewKey } from '../contract/review-key.js'
 import { type TourArtifact, TourArtifactSchema } from '../contract/tour.js'
-import { readJson, readText, writeJsonAtomic } from './atomic-json.js'
+import { readJson, readJsonOrDefault, readText, writeJsonAtomic } from './atomic-json.js'
 import { type CanvasEntry, canvasBelongsTo } from './canvas-store.js'
 
 /** The artifact a review's tour is published to, and which tour it shows. */
@@ -75,8 +75,9 @@ export function createTourStore(repoRoot: string, worktree: string | null): Tour
     if (!SHA_RE.test(headSha)) throw new Error(`not a commit sha: ${headSha}`)
     return path.join(root, headSha)
   }
-  const readIndex = async (): Promise<TourIndex> =>
-    (await readJson(indexFile, TourIndexSchema)) ?? { tours: {}, pages: {}, plans: {} }
+  // An index of another shape is of tours that no longer load, so it reads as none.
+  const readIndex = (): Promise<TourIndex> =>
+    readJsonOrDefault(indexFile, TourIndexSchema, () => ({ tours: {}, pages: {}, plans: {} }))
 
   const updateIndex = async (update: (index: TourIndex) => Promise<void> | void): Promise<void> => {
     await mkdir(root, { recursive: true })

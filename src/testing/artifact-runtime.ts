@@ -24,13 +24,16 @@ export interface RuntimeOptions {
   readOnly?: boolean
   /** How long the store takes to answer its first read. */
   slowMs?: number
+  /** How long `claude.use` takes to answer. */
+  slowUse?: number
   /** What `claude.use('dictation')` answers; null, as in most browsers, unless a test says. */
   dictation?: unknown
 }
 
 /** Puts the runtime on the page's window, and its store beside it for the test to reach. */
 export function installRuntime(
-  opts: Required<Omit<RuntimeOptions, 'dictation'>> & Pick<RuntimeOptions, 'dictation'> & { uid: string }
+  opts: Required<Omit<RuntimeOptions, 'dictation' | 'slowUse'>> &
+    Pick<RuntimeOptions, 'dictation' | 'slowUse'> & { uid: string }
 ): void {
   type Listener = { path: string; collection: boolean; next: (snap: unknown) => void }
   const docs = new Map<string, unknown>(Object.entries(opts.docs))
@@ -53,6 +56,7 @@ export function installRuntime(
     docs.set(p, structuredClone(data))
     for (const l of listeners) if (l.collection ? parent(p) === l.path : p === l.path) setTimeout(tell, 0, l)
   }
+  const store: { hold?: Promise<unknown>; [part: string]: unknown } = { docs, write, comments }
   const listen = (l: Listener) => {
     listeners.add(l)
     setTimeout(tell, opts.slowMs, l)
@@ -82,6 +86,7 @@ export function installRuntime(
       id: p.split('/').at(-1),
       path: p,
       set: async (data: unknown) => {
+        if (store.hold !== undefined) await store.hold
         if (!may('write', p)) {
           // A page sees its own write at once, and the stored document again when it is refused.
           for (const l of listeners) if (!l.collection && p === l.path) setTimeout(tell, 0, l)
@@ -121,12 +126,19 @@ export function installRuntime(
     },
   }
   Object.assign(window, {
-    claude: { use: async (name: string) => namespaces[name] ?? null },
-    artifactStore: { docs, write, comments },
+    claude: {
+      use: async (name: string) => {
+        if (opts.slowUse !== undefined) await new Promise(resolve => setTimeout(resolve, opts.slowUse))
+        return namespaces[name] ?? null
+      },
+    },
+    artifactStore: store,
   })
 }
 
 export type Store = {
+  /** What a test makes every write wait for; one that rejects refuses them. */
+  hold?: Promise<unknown>
   docs: Map<string, Record<string, unknown>>
   write(path: string, data: unknown): void
   comments: Array<{ text: string; threadId: string }>
