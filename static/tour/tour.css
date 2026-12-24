@@ -633,10 +633,14 @@ button .t code {
   gap: 12px;
   padding: 4px 16px 16px;
 }
-.fold-b label,
 .other label,
 .fold-b textarea {
   font-size: 14px;
+}
+.fold-b label {
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 /* ---- Code ---- */

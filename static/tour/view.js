@@ -403,7 +403,7 @@ ${l.scene === undefined ? '' : '<div class="frame" data-frame="scene"></div>'}
 ${l.micro === undefined ? '' : '<div class="frame" data-frame="micro"></div>'}
 <div class="card-b prose">${l.body.map(p => `<p>${inline(p)}</p>`).join('')}</div>
 ${l.code.length === 0 ? '' : fold(`The code behind it <span class="hint">${files}</span>`, code, 'id="code"')}
-${fold('Your note for the plan', box(`note-${l.id}`, 'Something you noticed', note), `id="note" ${note === '' ? '' : 'open'}`)}</article>`
+${fold('Your note for the plan', box(`note-${l.id}`, 'Write down things to consider or fix. They go into the plan at the end of the tour.', note), `id="note" ${note === '' ? '' : 'open'}`)}</article>`
 }
 
 /**
