@@ -1563,7 +1563,7 @@ tour:
 | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `/pr-tour <n>`, `branch`, `uncommitted`       | Writes the tour, publishes it, and watches it. With a tour already there, only watches it |
 | `/pr-tour --base <ref> --head <ref>`          | The same for two refs                                                                     |
-| `/pr-tour <artifact-url>`                     | Watches a tour, yours or one shared with you, from a clone of its repository              |
+| `/pr-tour <artifact-url>`                     | Watches a tour, yours or one shared with you. The message the page gives answers faster   |
 | `/pr-tour-setup`                              | Interviews you and writes the project's tour guide, `docs/pr-tour.md`                     |
 | `/pr-tour-apply <n>`, `branch`, `uncommitted` | Carries out the plan of a tour you finished as the author                                 |
 
@@ -1594,8 +1594,8 @@ reads the tour. A **Contributor** from your organization also saves answers and 
 
 A session looks for new messages every few minutes. It answers at once when its user is the owner or an
 **Editor** and has pasted the tour's link into the session, which claude.ai asks for before it lets a page
-wake a session. The page says which of the two it is, gives
-the command with the link in it, and copies the link with **Answer faster**. It never sends a message to any other Claude.
+wake a session. The link has to be in a plain message: the one given to `/pr-tour` does
+not count. So the page gives a message to start a session with, and copies the link with **Answer faster**. It never sends a message to any other Claude.
 
 An Editor can change the page and its access rules, and so what it sends to everyone's session and who can
 read their private answers. Make Editors only of people

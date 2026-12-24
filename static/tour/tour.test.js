@@ -476,7 +476,7 @@ describe('talking to Claude', () => {
       canSend: 'writers_only',
       docs: { 'live/tour': { url } },
     })
-    expect($('#chat-watch').textContent).toContain(`/pr-tour ${url}`)
+    expect($('#chat-watch').textContent).toContain(`Watch this tour with pr-tour: ${url}`)
     await press('chat')
     type('#message', 'Why?')
     await press('send')

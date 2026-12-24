@@ -124,8 +124,11 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     if (Date.now() - Date.parse(watch.at) >= (watch.every * 2 + 2) * 60_000) return null
     return watch.wakes === true ? 'wakes' : 'checks'
   }
-  /** With the link, since claude.ai lets the page wake only a session whose user named it. */
-  const command = () => `/pr-tour ${doc.url ?? key}`
+  /**
+   * What starts a session that answers. A message and not a command, since claude.ai lets the page wake
+   * only a session whose user named the link in a message, and what a command is given does not count.
+   */
+  const command = () => (doc.url ? `Watch this tour with pr-tour: ${doc.url}` : `/pr-tour ${key}`)
   /** The latest decisions the author shared for this commit. */
   const author = () => {
     const [last] = signOffs

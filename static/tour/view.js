@@ -240,7 +240,7 @@ export function watchHtml(watching, command, link = null) {
     link === null ? '' : button('copy-link', 'Answer faster', `data-link="${esc(link)}" title="${about}"`)
   return watching === 'checks'
     ? `<p class="watch on">Your Claude checks this tour every few minutes. ${faster}</p>`
-    : `<p class="watch off">No Claude is watching. To get answers, run <code>${esc(command)}</code> ${button('copy', 'Copy')} in your clone.</p>`
+    : `<p class="watch off">No Claude is watching. To get answers, send this to Claude Code in your clone: <code>${esc(command)}</code> ${button('copy', 'Copy')}</p>`
 }
 
 /**

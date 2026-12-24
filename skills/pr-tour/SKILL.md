@@ -1,6 +1,6 @@
 ---
 name: pr-tour
-description: Tour a GitHub pull request, a GitLab merge request, this clone's work before a pull request exists, or two refs, as a Claude artifact the reader takes and talks to. Use when the user runs `/pr-tour <pr-number>`, `/pr-tour branch`, `/pr-tour uncommitted`, `/pr-tour --base <ref> --head <ref>`, or `/pr-tour <artifact-url>`, asks for a tour of a change, or wants to go on with a tour that is already an artifact.
+description: Tour a GitHub pull request, a GitLab merge request, this clone's work before a pull request exists, or two refs, as a Claude artifact the reader takes and talks to. Use when the user runs `/pr-tour <pr-number>`, `/pr-tour branch`, `/pr-tour uncommitted`, `/pr-tour --base <ref> --head <ref>`, or `/pr-tour <artifact-url>`, asks for a tour of a change, or sends a message with a tour's link to have it watched ("Watch this tour with pr-tour").
 ---
 
 # pr-tour
