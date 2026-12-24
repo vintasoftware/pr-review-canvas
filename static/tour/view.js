@@ -463,7 +463,7 @@ ${recipe}</article>`
 }
 
 /**
- * The three answers. Nothing is chosen until the reader chooses.
+ * The three answers. Nothing is chosen until the reader chooses. `keep` is always what the code does now.
  * @param {import('./model.js').Decision} d @param {Pick | undefined} pick @param {string | null} shared what the author answered, for reference
  */
 export function optionsHtml(d, pick, shared) {
@@ -471,14 +471,15 @@ export function optionsHtml(d, pick, shared) {
     /** @type {Pick['pick']} */ side,
     /** @type {string} */ label,
     /** @type {string} */ html,
-    /** @type {string} */ key
+    /** @type {string} */ key,
+    where = ''
   ) =>
-    `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${inline(label)}</b> ${html}</span> <kbd>${key}</kbd></label>`
+    `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${inline(label)}${where && ` <span class="pill">${where}</span>`}</b> ${html}</span> <kbd>${key}</kbd></label>`
   const weighed = (/** @type {import('./model.js').Decision['keep']} */ { good, bad }) =>
     `<span class="good"><i>Good:</i> ${inline(good)}</span> <span class="bad">${bad === null ? 'No real downside.' : `<i>Bad:</i> ${inline(bad)}`}</span>`
   const other = pick?.change?.what ?? 'Tell Claude what you want instead.'
   const settled = `<p class="row"><span class="watch on">In your plan.</span>${pick?.pick === 'other' ? button('revise', 'Edit') : ''}${button('undo', 'Clear answer')}</p>`
-  return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, weighed(d.keep), 'k')}${option('change', d.change.label, weighed(d.change), 'a')}${option('other', 'Something else', `<span>${inline(other)}</span>`, 'c')}</fieldset>
+  return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, weighed(d.keep), 'k', 'In the code')}${option('change', d.change.label, weighed(d.change), 'a', 'Not in the code')}${option('other', 'Something else', `<span>${inline(other)}</span>`, 'c')}</fieldset>
 ${shared === null ? '' : `<p class="hint">For reference: ${esc(shared)}.</p>`}
 ${pickSettled(pick) ? settled : ''}`
 }

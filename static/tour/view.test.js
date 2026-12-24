@@ -245,6 +245,8 @@ describe('the answers', () => {
   it('choose nothing for the reader, and show what the author answered for reference', () => {
     const fresh = optionsHtml(decision, undefined, 'Ana, as the author, kept it')
     expect(fresh).not.toContain('checked')
+    expect(fresh).toContain(`${decision.keep.label} <span class="pill">In the code</span>`)
+    expect(fresh).toContain(`${decision.change.label} <span class="pill">Not in the code</span>`)
     expect(fresh).toContain('For reference: Ana, as the author, kept it.')
     expect(fresh).not.toContain('Clear answer')
     const change = { what: 'Multiply', where: [] }
