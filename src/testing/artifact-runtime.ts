@@ -26,8 +26,8 @@ export interface RuntimeOptions {
   slowMs?: number
   /** How long `claude.use` takes to answer. */
   slowUse?: number
-  /** What `claude.use('dictation')` answers; null, as in most browsers, unless a test says. */
-  dictation?: unknown
+  /** Whether this browser takes dictation, which most do not. A test speaks with `artifactStore.say`. */
+  dictation?: boolean
 }
 
 /** Puts the runtime on the page's window, and its store beside it for the test to reach. */
@@ -108,8 +108,31 @@ export function installRuntime(
       onSnapshot: (next: Listener['next']) => listen({ path: p, collection: false, next }),
     }
   }
+  type Heard = { text?: string; state?: string }
+  const ears = {
+    partial: new Set<(e: Heard) => void>(),
+    final: new Set<(e: Heard) => void>(),
+    state: new Set<(e: Heard) => void>(),
+  }
+  const on = (kind: keyof typeof ears) => (hear: (e: Heard) => void) => {
+    ears[kind].add(hear)
+    return () => ears[kind].delete(hear)
+  }
+  const say = (kind: keyof typeof ears, words: string) => {
+    for (const hear of [...ears[kind]]) hear(kind === 'state' ? { state: words } : { text: words })
+  }
+  store['say'] = say
   const namespaces: Record<string, unknown> = {
-    dictation: opts.dictation,
+    dictation: opts.dictation === true && {
+      // The test says when the last words came, and that it went idle.
+      start: async () => {
+        if (store['deaf'] === true) throw { code: 'not_granted', message: 'refused' }
+      },
+      stop: async () => say('state', 'finishing'),
+      onPartial: on('partial'),
+      onFinal: on('final'),
+      onState: on('state'),
+    },
     db: {
       doc,
       collection: (p: string) => {
@@ -140,7 +163,7 @@ export function installRuntime(
     claude: {
       use: async (name: string) => {
         if (opts.slowUse !== undefined) await new Promise(resolve => setTimeout(resolve, opts.slowUse))
-        return namespaces[name] ?? null
+        return namespaces[name] || null
       },
     },
     artifactStore: store,
@@ -153,6 +176,10 @@ export type Store = {
   docs: Map<string, Record<string, unknown>>
   write(path: string, data: unknown): void
   comments: Array<{ text: string; threadId: string }>
+  /** What claude.ai hears of the reader's speech. */
+  say(kind: 'partial' | 'final' | 'state', words: string): void
+  /** The reader does not let the page listen. */
+  deaf?: boolean
 }
 declare global {
   interface Window {

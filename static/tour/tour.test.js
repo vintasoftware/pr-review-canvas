@@ -965,34 +965,96 @@ describe('when the database does not go along', () => {
 })
 
 describe('speaking', () => {
-  it('adds what claude.ai heard to the box whose button was pressed', async () => {
-    /** @type {Record<string, (event: any) => void>} */
-    const hears = {}
-    const dictation = {
-      start: vi.fn(async () => undefined),
-      stop: vi.fn(async () => undefined),
-      onFinal: (/** @type {any} */ f) =>
-        ((hears['final'] = f), () => undefined),
-      onState: (/** @type {any} */ f) =>
-        ((hears['state'] = f), () => undefined),
-    }
-    await open({ hash: '#landmark-sum', dictation })
-    const mic = $('.mic[data-for="note-sum"]')
-    expect(mic.hidden).toBe(false)
-    mic.click()
-    expect(mic.title).toBe('Stop')
-    hears['state']?.({ state: 'listening' })
-    hears['final']?.({ text: ' why' })
-    hears['final']?.({ text: ' a sum' })
-    expect($('#note-sum').value).toBe('why a sum')
-    mic.click()
-    expect(dictation.stop).toHaveBeenCalled()
-    hears['state']?.({ state: 'idle' })
-    expect(mic.title).toBe('Speak')
-    dictation.start.mockRejectedValueOnce({ code: 'not_granted' })
-    mic.click()
-    await settle()
-    expect(mic.title).toBe('Speak')
+  describe('speaking', () => {
+    const say = (/** @type {'partial' | 'final' | 'state'} */ kind, /** @type {string} */ words) =>
+      store().say(kind, words)
+    const note = () => $('#note-sum')
+    const mic = () => $('.mic[data-for="note-sum"]')
+
+    it('writes the words as they are heard, and corrects them in place', async () => {
+      await open({ hash: '#landmark-sum', dictation: true })
+      expect(mic().hidden).toBe(false)
+      mic().click()
+      expect(mic().title).toBe('Stop')
+      say('state', 'listening')
+      say('partial', 'why')
+      say('partial', 'why some')
+      expect(note().value).toBe('why some')
+      say('partial', '')
+      say('final', 'why a sum')
+      expect(note().value).toBe('why a sum')
+      say('partial', 'and')
+      expect(note().value).toBe('why a sum and')
+      say('final', ', and of what')
+      expect(note().value).toBe('why a sum, and of what')
+      // Saved as they settle, and the saved copy does not take the words being said.
+      say('partial', 'of')
+      await settle(450)
+      expect(saved('state').notes['sum'].text).toBe('why a sum, and of what')
+      expect(note().value).toBe('why a sum, and of what of')
+      mic().click()
+      say('state', 'finishing')
+      expect(mic().title).toBe('Stop')
+      say('final', ' of what?')
+      say('state', 'idle')
+      expect(mic().title).toBe('Speak')
+      expect(note().value).toBe('why a sum, and of what of what?')
+    })
+
+    it('goes on after typed words, and leaves the caret and what is typed meanwhile', async () => {
+      await open({ hash: '#landmark-sum', dictation: true })
+      type('#note-sum', 'Typed')
+      note().setSelectionRange(2, 2)
+      mic().click()
+      say('partial', 'then sad')
+      expect(note().value).toBe('Typed then sad')
+      expect(note().selectionStart).toBe(2)
+      note().value += '\nMore'
+      say('final', 'then said')
+      expect(note().value).toBe('Typed then said\nMore')
+      say('final', ' at the end')
+      expect(note().value).toBe('Typed then said\nMore at the end')
+    })
+
+    it('takes back a phrase that came to nothing, and keeps one that never settled', async () => {
+      await open({ hash: '#landmark-sum', dictation: true })
+      mic().click()
+      say('partial', 'hm')
+      say('partial', '')
+      say('state', 'idle')
+      expect(note().value).toBe('')
+      mic().click()
+      say('partial', 'cut short')
+      say('state', 'idle')
+      await settle(450)
+      expect(saved('state').notes['sum'].text).toBe('cut short')
+    })
+
+    it('sends what is in the box, and adds nothing to it after', async () => {
+      await open({ hash: '#landmark-sum', dictation: true })
+      $('.mic[data-for="message"]').click()
+      say('partial', 'Why a sum')
+      await press('send')
+      expect(sent()).toMatchObject([{ text: 'Why a sum' }])
+      say('final', 'Why a sum?')
+      expect($('#message').value).toBe('')
+      // Leaving a step keeps the words on it.
+      $('.mic[data-for="message"]').click()
+      say('partial', 'And')
+      await goTo('#landmark-before')
+      say('final', 'And then?')
+      expect($('#message').value).toBe('')
+      await goTo('#landmark-sum')
+      expect($('#message').value).toBe('And')
+    })
+
+    it('says so when the reader does not let it listen', async () => {
+      await open({ hash: '#landmark-sum', dictation: true })
+      Object.assign(store(), { deaf: true })
+      mic().click()
+      await settle()
+      expect(mic().title).toBe('Speak')
+    })
   })
 
   it('offers no button where the project or the browser has none', async () => {

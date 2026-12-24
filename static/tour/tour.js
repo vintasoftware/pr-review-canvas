@@ -348,6 +348,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
 
   /** The step the address names, or the first one still held open before it. */
   function follow() {
+    endSpeech()
     const wanted = steps.findIndex(s => `#${s.id}` === location.hash)
     const to = wanted === -1 ? 0 : wanted
     const held = preview ? -1 : blockedBy(steps, to, state, options)
@@ -415,6 +416,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
    * @param {Message['kind']} kind @param {string} id @param {string} draft
    */
   async function sendBox(kind, id, draft) {
+    endSpeech()
     const box = /** @type {HTMLTextAreaElement} */ (el(id))
     const text = box.value.trim()
     if (text === '' || live === null) return false
@@ -637,34 +639,85 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
 
   // ---- speech: claude.ai's own dictation, into the box whose button was pressed
   const canSpeak = () => options.dictation && live !== null && live.dictation !== null
-  /** @type {HTMLTextAreaElement | null} */
-  let hearing = null
+  /** The box spoken into, and what ends that with the words as they stand. @type {{ box: HTMLTextAreaElement, end: () => void } | null} */
+  let speech = null
+  /** The reader sends the words, or leaves the step: nothing said after belongs in the box. */
+  function endSpeech() {
+    if (speech === null) return
+    speech.end()
+    live?.dictation.stop()
+  }
   /** @param {HTMLTextAreaElement} box @param {HTMLElement} mic */
   function speak(box, mic) {
     const dictation = live?.dictation
-    if (hearing !== null) {
+    if (speech !== null) {
+      // The last words are still to come, and then `onState` ends it.
       dictation.stop()
       return
     }
-    const hears = (/** @type {boolean} */ on) => {
-      hearing = on ? box : null
+    // The words in the box that claude.ai may still change, and whether it took them back.
+    let guess = ''
+    let dropped = false
+    /** The box as the last settled phrase left it. @type {string | null} */
+    let settled = null
+    const saved = () => box.dispatchEvent(new Event('input', { bubbles: true }))
+
+    /** Where the guess is, or the end when there is none or the reader edited it. */
+    const place = () => {
+      const found = guess === '' ? -1 : box.value.lastIndexOf(guess)
+      return found === -1 ? [box.value.length, box.value.length] : [found, found + guess.length]
+    }
+    /** Puts words there, and leaves the caret and the scroll to the reader. @param {string} words */
+    const swap = words => {
+      const [from = 0, to = 0] = place()
+      const { selectionStart, selectionEnd } = box
+      const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 8
+      box.setRangeText(words, from, to)
+      const moved = (/** @type {number} */ caret) =>
+        caret >= to ? caret + words.length - (to - from) : Math.min(caret, from + words.length)
+      box.setSelectionRange(moved(selectionStart), moved(selectionEnd))
+      if (atEnd) box.scrollTop = box.scrollHeight
+      guess = words
+    }
+    /** @param {string} words @param {boolean} final */
+    const write = (words, final) => {
+      const before = box.value.slice(0, place()[0])
+      // A phrase brings the space that parts it from the phrase before, and knows nothing of typed words.
+      const apart = (!final || before !== settled) && /\S$/.test(before) && /^[\p{L}\p{N}]/u.test(words)
+      swap(before === '' ? words.trimStart() : (apart ? ' ' : '') + words)
+      dropped = false
+      if (!final) return
+      settled = before + guess
+      guess = ''
+      saved()
+    }
+
+    const light = (/** @type {boolean} */ on) => {
       mic.toggleAttribute('data-on', on)
       mic.title = on ? 'Stop' : 'Speak'
       mic.ariaLabel = mic.title
     }
-    hears(true)
-    const idle = () => hears(false)
-    dictation.start().catch(idle)
+    const end = () => {
+      if (speech?.end !== end) return
+      speech = null
+      for (const stop of stops) stop()
+      if (guess !== '') saved()
+      light(false)
+    }
+    speech = { box, end }
+    light(true)
+    dictation.start().catch(end)
     const stops = [
-      dictation.onFinal((/** @type {{ text: string }} */ { text }) => {
-        // A phrase brings the space that parts it from the one before.
-        box.value = `${box.value}${text}`.trimStart()
-        box.dispatchEvent(new Event('input', { bubbles: true }))
+      dictation.onPartial((/** @type {{ text: string }} */ { text }) => {
+        // An empty one says that the phrase has settled, and comes about when its final words do.
+        if (text === '') dropped = guess !== ''
+        else write(text, false)
       }),
+      dictation.onFinal((/** @type {{ text: string }} */ { text }) => write(text, true)),
       dictation.onState((/** @type {{ state: string }} */ s) => {
         if (s.state !== 'idle') return
-        for (const stop of stops) stop()
-        idle()
+        if (dropped) swap('')
+        end()
       }),
     ]
   }
@@ -779,7 +832,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
         here.kind === 'landmark'
           ? /** @type {HTMLTextAreaElement | null} */ (document.getElementById(`note-${here.landmark.id}`))
           : null
-      if (note !== null && note !== document.activeElement && here.kind === 'landmark') {
+      const busy = note === document.activeElement || note === speech?.box
+      if (note !== null && !busy && here.kind === 'landmark') {
         note.value = noteOf(state, here.landmark)
         if (note.value !== '') note.closest('details')?.setAttribute('open', '')
       }

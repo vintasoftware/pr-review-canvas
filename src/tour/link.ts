@@ -33,7 +33,7 @@ export function tourComment(tour: TourArtifact, url: string): string {
 
 [Take the tour](${url}): ${counted(tour.landmarks.length, 'landmark')}, ${counted(tour.decisions.length, 'decision')}, ${counted(tour.quiz.length, 'question')}.${touches}
 
-It opens for the people the artifact is shared with. To talk it through with your own Claude, run \`/pr-tour ${url}\` in a clone.
+It opens for the people the artifact is shared with. To talk it through with your own Claude, send this to Claude Code in a clone: \`Watch this tour with pr-tour: ${url}\`
 
 ${TOUR_COMMENT_MARKER}`
 }

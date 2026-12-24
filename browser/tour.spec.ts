@@ -119,6 +119,33 @@ test('typing in the chat beside the tour leaves the page where it is', async ({ 
   expect(await page.evaluate(() => window.scrollY)).toBe(20)
 })
 
+test('speaking follows the words in their box, and moves nothing else', async ({ page, openTour }) => {
+  await page.setViewportSize({ width: 1500, height: 600 })
+  await openTour({ dictation: true, options: { dictation: true } })
+  await goTo(page, 'landmark-l1')
+  await page.evaluate(() => window.scrollTo(0, 20))
+  const box = page.getByLabel('Message to Claude')
+  const at = () => box.evaluate((b: HTMLTextAreaElement) => [b.scrollTop, b.scrollHeight - b.clientHeight])
+  const say = (kind: 'partial' | 'final', words: string) =>
+    page.evaluate(([k, w]) => window.artifactStore.say(k, w), [kind, words] as const)
+  const before = await box.boundingBox()
+  await page.locator('#chat .mic').click()
+  const phrase = 'and it goes on for a good while longer than the box is wide '
+  for (let i = 1; i <= 8; i += 1) await say('partial', phrase.repeat(i))
+  await expect(box).toHaveValue(phrase.repeat(8))
+  let [top = 0, end = 0] = await at()
+  expect(end).toBeGreaterThan(50)
+  expect(Math.abs(end - top)).toBeLessThan(2)
+  // The reader went back to read: the box stays there.
+  await box.evaluate(b => b.scrollTo(0, 10))
+  await say('final', phrase.repeat(9))
+  await say('partial', 'more')
+  ;[top = 0, end = 0] = await at()
+  expect(top).toBe(10)
+  expect(await box.boundingBox()).toEqual(before)
+  expect(await page.evaluate(() => window.scrollY)).toBe(20)
+})
+
 test('up and down pick another answer, and right goes on with the one picked', async ({ page, openTour }) => {
   await openTour({ hash: '#decision-pipe-means-json' })
   await page.getByRole('radio', { name: /A pipe means JSON/ }).click()
