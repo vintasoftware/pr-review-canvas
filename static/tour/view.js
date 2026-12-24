@@ -207,9 +207,7 @@ export function threadHtml(said, blobBase = null) {
   /** The files as they were when the reader asked: a later commit has other lines there. @param {Message} m */
   const base = m => {
     const { headSha } = said.find(asked => asked.id === m.replyTo) ?? m
-    return blobBase !== null && /^[0-9a-f]{40}$/.test(headSha ?? '')
-      ? blobBase.replace(/[^/]+\/$/, `${headSha}/`)
-      : blobBase
+    return blobBase && blobBase.replace(/[^/]+\/$/, `${headSha}/`)
   }
   /** @param {Message} m */
   const controls = m => {

@@ -9,7 +9,7 @@ import { z } from 'zod'
 import type { PrepareTarget } from '../contract/generation-context.js'
 import type { Pr } from '../contract/review-artifact.js'
 import { type TourArtifact, TourArtifactSchema } from '../contract/tour.js'
-import { readJsonOrDefault, writeJsonAtomic } from './atomic-json.js'
+import { readJson, writeJsonAtomic } from './atomic-json.js'
 
 /** The artifact a review's tour is published to, and which tour it shows. */
 export const TourPageSchema = z.object({
@@ -102,9 +102,8 @@ export function createTourStore(repoRoot: string): TourStore {
     if (!SHA_RE.test(headSha)) throw new Error(`not a commit sha: ${headSha}`)
     return path.join(root, headSha)
   }
-  // An index of another shape is of tours that no longer load, so it reads as none.
-  const readIndex = (): Promise<TourIndex> =>
-    readJsonOrDefault(indexFile, TourIndexSchema, () => ({ tours: {}, pages: {}, plans: {} }))
+  const readIndex = async (): Promise<TourIndex> =>
+    (await readJson(indexFile, TourIndexSchema)) ?? { tours: {}, pages: {}, plans: {} }
 
   const updateIndex = async (update: (index: TourIndex) => Promise<void> | void): Promise<void> => {
     await mkdir(root, { recursive: true })
@@ -126,9 +125,7 @@ export function createTourStore(repoRoot: string): TourStore {
     tourDir,
     scenesDir: headSha => path.join(tourDir(headSha), 'scenes'),
     readIndex,
-    // A tour written in an earlier form reads as none, so the next one starts from a blank page.
-    read: headSha =>
-      readJsonOrDefault(path.join(tourDir(headSha), 'tour.json'), TourArtifactSchema, () => null),
+    read: headSha => readJson(path.join(tourDir(headSha), 'tour.json'), TourArtifactSchema),
     write: (artifact, review) =>
       updateIndex(async index => {
         const { headSha, mergeBaseSha, generatedAt } = artifact

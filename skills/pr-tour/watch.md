@@ -64,7 +64,8 @@ Query again after each answer too, instead of going on from the list you had. Wh
 "at": "<now>", "replyTo": "<the message's id>" }`, with `change` when it restates one (below);
 - merge `{ "status": "done" }` into the message, with the version that taking it gave.
 
-When this is refused, the reader took the message back: write nothing.
+When this is refused, read the message again. If it is gone, write nothing. Otherwise write the same answer
+with its version now.
 
 Then resolve the comment thread that rang, without a reply: the answer is on the page. Its author reads
 as the page itself, and it says nothing but where to look. A comment the

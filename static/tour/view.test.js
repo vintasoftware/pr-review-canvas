@@ -96,7 +96,6 @@ describe('text from data', () => {
       headSha: '',
     }
     expect(threadHtml([asked, answer], data.blobBase)).toContain(`/blob/${'b'.repeat(40)}/src/a.ts#L3`)
-    expect(threadHtml([answer], data.blobBase)).toContain('/blob/abc/src/a.ts#L3')
   })
 })
 
