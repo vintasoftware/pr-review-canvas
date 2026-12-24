@@ -25,23 +25,23 @@ export function inline(text) {
 
 /** `path:line` or `path:from-to`. A name with no folder needs a file's ending, since `localhost:80` is none. */
 const PLACE =
-  /(?<![\w./:@-])([\w.@-]+(?:\/[\w.@()[\]+-]+)+\.\w+|[\w.@-]+\.(?:md|json|ya?ml|toml|lock|txt|[cm]?[jt]sx?|py|rb|go|rs|java|kt|c|h|cpp|cs|php|sh|sql|css|html)):(\d+)(?:-(\d+))?(?!\w)/g
+  /(?<![\w./:@-])([\w.@-]+(?:\/[\w.@()[\]+-]+)+\.\w+|[\w.@-]+\.(?:md|json|ya?ml|toml|lock|txt|[cm]?[jt]sx?|py|rb|go|rs|java|kt|c|h|cpp|cs|php|sh|sql|css|html)):(\d+)(?:-(\d+))?(?!\w)/
+const PLACES = new RegExp(PLACE, 'g')
+const ONE_PLACE = new RegExp(`^${PLACE.source}$`)
 
 /**
- * Names of places in the code, opening on the forge where there is one.
- * @param {string} text @param {string | null} blobBase @param {(words: string) => string} [keep] what the link becomes
+ * Words as HTML: a link to the forge, where there is one, when they are one place in the code and nothing
+ * else.
+ * @param {string} words @param {string | null} blobBase
  */
-function placed(text, blobBase, keep = words => words) {
-  if (blobBase === null) return text
-  return text.replace(PLACE, (words, /** @type {string} */ path, from, to) => {
-    const parts = path.split('/')
-    if (parts.some(p => p === '..' || p === '.')) return words
-    // GitLab writes a range without the second L.
-    const range = to === undefined ? '' : `-${blobBase.includes('/-/blob/') ? '' : 'L'}${to}`
-    return keep(
-      `<a href="${esc(blobBase + parts.map(encodeURIComponent).join('/'))}#L${from}${range}">${esc(words)}</a>`
-    )
-  })
+function placeHtml(words, blobBase) {
+  const [, path = '', from, to] = ONE_PLACE.exec(words) ?? []
+  const parts = path.split('/')
+  if (blobBase === null || path === '' || parts.some(p => p === '..' || p === '.')) return esc(words)
+  // GitLab writes a range without the second L.
+  const range = to === undefined ? '' : `-${blobBase.includes('/-/blob/') ? '' : 'L'}${to}`
+  const url = `${blobBase}${parts.map(encodeURIComponent).join('/')}#L${from}${range}`
+  return `<a href="${esc(url)}">${esc(words)}</a>`
 }
 
 /** Stands for a finished piece of HTML while the words around it are styled. */
@@ -54,13 +54,11 @@ function styled(text, blobBase) {
   const hold = (/** @type {string} */ html) => `${HELD}${held.push(html) - 1}${HELD}`
   const words = text
     .replaceAll(HELD, '')
-    .replace(/(`+)([^`](?:.*?[^`])?)\1(?!`)/gs, (_all, _ticks, /** @type {string} */ code) => {
-      const said = code.replace(/^ (.+) $/s, '$1')
-      const link = placed(said, blobBase)
-      // Only a place alone is a link: other code is shown as it is.
-      return hold(`<code>${link.startsWith('<a ') && link.endsWith('</a>') ? link : esc(said)}</code>`)
-    })
-  return esc(placed(words, blobBase, hold))
+    .replace(/(`+)([^`](?:.*?[^`])?)\1(?!`)/gs, (_all, _ticks, /** @type {string} */ code) =>
+      hold(`<code>${placeHtml(code.replace(/^ (.+) $/s, '$1'), blobBase)}</code>`)
+    )
+    .replace(PLACES, place => hold(placeHtml(place, blobBase)))
+  return esc(words)
     .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/gs, '<strong>$1</strong>')
     .replace(/(^|[^\w*])\*(?=[^\s*])([^*]+?)(?<=\S)\*(?![\w*])/g, '$1<em>$2</em>')
     .replace(/(^|[^\w])_(?=[^\s_])([^_]+?)(?<=\S)_(?!\w)/g, '$1<em>$2</em>')

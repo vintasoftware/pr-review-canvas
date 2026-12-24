@@ -13,6 +13,8 @@ describe('text from data', () => {
     const all = ['# ', '- ', '1. ', '> ', '', '**', '`', '| a |\n|---|\n| ', '```\n', '```"><b>\n'].map(
       before => `${before}${XSS}`
     )
+    // Between two places, and dressed as the link that one place becomes.
+    all.push(`\`a.ts:1 ${XSS} b.ts:2\``, `a.ts:1 ${XSS} b.ts:2`, `\`<a href="#">${XSS}</a>\``)
     for (const text of [...all, `${XSS}/a.ts:1`, `a/${XSS}.ts:1`, `\uE0000\uE000${XSS}`]) {
       expect(rich(text, GITHUB)).not.toMatch(/<img|<b>/)
     }
