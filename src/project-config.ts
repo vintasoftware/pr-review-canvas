@@ -115,6 +115,8 @@ export const TourConfigSchema = z.strictObject({
   categories: z.array(z.enum(TOUR_CATEGORIES)),
   /** Whether the pull request gets a comment linking the tour; `auto` follows `sharing.canvasComment`. */
   share: z.enum(['on', 'off', 'auto']),
+  /** Whether a pull request's new tour is meant for everyone in the organization: the skill asks its maker to share it. */
+  shareWithOrganization: z.boolean(),
   /** The model each agent generates tours with; falls back to `generation.models`. */
   models: GenerationModelsSchema,
   /** The committed guide, a file of the repository: its text goes into the prompt, and from there into the tour. */
@@ -144,6 +146,7 @@ export const DEFAULT_TOUR_CONFIG: TourConfig = {
   tryIt: 'auto',
   categories: [...TOUR_CATEGORIES],
   share: 'auto',
+  shareWithOrganization: true,
   models: {},
   guide: 'docs/pr-tour.md',
   incremental: true,

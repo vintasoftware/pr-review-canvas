@@ -159,8 +159,9 @@ the [skills installed](#optional-install-the-skill):
 /pr-tour 123
 ```
 
-Claude writes the tour, publishes it private to you, and stays to answer what you ask on the page. Later,
-or on a tour a teammate shared with you, `/pr-tour <the tour's address>` brings your Claude back to it.
+Claude writes the tour, publishes it private to you, and asks you to share it with your organization. It
+stays to answer what you ask on the page. Later, or on a tour a teammate shared with you,
+`/pr-tour <the tour's address>` brings your Claude back to it.
 The page is stored on claude.ai with excerpts of the diff; a project whose code may not be kept there
 [turns tours off](docs/reference.md#the-tour).
 

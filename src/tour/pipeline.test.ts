@@ -377,6 +377,7 @@ describe('tour build', () => {
     expect((await t.ctx.tours.readIndex()).tours[local.headSha]).toMatchObject({ worktree: true })
     expect(await linkTour(t.ctx, local.tourDir, { url: URL, shared: true })).toMatchObject({
       comment: { status: 'local' },
+      shareWithOrganization: false,
     })
   })
 
@@ -456,7 +457,12 @@ describe('tour link', () => {
   it('remembers the artifact without the key a copied link carries, and writes the tour document', async () => {
     const { tourDir } = await built()
     const linked = await linkTour(t.ctx, tourDir, { url: `${URL}?sk=secret#plan`, shared: false })
-    expect(linked).toMatchObject({ url: URL, comment: { status: 'private' }, tourDoc: { path: 'live/tour' } })
+    expect(linked).toMatchObject({
+      url: URL,
+      comment: { status: 'private' },
+      tourDoc: { path: 'live/tour' },
+      shareWithOrganization: true,
+    })
     expect(JSON.parse(await readFile(linked.tourDoc.file, 'utf8'))).toEqual({
       url: URL,
       repo: 'acme/widgets',
@@ -478,11 +484,17 @@ describe('tour link', () => {
     expect(posts).toHaveLength(1)
     expect(posts[0]?.body).toContain(URL)
     t.ctx.projectConfig = {
-      config: { ...DEFAULT_PROJECT_CONFIG, tour: { ...DEFAULT_PROJECT_CONFIG.tour, share: 'off' } },
+      config: {
+        ...DEFAULT_PROJECT_CONFIG,
+        tour: { ...DEFAULT_PROJECT_CONFIG.tour, share: 'off', shareWithOrganization: false },
+      },
       warnings: [],
       source: null,
     }
-    expect((await linkTour(t.ctx, tourDir, { url: URL, shared: true })).comment).toEqual({ status: 'off' })
+    expect(await linkTour(t.ctx, tourDir, { url: URL, shared: true })).toMatchObject({
+      comment: { status: 'off' },
+      shareWithOrganization: false,
+    })
     expect(posts).toHaveLength(1)
   })
 

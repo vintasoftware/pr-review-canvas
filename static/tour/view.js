@@ -198,7 +198,7 @@ export function noticeHtml({ trouble, outdated, isOwner }) {
     trouble === null ? '' : `<p>${TROUBLE[trouble]}</p>`,
     outdated === null
       ? ''
-      : `<p>The pull request moved to <code>${esc(outdated.slice(0, 7))}</code> after this tour was written. ${isOwner ? button('update', 'Update tour') : 'Its owner can update it.'}</p>`,
+      : `<p><span>The pull request moved to <code>${esc(outdated.slice(0, 7))}</code> after this tour was written.${isOwner ? '' : ' Its owner can update it.'}</span>${isOwner ? button('update', 'Update tour') : ''}${button('dismiss', 'Dismiss', 'title="Hide this until the pull request moves again"')}</p>`,
   ].join('')
 }
 

@@ -284,7 +284,7 @@ describe('what the reader is told', () => {
     expect(noticeHtml({ trouble: null, outdated: null, isOwner: true })).toBe('')
     expect(noticeHtml({ trouble: 'readonly', outdated: null, isOwner: false })).toContain('Contributor')
     expect(noticeHtml({ trouble: null, outdated: 'abcdef0123', isOwner: true })).toMatch(
-      /abcdef0<.*data-act="update"/
+      /abcdef0<.*data-act="update".*data-act="dismiss"/
     )
     expect(noticeHtml({ trouble: null, outdated: 'abcdef0123', isOwner: false })).toContain(
       'Its owner can update it'

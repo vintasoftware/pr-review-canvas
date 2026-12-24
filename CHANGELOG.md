@@ -18,6 +18,8 @@
 - The page is stored on claude.ai with excerpts of the diff, private to whoever made it until they share
   it. A project whose code may not be kept there sets `tour.enabled: false` in `pr-review.config.yml`.
   The `tour` block also sets a tour's size, its parts, and whether the pull request links it.
+- A pull request's tour is meant for the team: Claude asks you to share a new one with your claude.ai
+  organization. `tour.shareWithOrganization: false` leaves it private to you.
 
 ### Fixes
 

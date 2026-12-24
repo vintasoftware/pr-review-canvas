@@ -5,7 +5,7 @@
 /** @typedef {import('./model.js').ReaderState} ReaderState */
 /** @typedef {import('./model.js').Message} Message */
 /** @typedef {{ id: string, headSha: string, mode: string, at: string, picks?: Record<string, import('./model.js').Pick> }} SignOff */
-/** @typedef {{ url?: string, prHead?: string }} TourDoc what the publishing session says of the change */
+/** @typedef {{ url?: string, headSha?: string, prHead?: string }} TourDoc what the publishing session says of the change */
 /** @typedef {{ state: 'watching' | 'away', at: string, every: number }} Watch `every` in minutes */
 /**
  * What the page hears. Each call carries the whole of its part.

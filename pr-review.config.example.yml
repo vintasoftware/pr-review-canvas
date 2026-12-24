@@ -125,6 +125,9 @@ tour:
   # app. on: everyone's, which runs a pull request's code on the machine of whoever makes the tour
   categories: [trade-off, architecture, product, pokayoke, nfr, spec]
   share: auto # link the tour on the pull request once others can open it; auto follows canvasComment
+  # A pull request's new tour is for everyone in your claude.ai organization: Claude asks whoever made it
+  # to share it, since only they can. Set false where not everyone there may read this code.
+  shareWithOrganization: true
   # models: # the model each agent writes tours with; falls back to generation.models
   #   claude: opus
   guide: docs/pr-tour.md # the committed guide /pr-tour-setup writes

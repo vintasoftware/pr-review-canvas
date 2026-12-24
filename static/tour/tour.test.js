@@ -823,10 +823,31 @@ describe('when the database does not go along', () => {
   })
 
   it('offers its owner an update once the pull request moved', async () => {
-    await open({ docs: { 'live/tour': { prHead: 'f'.repeat(40) } } })
+    await open({ docs: { 'live/tour': { headSha: base.headSha, prHead: 'f'.repeat(40) } } })
     expect($('#notice').textContent).toContain('moved to fffffff')
     await press('update')
     expect(sent()).toMatchObject([{ kind: 'update' }])
+  })
+
+  it('hides that notice once dismissed, until the pull request moves again', async () => {
+    const at = (/** @type {string} */ c) => ({
+      docs: { 'live/tour': { headSha: base.headSha, prHead: c.repeat(40) } },
+    })
+    await open(at('f'))
+    await press('dismiss')
+    expect($('#notice').textContent).toBe('')
+    leave()
+    await open(at('f'))
+    expect($('#notice').textContent).toBe('')
+    leave()
+    await open(at('e'))
+    expect($('#notice').textContent).toContain('moved to eeeeeee')
+  })
+
+  it('says nothing of a move while the store still speaks of the tour before an update', async () => {
+    const before = 'd'.repeat(40)
+    await open({ docs: { 'live/tour': { headSha: before, prHead: before } } })
+    expect($('#notice').textContent).toBe('')
   })
 })
 

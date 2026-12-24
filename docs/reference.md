@@ -1583,7 +1583,10 @@ tour:
 
 ### What others need
 
-An artifact is private until you share it from its Share menu. A **Viewer** reads the tour. A
+An artifact is private until you share it from its Share menu, which only its owner can do. For a new tour
+of a pull request, Claude asks you to share it with your claude.ai organization, as **Contributor**, and
+then links it on the pull request. Set `tour.shareWithOrganization: false` where not everyone there may
+read the code. A **Viewer** reads the tour. A
 **Contributor** from your organization also saves answers and signs off. An **Editor**'s questions also
 wake their session at once; anyone else's session finds them when it next looks, every few minutes.
 
@@ -1623,20 +1626,21 @@ pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
 
 The `tour` block of `pr-review.config.yml`:
 
-| Key           | Values                                                                                                                                | Default             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `enabled`     | `true`, `false`                                                                                                                       | `true`              |
-| `budget`      | `whyLandmarks`, `decisions`, `quiz`: hard ceilings; `linesPerLandmark`                                                                | 4, 5, 5; 400        |
-| `finalQuiz`   | `on`, `off`, `required` before the plan                                                                                               | `on`                |
-| `grill`       | `on`, `off`: "something else" takes your words as written                                                                             | `on`                |
-| `dictation`   | `on`, `off`                                                                                                                           | `on`                |
-| `microWorld`  | `on`, `off`                                                                                                                           | `on`                |
-| `tryIt`       | `on`, `off`, `auto`: for your own changes, when the guide says how to run the app. `on` also runs other people's code on your machine | `auto`              |
-| `categories`  | the kinds of decision to raise                                                                                                        | all six             |
-| `share`       | `on`, `off`, `auto`: as `sharing.canvasComment`                                                                                       | `auto`              |
-| `models`      | model per agent id                                                                                                                    | `generation.models` |
-| `guide`       | path of the tour guide, inside the repository                                                                                         | `docs/pr-tour.md`   |
-| `incremental` | `true`, `false`                                                                                                                       | `true`              |
+| Key                     | Values                                                                                                                                | Default             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `enabled`               | `true`, `false`                                                                                                                       | `true`              |
+| `budget`                | `whyLandmarks`, `decisions`, `quiz`: hard ceilings; `linesPerLandmark`                                                                | 4, 5, 5; 400        |
+| `finalQuiz`             | `on`, `off`, `required` before the plan                                                                                               | `on`                |
+| `grill`                 | `on`, `off`: "something else" takes your words as written                                                                             | `on`                |
+| `dictation`             | `on`, `off`                                                                                                                           | `on`                |
+| `microWorld`            | `on`, `off`                                                                                                                           | `on`                |
+| `tryIt`                 | `on`, `off`, `auto`: for your own changes, when the guide says how to run the app. `on` also runs other people's code on your machine | `auto`              |
+| `categories`            | the kinds of decision to raise                                                                                                        | all six             |
+| `share`                 | `on`, `off`, `auto`: as `sharing.canvasComment`                                                                                       | `auto`              |
+| `shareWithOrganization` | `true`, `false`: Claude asks whoever made a pull request's new tour to share it with their organization                               | `true`              |
+| `models`                | model per agent id                                                                                                                    | `generation.models` |
+| `guide`                 | path of the tour guide, inside the repository                                                                                         | `docs/pr-tour.md`   |
+| `incremental`           | `true`, `false`                                                                                                                       | `true`              |
 
 ## Generating from the review app
 

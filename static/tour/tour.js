@@ -60,6 +60,8 @@ import {
 
 /** Where the browser remembers that the reader closed AI Chat beside the tour. */
 const CHAT_KEY = 'pr-tour.chat'
+/** Where it remembers the commit of the last notice they dismissed: the next commit shows a new one. */
+const DISMISSED_KEY = 'pr-tour.dismissed'
 
 /** @param {string} id @returns {HTMLElement} */
 const el = id => /** @type {HTMLElement} */ (document.getElementById(id))
@@ -103,7 +105,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /** AI Chat stands beside the tour in a wide window, floats over it in a narrower one, and is a sheet on a phone. */
   const wide = matchMedia('(min-width: 1360px)')
   const phone = matchMedia('(max-width: 599px)')
-  let chatting = wide.matches && remembered() !== 'closed'
+  let chatting = wide.matches && remembered(CHAT_KEY) !== 'closed'
+  let dismissed = remembered(DISMISSED_KEY)
 
   const step = () => /** @type {import('./model.js').Step} */ (steps[at])
   const mode = () => modeOf(state, options, live?.isOwner ?? false)
@@ -195,7 +198,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     put(el('steps'), stepsHtml(steps, { at, held, progress: s => progressOf(s, state, tour), unread }))
     put(el('where'), whereHtml(steps, at))
     put(el('nav'), navHtml(steps, at, toGoOn()))
-    const outdated = doc.prHead !== undefined && doc.prHead !== tour.headSha ? doc.prHead : null
+    // Just after an update, the document still speaks of the tour before this one.
+    const moved = doc.headSha === tour.headSha && doc.prHead !== tour.headSha ? doc.prHead : undefined
+    const outdated = moved === undefined || moved === dismissed ? null : moved
     put(el('notice'), noticeHtml({ trouble, outdated, isOwner: live?.isOwner ?? false }))
     const proposed = changing() === null ? undefined : openRestatement(said)
     const talks = options.grill && !alone
@@ -438,24 +443,29 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     change(s => void (s.finished = finished))
   }
 
-  /** What the browser remembers of AI Chat, where it may keep anything. */
-  function remembered() {
+  /** What the browser remembers, where it may keep anything. @param {string} item */
+  function remembered(item) {
     try {
-      return localStorage.getItem(CHAT_KEY)
+      return localStorage.getItem(item)
     } catch {
       return null
+    }
+  }
+
+  /** @param {string} item @param {string} value */
+  function remember(item, value) {
+    try {
+      localStorage.setItem(item, value)
+    } catch {
+      // The page is as it is for everyone the next time.
     }
   }
 
   /** @param {boolean} open */
   function setChat(open) {
     chatting = open
-    try {
-      // Only a chat beside the tour is a way of working; a floating one is opened for a question.
-      if (wide.matches) localStorage.setItem(CHAT_KEY, open ? 'open' : 'closed')
-    } catch {
-      // It opens as it does for everyone the next time.
-    }
+    // Only a chat beside the tour is a way of working; a floating one is opened for a question.
+    if (wide.matches) remember(CHAT_KEY, open ? 'open' : 'closed')
     draw()
     if (!open) el('ask').focus()
     // On a touch screen the focus would bring up the keyboard over what the reader came to read.
@@ -547,6 +557,11 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     update: () => {
       setChat(true)
       return send('update', 'Update the tour to the pull request as it is now.', step(), el('notice'))
+    },
+    dismiss: () => {
+      dismissed = doc.prHead ?? null
+      if (dismissed !== null) remember(DISMISSED_KEY, dismissed)
+      draw()
     },
     copy: async t => {
       const text = /** @type {HTMLElement} */ (
@@ -681,7 +696,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   window.addEventListener('resize', fit)
   for (const width of [wide, phone])
     width.addEventListener('change', () => {
-      if (width === wide) chatting = wide.matches && remembered() !== 'closed'
+      if (width === wide) chatting = wide.matches && remembered(CHAT_KEY) !== 'closed'
       draw()
     })
   // "Watching" goes stale by the clock alone, so it is looked at again now and then.

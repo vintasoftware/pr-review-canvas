@@ -108,9 +108,15 @@ the link would open for nobody else yet; `off` and `local` post nothing.
 
 ## 5. Hand over, and watch
 
-Give the user the address, that it is private to them, how many landmarks, decisions, and questions there
-are, and any decision whose `recommended` side is `change`. To bring others in, they share it from the
-artifact's own Share menu: **Contributor** lets a person save their answers, **Editor** also lets their
-questions wake their own session, and lets them change the page for everyone. After sharing, `tour link … --shared` puts the link on the pull request.
+Give the user the address, who can open it, how many landmarks, decisions, and questions there are, and any
+decision whose `recommended` side is `change`.
+
+An artifact starts private, and only its owner can share it, from its Share menu: **Contributor** lets a
+person save their answers; **Editor** also lets their questions wake their own session, and lets them
+change the page for everyone. When `link` answered `shareWithOrganization: true` and you made a new
+artifact, ask the user to share it with their organization as **Contributor**, so the team can take it.
+Where the repository holds health information, say that you left the tour private instead of asking.
+Once the read value says that others can open it, run `tour link … --shared` again, which puts the link
+on the pull request.
 
 Then read [watch.md](watch.md) and start watching, without being asked.
