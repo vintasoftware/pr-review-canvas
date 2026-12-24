@@ -250,7 +250,8 @@ export function validateTourModel(raw: unknown, input: TourValidationInput): Tou
     for (const side of ['keep', 'change'] as const) {
       tooLong(`${where}.${side}.label`, d[side].label, caps.sideLabel)
       plain(`${where}.${side}.label`, d[side].label)
-      tooLong(`${where}.${side}.consequence`, d[side].consequence, caps.consequence)
+      tooLong(`${where}.${side}.good`, d[side].good, caps.tradeOff)
+      tooLong(`${where}.${side}.bad`, d[side].bad ?? '', caps.tradeOff)
     }
     const landmark = landmarkOf.get(d.landmark)
     if (landmark === undefined || (landmark.stage !== 'why' && landmark.stage !== 'respect')) {

@@ -11,7 +11,7 @@ import { CanvasIndexSchema } from '../contract/canvas-manifest.js'
 import type { Pr } from '../contract/review-artifact.js'
 import type { ReviewKey } from '../contract/review-key.js'
 import { type TourArtifact, TourArtifactSchema } from '../contract/tour.js'
-import { readJson, readJsonOrDefault, readText, writeJsonAtomic } from './atomic-json.js'
+import { readJsonOrDefault, readText, writeJsonAtomic } from './atomic-json.js'
 import { type CanvasEntry, canvasBelongsTo } from './canvas-store.js'
 
 /** The artifact a review's tour is published to, and which tour it shows. */
@@ -117,7 +117,9 @@ export function createTourStore(repoRoot: string, worktree: string | null): Tour
     scenesDir: headSha => path.join(tourDir(headSha), 'scenes'),
     readIndex,
     exists: async headSha => (await readText(path.join(tourDir(headSha), 'tour.json'))) !== null,
-    read: headSha => readJson(path.join(tourDir(headSha), 'tour.json'), TourArtifactSchema),
+    // A tour written in an earlier form reads as none, so the next one starts from a blank page.
+    read: headSha =>
+      readJsonOrDefault(path.join(tourDir(headSha), 'tour.json'), TourArtifactSchema, () => null),
     write: (headSha, artifact, flags) =>
       updateIndex(async index => {
         await writeJsonAtomic(path.join(tourDir(headSha), 'tour.json'), artifact)

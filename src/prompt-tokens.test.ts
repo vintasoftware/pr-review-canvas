@@ -80,7 +80,6 @@ const AT_0_9_0: Record<keyof PromptOverrides, readonly string[]> = {
     'TARGET_WORD',
     'TEST_PATTERNS',
     'TRY_IT',
-    'WRITING',
   ],
 }
 

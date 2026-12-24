@@ -33,6 +33,12 @@ describe('createTourStore', () => {
     expect(() => store.tourDir('nope')).toThrow('not a commit sha')
   })
 
+  it('takes a tour of another shape as none', async () => {
+    await mkdir(path.join(dir, 'tours', HEAD_SHA), { recursive: true })
+    await writeFile(path.join(dir, 'tours', HEAD_SHA, 'tour.json'), '{"landmarks": []}')
+    expect(await createTourStore(dir, null).read(HEAD_SHA)).toBeNull()
+  })
+
   it('takes an index of another shape as empty, so a new tour can be written over it', async () => {
     await mkdir(path.join(dir, 'tours'))
     await writeFile(path.join(dir, 'tours', 'index.json'), JSON.stringify({ tours: {} }))

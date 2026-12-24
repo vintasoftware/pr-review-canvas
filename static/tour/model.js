@@ -289,7 +289,7 @@ export function ownWords(said, draft, d) {
 
 /** @param {Decision} d @returns {Restatement} the tour's alternative, as the change it asks for */
 function alternative(d) {
-  return { what: `${d.change.label}. ${d.change.consequence}`, where: [`${d.anchor.path}:${d.anchor.line}`] }
+  return { what: `${d.change.label}. ${d.change.good}`, where: [`${d.anchor.path}:${d.anchor.line}`] }
 }
 
 /**

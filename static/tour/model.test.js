@@ -238,7 +238,7 @@ describe('the plan', () => {
     expect(planOf(data.tour, picked('keep')).kept).toEqual([decision])
     expect(planOf(data.tour, picked('other')).changes).toEqual([])
     expect(planOf(data.tour, picked('change')).changes[0]?.change).toEqual({
-      what: 'Product. Grows faster; the spec would have to change.',
+      what: 'Product. It grows faster.',
       where: ['src/app.ts:4'],
     })
     const notes = { ...freshState(), notes: { sum: note('sum', ' why? '), world: note('world', '  ') } }

@@ -22,12 +22,13 @@ export const PICKS = ['keep', 'change'] as const
 export const TOUR_CAPS = {
   landmarkTitle: 80,
   lead: 200,
-  /** One paragraph of a landmark's body, or of a literate diff: about 90 words. */
-  paragraph: 600,
+  /** One paragraph of a landmark's body, or of a literate diff: about 60 words. */
+  paragraph: 400,
   decisionTitle: 90,
   context: 300,
   sideLabel: 60,
-  consequence: 300,
+  /** What is good, or bad, about one side of a decision. */
+  tradeOff: 160,
   question: 200,
   option: 140,
   why: 200,
@@ -167,7 +168,12 @@ export function landmarkSchema(caps: TourCaps) {
 }
 
 export function decisionSideSchema(caps: TourCaps) {
-  return z.object({ label: text(caps, 'sideLabel'), consequence: text(caps, 'consequence') })
+  return z.object({
+    label: text(caps, 'sideLabel'),
+    good: text(caps, 'tradeOff'),
+    /** Null when the side has no downside, or only one too rare to weigh. */
+    bad: text(caps, 'tradeOff').nullable(),
+  })
 }
 
 export function tryItSchema(caps: TourCaps) {

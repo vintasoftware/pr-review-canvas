@@ -337,7 +337,7 @@ Rules:
 - **Scales that follow the inputs.** A time axis or a bar scale fits the values the current inputs
   produce, and is recomputed when they change; a label that does not fit its bar goes beside it,
   never clipped inside it.
-- **Starts in a telling state.** At rest the micro-world proves its landmark's title: it opens on
+- **Starts in a telling state.** At rest the micro-world shows what its landmark's lead says: it opens on
   the input where before and after differ (or where the counterfactual bites), with the outcome
   drawn before the reader touches anything, and a caption says what the default shows. When the
   landmark also has a scene, open on a case the scene does not draw. Leave one surprising

@@ -250,11 +250,13 @@
       "context": "`outputMode` prints JSON when stdout is not a terminal, so a script that never passed `--json` keeps getting the line it parsed before. The same rule turns `pr-review clean | less` into JSON for a person.",
       "keep": {
         "label": "A pipe means JSON",
-        "consequence": "Every existing script, agent, and the older `upgrade` parent keep working with no flag. A person who pipes into `less`, `tee`, or a log file gets JSON, and CI logs show JSON too."
+        "good": "Scripts and agents that never passed `--json` keep working.",
+        "bad": "A person who pipes the output into `less` or a log file gets JSON."
       },
       "change": {
         "label": "Only --json means JSON",
-        "consequence": "Piping into `less` or a log file shows text. Every script and agent that reads these commands must add `--json` now, and an older `upgrade` parent that hands off to this version would read text and report a failed step."
+        "good": "A person who pipes the output into `less` or a log file can read it.",
+        "bad": "Every script and agent has to add `--json`, and an older `upgrade` reports a failed step."
       },
       "recommended": "keep",
       "anchor": {
@@ -270,11 +272,13 @@
       "context": "`handOff` runs the newly installed pr-review through `execFile`, so the child's stdout is a pipe and the pipe rule already gives JSON. The change passes `--json` too, and the parent reads the last stdout line as the report.",
       "keep": {
         "label": "Pass --json explicitly",
-        "consequence": "The parent's read of the report never depends on the pipe rule, so changing that rule later cannot break upgrade. The cost is a redundant flag, and one more argument the child must keep accepting."
+        "good": "A later change to the pipe rule cannot break `upgrade`.",
+        "bad": null
       },
       "change": {
         "label": "Rely on the pipe alone",
-        "consequence": "One less argument, and the handoff line matches what an older parent sends. The report then depends on a rule in another function, and the first person to make a pipe print text breaks upgrade without touching upgrade.ts."
+        "good": "The command has one argument less.",
+        "bad": "Whoever makes a pipe print text also breaks `upgrade`, in another file."
       },
       "recommended": "keep",
       "anchor": {
@@ -290,11 +294,13 @@
       "context": "`main` calls `outputMode` once: it removes `--json` from the arguments and sets `io.json` before any command parses its flags. No command declares `json` in its own `parseArgs`, and `doctor` lost the one it had.",
       "keep": {
         "label": "One owner in main",
-        "consequence": "A new command supports --json without declaring it, and strict parsing never rejects the flag. Every command accepts --json, even `serve`, where it does nothing, and help lists it only where it matters."
+        "good": "A new command supports `--json` without declaring it.",
+        "bad": "Every command accepts the flag, even `serve`, where it does nothing."
       },
       "change": {
         "label": "Each command declares --json",
-        "consequence": "A command's flags are all in its own `parseArgs`, and `serve --json` is a usage error. Every command must declare it, and a forgotten one rejects --json with a usage error instead of printing JSON."
+        "good": "Each command lists all of its own flags.",
+        "bad": "A command that forgets to declare it refuses `--json`."
       },
       "recommended": "keep",
       "anchor": {

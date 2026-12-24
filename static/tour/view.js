@@ -472,13 +472,15 @@ export function optionsHtml(d, pick, shared) {
   const option = (
     /** @type {Pick['pick']} */ side,
     /** @type {string} */ label,
-    /** @type {string} */ text,
+    /** @type {string} */ html,
     /** @type {string} */ key
   ) =>
-    `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${inline(label)}</b> <span>${inline(text)}</span></span> <kbd>${key}</kbd></label>`
+    `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${inline(label)}</b> ${html}</span> <kbd>${key}</kbd></label>`
+  const weighed = (/** @type {import('./model.js').Decision['keep']} */ { good, bad }) =>
+    `<span class="good"><i>Good:</i> ${inline(good)}</span> <span class="bad">${bad === null ? 'No real downside.' : `<i>Bad:</i> ${inline(bad)}`}</span>`
   const other = pick?.change?.what ?? 'Tell Claude what you want instead.'
   const settled = `<p class="row"><span class="watch on">In your plan.</span>${pick?.pick === 'other' ? button('revise', 'Edit') : ''}${button('undo', 'Clear answer')}</p>`
-  return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, d.keep.consequence, 'k')}${option('change', d.change.label, d.change.consequence, 'a')}${option('other', 'Something else', other, 'c')}</fieldset>
+  return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, weighed(d.keep), 'k')}${option('change', d.change.label, weighed(d.change), 'a')}${option('other', 'Something else', `<span>${inline(other)}</span>`, 'c')}</fieldset>
 ${shared === null ? '' : `<p class="hint">For reference: ${esc(shared)}.</p>`}
 ${pickSettled(pick) ? settled : ''}`
 }

@@ -48,7 +48,7 @@ describe('text from data', () => {
         pr: { ...tour.pr, title: XSS, author: XSS },
         blastRadius: [XSS],
         landmarks: tour.landmarks.map(l => ({ ...l, title: XSS, lead: XSS, body: [XSS] })),
-        decisions: [{ ...decision, title: XSS, context: XSS, keep: { label: XSS, consequence: XSS } }],
+        decisions: [{ ...decision, title: XSS, context: XSS, keep: { label: XSS, good: XSS, bad: XSS } }],
         notToured: [{ title: XSS, paths: [XSS] }],
       },
     }
@@ -224,6 +224,8 @@ describe('the answers', () => {
     expect(settled).toContain('Multiply')
     expect(settled).toContain('Clear answer')
     expect(settled).toContain('>Edit<')
+    expect(settled).toContain('<i>Bad:</i> The spec would have to change.')
+    expect(settled).toContain('<span class="bad">No real downside.')
     expect(optionsHtml(decision, { pick: 'keep', asked }, null)).not.toContain('>Edit<')
     expect(optionsHtml(decision, { pick: 'other', asked }, null)).not.toContain('Clear answer')
   })

@@ -747,8 +747,19 @@ figcaption span {
 .option b {
   display: block;
 }
-.option b + span {
+.option b ~ span {
+  display: block;
   color: var(--fg-muted);
+}
+.option i {
+  font-style: normal;
+  font-weight: 600;
+}
+.good i {
+  color: var(--ok);
+}
+.bad i {
+  color: var(--bad);
 }
 .option input {
   margin-top: 4px;
