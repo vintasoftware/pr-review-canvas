@@ -196,7 +196,7 @@ export async function buildTour(
   const { review, page } = await tourReview(ctx, context.target, context.pr)
   await ctx.tours.write(artifact, review)
   if (worktree) await ctx.git.anchorCommit(context.headSha)
-  const canvas = await canvasUrl(ctx, context)
+  const canvas = canvasUrl(ctx, context.target)
   const built = await writeTourPage(ctx.config.host, tourDir, context, artifact, page?.files ?? {}, canvas)
   return {
     status: 'built',

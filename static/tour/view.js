@@ -90,7 +90,7 @@ export function headerHtml({ tour, canvas }) {
   const open =
     canvas === null
       ? ''
-      : ` <a class="pill canvas" href="${esc(canvas)}" target="_blank" rel="noopener" title="${canvas.startsWith('http://localhost') ? 'Open it in the review app on this computer, where pr-review serve runs' : 'Open it in the viewer'}">canvas available</a>`
+      : ` <a class="pill canvas" href="${esc(canvas)}" target="_blank" rel="noopener" title="${canvas.startsWith('http://localhost') ? 'Open it in the review app on this computer, where pr-review serve runs' : 'Open it in the viewer'}">open canvas</a>`
   return `<h1>${number}${esc(pr.title)}${open}</h1>
 <p class="meta"><span>by <b>${esc(pr.author)}</b></span><span class="stat"><span class="plus">+${pr.additions}</span> <span class="minus">−${pr.deletions}</span></span><span>${counted(pr.changedFiles, 'file')}</span>${touches === '' ? '' : `<span>touches ${touches}</span>`}</p>`
 }

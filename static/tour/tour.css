@@ -165,7 +165,7 @@ h2:focus-visible {
   font-weight: 500;
   line-height: 20px;
 }
-/* A link that says something is there, in GitHub's green of an open pull request. */
+/* In GitHub's green of an open pull request. */
 .pill.canvas {
   border-color: var(--ok);
   color: var(--ok);

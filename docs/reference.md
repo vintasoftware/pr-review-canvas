@@ -1586,8 +1586,8 @@ tour:
 - Confirming the plan gives the author a prompt, which Claude can carry out in your clone, and gives a
   reviewer a review suggestion, with each change request on its line in their pending review. When you keep
   everything and write no note there is no plan: **Finish tour** only tells the others that you are done.
-- **canvas available**, beside the title, opens the pull request's canvas in the review app on your machine, or
-  where `tour.canvasLink` says. It shows when the pull request had a canvas as the tour was built.
+- **open canvas**, beside the title, opens the pull request's canvas in the review app on your machine, which
+  offers to generate one where there is none, or where `tour.canvasLink` says.
 - `←` and `→` move, `k`, `c`, and `s` answer a decision, `i` shows the code, `/` writes to
   Claude, `Esc` closes AI Chat, and `?` lists the keys.
 

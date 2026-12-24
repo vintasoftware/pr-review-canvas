@@ -233,11 +233,11 @@ describe('the code', () => {
 })
 
 describe('the head of the page', () => {
-  it('links the canvas, where there is one', () => {
+  it('links the canvas, where the tour has a link to it', () => {
     expect(headerHtml(data)).not.toContain('canvas')
     const local = headerHtml({ ...data, canvas: 'http://localhost:3010/r/acme/widgets/review/42' })
     expect(local).toMatch(
-      /href="http:\/\/localhost:3010\/r\/acme\/widgets\/review\/42".*review app.*canvas available/
+      /href="http:\/\/localhost:3010\/r\/acme\/widgets\/review\/42".*review app.*open canvas/
     )
     expect(headerHtml({ ...data, canvas: 'https://viewer.example/?pr=acme/widgets/42' })).toContain(
       'in the viewer'

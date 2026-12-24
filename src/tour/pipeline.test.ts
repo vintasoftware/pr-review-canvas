@@ -4,13 +4,12 @@
 // finish files the reader's plan, and the CLI prints what the skills read.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { CANVAS_COMMENT_MARKER } from '../canvas/comment.js'
 import { type CliIo, reportFailure } from '../commands.js'
 import { TOUR_CAPS, TourContextSchema, type TourPlan } from '../contract/tour.js'
 import { gitlabHost } from '../host/host.js'
 import { DEFAULT_PROJECT_CONFIG, mergeProjectConfig } from '../project-config.js'
 import { installRuntime, READER } from '../testing/artifact-runtime.js'
-import { ghJson, ghPost, makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
+import { ghPost, makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
 import {
   BASE_SHA,
   GH_ISSUE_COMMENTS,
@@ -397,14 +396,10 @@ describe('tour build', () => {
 
 describe('the link to the canvas', () => {
   const LOCAL = 'http://localhost:3010/r/acme/widgets/review/42'
-  /** Where the page links the canvas of a pull request that carries one, or not, with these settings. */
-  const linked = async (canvasLink: string, { shared = true, viewerLink = false as string | false } = {}) => {
+  /** Where the page links the canvas with these settings. */
+  const linked = async (canvasLink: string, viewerLink: string | false = false) => {
     const { config } = mergeProjectConfig({ tour: { canvasLink }, sharing: { viewerLink } })
-    const comment = { ...GH_ISSUE_COMMENTS[0], body: `A canvas.\n${CANVAS_COMMENT_MARKER}zip -->` }
-    const gh = ghFor42(
-      shared ? { routes: { 'repos/acme/widgets/issues/42/comments': ghJson([comment]) } } : {}
-    )
-    const { pageDir } = await built({ gh, projectConfig: { config, warnings: [], source: null } })
+    const { pageDir } = await built({ projectConfig: { config, warnings: [], source: null } })
     const { canvas } = JSON.parse(await readFile(path.join(pageDir, 'tour.json'), 'utf8'))
     await t.cleanup()
     return canvas
@@ -412,14 +407,13 @@ describe('the link to the canvas', () => {
 
   it('goes to the review app on this machine, a viewer, or nowhere, as the project says', async () => {
     expect(await linked('local')).toBe(LOCAL)
-    expect(await linked('viewer', { viewerLink: 'https://viewer.example/' })).toBe(
+    expect(await linked('viewer', 'https://viewer.example/')).toBe(
       'https://viewer.example/?pr=acme/widgets/42'
     )
     expect(await linked('https://other.example')).toBe('https://other.example/?pr=acme/widgets/42')
-    // No viewer to link: the review app has the canvas all the same.
+    // No viewer to link: the review app opens it all the same.
     expect(await linked('viewer')).toBe(LOCAL)
     expect(await linked('off')).toBeNull()
-    expect(await linked('local', { shared: false })).toBeNull()
   })
 
   it('takes no address that is not a viewer’s', () => {

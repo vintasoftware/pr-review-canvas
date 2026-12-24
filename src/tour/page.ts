@@ -50,7 +50,7 @@ export interface TourPageData {
   }
   /** Where a file of the head opens on the forge, up to the path; null for work with no pull request. */
   blobBase: string | null
-  /** Where the pull request's canvas opens, when it has one. */
+  /** Where the pull request's canvas opens; null for a tour that links none. */
   canvas: string | null
 }
 
