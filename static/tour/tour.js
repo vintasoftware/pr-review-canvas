@@ -604,6 +604,21 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       if (dismissed !== null) remember(DISMISSED_KEY, dismissed)
       draw()
     },
+    'copy-code': async t => {
+      const code = /** @type {HTMLElement} */ (t.previousElementSibling)
+      const said = (/** @type {boolean} */ copied) => {
+        t.toggleAttribute('data-done', copied)
+        t.title = copied ? 'Copied' : 'Copy'
+        t.ariaLabel = t.title
+      }
+      try {
+        await navigator.clipboard.writeText((code.textContent ?? '').replace(/\n$/, ''))
+        said(true)
+        setTimeout(said, 2000, false)
+      } catch {
+        getSelection()?.selectAllChildren(code)
+      }
+    },
     'copy-link': async t => {
       const link = t.dataset['link'] ?? ''
       try {

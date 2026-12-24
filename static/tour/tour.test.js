@@ -427,6 +427,25 @@ describe('talking to Claude', () => {
     expect($('#chat').hidden).toBe(true)
   })
 
+  it('copies the code of an answer, or selects it where there is no clipboard', async () => {
+    const write = vi.fn(async (/** @type {string} */ _text) => undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText: write } })
+    await open({ hash: '#landmark-sum' })
+    type('#message', 'How?')
+    await press('send')
+    await claudeSays({ text: 'So:\n```ts\nsum(\n  a < b\n)\n```' })
+    const copy = $('#said [data-act="copy-code"]')
+    copy.click()
+    await settle()
+    expect(write).toHaveBeenCalledWith('sum(\n  a < b\n)')
+    expect(copy.title).toBe('Copied')
+    write.mockRejectedValue(new Error('no clipboard'))
+    copy.click()
+    await settle()
+    expect(getSelection()?.toString()).toContain('a < b')
+    vi.unstubAllGlobals()
+  })
+
   it('gives the link that lets the page wake the session, to a reader whose comments can', async () => {
     const url = 'https://claude.ai/artifact/9Yf3Yu8gcqNS'
     const watch = { state: 'watching', at: new Date().toISOString(), every: 5, wakes: false }

@@ -393,12 +393,17 @@ export function authorPrompt(data, state) {
       ...changeLines(change, '   '),
     ]),
     ...noteLines(notes),
-    '',
-    '## Then',
-    tour.guide === null
-      ? '- Run the project checks.'
-      : `- Run the project checks, as the guide (${tour.guide}, "The agent may run") names them.`,
-    `- Run /pr-tour ${key} again: the answers carry onto the decisions that still stand.`,
+    // What follows the changes: with every decision kept there is nothing to check or to tour again.
+    ...(changes.length === 0
+      ? []
+      : [
+          '',
+          '## Then',
+          tour.guide === null
+            ? '- Run the project checks.'
+            : `- Run the project checks, as the guide (${tour.guide}, "The agent may run") names them.`,
+          `- Run /pr-tour ${key} again: the answers carry onto the decisions that still stand.`,
+        ]),
   ].join('\n')
 }
 

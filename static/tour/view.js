@@ -79,7 +79,8 @@ export function rich(text) {
   return text
     .split(/^```[^\n]*\n([\s\S]*?)^```[ \t]*$/m)
     .map((part, i) => {
-      if (i % 2 === 1) return `<pre>${esc(part)}</pre>`
+      if (i % 2 === 1)
+        return `<div class="block"><pre>${esc(part)}</pre>${button('copy-code', '', 'class="icon copy" aria-label="Copy" title="Copy"')}</div>`
       return part
         .split(/\n{2,}/)
         .filter(block => block.trim() !== '')
@@ -586,7 +587,15 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
   const current =
     finished?.headSha === data.tour.headSha && finished.basis === planBasis(data.tour, state, mode)
   if (!current) {
-    return `${status}<p>${finished?.headSha === data.tour.headSha ? 'You changed an answer after confirming. Confirm the plan again to update it.' : mode === 'author' ? 'When you confirm, you get a prompt for making these changes, and everyone who takes the tour can see your decisions.' : 'When you confirm, you get a suggestion for your review, and others can see that you finished the tour.'}</p>
+    const next =
+      finished?.headSha === data.tour.headSha
+        ? 'You changed an answer after confirming. Confirm the plan again to update it.'
+        : mode !== 'author'
+          ? 'When you confirm, you get a suggestion for your review, and others can see that you finished the tour.'
+          : changes.length === 0
+            ? 'When you confirm, everyone who takes the tour can see your decisions.'
+            : 'When you confirm, you get a prompt for making these changes, and everyone who takes the tour can see your decisions.'
+    return `${status}<p>${next}</p>
 <p class="row">${button('confirm', 'Confirm plan', 'class="go"')}</p>`
   }
   const settling = mode === 'author'

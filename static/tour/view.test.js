@@ -79,7 +79,7 @@ describe('text from data', () => {
         'It is **kept**:\n\n- `a.ts:1` reads it\n- [x](https://evil.example)\n\n```ts\nif (a < b) {}\n```\nend'
       )
     ).toBe(
-      '<p>It is <strong>kept</strong>:</p><ul><li><code>a.ts:1</code> reads it</li><li>[x](https://evil.example)</li></ul><pre>if (a &lt; b) {}\n</pre><p>end</p>'
+      '<p>It is <strong>kept</strong>:</p><ul><li><code>a.ts:1</code> reads it</li><li>[x](https://evil.example)</li></ul><div class="block"><pre>if (a &lt; b) {}\n</pre><button type="button" data-act="copy-code" class="icon copy" aria-label="Copy" title="Copy"></button></div><p>end</p>'
     )
     // A list right under its sentence is a list too, and a dash inside a paragraph is not.
     expect(rich('Two read it:\n- one\n- two')).toBe('<p>Two read it:</p><ul><li>one</li><li>two</li></ul>')
@@ -329,7 +329,13 @@ describe('handing the plan over', () => {
 
   it('asks to confirm, and again when something changed since', () => {
     const state = freshState()
-    expect(handoffHtml(data, { ...base, mode: 'author', state })).toContain('you get a prompt')
+    const changing = { ...state, picks: { [decision.key]: { pick: /** @type {const} */ ('change'), asked } } }
+    expect(handoffHtml(data, { ...base, mode: 'author', state: changing })).toContain('you get a prompt')
+    // With everything kept there are no changes to speak of.
+    const keeping = { ...state, picks: { [decision.key]: { pick: /** @type {const} */ ('keep'), asked } } }
+    const kept = handoffHtml(data, { ...base, mode: 'author', state: keeping })
+    expect(kept).toContain('When you confirm, everyone who takes the tour can see your decisions.')
+    expect(kept).not.toContain('prompt')
     expect(handoffHtml(data, { ...base, mode: 'reviewer', state })).toContain('you get a suggestion')
     const finished = { at: '', headSha: tour.headSha, basis: 'older' }
     expect(handoffHtml(data, { ...base, mode: 'author', state: { ...state, finished } })).toContain(

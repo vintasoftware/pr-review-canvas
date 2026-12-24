@@ -259,7 +259,9 @@ describe('the plan', () => {
     )
     expect(text).toContain('- On "Sum, not product": check the docs')
     expect(text).toContain('- none')
-    expect(text).toContain('- Run the project checks.\n- Run /pr-tour 42 again')
+    expect(text).toContain('## Then\n- Run the project checks.\n- Run /pr-tour 42 again')
+    const guided = authorPrompt(dataOf({}, { guide: 'docs/pr-tour.md' }), picked('change'))
+    expect(guided).toContain('as the guide (docs/pr-tour.md, "The agent may run") names them')
   })
 
   it('writes a prompt that changes nothing when every decision is kept', () => {
@@ -270,10 +272,10 @@ describe('the plan', () => {
     const text = authorPrompt({ ...local, key: 'branch' }, picked('keep'))
     expect(text).toMatch(/^# Keep “feat: add b” as the tour settled it\n/)
     expect(text).toContain('- sum-over-product: Sum (src/app.ts:4)')
-    expect(text).toContain('as the guide (docs/pr-tour.md, "The agent may run") names them')
-    for (const absent of ['## Changes to make', '## Notes', '## Intent', '## What a change must respect']) {
-      expect(text).not.toContain(absent)
+    for (const absent of ['Changes to make', 'Notes', 'Intent', 'What a change must respect', 'Then']) {
+      expect(text).not.toContain(`## ${absent}`)
     }
+    expect(text).not.toContain('Run ')
   })
 
   it("writes a reviewer a suggestion with the author's answers beside theirs, and nothing of the quiz", () => {
