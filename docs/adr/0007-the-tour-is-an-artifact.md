@@ -55,7 +55,7 @@ the conversation works.
 **The database holds the conversation, and a comment is only the bell.** Comments alone would have
 been less code, but a page cannot read them, so an answer could not appear on the step it is about,
 nor a restated change as a card to approve. A bell alone is not enough either: it reaches a session
-only for a reader who can edit the artifact and has given the session its link, and only while that
+only for a reader who can edit the artifact, in a session that published it or was sent its link, and only while that
 session is idle. A comment that no session takes goes to a Claude that claude.ai runs in the cloud, which
 answers without the reader's clone or their rules. So the session says whether a comment reaches it, the
 page sends none otherwise, and the session also looks on a timer.

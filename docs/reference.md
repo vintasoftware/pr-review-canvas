@@ -1592,10 +1592,11 @@ posts its link on the pull request by itself, unless `tour.share` is off.
 Set `tour.shareWithOrganization: false` where not everyone there may read the code. A **Viewer**
 reads the tour. A **Contributor** from your organization also saves answers and signs off.
 
-A session looks for new messages every few minutes. It answers at once when its user is the owner or an
-**Editor** and has pasted the tour's link into the session, which claude.ai asks for before it lets a page
-wake a session. The link has to be in a plain message: the one given to `/pr-tour` does
-not count. So the page gives a message to start a session with, and copies the link with **Answer faster**. It never sends a message to any other Claude.
+A session looks for new messages every few minutes, and every minute at the start and while you write to
+it. It answers within seconds when its user is the owner or an **Editor**, and it either published the tour
+itself or its user sent it the tour's link: claude.ai lets a page wake no other session. The link has to be
+in a plain message, since the one given to `/pr-tour` does not count. So the page gives a message to start a
+session with, and copies the link with **Answer faster**. It never sends a message to any other Claude.
 
 An Editor can change the page and its access rules, and so what it sends to everyone's session and who can
 read their private answers. Make Editors only of people

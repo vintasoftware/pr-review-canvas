@@ -12,8 +12,8 @@ has their own part and their own session, so you serve one person: your user.
    `merge-requests/<number>/head` on GitLab).
 2. **Who.** Ask the database who you are (`db_whoami`). Below, `<me>` is `data/users/<your id>`.
 3. **Arm the bell.** `watch` the artifact, and read what it answers. A comment sent to Claude wakes this
-   session only when your user can edit the artifact and has named its link in a message of their own.
-   The link given to `/pr-tour` does not count. When the answer says that comments do not wake you, ask
+   session only when your user can edit the artifact, and either this session published the tour or they
+   named its link in a message of their own. The link given to `/pr-tour` does not count. When the answer says that comments do not wake you, ask
    your user once: "Send the tour's link here as a message, and your questions will reach me at once." When
    they do, `watch` again.
 4. **Say you are here.** Write `<me>/watch`:
@@ -32,8 +32,8 @@ timer, leave the record as it is, and tell your user in a sentence.
 
 Query `<me>/talk/m` for `status` `waiting`, oldest first, and answer each one. Do this at the start,
 whenever a comment wakes you, and whenever the timer runs out. For the timer, run `sleep 240` in the
-background: its end wakes you. While `wakes` is `false` and a message came in the last ten minutes, sleep
-60 instead. After an hour without a message, sleep 1500 and write `every: 30`.
+background: its end wakes you. While `wakes` is `false`, sleep 60 instead for the first ten minutes, and for
+ten minutes after each message. After an hour without a message, sleep 1500 and write `every: 30`.
 After four hours, write `"state": "away"`, tell the user that sending you the tour's link picks it up again,
 and stop.
 
