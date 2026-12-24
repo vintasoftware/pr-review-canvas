@@ -531,6 +531,19 @@ test.describe('reading by attention points', () => {
     await expect(page.locator('#point-p-1')).not.toHaveClass(/is-handled/)
   })
 
+  test('the way on from the last point leaves it for the first layer', async ({ page, reviewUrl }) => {
+    await page.goto(reviewUrl + '#point-p-3')
+    await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', 'point')
+    await page.keyboard.press(']')
+    await expect(page.locator('tr.ifind[data-fingerprint="fp-3"]')).toHaveClass(/is-focused/)
+    await page.locator('#stop-nav a', { hasText: 'the rest of the diff' }).click()
+    await expect(page.locator('[data-lens]')).toHaveCount(0)
+    await page.keyboard.press('d')
+    await page.keyboard.press('R')
+    await expect(page.locator('#layer-run-path')).toHaveClass(/is-reviewed/)
+    await expect(page.locator('[data-point].is-handled')).toHaveCount(0)
+  })
+
   test('r marks the file of the point in focus in its stop', async ({ page, reviewUrl }) => {
     await page.goto(reviewUrl + '#point-p-1')
     await expect(page.locator('#layer-run-path')).toHaveAttribute('data-lens', 'point')

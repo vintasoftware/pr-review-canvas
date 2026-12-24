@@ -479,6 +479,7 @@ export function initOneLayer(root, opts) {
         if (section === null || !showAtTop(section)) win.scrollTo({ top: 0 })
       } else if (target !== null) {
         scrollIntoViewSafe(target, 'start')
+        landOn(target)
       } else {
         win.scrollTo({ top: 0 })
       }
