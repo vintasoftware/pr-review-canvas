@@ -427,6 +427,32 @@ describe('talking to Claude', () => {
     expect($('#chat').hidden).toBe(true)
   })
 
+  it('gives the link that lets the page wake the session, to a reader whose comments can', async () => {
+    const url = 'https://claude.ai/artifact/9Yf3Yu8gcqNS'
+    const watch = { state: 'watching', at: new Date().toISOString(), every: 5, wakes: false }
+    const docs = {
+      'live/tour': { headSha: base.headSha, prHead: base.headSha, url },
+      [`${MINE}/watch`]: watch,
+    }
+    const write = vi.fn(async (/** @type {string} */ _text) => undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText: write } })
+    await open({ docs })
+    await press('copy-link')
+    expect(write).toHaveBeenCalledWith(url)
+    expect($('[data-act="copy-link"]').textContent).toContain('Paste it in Claude Code')
+    leave()
+    write.mockRejectedValue(new Error('no clipboard'))
+    await open({ docs })
+    await press('copy-link')
+    expect($('#chat-watch code').textContent).toBe(url)
+    leave()
+    // A Contributor's comments wake nobody, so the link would change nothing.
+    await open({ docs, isOwner: false, canSend: 'no_access' })
+    expect($('#chat-watch').textContent).toContain('every few minutes')
+    expect($('[data-act="copy-link"]')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
   it('takes a session that missed two looks as gone', async () => {
     const old = new Date(Date.now() - 13 * 60_000).toISOString()
     await open({

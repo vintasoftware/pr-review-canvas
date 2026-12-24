@@ -93,6 +93,8 @@ export async function connect(hears) {
     /** @type {string} */
     uid,
     isOwner: /** @type {boolean} */ (await user.isOwner()),
+    /** Whether this reader's comments can wake a session at all, which claude.ai allows an Editor. */
+    canRing: (await comments?.canSendToClaude().catch(() => null)) === 'available',
     dictation,
 
     /** Saves the whole state, one write at a time, after a pause in the changes. @param {ReaderState} state */

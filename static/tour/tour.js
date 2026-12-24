@@ -124,7 +124,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     if (Date.now() - Date.parse(watch.at) >= (watch.every * 2 + 2) * 60_000) return null
     return watch.wakes === true ? 'wakes' : 'checks'
   }
-  const command = () => `/pr-tour ${live?.isOwner === false && doc.url ? doc.url : key}`
+  /** With the link, since claude.ai lets the page wake only a session whose user named it. */
+  const command = () => `/pr-tour ${doc.url ?? key}`
   /** The latest decisions the author shared for this commit. */
   const author = () => {
     const [last] = signOffs
@@ -270,7 +271,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     put(el('thread'), threadHeadHtml(here, fresh))
     put(el('threads'), threadsHtml(steps, { at, held, state: threadOf }))
     const joined = live !== null
-    put(el('chat-watch'), chatStatusHtml({ trouble, joined, watching: watching(), command: command() }))
+    const link = (live?.canRing && doc.url) || null
+    put(el('chat-watch'), chatStatusHtml({ trouble, joined, watching: watching(), command: command(), link }))
     const told = say(threadHtml(said) || emptyHtml(here))
     const waits = put(el('waiting'), waitingHtml(due, watching()))
     const offered = put(
@@ -596,6 +598,18 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       dismissed = doc.prHead ?? null
       if (dismissed !== null) remember(DISMISSED_KEY, dismissed)
       draw()
+    },
+    'copy-link': async t => {
+      const link = t.dataset['link'] ?? ''
+      try {
+        await navigator.clipboard.writeText(link)
+        t.textContent = 'Copied. Paste it in Claude Code'
+      } catch {
+        const shown = document.createElement('code')
+        shown.textContent = link
+        t.replaceWith('Paste this in Claude Code:', shown)
+        getSelection()?.selectAllChildren(shown)
+      }
     },
     copy: async t => {
       const text = /** @type {HTMLElement} */ (

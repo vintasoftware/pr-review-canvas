@@ -231,20 +231,25 @@ export function helpHtml() {
 /**
  * Whether anyone is there to answer.
  * @param {Watching} watching @param {string} command
+ * @param {string | null} [link] the tour's, when pasting it lets the page wake the session
  */
-export function watchHtml(watching, command) {
-  return watching !== null
-    ? `<p class="watch on">${watching === 'wakes' ? 'Your Claude is watching this tour.' : 'Your Claude checks this tour every few minutes.'}</p>`
+export function watchHtml(watching, command, link = null) {
+  if (watching === 'wakes') return '<p class="watch on">Your Claude is watching this tour.</p>'
+  const about = "Copy the tour's link. Paste it in Claude Code, and Claude answers right away."
+  const faster =
+    link === null ? '' : button('copy-link', 'Answer faster', `data-link="${esc(link)}" title="${about}"`)
+  return watching === 'checks'
+    ? `<p class="watch on">Your Claude checks this tour every few minutes. ${faster}</p>`
     : `<p class="watch off">No Claude is watching. To get answers, run <code>${esc(command)}</code> ${button('copy', 'Copy')} in your clone.</p>`
 }
 
 /**
  * What the reader should know before they write: what keeps a message from being sent, or who reads it.
- * @param {{ trouble: string | null, joined: boolean, watching: Watching, command: string }} at
+ * @param {{ trouble: string | null, joined: boolean, watching: Watching, command: string, link?: string | null }} at
  */
-export function chatStatusHtml({ trouble, joined, watching, command }) {
+export function chatStatusHtml({ trouble, joined, watching, command, link }) {
   if (trouble !== null) return `<p class="watch off">${TROUBLE[trouble]}</p>`
-  return joined ? watchHtml(watching, command) : '<p class="hint">Connecting…</p>'
+  return joined ? watchHtml(watching, command, link) : '<p class="hint">Connecting…</p>'
 }
 
 /** One step's conversation. @param {Message[]} said */

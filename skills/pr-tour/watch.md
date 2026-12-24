@@ -13,7 +13,7 @@ has their own part and their own session, so you serve one person: your user.
 2. **Who.** Ask the database who you are (`db_whoami`). Below, `<me>` is `data/users/<your id>`.
 3. **Arm the bell.** `watch` the artifact, and read what it answers. A comment sent to Claude wakes this
    session only when your user can edit the artifact and has named it by its link in a message of their
-   own; `/pr-tour <n>` does not name it. When the answer says that comments do not wake you, ask your
+   own, as `/pr-tour <url>` does and `/pr-tour <n>` does not. When the answer says that comments do not wake you, ask your
    user once: "Paste the tour's link here, and your questions will reach me at once." When they do,
    `watch` again.
 4. **Say you are here.** Write `<me>/watch`:
@@ -34,8 +34,8 @@ After four hours, write `"state": "away"`, tell the user that `/pr-tour <url>` p
 stop.
 
 **Post the link once the tour is shared.** This is for the artifact's owner, when `tour status` answers
-`postWhenShared: true` and the artifact was private when you started. Read who can open it on each look.
-When its read value becomes `org` or `public`, run `pr-review tour link <tourDir> --url <url> --shared` without
+`postWhenShared: true`. Read who can open it when you start and on each look: it may have been shared while
+no session was here. Once its read value is `org` or `public`, run `pr-review tour link <tourDir> --url <url> --shared` without
 asking: the project's settings say so. Tell the user that the pull request has the link, and stop checking.
 
 A message has a `place` (the step's address: `landmark-…`, `decision-<key>`, `question-<id>`, `plan`, or `cover` for

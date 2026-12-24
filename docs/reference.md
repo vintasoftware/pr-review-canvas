@@ -1594,9 +1594,11 @@ reads the tour. A **Contributor** from your organization also saves answers and 
 
 A session looks for new messages every few minutes. It answers at once when its user is the owner or an
 **Editor** and has pasted the tour's link into the session, which claude.ai asks for before it lets a page
-wake a session. The page says which of the two it is. It never sends a message to any other Claude.
+wake a session. The page says which of the two it is, gives
+the command with the link in it, and copies the link with **Answer faster**. It never sends a message to any other Claude.
 
-An Editor can change the page, and so what it sends to everyone's session. Make Editors only of people
+An Editor can change the page and its access rules, and so what it sends to everyone's session and who can
+read their private answers. Make Editors only of people
 you would let change your code. A session makes the changes of a plan from a shared tour only after its
 own user says so there.
 
