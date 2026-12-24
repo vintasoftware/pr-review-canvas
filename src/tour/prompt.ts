@@ -122,6 +122,8 @@ export function tourSchemaMarkdown(ctx: TourContext): string {
 }
 
 export interface TourPromptExtras {
+  /** `prompts/writing.md`, which the canvas's prompts embed too. */
+  writing: string
   /** The scene guide the generator reads before drawing, absolute. */
   sceneGuidePath: string
   /** Where the project keeps its tour guide, relative to the repository, whether or not it is there. */
@@ -174,6 +176,7 @@ export function renderTourPrompt(
     MAX_REPAIR_ROUNDS: String(ctx.maxRepairRounds),
     BASIS: basisMarkdown(ctx),
     SCHEMA: tourSchemaMarkdown(ctx),
+    WRITING: extras.writing.trim(),
   }
   return template.replace(/\{\{([A-Z_]+)\}\}/g, (_m, name: string) => {
     const value = tokens[name]

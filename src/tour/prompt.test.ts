@@ -11,7 +11,7 @@ import { renderTourPrompt } from './prompt.js'
 let t: TestContext | undefined
 afterEach(() => t?.cleanup())
 
-const EXTRAS = { sceneGuidePath: '/g.md', guidePath: 'docs/pr-tour.md' }
+const EXTRAS = { writing: 'Write plainly.\n', sceneGuidePath: '/g.md', guidePath: 'docs/pr-tour.md' }
 
 /** The context and the patches prepare wrote for the synthetic pull request. */
 async function prepared(): Promise<{ context: TourContext; patches: Record<string, string> }> {

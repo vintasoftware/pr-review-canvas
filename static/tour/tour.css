@@ -515,6 +515,22 @@ button .t code {
   font-size: 12px;
   font-weight: 600;
 }
+.lbl > [data-part='viewed'] {
+  margin-inline-start: auto;
+}
+/* The room around it is for a finger, and takes none from the title. */
+.viewed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -12px -16px;
+  padding: 12px 16px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.viewed:has(:checked) {
+  color: var(--fg);
+}
 .card-b {
   display: grid;
   gap: 12px;

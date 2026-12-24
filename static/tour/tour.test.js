@@ -182,7 +182,35 @@ describe('moving through the tour', () => {
     await key('ArrowRight')
     expect(location.hash).toBe('#decision-export-b')
     await settle(450)
-    expect(Object.keys(saved('state').seen)).toEqual(['before', 'world', 'sum'])
+    expect(Object.keys(saved('state').seen)).toEqual(['before', 'world'])
+  })
+
+  it('marks a landmark as viewed on the way on, or by hand, and never on the way back', async () => {
+    const box = () => $('#viewed')
+    const marks = () =>
+      ['before', 'world', 'sum'].map(id => $(`#steps a[href="#landmark-${id}"]`).dataset.mark)
+    const tick = async () => {
+      box().click()
+      await settle()
+    }
+    await open({ hash: '#landmark-world' })
+    expect(box().checked).toBe(false)
+    await key('ArrowLeft')
+    await goTo('#landmark-sum')
+    expect(marks()).toEqual(['open', 'open', 'open'])
+    await goTo('#landmark-before')
+    await press('next')
+    expect(marks()).toEqual(['done', 'open', 'open'])
+    await press('back')
+    expect(box().checked).toBe(true)
+    // Taken off by hand, it stays off when the reader goes on.
+    await tick()
+    await press('next')
+    expect(marks()).toEqual(['open', 'open', 'open'])
+    await tick()
+    expect(marks()).toEqual(['open', 'done', 'open'])
+    await settle(450)
+    expect(Object.keys(saved('state').seen)).toEqual(['world'])
   })
 
   it('takes an address past an open decision back to that decision', async () => {
@@ -337,7 +365,7 @@ describe('answering', () => {
     $('#mode').checked = false
     $('#mode').dispatchEvent(new Event('change', { bubbles: true }))
     await settle()
-    expect(text()).toContain('Your answers stay yours')
+    expect(text()).toContain('Only you see your answers')
     $('#mode').checked = true
     $('#mode').dispatchEvent(new Event('change', { bubbles: true }))
     await settle(450)
@@ -366,7 +394,7 @@ describe('talking to Claude', () => {
     expect($('#message').value).toBe('')
     expect(store().comments).toHaveLength(1)
     expect(store().comments[0]?.text).not.toContain('Why not a product?')
-    expect($('#waiting').textContent).toContain('It waits until your Claude is watching')
+    expect($('#waiting').textContent).toContain('Claude answers once it is watching')
     store().write(`${MINE}/watch`, { state: 'watching', at: new Date().toISOString(), every: 5 })
     await settle()
     expect($('#waiting').textContent).toContain('Claude is reading the code')

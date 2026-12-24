@@ -236,12 +236,12 @@ export async function prepareTour(
   const basis =
     opts.force || !config.tour.incremental ? null : await resolveTourBasis(ctx, target, pr, derived, tourDir)
   if (basis !== null) context.basis = basis
-  const template =
-    opts.template ??
-    (await loadPromptFile('tour.md', undefined, { repoRoot: ctx.config.repoRoot, overrides: config.prompts }))
+  const project = { repoRoot: ctx.config.repoRoot, overrides: config.prompts }
+  const template = opts.template ?? (await loadPromptFile('tour.md', undefined, project))
   await writeTextAtomic(
     result.promptPath,
     renderTourPrompt(context, derived.patches, template, {
+      writing: await loadPromptFile('writing.md', undefined, project),
       sceneGuidePath: SCENE_GUIDE_PATH,
       guidePath,
       inlineDiffMaxLines: config.generation.inlineDiffMaxLines,

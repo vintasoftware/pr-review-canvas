@@ -5,7 +5,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { type CliIo, reportFailure } from '../commands.js'
-import { TourContextSchema, type TourPlan } from '../contract/tour.js'
+import { TOUR_CAPS, TourContextSchema, type TourPlan } from '../contract/tour.js'
 import { gitlabHost } from '../host/host.js'
 import { DEFAULT_PROJECT_CONFIG } from '../project-config.js'
 import { installRuntime, READER } from '../testing/artifact-runtime.js'
@@ -656,7 +656,7 @@ describe('the tour CLI', () => {
   it('prints each problem of an invalid model, as lines or as JSON', async () => {
     const { tourDir, scenesDir } = await prepared()
     const model = syntheticTourModel()
-    model.landmarks[1]!.title = 'x'.repeat(61)
+    model.landmarks[1]!.title = 'x'.repeat(TOUR_CAPS.landmarkTitle + 1)
     await writeTourFiles(tourDir, scenesDir, model)
     const { io, out, last } = capture()
     const argv = ['validate', path.join(tourDir, 'tour-model.json'), '--tour', tourDir]
@@ -738,18 +738,20 @@ describe('the tour prompt', () => {
       context,
       patches,
       '{{META}}|{{GUIDE}}|{{MICRO_WORLD}}|{{TRY_IT}}|{{CATEGORIES}}',
-      { sceneGuidePath: '/g.md', guidePath: 'docs/pr-tour.md' }
+      { writing: '', sceneGuidePath: '/g.md', guidePath: 'docs/pr-tour.md' }
     )
     expect(text).toContain('Pull request: #42')
     expect(text).toContain('Try-it recipes are off')
     expect(text).toContain('`pokayoke`')
     expect(() =>
       renderTourPrompt(context, patches, '{{NOPE}}', {
+        writing: '',
         sceneGuidePath: '/g.md',
         guidePath: 'docs/pr-tour.md',
       })
     ).toThrow('unknown token {{NOPE}}')
     const long = renderTourPrompt(context, { ...patches, big: 'x\n'.repeat(2000) }, '{{DIFFS}}', {
+      writing: '',
       sceneGuidePath: '/g.md',
       guidePath: 'docs/pr-tour.md',
     })

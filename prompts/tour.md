@@ -7,8 +7,9 @@ having read the diff. The tour is landmarks that explain, decisions the reader k
 and a quiz. Everything in it comes from the real diff, the description, the tests, and the guide.
 Invent nothing.
 
-A tour is for understanding and for the few decisions that matter, not for coverage. Understand the
-whole change before you decide what to prioritize, and give the reader a focused tour. Write it the way
+A tour helps the reader understand the change and make the few decisions that matter. It does not cover
+every file. Understand the whole change before you decide what to prioritize, and give the reader a
+focused tour. Write it the way
 a good textbook explains a mechanism: background a newcomer can follow, the core intuition on a concrete
 example with toy data, then the parts. An edge case belongs in the tour only when a reader who missed it
 would misunderstand the change or decide badly; the rest is left to the code and its tests.
@@ -53,12 +54,47 @@ would misunderstand the change or decide badly; the rest is left to the code and
   set ("`email` and `phone` may be empty") rather than claim something of all of them. The author's
   code comments and the description are claims to check against the code, not facts to repeat.
   Before you validate, list the tour's ten strongest claims, titles, labels, and pictures included,
-  check each against the code, and soften or cut the ones the code does not prove. A wrong claim
-  teaches the wrong theory, and it costs more than a missing one. Precision is about the claims you
-  make: it is no reason to list every edge the code has.
+  check each against the code, and soften or cut the ones the code does not prove. A reader who believes
+  a wrong claim is worse off than one who never read it. You do not have to list every edge the code has:
+  be precise about the claims you do make.
 - **One word per mechanism.** Name each mechanism once and keep the name in the prose, the
   pictures, the decisions, and the quiz: if "timer" is what interrupts work, a check that only
   compares elapsed time is never called a timer.
+
+## Writing
+
+{{WRITING}}
+
+These rules hold for every text a reader sees: titles, leads, bodies, labels and captions in the
+pictures, decisions, and the quiz. Where they speak of a canvas's summary, notes, or Markdown, follow
+this file instead. A tour's texts are short, and short texts go wrong in ways of their own, so also:
+
+- **Make the subject someone or something that acts**: the reader, a user, a command, a function, a
+  table. A title needs this most. When its subject would be an abstraction ("new content and new jumps",
+  "an update", "your role"), use the plain sentence you would put in the lead.
+- **Use the literal verb.** A command prints, passes, reads, or refuses. A function returns, sorts, or
+  hides. A message is saved, and a session checks the database.
+- **Write each title and lead so that it can be read alone.** Say who or what acts, and keep the "that",
+  "when", and "if" which join its parts. When a title has two halves, make the second a full clause or
+  leave it to the lead. A title may use its whole cap.
+- **State what happens, directly.** When a reader would expect something else, say that in a second
+  sentence, with the reason. Two facts that differ are two plain sentences.
+- **Finish the thought.** Say which answers, whose file, and what it matches, even when the sentence
+  gets longer. Put an exception in a sentence of its own.
+- **Keep one name for each thing**, the one the reader met first, and put a label from the screen in
+  quotation marks.
+
+The same facts, from an unrelated change, as a tour gets them wrong and as it should say them:
+
+| Wrong | Right |
+| --- | --- |
+| Title: "A retry keeps the slot and the attempts that count" | "A failed job is retried in the same queue slot" |
+| Title: "The queue remembers; the worker only asks" | "The queue stores each job's state in Postgres" |
+| Title: "One dashboard, with a lane for every team" | "The dashboard groups jobs by team" |
+| Title: "New job types and new queues must account for retries" | "Add a new job type to RETRYABLE, or its failures are never retried" |
+| "A job keeps its history, so nothing is lost on a restart." | "Each attempt is saved as a row in `job_attempts`, so the list of attempts is still there after a restart." |
+| "Your place in the rota decides what a failure becomes." | "When a job fails, the person on call gets a page. Everyone else sees it in the daily report." |
+| "Retrying is not held: only a poisoned job closes the lane." | "Other jobs in the queue keep running while one is retried. The worker stops the queue only when a job has failed five times." |
 
 ## The {{TARGET_WORD}}
 
@@ -102,8 +138,8 @@ Every changed file with its hunk ids and headers.
 
 {{BUDGET}}
 
-The budget is a ceiling, not a target; most tours should stay under it. It counts why landmarks only:
-the other three stages are one landmark each. A why landmark is one idea a
+The budget is the most a tour may have, and most tours should stay under it. It counts why landmarks
+only: the other three stages are one landmark each. A why landmark is one idea a
 reviewer must hold to judge the change, not one file, one function, or one edge case: two ideas a
 reader would sum up in one sentence are one landmark. Prefer fewer, sharper landmarks: reading all
 of them takes under eight minutes. What the budget leaves out is listed as `notToured`, so the reader
@@ -113,7 +149,7 @@ covers, so files left out for the same reason share an entry ("CSS notation only
 ## Landmarks
 
 Landmarks open with a background, then follow the stages listed below. Every landmark has an `id`
-(a slug), a `stage`, a `title`, a `lead` (one sentence), a scene, a `body`, and the code behind it.
+(a slug), a `stage`, a `title`, a `lead` (one or two sentences), a scene, a `body`, and the code behind it.
 The page shows them in that order: the title and the lead, then the scene, wide, then the body. The
 reader looks at the scene before reading the body, so the scene carries the idea and the
 body says only what the picture cannot: why it is shaped this way, what it costs, what came before.
@@ -122,17 +158,16 @@ in the body, and not one landmark's point in the next. Each claim has one home: 
 explains it. Everywhere else, a decision's context or a later landmark included, it is named in a
 few words and never retold.
 
-- **Title**: the thing and what happened to it, in words a reader already has. For a why
-  landmark, if the title could have been true before the {{TARGET_WORD}}, it names no change:
-  rewrite it.
+- **Title**: what the landmark is about, in words a reader already has. A why landmark's title says
+  what the {{TARGET_WORD}} does there, so it could not have been true before it.
 - **Body**: one or two paragraphs of up to about 90 words, each saying what the picture cannot;
   validation refuses a third. The details a simple picture leaves out go here, in sentences.
-  Inline `code` allowed. Short common words, one idea per sentence, active voice, things named as
-  the code and the scene name them.
+  Inline `code` allowed. Things are named as the code and the scene name them.
 - **One picture**: a landmark shows one picture, a scene or a micro-world. It shows both only when
   the micro-world opens on a case the scene does not draw; a landmark that wants two pictures for
   two ideas is two landmarks.
-- **Order**: the order that explains, never the order of the files. Follow cause and effect: the
+- **Order**: put the landmarks in the order that explains the change best, whatever the order of the
+  files. Follow cause and effect: the
   request before the route, the rule before its uses, the bug before its fix, the shared path
   before the cases, so each landmark picks up where the last one left the reader.
 
@@ -153,7 +188,7 @@ few words and never retold.
    a new case is added, the invariant, the pokayoke in the change, and above all what fails
    silently: a case where nothing errors and the result is still wrong (a missing entry that counts
    as zero, a fallback that hides a failure), checked against the code. Pick the ones a maintainer
-   is most likely to break; it is not an inventory of every gap.
+   is most likely to break. Its title says what to do, or what goes wrong when it is forgotten.
 
 **The state landmark.** When the change touches a schema, a migration, or the shape of stored
 data, or stores something new, one `why` landmark is the state landmark, marked `"state": true`: the shape before and
@@ -223,7 +258,8 @@ picks by it, so name the choice, not its position.
 A few plain questions after the decisions that check the reader built the theory, not that they
 remember a sentence. Prefer a prediction: a concrete situation the landmarks prepared the reader
 for, and what the code does in it ("a user whose session expired presses Save: what do they see?"),
-or what a later change must do ("a new payment provider is added: which list must name it?"). Never
+or what a later change must do ("a new payment provider is added: which list must name it?"). Ask about
+a case the landmarks and decisions have not already answered in the same words. Never
 a gotcha, an edge case the landmarks did not cover, a detail only the code shows, or a UI value
 nobody needs to remember (a pixel size, a color hex, a class name). Each question names the
 landmark a wrong answer reopens and is answerable from it. Three options of about the same length,
@@ -238,6 +274,13 @@ plain, so write no backticks or other markup there. No other markdown renders an
 `*emphasis*`.
 
 {{CAPS}}
+
+## Read it as a stranger
+
+Once the content is right, read every text in the order the page shows it: each title, lead, body,
+picture label, decision, side, question, and option. Read as an engineer who knows the project and has
+not seen this {{TARGET_WORD}}. Rewrite each sentence that you would not say aloud to that person, or that
+they would have to read twice. Then check that the rewrite still says exactly what the code does.
 
 ## Validate
 

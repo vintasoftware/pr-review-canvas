@@ -153,7 +153,7 @@ describe('the list of steps and the way on', () => {
     expect(list).toContain('<a href="#landmark-before" data-mark="done"')
     expect(list).toContain('<span class="sr">1 of 4 done</span>')
     expect(list).toContain('<a href="#decision-sum-over-product" data-mark="open"  aria-current="step"')
-    expect(list.match(/data-mark="closed" aria-disabled="true" title="Opens once/g)).toHaveLength(2)
+    expect(list.match(/data-mark="closed" aria-disabled="true" title="Answer the decision/g)).toHaveLength(2)
     expect(list).toContain('(new answer)')
     expect(whereHtml(steps, 5)).toContain('6 of 8')
   })
@@ -239,7 +239,7 @@ describe('the answers', () => {
 
   it('say on the cover what each part means for who sees the answers', () => {
     expect(modeHtml('author')).toContain('shown to everyone')
-    expect(modeHtml('reviewer')).toContain('stay yours')
+    expect(modeHtml('reviewer')).toContain('Only you see your answers')
   })
 
   it('name who took the tour, and on which commit', () => {
@@ -276,7 +276,7 @@ describe('what the reader is told', () => {
     })
     expect(waitingHtml(due('question'), true)).toContain('reading the code')
     expect(waitingHtml(due('finish'), true)).toContain('filing the plan')
-    expect(waitingHtml(due('finish'), false)).toContain('waits until your Claude is watching')
+    expect(waitingHtml(due('finish'), false)).toContain('Claude answers once it is watching')
     expect(waitingHtml(undefined, true)).toBe('')
   })
 
@@ -316,8 +316,8 @@ describe('handing the plan over', () => {
 
   it('asks to confirm, and again when something changed since', () => {
     const state = freshState()
-    expect(handoffHtml(data, { ...base, mode: 'author', state })).toContain('writes the prompt')
-    expect(handoffHtml(data, { ...base, mode: 'reviewer', state })).toContain('writes a suggestion')
+    expect(handoffHtml(data, { ...base, mode: 'author', state })).toContain('you get a prompt')
+    expect(handoffHtml(data, { ...base, mode: 'reviewer', state })).toContain('you get a suggestion')
     const finished = { at: '', headSha: tour.headSha, basis: 'older' }
     expect(handoffHtml(data, { ...base, mode: 'author', state: { ...state, finished } })).toContain(
       'Confirm the plan again'
@@ -332,7 +332,7 @@ describe('handing the plan over', () => {
   it('offers the author to have the changes made, once', () => {
     expect(handed('author', 'change')).toContain('data-act="apply"')
     expect(handed('author', 'keep')).not.toContain('data-act="apply"')
-    expect(handed('author', 'keep')).toContain('nothing to carry out')
+    expect(handed('author', 'keep')).toContain('nothing to change')
     const said = [{ id: 'm', place: 'plan', role: 'reader', kind: 'apply', text: 'go', at: '2026-01-03' }]
     expect(handed('author', 'change', { said })).not.toContain('data-act="apply"')
     const alone = handed('author', 'change', { live: false })

@@ -54,6 +54,7 @@ import {
   threadHeadHtml,
   threadHtml,
   threadsHtml,
+  viewedHtml,
   waitingHtml,
   whereHtml,
 } from './view.js'
@@ -107,6 +108,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   const phone = matchMedia('(max-width: 599px)')
   let chatting = wide.matches && remembered(CHAT_KEY) !== 'closed'
   let dismissed = remembered(DISMISSED_KEY)
+  /** The reader took the mark off the landmark on screen. */
+  let unticked = false
 
   const step = () => /** @type {import('./model.js').Step} */ (steps[at])
   const mode = () => modeOf(state, options, live?.isOwner ?? false)
@@ -182,7 +185,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /** What the reader does before the next step opens, or null. */
   function toGoOn() {
     if (preview || stepSettled(step(), state, options)) return null
-    if (changing() !== null) return 'Put your change in the plan to go on'
+    if (changing() !== null) return 'Add your change to the plan to go on'
     return step().kind === 'decision' ? 'Pick an answer to go on' : 'Find the answer to go on'
   }
 
@@ -205,6 +208,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     const proposed = changing() === null ? undefined : openRestatement(said)
     const talks = options.grill && !alone
 
+    if (here.kind === 'landmark') put(part('viewed'), viewedHtml(viewed(here.landmark)))
     if (here.kind === 'cover') {
       put(part('mode'), modeHtml(mode()))
       put(part('people'), peopleHtml(signOffs, names, tour.headSha))
@@ -315,7 +319,6 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
           title: `${micro ? 'Try it' : 'Picture'}: ${landmark.title}`,
         })
       }
-      if (state.seen[landmark.id] !== landmark.title) change(s => void (s.seen[landmark.id] = landmark.title))
     }
     draw()
     el('steps').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
@@ -340,6 +343,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
 
   /** Shows the step the address names from its top, its heading the place a screen reader goes on from. */
   function arrive() {
+    unticked = false
     follow()
     // The title of the pull request, once scrolled past, stays out of the way.
     const top = el('layout').getBoundingClientRect().top + window.scrollY
@@ -347,10 +351,21 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     el('stage').querySelector('h2')?.focus({ preventScroll: true })
   }
 
-  /** @param {number} to */
+  /** @param {import('./model.js').Landmark} l */
+  const viewed = l => state.seen[l.id] === l.title
+  /** @param {import('./model.js').Landmark} l @param {boolean} on */
+  const mark = (l, on) =>
+    change(s => {
+      if (on) s.seen[l.id] = l.title
+      else delete s.seen[l.id]
+    })
+
+  /** Going on from a landmark marks it as viewed, unless the reader just said it is not. @param {number} to */
   function go(to) {
     const next = steps[to]
     if (next === undefined || (to > at && !preview && !stepSettled(step(), state, options))) return
+    const here = step()
+    if (here.kind === 'landmark' && to > at && !unticked && !viewed(here.landmark)) mark(here.landmark, true)
     location.hash = next.id
     arrive()
   }
@@ -632,6 +647,11 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     const target = /** @type {HTMLInputElement} */ (event.target)
     if (target.id === 'mode') change(s => void (s.mode = target.checked ? 'author' : 'reviewer'))
     else if (target.name === 'pick') pick(/** @type {any} */ (target.value))
+    const here = step()
+    if (target.id === 'viewed' && here.kind === 'landmark') {
+      unticked = !target.checked
+      mark(here.landmark, target.checked)
+    }
   })
   document.addEventListener('input', event => {
     const { id, value } = /** @type {HTMLTextAreaElement} */ (event.target)

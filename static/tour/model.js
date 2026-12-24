@@ -21,7 +21,7 @@
  * @property {Record<string, Pick>} picks
  * @property {Record<string, { asked: string, chosen: number[] }>} quiz the options tried, in order
  * @property {Record<string, { asked: string, text: string }>} notes by landmark
- * @property {Record<string, string>} seen each landmark read, and what it asked
+ * @property {Record<string, string>} seen each landmark marked as viewed, and its title then
  * @property {string[]} heard the answers read, by their ids
  * @property {{ at: string, headSha: string, basis: string, filed?: boolean }} [finished] `filed` once the session was sent it
  * @property {string} [bell] the comment thread that wakes the reader's session

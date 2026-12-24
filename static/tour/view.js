@@ -110,9 +110,9 @@ function box(id, label, text) {
 const fold = (title, body, more = '') =>
   `<details class="fold" ${more}><summary>${title}</summary><div class="fold-b">${body}</div></details>`
 
-/** The head of a step's card. @param {string} kind @param {string} what @param {string} title */
-const cardHead = (kind, what, title) =>
-  `<header class="card-h"><p class="lbl">${kind}${what === '' ? '' : ` <span class="pill">${what}</span>`}</p><h2 tabindex="-1">${title}</h2></header>`
+/** The head of a step's card. @param {string} kind @param {string} what @param {string} title @param {string} [more] at the end of its first line */
+const cardHead = (kind, what, title, more = '') =>
+  `<header class="card-h"><div class="lbl">${kind}${what === '' ? '' : ` <span class="pill">${what}</span>`}${more}</div><h2 tabindex="-1">${title}</h2></header>`
 
 /** A titled list, one row each. @param {string} title @param {string[]} rows @param {'ul' | 'ol'} [tag] */
 const rowsHtml = (title, rows, tag = 'ul') =>
@@ -138,7 +138,7 @@ const MARKS = {
   done: 'done',
   wrong: 'not right yet',
   open: '',
-  closed: 'Opens once the decision before it is settled',
+  closed: 'Answer the decision before this one first',
 }
 
 /**
@@ -180,13 +180,13 @@ export function navHtml(steps, at, held) {
 
 /** @type {Record<string, string>} */
 const TROUBLE = {
-  slow: 'Your saved answers have not loaded yet. What you answer now is added to them when they do.',
+  slow: 'Your saved answers are still loading. You can keep answering.',
   lost: 'The connection to your saved answers was lost. Reload the page to go on.',
   unsaved: 'Your last answer could not be saved.',
   readonly:
-    'You can take this tour, but not save it: ask its owner to make you a Contributor in the Share menu.',
+    'Your answers are not saved, because you can only view this tour. To save them, ask its owner to make you a Contributor in the Share menu.',
   alone:
-    'Nothing is saved here: open the tour on claude.ai, signed in, to keep your answers and talk to Claude.',
+    'Nothing is saved here. To keep your answers and talk to Claude, open the tour on claude.ai and sign in.',
 }
 
 /**
@@ -226,7 +226,7 @@ export function helpHtml() {
 export function watchHtml(watching, command) {
   return watching
     ? '<p class="watch on">Your Claude is watching this tour.</p>'
-    : `<p class="watch off">No Claude is watching. What you write waits until you run <code>${esc(command)}</code> ${button('copy', 'Copy')} in your clone.</p>`
+    : `<p class="watch off">No Claude is watching. To get answers, run <code>${esc(command)}</code> ${button('copy', 'Copy')} in your clone.</p>`
 }
 
 /**
@@ -259,7 +259,7 @@ const DOING = {
 /** What becomes of a message nobody answered yet. @param {Message | undefined} due @param {boolean} watching */
 export function waitingHtml(due, watching) {
   if (due === undefined) return ''
-  return `<p class="waiting">${watching ? (DOING[due.kind] ?? 'Claude is reading the code to answer…') : 'Sent. It waits until your Claude is watching.'}</p>`
+  return `<p class="waiting">${watching ? (DOING[due.kind] ?? 'Claude is reading the code to answer…') : 'Sent. Claude answers once it is watching this tour.'}</p>`
 }
 
 /** What the pane says where nobody asked anything yet. @param {Step} step */
@@ -270,7 +270,7 @@ export function emptyHtml(step) {
       : step.kind === 'plan'
         ? 'the plan'
         : `this ${step.kind}`
-  return `<p class="hint">Ask about ${about}. Your Claude reads the code of this change and changes nothing. Each step keeps its own conversation.</p>`
+  return `<p class="hint">Ask about ${about}. Claude answers from the code and does not edit it.</p>`
 }
 
 /** The conversation on screen, on the button that opens the list of them. @param {Step} step @param {number} fresh */
@@ -302,7 +302,7 @@ export function threadsHtml(steps, { at, held, state }) {
  */
 export function restatementHtml(change) {
   if (change === undefined) return ''
-  return `<div class="proposal"><h3>The change, for the plan</h3>
+  return `<div class="proposal"><h3>Proposed change</h3>
 <label for="re-what">What changes</label><textarea id="re-what" rows="2">${esc(change.what)}</textarea>
 <label for="re-where">Where, one place per line</label><textarea id="re-where" rows="2">${esc(change.where.join('\n'))}</textarea>
 <label for="re-same">What stays the same</label><textarea id="re-same" rows="2">${esc(change.unchanged ?? '')}</textarea>
@@ -345,13 +345,18 @@ ${rowsHtml(
 <div data-part="people"></div></article>`
 }
 
+/** Whether the reader is done with a landmark, as GitHub says it of a file. @param {boolean} viewed */
+export function viewedHtml(viewed) {
+  return `<label class="viewed"><input type="checkbox" id="viewed" ${viewed ? 'checked' : ''}> Viewed</label>`
+}
+
 /** @param {Mode} mode */
 export function modeHtml(mode) {
   return `<label class="check"><input type="checkbox" id="mode" ${mode === 'author' ? 'checked' : ''}> I am settling this change as its author</label>
 <p class="hint">${
     mode === 'author'
       ? 'Your decisions are shown to everyone who takes the tour.'
-      : 'Your answers stay yours. Only that you finished is shown.'
+      : 'Only you see your answers. Others see that you finished the tour.'
   }</p>`
 }
 
@@ -383,7 +388,7 @@ function landmarkHtml(l, data, draft) {
     : ''
   const code = `${tabs}<div data-code>${codeHtml(l, data.blobBase, explained ? 'literate' : 'raw')}</div>`
   const files = counted(new Set(l.code.map(c => c.path)).size, 'file')
-  return `<article class="card" data-comment-target>${cardHead(KIND.landmark, STAGE[l.stage], inline(l.title))}
+  return `<article class="card" data-comment-target>${cardHead(KIND.landmark, STAGE[l.stage], inline(l.title), '<span data-part="viewed"></span>')}
 <div class="card-b"><p class="lead">${inline(l.lead)}</p></div>
 ${l.scene === undefined ? '' : '<div class="frame" data-frame="scene"></div>'}
 ${l.micro === undefined ? '' : '<div class="frame" data-frame="micro"></div>'}
@@ -471,7 +476,7 @@ export function optionsHtml(d, pick, shared) {
     /** @type {string} */ key
   ) =>
     `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${inline(label)}</b> <span>${inline(text)}</span></span> <kbd>${key}</kbd></label>`
-  const other = pick?.change?.what ?? 'Say what you would rather have, and Claude turns it into a change.'
+  const other = pick?.change?.what ?? 'Tell Claude what you want instead.'
   const settled = `<p class="row"><span class="watch on">In your plan.</span>${pick?.pick === 'other' ? button('revise', 'Edit') : ''}${button('undo', 'Clear answer')}</p>`
   return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, d.keep.consequence, 'k')}${option('change', d.change.label, d.change.consequence, 'a')}${option('other', 'Something else', other, 'c')}</fieldset>
 ${shared === null ? '' : `<p class="hint">For reference: ${esc(shared)}.</p>`}
@@ -489,7 +494,7 @@ export function talkHtml({ talks, begun, waiting, proposed }) {
   if (proposed)
     return `<p role="status">Claude proposed a change for you to approve.</p>
 <p class="row">${button('open-chat', 'Review', 'class="go"')}</p>`
-  return `<p role="status">You are talking this through with Claude. ${waiting ? 'It is reading your message.' : 'It is your turn.'}</p>
+  return `<p role="status">You are discussing this with Claude. ${waiting ? 'It is reading your message.' : 'It is your turn.'}</p>
 <p class="row">${button('open-chat', 'Open AI Chat')}${own}</p>`
 }
 
@@ -565,7 +570,7 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
   const current =
     finished?.headSha === data.tour.headSha && finished.basis === planBasis(data.tour, state, mode)
   if (!current) {
-    return `${status}<p>${finished?.headSha === data.tour.headSha ? 'You changed something after confirming. Confirm the plan again to use it.' : mode === 'author' ? 'Confirming writes the prompt that carries it out, and shows your decisions to everyone who takes the tour.' : 'Confirming writes a suggestion for your review, and shows that you finished the tour.'}</p>
+    return `${status}<p>${finished?.headSha === data.tour.headSha ? 'You changed an answer after confirming. Confirm the plan again to update it.' : mode === 'author' ? 'When you confirm, you get a prompt for making these changes, and everyone who takes the tour can see your decisions.' : 'When you confirm, you get a suggestion for your review, and others can see that you finished the tour.'}</p>
 <p class="row">${button('confirm', 'Confirm plan', 'class="go"')}</p>`
   }
   const settling = mode === 'author'
@@ -576,7 +581,7 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
     `<pre id="plan-text" tabindex="0">${esc(text)}</pre>`
   )
   if (live && finished.filed !== true) {
-    return `${status}<p>The plan could not be saved, so your Claude does not have it. Try again, or copy it.</p>
+    return `${status}<p>The plan could not be saved. Try again, or copy it.</p>
 <p class="row">${button('confirm', 'Confirm plan', 'class="go"')}${copy}</p>
 ${written}`
   }
@@ -584,11 +589,11 @@ ${written}`
   const next =
     mode === 'author'
       ? changes.length === 0
-        ? 'You kept everything, so there is nothing to carry out.'
-        : 'Claude can make these changes in your clone. It runs the project checks, and commits nothing without asking.'
+        ? 'You kept everything, so there is nothing to change.'
+        : 'Claude can make these changes in your clone and run the project checks. It asks you before it commits.'
       : data.tour.pr.number === null || changes.length === 0
         ? 'Copy the suggestion into your review.'
-        : 'Your Claude puts each change request on its line in your pending review, where you send it, or not, with your verdict.'
+        : 'Claude adds each change request to your pending review as a draft comment. You decide which ones to send.'
   return `${status}<p><b>Confirmed.</b> ${next}</p>
 <p class="row">${live && settling && changes.length > 0 && !applied ? button('apply', 'Make changes', 'class="go"') : ''}${copy}</p>
 ${threadHtml(said)}${waitingHtml(due, watching)}

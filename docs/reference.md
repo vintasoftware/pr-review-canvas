@@ -1571,6 +1571,8 @@ tour:
 
 - The overview asks whether you are settling the change as its author. The author's
   decisions are shown to everyone who takes the tour. A reviewer's stay private.
+- Going on from a landmark with **Next** marks it as **Viewed**. The checkbox at its top right marks it by
+  hand, or takes the mark off to come back to it.
 - A decision has three answers: keep it, take the alternative, or something else, which you talk through
   with Claude until it restates the change for you to approve. **Add to plan** takes your own words as they are.
 - **AI Chat** holds one conversation for each step and follows you from step to step. Its list opens any

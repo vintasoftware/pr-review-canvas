@@ -20,11 +20,11 @@ export const PICKS = ['keep', 'change'] as const
 
 /** Visible-character caps on the generator's prose. Numbers, so the prompt can print them. */
 export const TOUR_CAPS = {
-  landmarkTitle: 60,
-  lead: 140,
+  landmarkTitle: 80,
+  lead: 200,
   /** One paragraph of a landmark's body, or of a literate diff: about 90 words. */
   paragraph: 600,
-  decisionTitle: 70,
+  decisionTitle: 90,
   context: 300,
   sideLabel: 60,
   consequence: 300,
