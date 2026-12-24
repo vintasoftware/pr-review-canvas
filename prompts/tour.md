@@ -266,11 +266,17 @@ read.
 A decision is a choice the change makes that a reasonable engineer could make another way. Each side has a
 `good` and a `bad`: one plain sentence each, about what someone gains or loses. The page writes "Good:" and
 "Bad:" before them, and "Keep:" and "Change:" before the two labels. So a label starts with what is done:
-"Ask again before the job runs", not "Yes, ask again" and not "Keep asking". When a side has no downside, or one so rare that nobody would weigh it, `bad` is `null`
-and the page says so; never invent one. The `context` states the situation once, in one or two sentences,
-and the sides do not repeat it. The reader keeps the decision or asks to change it, so `keep` is what the code does now and `change` is the one alternative worth
-weighing. Most `recommended` are `keep`; a `change` recommendation must be argued in `context`, which is
-where the reader learns of it: the page marks neither side.
+"Ask again before the job runs", not "Yes, ask again" and not "Keep asking". When a side has no downside,
+or one so rare that nobody would weigh it, `bad` is `null` and the page says so; never invent one.
+
+The `context` first says what the code of the {{TARGET_WORD}} does, and only then what can go wrong because of
+it, in two or three sentences: "A failed job runs again right away. So a service that is down gets the same
+call five times in a second." A reader who meets the problem first takes it for how the code works. The sides
+do not repeat the `context`. The reader keeps the decision or asks to change it, so `keep` is what the code
+does now and `change` is the one alternative worth weighing. Most `recommended` are `keep`; a `change`
+recommendation must be argued in `context`, which is where the reader learns of it: the page marks neither
+side.
+
 Spend the decision slots on choices the reader can still weigh: a choice the landmarks already
 argued to its end, or one nobody would make the other way, is not a decision.
 
