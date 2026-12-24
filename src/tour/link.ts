@@ -43,8 +43,8 @@ export type TourLinkResult = {
   url: string
   /** The database document that tells every reader's session which change this is, and its file. */
   tourDoc: { path: string; file: string }
-  /** Whether the project wants this tour open to its organization. Work before a pull request stays its author's. */
-  shareWithOrganization: boolean
+  /** Whether to ask the owner to share it: a pull request's tour that is still private, where the project wants it shared. */
+  askToShare: boolean
   comment: { status: 'posted'; url: string } | { status: 'off' | 'private' | 'local' }
 }
 
@@ -87,8 +87,8 @@ export async function linkTour(
     status: 'linked',
     url,
     tourDoc: { path: 'live/tour', file },
-    shareWithOrganization:
-      context.target.kind === 'pr' && ctx.projectConfig.config.tour.shareWithOrganization,
+    askToShare:
+      context.target.kind === 'pr' && !opts.shared && ctx.projectConfig.config.tour.shareWithOrganization,
     comment,
   })
   if (context.target.kind !== 'pr') return linked({ status: 'local' })

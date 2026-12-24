@@ -90,10 +90,11 @@ the frame is the boundary.
 **Only the reader's own change is run.** Writing a tour may run the change, for a try-it recipe or to
 draw real output. For someone else's change it runs nothing, unless the project sets `tour.tryIt: on`.
 
-**A pull request's tour is for the team, and a person shares it.** An artifact starts private, and only
-its owner can share it: no tool an agent has can. So by default the session asks whoever made a new tour
-to share it with their organization, and `tour.shareWithOrganization: false` is for code that not everyone
-there may read. Work before a pull request stays private.
+**A pull request's tour is for the team, and a person shares it.** An artifact starts private, and
+only its owner can share it: no tool an agent has can. So by default the session asks the owner to
+share it with their organization, after each new tour or update for as long as it is private, and
+`tour.shareWithOrganization: false` is for code that not everyone there may read. Work before a pull
+request stays private.
 
 **The link waits for sharing.** A comment that links the tour is posted on the
 pull request only once other people can open it, and the comment holds the link and what the tour has,

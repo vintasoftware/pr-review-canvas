@@ -67,7 +67,8 @@ reader wrote themselves, on a spot of the tour, is a conversation of its own: an
   on once they say so here: an Editor can change what the page sends. Answer when it is done, with what
   changed and what the checks said. Committing and pushing are asked in this session.
 - **`update`**: only the artifact's owner sees this. Run the pr-tour skill's steps from Prepare for
-  this review, and publish over the same artifact. Answer once the new version is up.
+  this review, and publish over the same artifact. Answer once the new version is up,
+  and ask there for sharing when step 5 says to.
 
 `apply` and `update` take long. Before either, write `<me>/watch` with an `every`, in minutes, that covers
 the job, so the page does not tell the reader you are gone.

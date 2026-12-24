@@ -377,7 +377,7 @@ describe('tour build', () => {
     expect((await t.ctx.tours.readIndex()).tours[local.headSha]).toMatchObject({ worktree: true })
     expect(await linkTour(t.ctx, local.tourDir, { url: URL, shared: true })).toMatchObject({
       comment: { status: 'local' },
-      shareWithOrganization: false,
+      askToShare: false,
     })
   })
 
@@ -461,7 +461,7 @@ describe('tour link', () => {
       url: URL,
       comment: { status: 'private' },
       tourDoc: { path: 'live/tour' },
-      shareWithOrganization: true,
+      askToShare: true,
     })
     expect(JSON.parse(await readFile(linked.tourDoc.file, 'utf8'))).toEqual({
       url: URL,
@@ -480,7 +480,7 @@ describe('tour link', () => {
   it('posts one comment once others can open the tour, and none when the project says so', async () => {
     const { tourDir } = await built(taking())
     const linked = await linkTour(t.ctx, tourDir, { url: URL, shared: true })
-    expect(linked.comment.status).toBe('posted')
+    expect(linked).toMatchObject({ comment: { status: 'posted' }, askToShare: false })
     expect(posts).toHaveLength(1)
     expect(posts[0]?.body).toContain(URL)
     t.ctx.projectConfig = {
@@ -493,8 +493,8 @@ describe('tour link', () => {
     }
     expect(await linkTour(t.ctx, tourDir, { url: URL, shared: true })).toMatchObject({
       comment: { status: 'off' },
-      shareWithOrganization: false,
     })
+    expect(await linkTour(t.ctx, tourDir, { url: URL, shared: false })).toMatchObject({ askToShare: false })
     expect(posts).toHaveLength(1)
   })
 

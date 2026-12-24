@@ -181,8 +181,7 @@ few words and never retold.
 1. `background`, exactly one, first: the world before the change and why the change matters. The
    part of the existing system the change touches, told for a reader who does not know it, and
    the cost of leaving it as it was: what users asked for, what broke, what the old shape made
-   hard. Its account of the system stays true outside this {{TARGET_WORD}} (a reader could copy it
-   into the project's docs); its cost may name the bug or the request this change answers. It
+   hard. Describe the old behavior as it was, and say when it is what this change replaces. It
    teaches the one rule the rest of the tour builds on, on the fewest rows or parts that show it;
    counts, exceptions, and history come later. No code chunks and no decisions on this landmark;
    its scene may draw the old code.

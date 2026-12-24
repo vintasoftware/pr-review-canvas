@@ -113,9 +113,9 @@ decision whose `recommended` side is `change`.
 
 An artifact starts private, and only its owner can share it, from its Share menu: **Contributor** lets a
 person save their answers; **Editor** also lets their questions wake their own session, and lets them
-change the page for everyone. When `link` answered `shareWithOrganization: true` and you made a new
-artifact, ask the user to share it with their organization as **Contributor**, so the team can take it.
-Where the repository holds health information, say that you left the tour private instead of asking.
+change the page for everyone. When `link` answered `askToShare: true`, for a new tour or an update, ask the
+user to share it with their organization as **Contributor**, so the team can take it. Where the
+repository holds health information, say that the tour stays private instead of asking.
 Once the read value says that others can open it, run `tour link … --shared` again, which puts the link
 on the pull request.
 

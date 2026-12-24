@@ -115,7 +115,7 @@ export const TourConfigSchema = z.strictObject({
   categories: z.array(z.enum(TOUR_CATEGORIES)),
   /** Whether the pull request gets a comment linking the tour; `auto` follows `sharing.canvasComment`. */
   share: z.enum(['on', 'off', 'auto']),
-  /** Whether a pull request's new tour is meant for everyone in the organization: the skill asks its maker to share it. */
+  /** Whether a pull request's tour is meant for everyone in the organization: while it is private, the skill asks its owner to share it. */
   shareWithOrganization: z.boolean(),
   /** The model each agent generates tours with; falls back to `generation.models`. */
   models: GenerationModelsSchema,

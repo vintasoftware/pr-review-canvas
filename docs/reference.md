@@ -1585,12 +1585,13 @@ tour:
 
 ### What others need
 
-An artifact is private until you share it from its Share menu, which only its owner can do. For a new tour
-of a pull request, Claude asks you to share it with your claude.ai organization, as **Contributor**, and
-then links it on the pull request. Set `tour.shareWithOrganization: false` where not everyone there may
-read the code. A **Viewer** reads the tour. A
-**Contributor** from your organization also saves answers and signs off. An **Editor**'s questions also
-wake their session at once; anyone else's session finds them when it next looks, every few minutes.
+An artifact is private until you share it from its Share menu, which only its owner can do. While a
+pull request's tour is private, Claude asks you to share it with your claude.ai organization, as
+**Contributor**, each time it makes or updates the tour. It then links the tour on the pull request.
+Set `tour.shareWithOrganization: false` where not everyone there may read the code. A **Viewer**
+reads the tour. A **Contributor** from your organization also saves answers and signs off. An
+**Editor**'s questions also wake their session at once; anyone else's session finds them when it
+next looks, every few minutes.
 
 An Editor can change the page, and so what it sends to everyone's session. Make Editors only of people
 you would let change your code. A session makes the changes of a plan from a shared tour only after its
@@ -1639,7 +1640,7 @@ The `tour` block of `pr-review.config.yml`:
 | `tryIt`                 | `on`, `off`, `auto`: for your own changes, when the guide says how to run the app. `on` also runs other people's code on your machine | `auto`              |
 | `categories`            | the kinds of decision to raise                                                                                                        | all six             |
 | `share`                 | `on`, `off`, `auto`: as `sharing.canvasComment`                                                                                       | `auto`              |
-| `shareWithOrganization` | `true`, `false`: Claude asks whoever made a pull request's new tour to share it with their organization                               | `true`              |
+| `shareWithOrganization` | `true`, `false`: while a pull request's tour is private, Claude asks its owner to share it with their organization                    | `true`              |
 | `models`                | model per agent id                                                                                                                    | `generation.models` |
 | `guide`                 | path of the tour guide, inside the repository                                                                                         | `docs/pr-tour.md`   |
 | `incremental`           | `true`, `false`                                                                                                                       | `true`              |
