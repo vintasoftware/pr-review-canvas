@@ -271,7 +271,7 @@ test('a reviewer who cannot save or ring still takes the tour and leaves with a 
 }) => {
   const url = 'https://claude.ai/artifact/abc'
   await openTour({ isOwner: false, readOnly: true, canSend: 'writers_only', docs: { 'live/tour': { url } } })
-  await expect(page.getByLabel('I am settling this change as its author')).not.toBeChecked()
+  await expect(page.getByLabel('I am settling this PR as its author')).not.toBeChecked()
   await goTo(page, 'decision-pipe-means-json')
   for (let i = 0; i < 3; i += 1) {
     await expect(page.locator('#stage')).toHaveAttribute('data-kind', 'decision')

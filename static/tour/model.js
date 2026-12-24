@@ -351,8 +351,14 @@ function changeLines(change, indent) {
   ]
 }
 
+/** What the forge calls the change, for short; local work has no pull request. @param {TourData['tour']['pr']} pr */
+export function changeWord({ number, url }) {
+  if (number === null) return 'change'
+  return url.includes('/-/merge_requests/') ? 'MR' : 'PR'
+}
+
 /** The change in a heading: a pull request by its number, and local work by its title. @param {TourData} data */
-const named = ({ tour }) => (tour.pr.number === null ? `“${tour.pr.title}”` : `PR #${tour.pr.number}`)
+const named = ({ tour: { pr } }) => (pr.number === null ? `“${pr.title}”` : `${changeWord(pr)} #${pr.number}`)
 
 /** @param {TourData} data */
 function headLines({ tour, key }) {

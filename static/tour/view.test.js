@@ -268,8 +268,16 @@ describe('the answers', () => {
   })
 
   it('say on the cover what each part means for who sees the answers', () => {
-    expect(modeHtml('author')).toContain('shown to everyone')
-    expect(modeHtml('reviewer')).toContain('Only you see your answers')
+    expect(modeHtml('author', tour.pr)).toContain('shown to everyone')
+    expect(modeHtml('reviewer', tour.pr)).toContain('Only you see your answers')
+  })
+
+  it.each([
+    ['PR', { number: 42, url: 'https://github.com/acme/widgets/pull/42' }],
+    ['MR', { number: 42, url: 'https://gitlab.example/acme/widgets/-/merge_requests/42' }],
+    ['change', { number: null, url: '' }],
+  ])('ask its author about the %s', (word, pr) => {
+    expect(modeHtml('author', { ...tour.pr, ...pr })).toContain(`I am settling this ${word} as its author`)
   })
 
   it('name who took the tour, and on which commit', () => {

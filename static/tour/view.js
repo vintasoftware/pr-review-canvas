@@ -14,6 +14,7 @@ import { esc, inline, rich } from './markdown.js'
 import {
   answerOf,
   authorPrompt,
+  changeWord,
   counted,
   minutesOf,
   pickSettled,
@@ -347,9 +348,9 @@ export function viewedHtml(viewed) {
   return `<label class="viewed"><input type="checkbox" id="viewed" ${viewed ? 'checked' : ''}> Viewed</label>`
 }
 
-/** @param {Mode} mode */
-export function modeHtml(mode) {
-  return `<label class="check"><input type="checkbox" id="mode" ${mode === 'author' ? 'checked' : ''}> I am settling this change as its author</label>
+/** @param {Mode} mode @param {TourData['tour']['pr']} pr */
+export function modeHtml(mode, pr) {
+  return `<label class="check"><input type="checkbox" id="mode" ${mode === 'author' ? 'checked' : ''}> I am settling this ${changeWord(pr)} as its author</label>
 <p class="hint">${
     mode === 'author'
       ? 'Your decisions are shown to everyone who takes the tour.'

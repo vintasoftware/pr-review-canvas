@@ -231,7 +231,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
 
     if (here.kind === 'landmark') put(part('viewed'), viewedHtml(viewed(here.landmark)))
     if (here.kind === 'cover') {
-      put(part('mode'), modeHtml(mode()))
+      put(part('mode'), modeHtml(mode(), tour.pr))
       put(part('people'), peopleHtml(signOffs, names, tour.headSha))
     } else if (here.kind === 'question') {
       const landmark = tour.landmarks.find(l => l.id === here.question.landmark)

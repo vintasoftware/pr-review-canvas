@@ -1569,7 +1569,7 @@ tour:
 
 ### Taking a tour
 
-- The overview explains the project's terms that the tour uses, under **Background**. It also asks whether you are settling the change as its author. The author's
+- The overview explains the project's terms that the tour uses, under **Background**. It also asks whether you are settling the pull request as its author. The author's
   decisions are shown to everyone who takes the tour. A reviewer's stay private.
 - Going on from a landmark with **Next** marks it as **Viewed**. The checkbox at its top right marks it by
   hand, or takes the mark off to come back to it.
