@@ -1,6 +1,6 @@
 // @ts-check
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyState } from '../../src/contract/state.js'
 import { toPatchMap } from '../../src/git/diff-collector.js'
 import { mapReviewComment } from '../../src/github/comments.js'
@@ -11,7 +11,7 @@ import {
   withMarkdownTitles,
 } from '../../src/testing/synthetic.js'
 import { setRenderContext } from './layers.js'
-import { dotColor, fileNameHtml, refreshRail, renderRail } from './rail.js'
+import { dotColor, fileNameHtml, refreshRail, renderRail, stepRailFiles } from './rail.js'
 
 const NOW = new Date('2026-09-10T12:00:00.000Z')
 const artifact = syntheticArtifact()
@@ -256,19 +256,23 @@ describe('rail', () => {
     expect(document.querySelector('nav.rail a[aria-current]')?.getAttribute('href')).toBe('#overview')
     const row = (/** @type {string} */ path) =>
       document.querySelector(`a[href="#file:${path}"]`)?.closest('li')
-    // Each file's status, as a letter and in words for a screen reader.
-    const status = (/** @type {string} */ path) => row(path)?.querySelector('.st')?.getAttribute('title')
-    expect(['src/app.ts', 'src/gone.ts', 'src/new-name.ts', 'src/new.ts'].map(status)).toEqual([
-      'modified',
-      'deleted',
-      'renamed',
-      'added',
+    // Each file's status is an icon, in words in the tooltip and for a screen reader. The icon and the
+    // path have the same tooltip, which the link itself does not, so it is not read after its name.
+    const tips = (/** @type {string} */ path) =>
+      ['.fl', '.st', '.fp'].map(part => row(path)?.querySelector(part)?.getAttribute('title') ?? null)
+    expect(tips('src/app.ts')).toEqual([null, 'src/app.ts, modified', 'src/app.ts, modified'])
+    expect(['src/gone.ts', 'src/new-name.ts', 'src/new.ts'].map(path => tips(path)[1])).toEqual([
+      'src/gone.ts, deleted',
+      'src/new-name.ts, renamed from src/old-name.ts',
+      'src/new.ts, added',
     ])
+    expect(row('src/new.ts')?.querySelector('.st')?.className).toBe('st added')
     expect(row('src/new.ts')?.querySelector('.st')?.textContent).toBe('added ')
     expect(row('src/new.ts')?.querySelector('.st svg')?.getAttribute('aria-hidden')).toBe('true')
+    // Tab passes over a file's first mark, which goes where its link goes.
     expect(
-      document.querySelector('.rail-files .fl[title^="assets/logo.png"] .st')?.getAttribute('title')
-    ).toBe('binary')
+      [...(row('src/app.ts')?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('tabindex'))
+    ).toEqual([null, '-1', null])
     // The tree shows the name, its folders kept for a screen reader; a rename shows its new name.
     expect(row('src/app.ts')?.querySelector('.fl')?.textContent).toBe('modified src/app.ts')
     expect(row('src/new-name.ts')?.querySelector('.fp')?.innerHTML).toBe(
@@ -296,11 +300,11 @@ describe('rail', () => {
     expect(row('src/new.ts')?.querySelector('.lv')).toBeNull()
     // A file held only by the Other layer reads as ignored; one with no chunk has nothing to go to, at full strength.
     expect(row('src/new.ts')?.className).toBe('file-row ignored')
-    const binary = document.querySelector('.rail-files .fl[title^="assets/logo.png"]')?.closest('li')
+    const binary = document.querySelector('.rail-files .fp[title^="assets/logo.png"]')?.closest('li')
     expect(binary?.className).toBe('file-row')
     expect(binary?.querySelector('a')).toBeNull()
-    expect(binary?.querySelector('.fl')?.getAttribute('title')).toBe(
-      'assets/logo.png: no chunk to show on this canvas'
+    expect(binary?.querySelector('.st')?.getAttribute('title')).toBe(
+      'assets/logo.png, binary: no chunk to show on this canvas'
     )
     setRenderContext(null)
   })
@@ -330,12 +334,10 @@ describe('rail', () => {
     })
     const current = () =>
       [...document.querySelectorAll('nav.rail [aria-current]')].map(a => a.getAttribute('href'))
-    expect(current()).toEqual(['#file-src_app_ts-other'])
-    expect(
-      document.querySelector('.mk[aria-current]')?.closest('li')?.querySelector('.fl')?.getAttribute('href')
-    ).toBe('#file:src/app.ts')
+    // Its file's link is current too, so a screen reader says so on the file.
+    expect(current()).toEqual(['#file:src/app.ts', '#file-src_app_ts-other'])
     refreshRail(document, artifact, state)
-    expect(current()).toEqual(['#file-src_app_ts-other'])
+    expect(current()).toEqual(['#file:src/app.ts', '#file-src_app_ts-other'])
     setRenderContext(null)
   })
 
@@ -361,7 +363,9 @@ describe('rail', () => {
     expect(link?.querySelector('.fp')?.innerHTML).toBe(
       '<span class="dirs"><bdi>src/lib/</bdi></span><span class="base"><span class="bh">new-name</span><span class="bt">.ts</span></span>'
     )
-    expect(link?.getAttribute('title')).toBe('src/lib/new-name.ts, renamed from src/legacy/old-name.ts')
+    expect(link?.querySelector('.fp')?.getAttribute('title')).toBe(
+      'src/lib/new-name.ts, renamed from src/legacy/old-name.ts'
+    )
     expect(link?.textContent).toBe('renamed src/lib/new-name.ts, from src/legacy/old-name.ts')
     setRenderContext(null)
   })
@@ -377,14 +381,18 @@ describe('rail', () => {
     }
     /** The files in the list a folder's button folds. @param {string} dir */
     const under = dir =>
-      [...list().querySelectorAll(`[data-dir="${dir}"] + ul .fl`)].map(fl => fl.getAttribute('title'))
-    expect(list().querySelector('[data-dir="src/"]')?.getAttribute('title')).toBe('src/')
-    expect(under('assets/')).toEqual(['assets/logo.png: no chunk to show on this canvas'])
+      [...list().querySelectorAll(`[data-dir="${dir}"] + ul .fp`)].map(fp => fp.textContent)
+    const folder = list().querySelector('[data-dir="src/"]')
+    expect(folder?.getAttribute('title')).toBe('src/')
+    // The button names the list it folds.
+    expect(folder?.nextElementSibling?.id).toBe(folder?.getAttribute('aria-controls'))
+    expect(new Set([...list().querySelectorAll('ul')].map(ul => ul.id)).size).toBe(3)
+    expect(under('assets/')).toEqual(['assets/logo.png'])
     expect(under('src/')).toEqual([
       'src/app.test.ts',
       'src/app.ts',
       'src/gone.ts',
-      'src/new-name.ts, renamed from src/old-name.ts',
+      'src/new-name.ts',
       'src/new.ts',
     ])
     expect(refreshRail(document, artifact, state, new Set(['assets/', 'src/']))).toBe(true)
@@ -406,7 +414,7 @@ describe('rail', () => {
     expect(document.querySelector('a[href="#file:src/app.ts"] .lv.check')?.getAttribute('aria-label')).toBe(
       '1 open attention point'
     )
-    expect(document.querySelector('.fl[title^="new-name.ts"] .fp')?.innerHTML).toBe(
+    expect(document.querySelector('.fp[title^="new-name.ts"]')?.innerHTML).toBe(
       '<span class="base"><span class="bh">new-name</span><span class="bt">.ts</span></span>'
     )
     setRenderContext(null)
@@ -452,6 +460,88 @@ describe('rail', () => {
       ])
       expect(document.querySelector('.layers')).not.toBeNull()
     }
+  })
+})
+
+describe('stepRailFiles', () => {
+  /** Presses `name` where the focus is, and says where the focus went. @param {string} name */
+  const press = (name, init = {}) => {
+    const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })
+    document.activeElement?.dispatchEvent(event)
+    const at = document.activeElement
+    return [at?.getAttribute('data-dir') ?? at?.getAttribute('href'), event.defaultPrevented]
+  }
+  beforeEach(() => {
+    setRenderContext(ctx())
+    document.body.innerHTML = `<div>${renderRail(artifact, state, { list: 'files' })}</div>`
+    const root = document.body.firstElementChild
+    root?.addEventListener('keydown', event => stepRailFiles(/** @type {KeyboardEvent} */ (event)))
+    // The page folds a folder on a click; a row in a folded one is not drawn.
+    root?.addEventListener('click', event => {
+      const dir = event.target instanceof Element ? event.target.closest('.dn') : null
+      dir?.setAttribute('aria-expanded', String(dir.getAttribute('aria-expanded') !== 'true'))
+    })
+    vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(
+      /** @this {Element} */
+      function () {
+        const hidden = this.closest('.dn[aria-expanded="false"] + ul') !== null
+        return /** @type {DOMRectList} */ (/** @type {unknown} */ (hidden ? [] : [new DOMRect()]))
+      }
+    )
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    setRenderContext(null)
+  })
+  /** @param {string} selector */
+  const focus = selector => {
+    const el = document.querySelector(selector)
+    if (el instanceof HTMLElement) el.focus()
+  }
+
+  it('moves up and down the rows on screen, past a file with nothing to go to, and to either end', () => {
+    focus('[data-dir="assets/"]')
+    expect(press('ArrowDown')).toEqual(['bin/', true])
+    expect(press('ArrowDown')).toEqual(['src/', true])
+    expect(press('ArrowDown')).toEqual(['#file:src/app.test.ts', true])
+    expect(press('ArrowUp')).toEqual(['src/', true])
+    expect(press('End')).toEqual(['#file:src/new.ts', true])
+    // The ends hold: the page behind does not scroll instead.
+    expect(press('ArrowDown')).toEqual(['#file:src/new.ts', true])
+    expect(press('Home')).toEqual(['assets/', true])
+    expect(press('ArrowUp')).toEqual(['assets/', true])
+  })
+
+  it('opens and closes a folder, and goes in and out of it', () => {
+    focus('[data-dir="src/"]')
+    const open = () => document.querySelector('[data-dir="src/"]')?.getAttribute('aria-expanded')
+    expect(press('ArrowRight')).toEqual(['#file:src/app.test.ts', true])
+    expect(press('ArrowLeft')).toEqual(['src/', true])
+    expect(press('ArrowLeft')).toEqual(['src/', true])
+    expect(open()).toBe('false')
+    // A closed folder is one row, and one at the top has none around it.
+    expect(press('End')).toEqual(['src/', true])
+    expect(press('ArrowLeft')).toEqual(['src/', true])
+    expect(press('ArrowRight')).toEqual(['src/', true])
+    expect(open()).toBe('true')
+  })
+
+  it('goes from a file to the marks of its other parts and back', () => {
+    focus('a[href="#file:src/app.ts"]')
+    expect(press('ArrowRight')).toEqual(['#file-src_app_ts-other', true])
+    expect(press('ArrowRight')).toEqual(['#file-src_app_ts-other', true])
+    expect(press('ArrowLeft')).toEqual(['#file:src/app.ts', true])
+    press('ArrowRight')
+    // Up and down go by rows from a mark too.
+    expect(press('ArrowDown')).toEqual(['#file:src/gone.ts', true])
+  })
+
+  it('leaves every other key, a key with a modifier, and a key pressed elsewhere alone', () => {
+    focus('[data-dir="src/"]')
+    expect(press('j')).toEqual(['src/', false])
+    expect(press('ArrowDown', { altKey: true })).toEqual(['src/', false])
+    focus('.rail-view button')
+    expect(press('ArrowDown')[1]).toBe(false)
   })
 })
 

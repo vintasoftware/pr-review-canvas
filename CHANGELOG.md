@@ -64,12 +64,16 @@
 - **Files**, next to **Layers** at the head of the rail, lists the changed files as a folder tree, laid
   out as on GitHub. Each file shows its status, a mark for each layer that holds a part of it, and its
   open attention points. A click on a file goes to its first part, and a click on a mark goes to that
-  layer's part. The file at the top of the screen is highlighted as you scroll. The diff stays grouped
-  by layer. On a narrow screen, the tree is a list of paths.
+  layer's part. The file at the top of the screen is highlighted as you scroll. The arrow keys, `Home`
+  and `End` move through the tree. The diff stays grouped by layer. On a narrow screen, the tree is a
+  list of paths.
 - **Copy path** in a file's header copies its path. For a renamed file, it copies the new one.
 - A link in the canvas to a file or a line moves the keyboard focus to where it lands. It also opens the
   right file when two paths differ only in a character such as `-` or `_`. Before, it could open the
   other one.
+- After a link in the canvas, the rail or a layer's bar, or back and forward, `r`, `R`, `o` and `a` act
+  on the file or layer it opened. Before, they and `d` acted on what the keys last stopped at, even
+  when the page no longer showed it.
 
 ## 0.12.1
 

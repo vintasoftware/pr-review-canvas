@@ -153,12 +153,13 @@ test('dismisses the outdated bar for its pair of commits, and shows it again for
   await expect(warning).toBeVisible()
   await warning.getByRole('button', { name: 'dismiss' }).click()
   await expect(warning).toHaveCount(0)
-  // Nothing sticks to the top any more, so a jump stops at the top of the screen again.
+  // Nothing sticks to the top any more, so a jump stops at the top of the screen again, under the
+  // small gap that shows a card's focus ring.
   await expect(page.locator('html')).toHaveCSS('scroll-padding-top', /^(0px|auto)$/)
   await page.locator('nav.rail a[href="#layer-run-path"]').click()
   await expect
     .poll(async () => Math.round((await page.locator('#layer-run-path > .layer-h').boundingBox())?.y ?? -1))
-    .toBeLessThan(8)
+    .toBeLessThan(12)
 
   await page.reload()
   await page.locator('#view-stale').click()

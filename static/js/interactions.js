@@ -75,6 +75,7 @@ import {
 } from './points.js'
 import { openSettleBox, resolvePoint, selfReviewActions, setSettled } from './self-review.js'
 import { layerProgress } from './progress.js'
+import { stepRailFiles } from './rail.js'
 import {
   getInlineHide,
   inlineKindsText,
@@ -101,7 +102,7 @@ import {
 
 const NO_CHAT_NOTE = 'the AI Chat pane is off; press ? for the key map'
 
-/** Pixels left above a card the keys scroll to, so its focus ring shows. */
+/** Pixels left above a card scrolled to the top, so its focus ring shows: its `scroll-margin-top`. */
 const FOCUS_GAP = 8
 /** The card kind and direction each step key moves by. */
 /** @type {Record<'next-layer' | 'prev-layer' | 'next-file' | 'prev-file', ['layer' | 'file', 1 | -1]>} */
@@ -229,8 +230,10 @@ export function askTargetFor(focused, selection) {
       end: selection.end,
     }
   }
-  // A point in focus asks about the point, even when the ring is on its row in the diff.
-  const ask = (focused?.closest('[data-point]') ?? focused)?.querySelector('[data-act="ask"]')
+  // A point in focus asks about the point, even when the ring is on its row in the diff. A line a
+  // link landed on asks about its file.
+  const item = focused?.closest('[data-point]') ?? focused?.closest('article.file') ?? focused
+  const ask = item?.querySelector('[data-act="ask"]')
   return ask instanceof HTMLElement ? chatContextFromElement(ask) : WHOLE_PR
 }
 
@@ -447,26 +450,44 @@ export function wireReview(root, session, opts = {}) {
   const byId = id => root.querySelector(`#${cssEscape(id)}`)
 
   /**
+   * Makes `el` what the keys act on, in place of what they acted on before.
+   * @param {HTMLElement | null} el
+   * @param {boolean} [ringed] whether it shows the ring
+   */
+  const setFocused = (el, ringed = true) => {
+    for (const marked of Array.from(root.querySelectorAll('.is-focused'))) {
+      marked.classList.remove('is-focused')
+    }
+    focusedEl = el
+    el?.classList.toggle('is-focused', ringed)
+  }
+
+  /**
+   * Where the reader landed, by a link or as one section took the place of another, is what the keys
+   * act on next. It is ringed as a key's step is when it took the focus from the keyboard; after a
+   * click it has no ring.
+   * @param {Event} event
+   */
+  const onLanded = event => {
+    if (event.target instanceof HTMLElement) {
+      setFocused(event.target, event.target.matches(':focus-visible'))
+    }
+  }
+
+  /**
    * @param {Element | null} el
    * @param {ScrollLogicalPosition | null} [block] `start` for a card, `center` for a point, and
    *   null for what a stop of the one-point view shows, which the stop already put on screen
    * @param {{ openTarget?: boolean }} [reveal] `openTarget: false` keeps a closed card closed
    */
   const focusItem = (el, block = 'start', reveal = {}) => {
-    for (const marked of Array.from(root.querySelectorAll('.is-focused'))) {
-      marked.classList.remove('is-focused')
+    if (el instanceof HTMLElement && block !== null) {
+      // Scrolls first, which opens what hides the element: a hidden element cannot take the
+      // focus, and showing its section lands there. `reveal` can keep the card itself closed.
+      scrollToDrawn(root, el, block, reveal)
     }
-    focusedEl = null
+    setFocused(el instanceof HTMLElement ? el : null)
     if (el instanceof HTMLElement) {
-      focusedEl = el
-      el.classList.add('is-focused')
-      // The page's scroll padding already clears the outdated bar; this is the gap under it.
-      el.style.scrollMarginTop = `${FOCUS_GAP}px`
-      if (block !== null) {
-        // Scrolls first, which opens what hides the element: a hidden element cannot take the
-        // focus. `reveal` can keep the card itself closed.
-        scrollToDrawn(root, el, block, reveal)
-      }
       // The ring follows the keyboard, so the focus does too: a screen reader reads the card
       // the reader moved to instead of the command they pressed the key on.
       el.tabIndex = -1
@@ -493,9 +514,7 @@ export function wireReview(root, session, opts = {}) {
    * @returns {Element | null}
    */
   const here = order => {
-    // Focus left in a layer the page stopped showing marks no place: the reader moved away from it.
-    const kept = focused()
-    const el = kept !== null && inHiddenSection(kept) ? null : kept
+    const el = focused()
     const top = el === null ? null : drawnTop(el)
     // A focused element that is not drawn, such as a point just dismissed, still marks the place.
     if (el !== null && (top === null || (top > -FOCUS_GAP && top < window.innerHeight))) {
@@ -1595,14 +1614,10 @@ export function wireReview(root, session, opts = {}) {
         const direction = decided.action === 'next-point' ? 1 : -1
         // The open points' stops, the one on screen first while nothing shown in it has the focus.
         const open = new Set(points.map(p => p.id))
-        // The section is the stop, not a place in it: a layer's opening focuses it, and a point
-        // shown after that is still the next one.
-        const at = focused()
-        const onStop =
-          at !== null &&
-          (at.parentElement?.closest('[data-lens]') ?? null) !== null &&
-          at.getClientRects().length > 0
-        const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onStop)
+        // The section, or a line a link landed on, is not the point: a point shown there is still
+        // the next one.
+        const onPoint = (focused()?.closest('[data-point]') ?? null) !== null
+        const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onPoint)
         if (stop === undefined) {
           stepPoint(order, points, direction)
         } else if (stop !== null) {
@@ -1722,6 +1737,8 @@ export function wireReview(root, session, opts = {}) {
 
   root.addEventListener('click', onClick)
   root.addEventListener('change', onChange)
+  root.addEventListener('landed', onLanded)
+  root.addEventListener('keydown', stepRailFiles)
   root.addEventListener('pointerdown', /** @type {EventListener} */ (onPointerDown))
   root.addEventListener('pointerover', /** @type {EventListener} */ (onPointerOver))
   doc.addEventListener('pointerup', onPointerUp)
@@ -1865,6 +1882,8 @@ export function wireReview(root, session, opts = {}) {
       setCardRenderedHook(null)
       root.removeEventListener('click', onClick)
       root.removeEventListener('change', onChange)
+      root.removeEventListener('landed', onLanded)
+      root.removeEventListener('keydown', stepRailFiles)
       root.removeEventListener('pointerdown', /** @type {EventListener} */ (onPointerDown))
       root.removeEventListener('pointerover', /** @type {EventListener} */ (onPointerOver))
       doc.removeEventListener('pointerup', onPointerUp)

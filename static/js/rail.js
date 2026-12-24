@@ -91,11 +91,12 @@ function filePointsHtml(points) {
  * way, isolated so the narrow list can cut them from the front.
  * @param {string} path
  * @param {{ same: string, rest: string }} dirs
+ * @param {string} tip the tooltip's attribute
  */
-function filePathHtml(path, dirs) {
+function filePathHtml(path, dirs, tip) {
   const same = dirs.same === '' ? '' : `<span class="same">${esc(dirs.same)}</span>`
   const folders = `${same}${esc(dirs.rest)}`
-  return `<span class="fp">${folders === '' ? '' : `<span class="dirs"><bdi>${folders}</bdi></span>`}${fileNameHtml(path.slice(path.lastIndexOf('/') + 1))}</span>`
+  return `<span class="fp"${tip}>${folders === '' ? '' : `<span class="dirs"><bdi>${folders}</bdi></span>`}${fileNameHtml(path.slice(path.lastIndexOf('/') + 1))}</span>`
 }
 
 /** The longest ending of a file name that always shows. */
@@ -125,17 +126,19 @@ export function fileNameHtml(name) {
  * the folder, its whole path in the tooltip.
  * @param {{ label: string, path: string }} row
  * @param {boolean} open
+ * @param {string} listId
  */
-function folderHtml(row, open) {
-  return `<button type="button" class="dn" data-act="fold-dir" data-dir="${esc(row.path)}" aria-expanded="${open}" title="${esc(row.path)}">${CHEVRON_ICON}<span class="dl">${esc(row.label)}</span></button>`
+function folderHtml(row, open, listId) {
+  return `<button type="button" class="dn" data-act="fold-dir" data-dir="${esc(row.path)}" aria-expanded="${open}" aria-controls="${listId}" title="${esc(row.path)}">${CHEVRON_ICON}<span class="dl">${esc(row.label)}</span></button>`
 }
 
 /**
  * The rail's Files index: the changed files as a folder tree. Each file shows its status, goes to
  * its first card through its `#file:` link, and carries a mark per layer that holds a part of it,
  * in the layer's stripe color, filled once that part is reviewed, which goes to that part. The mark
- * of the part being read is the current one, which marks its row. A file the diff changes without
- * a chunk, such as a pure rename, has no card to go to.
+ * of the part being read is the current one, which marks its row and its file. Tab passes over the
+ * first mark, which goes where the file does. A file the diff changes without a chunk, such as a
+ * pure rename, has no card to go to.
  * @param {ReviewArtifact} artifact
  * @param {PrState} state
  * @param {ReadonlyArray<import('./contract-types.js').FileEntry>} files
@@ -143,32 +146,41 @@ function folderHtml(row, open) {
  * @param {ReadonlySet<string>} folded the paths of the folders the reader folded
  */
 function railFilesHtml(artifact, state, files, current, folded) {
-  // A folder's row holds the list of what is under it, so folding it hides that list.
+  // A folder's row holds the list of what is under it, so folding it hides that list. The lists are
+  // numbered for their buttons to name: a path can hold a space, which `aria-controls` splits on.
+  let lists = 0
   /** @param {ReadonlyArray<import('./file-tree.js').TreeNode>} nodes @param {number} depth @returns {string} */
   const rows = (nodes, depth) =>
     nodes
       .map(node => {
         const indent = ` style="--depth:${depth}"`
         if (node.kind === 'dir') {
-          return `<li class="dir-row"${indent}>${folderHtml(node, !folded.has(node.path))}<ul>${rows(node.children, depth + 1)}</ul></li>`
+          const listId = `rail-dir-${++lists}`
+          return `<li class="dir-row"${indent}>${folderHtml(node, !folded.has(node.path), listId)}<ul id="${listId}">${rows(node.children, depth + 1)}</ul></li>`
         }
         const { file } = node
         const status = file.entry?.status
+        const oldPath = file.entry?.oldPath
+        const first = file.parts[0]
+        // One tooltip on the icon and on the path: on the link itself, a screen reader would read
+        // it after the link's name.
+        const what = oldPath === undefined ? status : `renamed from ${oldPath}`
+        const tip = ` title="${esc(
+          `${file.path}${what === undefined ? '' : `, ${what}`}${first === undefined ? ': no chunk to show on this canvas' : ''}`
+        )}"`
         const mark =
           status === undefined
             ? '<span class="st"></span>'
-            : `<span class="st ${status}" title="${status}"><svg viewBox="0 0 16 16" aria-hidden="true">${STATUS_ICONS[status]}</svg><span class="sr">${status} </span></span>`
-        const oldPath = file.entry?.oldPath
+            : `<span class="st ${status}"${tip}><svg viewBox="0 0 16 16" aria-hidden="true">${STATUS_ICONS[status]}</svg><span class="sr">${status} </span></span>`
         const reviewed = fileReviewed(file)
         // A rename shows its new name; the old path is in the tooltip and read out after the path.
         const said = `${oldPath === undefined ? '' : `<span class="sr">, from ${esc(oldPath)}</span>`}${reviewed === true ? '<span class="sr">, reviewed</span>' : ''}`
-        const inner = `${mark}${filePathHtml(file.path, node.dirs)}${filePointsHtml(file.points)}${said}`
-        const title = oldPath === undefined ? file.path : `${file.path}, renamed from ${oldPath}`
-        const first = file.parts[0]
+        const inner = `${mark}${filePathHtml(file.path, node.dirs, tip)}${filePointsHtml(file.points)}${said}`
+        const read = file.parts.some(part => current(part.cardId) !== '') ? ' aria-current="true"' : ''
         const link =
           first === undefined
-            ? `<span class="fl" title="${esc(title)}: no chunk to show on this canvas">${inner}</span>`
-            : `<a class="fl" href="#file:${esc(file.path)}" title="${esc(title)}">${inner}</a>`
+            ? `<span class="fl">${inner}</span>`
+            : `<a class="fl" href="#file:${esc(file.path)}"${read}>${inner}</a>`
         const marks = file.parts
           .map(part => {
             const name =
@@ -177,7 +189,8 @@ function railFilesHtml(artifact, state, files, current, folded) {
                 : `Layer ${part.index + 1} · ${titleText(part.layer.title)}`
             const label = `${file.path}, ${name}${part.reviewed ? ', reviewed' : ''}`
             const color = part.index === null ? '' : ` style="--dc:${dotColor(part.index)}"`
-            return `<a class="mk${part.index === null ? ' other' : ''}${part.reviewed ? ' on' : ''}" href="#${esc(part.cardId)}"${current(part.cardId)}${color} title="${esc(label)}" aria-label="${esc(label)}"></a>`
+            const tab = part === first ? ' tabindex="-1"' : ''
+            return `<a class="mk${part.index === null ? ' other' : ''}${part.reviewed ? ' on' : ''}" href="#${esc(part.cardId)}"${tab}${current(part.cardId)}${color} title="${esc(label)}" aria-label="${esc(label)}"></a>`
           })
           .join('')
         const classes = [
@@ -190,6 +203,56 @@ function railFilesHtml(artifact, state, files, current, folded) {
       })
       .join('')
   return `<ul class="rail-files">${rows(fileTree(changedFiles(artifact, files, state)), 0)}</ul>`
+}
+
+/**
+ * Moves the keyboard in the Files index as in a tree: up and down through the rows on screen, Home
+ * and End to the first and the last. Right opens a folder, then goes into it, and goes from a file
+ * to its other parts' marks; left goes back, closes a folder, and goes up to the folder around.
+ * @param {KeyboardEvent} event
+ */
+export function stepRailFiles(event) {
+  const at = event.target instanceof Element ? event.target.closest('.rail-files :is(.dn, a)') : null
+  const row = at?.closest('li')
+  const head = row?.querySelector('.dn, .fl')
+  if (!(head instanceof HTMLElement) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+    return
+  }
+  const heads = Array.from(head.closest('.rail-files')?.querySelectorAll('.dn, a.fl') ?? []).filter(
+    el => el.getClientRects().length > 0
+  )
+  const i = heads.indexOf(head)
+  const open = head.getAttribute('aria-expanded')
+  const across = open === null ? Array.from(row?.querySelectorAll('a:not([tabindex])') ?? []) : [head]
+  const j = across.findIndex(el => el === at)
+  /** @type {Element | null | undefined} */
+  let to
+  switch (event.key) {
+    case 'ArrowDown':
+      to = heads[i + 1]
+      break
+    case 'ArrowUp':
+      to = heads[i - 1]
+      break
+    case 'Home':
+      to = heads[0]
+      break
+    case 'End':
+      to = heads.at(-1)
+      break
+    case 'ArrowRight':
+      if (open === 'false') head.click()
+      else to = open === 'true' ? heads[i + 1] : across[j + 1]
+      break
+    case 'ArrowLeft':
+      if (open === 'true') head.click()
+      else to = across[j - 1] ?? row?.parentElement?.closest('li.dir-row')?.querySelector('.dn')
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  if (to instanceof HTMLElement) to.focus()
 }
 
 /**
@@ -311,7 +374,7 @@ export function refreshRail(root, artifact, state, folded) {
   if (!(rail instanceof HTMLElement)) {
     return false
   }
-  const active = rail.querySelector('a[aria-current]')?.getAttribute('href')?.slice(1)
+  const active = rail.querySelector('a[aria-current="location"]')?.getAttribute('href')?.slice(1)
   const focused = focusedRailItem(rail)
   const list = rail.getAttribute('data-list')
   const stripLeft = rail.querySelector('.tree')?.scrollLeft ?? 0

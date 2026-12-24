@@ -7,6 +7,12 @@
   margin-bottom: var(--gap);
   border-radius: var(--r);
 }
+/* Room for the focus ring above what a link or a key scrolls to the top of the screen. */
+.panel,
+.layer,
+.file {
+  scroll-margin-top: 8px;
+}
 .panel-h,
 .layer-h {
   display: flex;

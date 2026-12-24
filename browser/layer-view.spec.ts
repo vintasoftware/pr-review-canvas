@@ -168,6 +168,22 @@ test.describe('the bar of one layer at a time', () => {
     await expect.poll(() => barAtTop(page)).toBe(true)
   })
 
+  test('the keys act on the layer the bar opened, not on the file they left behind', async ({
+    page,
+    reviewUrl,
+  }) => {
+    await page.goto(reviewUrl + '#layer-other')
+    await expect(page.locator('#layer-other')).toBeVisible()
+    await page.keyboard.press('n')
+    await expect(page.locator('#file-src_app_ts-other')).toHaveClass(/is-focused/)
+    await page.locator('#stop-nav a', { hasText: 'previous layer' }).click()
+    await expect(page.locator('#layer-run-path')).toBeVisible()
+    await page.keyboard.press('r')
+    await page.keyboard.press('R')
+    await expect(page.locator('#layer-run-path')).toHaveClass(/is-reviewed/)
+    await expect(page.locator('#file-src_app_ts-other')).not.toHaveClass(/is-reviewed/)
+  })
+
   test('g o opens the overview under its bar', async ({ page, reviewUrl }) => {
     await page.goto(reviewUrl + '#layer-other')
     await expect(page.locator('#layer-other')).toBeVisible()
@@ -477,6 +493,55 @@ test.describe('reading by attention points', () => {
     await page.keyboard.press('d')
     await lands(']', 'point-p-3')
     await lands('[', 'point-p-1')
+  })
+
+  test('] puts the focus on the point of a stop that a link to a line opened', async ({
+    page,
+    reviewUrl,
+  }) => {
+    await page.goto(`${reviewUrl}#line:src/app.ts:4`)
+    await expect(page.locator('#layer-run-path')).toHaveAttribute('data-lens', 'point')
+    await expect(page.locator('#L-src_app_ts-new-4')).toBeFocused()
+    await page.keyboard.press(']')
+    await expect(page.locator('#point-p-1')).toHaveClass(/is-focused/)
+  })
+
+  test('d never dismisses a point whose stop a link or Back left', async ({ page, reviewUrl }) => {
+    await page.goto(reviewUrl + '#layer-run-path')
+    const run = page.locator('#layer-run-path')
+    await expect(run).toHaveAttribute('data-lens', 'layer')
+    const toFirstPoint = async () => {
+      await page.keyboard.press(']')
+      await expect(page.locator('#point-p-1')).toHaveClass(/is-focused/)
+    }
+    // Back to the opening of the same layer, which hides the point.
+    await toFirstPoint()
+    await page.goBack()
+    await expect(run).toHaveAttribute('data-lens', 'layer')
+    await page.keyboard.press('d')
+    // By the rail to the same layer's opening, and to a point of another layer.
+    for (const href of ['#layer-run-path', '#point-p-2']) {
+      await toFirstPoint()
+      await page.locator(`nav.rail a[href="${href}"]`).click()
+      await page.keyboard.press('d')
+    }
+    await page.keyboard.press(']')
+    await page.keyboard.press('d')
+    await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toHaveClass(/is-handled/)
+    await expect(page.locator('#point-p-1')).not.toHaveClass(/is-handled/)
+  })
+
+  test('the way on from the last point leaves it for the first layer', async ({ page, reviewUrl }) => {
+    await page.goto(reviewUrl + '#point-p-3')
+    await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', 'point')
+    await page.keyboard.press(']')
+    await expect(page.locator('tr.ifind[data-fingerprint="fp-3"]')).toHaveClass(/is-focused/)
+    await page.locator('#stop-nav a', { hasText: 'the rest of the diff' }).click()
+    await expect(page.locator('[data-lens]')).toHaveCount(0)
+    await page.keyboard.press('d')
+    await page.keyboard.press('R')
+    await expect(page.locator('#layer-run-path')).toHaveClass(/is-reviewed/)
+    await expect(page.locator('[data-point].is-handled')).toHaveCount(0)
   })
 
   test('r marks the file of the point in focus in its stop', async ({ page, reviewUrl }) => {
