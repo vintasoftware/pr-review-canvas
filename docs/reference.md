@@ -1587,7 +1587,8 @@ tour:
 
 An artifact is private until you share it from its Share menu, which only its owner can do. While a
 pull request's tour is private, Claude asks you to share it with your claude.ai organization, as
-**Contributor**, each time it makes or updates the tour. It then links the tour on the pull request.
+**Contributor**, each time it makes or updates the tour. Once you have, the session that watches the tour
+posts its link on the pull request by itself, unless `tour.share` is off.
 Set `tour.shareWithOrganization: false` where not everyone there may read the code. A **Viewer**
 reads the tour. A **Contributor** from your organization also saves answers and signs off.
 
@@ -1609,15 +1610,17 @@ pr-review tour validate <tour-model.json> --tour <dir> [--human]
 pr-review tour preview <dir> [--landmark <id>]
 pr-review tour build <dir> --agent <id> --harness claude-code|codex|other [--model <id>] [--allow-stale]
 pr-review tour link <dir> --url <artifact url> [--shared]
-pr-review tour status (--pr <n> | --branch | --uncommitted)
+pr-review tour status (--pr <n> | --branch | --uncommitted | --base <ref> --head <ref>)
 pr-review tour finish <plan document file>
-pr-review tour plan (--pr <n> | --branch | --uncommitted)
+pr-review tour plan (--pr <n> | --branch | --uncommitted | --base <ref> --head <ref>)
 pr-review tour gallery [<slug>…] [--out <dir>]
 pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
 ```
 
 - `prepare` writes the prompt and the context to `.pr-review/repos/<owner>--<repo>/tours/<headSha>/`. A
-  later commit starts from the newest tour of a commit it was built on, unless `--force`.
+  later version of the change starts from its newest tour, unless `--force`, though its commits were
+  amended or rebased. A branch has one tour, whether its last edits are committed or not, and a pull
+  request opened from it takes over that tour's artifact and its answers.
 - `preview` needs Chrome, Chromium, or Edge on this machine, or `PR_REVIEW_BROWSER` naming one.
 - `build` writes the page to `page/` there, with the rules its database needs, and says which files the
   artifact already has. It publishes nothing: that is the agent's, with its own artifact tools.

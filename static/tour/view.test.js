@@ -81,6 +81,9 @@ describe('text from data', () => {
     ).toBe(
       '<p>It is <strong>kept</strong>:</p><ul><li><code>a.ts:1</code> reads it</li><li>[x](https://evil.example)</li></ul><pre>if (a &lt; b) {}\n</pre><p>end</p>'
     )
+    // A list right under its sentence is a list too, and a dash inside a paragraph is not.
+    expect(rich('Two read it:\n- one\n- two')).toBe('<p>Two read it:</p><ul><li>one</li><li>two</li></ul>')
+    expect(rich('It is\n- no list\nhere')).toBe('<p>It is<br>- no list<br>here</p>')
   })
 })
 
@@ -153,7 +156,9 @@ describe('the list of steps and the way on', () => {
     expect(list).toContain('<a href="#landmark-before" data-mark="done"')
     expect(list).toContain('<span class="sr">1 of 4 done</span>')
     expect(list).toContain('<a href="#decision-sum-over-product" data-mark="open"  aria-current="step"')
-    expect(list.match(/data-mark="closed" aria-disabled="true" title="Answer the decision/g)).toHaveLength(2)
+    expect(
+      list.match(/data-mark="closed" aria-disabled="true" title="Answer the earlier steps/g)
+    ).toHaveLength(2)
     expect(list).toContain('(new answer)')
     expect(whereHtml(steps, 5)).toContain('6 of 8')
   })

@@ -87,9 +87,17 @@ export function rich(text) {
           const lines = block.trim().split('\n')
           const styled = (/** @type {string} */ s) =>
             inline(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-          return lines.every(l => /^\s*[-*] /.test(l))
-            ? `<ul>${lines.map(l => `<li>${styled(l.replace(/^\s*[-*] /, ''))}</li>`).join('')}</ul>`
-            : `<p>${lines.map(styled).join('<br>')}</p>`
+          const item = /^\s*[-*] /
+          // A list often follows its sentence with no empty line between them.
+          const from = lines.findIndex(l => item.test(l))
+          const list = from !== -1 && lines.slice(from).every(l => item.test(l)) ? lines.slice(from) : []
+          const said = lines.slice(0, lines.length - list.length)
+          return (
+            (said.length === 0 ? '' : `<p>${said.map(styled).join('<br>')}</p>`) +
+            (list.length === 0
+              ? ''
+              : `<ul>${list.map(l => `<li>${styled(l.replace(item, ''))}</li>`).join('')}</ul>`)
+          )
         })
         .join('')
     })
@@ -139,7 +147,7 @@ const MARKS = {
   done: 'done',
   wrong: 'not right yet',
   open: '',
-  closed: 'Answer the decision before this one first',
+  closed: 'Answer the earlier steps first',
 }
 
 /**
@@ -199,7 +207,7 @@ export function noticeHtml({ trouble, outdated, isOwner }) {
     trouble === null ? '' : `<p>${TROUBLE[trouble]}</p>`,
     outdated === null
       ? ''
-      : `<p><span>The pull request moved to <code>${esc(outdated.slice(0, 7))}</code> after this tour was written.${isOwner ? '' : ' Its owner can update it.'}</span>${isOwner ? button('update', 'Update tour') : ''}${button('dismiss', 'Dismiss', 'title="Hide this until the pull request moves again"')}</p>`,
+      : `<p><span>This tour is of an earlier version of the change. The latest is <code>${esc(outdated.slice(0, 7))}</code>.${isOwner ? '' : ' Its owner can update it.'}</span>${isOwner ? button('update', 'Update tour') : ''}${button('dismiss', 'Dismiss', 'title="Hide this until there is a newer version"')}</p>`,
   ].join('')
 }
 

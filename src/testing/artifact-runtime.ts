@@ -36,7 +36,18 @@ export function installRuntime(
     Pick<RuntimeOptions, 'dictation' | 'slowUse'> & { uid: string }
 ): void {
   type Listener = { path: string; collection: boolean; next: (snap: unknown) => void }
-  const docs = new Map<string, unknown>(Object.entries(opts.docs))
+  /** A document as claude.ai's database gives it back: its keys in alphabetical order, at every depth. */
+  const stored = (data: unknown): unknown =>
+    Array.isArray(data)
+      ? data.map(stored)
+      : data !== null && typeof data === 'object'
+        ? Object.fromEntries(
+            Object.entries(data)
+              .sort(([a], [b]) => (a < b ? -1 : 1))
+              .map(([k, v]) => [k, stored(v)])
+          )
+        : data
+  const docs = new Map<string, unknown>(Object.entries(opts.docs).map(([p, d]) => [p, stored(d)]))
   const listeners = new Set<Listener>()
   const comments: Array<{ text: string; threadId: string }> = []
   const parent = (p: string) => p.slice(0, p.lastIndexOf('/'))
@@ -53,7 +64,7 @@ export function installRuntime(
     return l.next({ docs: rows.map(docSnap), metadata: meta })
   }
   const write = (p: string, data: unknown) => {
-    docs.set(p, structuredClone(data))
+    docs.set(p, stored(structuredClone(data)))
     for (const l of listeners) if (l.collection ? parent(p) === l.path : p === l.path) setTimeout(tell, 0, l)
   }
   const store: { hold?: Promise<unknown>; [part: string]: unknown } = { docs, write, comments }

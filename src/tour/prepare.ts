@@ -4,8 +4,7 @@
 // build` reads context.json back.
 import { appendFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { PrepareTarget, PrepareTargetInput } from '../contract/generation-context.js'
-import type { Pr } from '../contract/review-artifact.js'
+import type { PrepareTargetInput } from '../contract/generation-context.js'
 import type { LocalKey } from '../contract/review-key.js'
 import { isAuthor } from '../../static/js/host.js'
 import {
@@ -19,7 +18,7 @@ import {
   type TourModel,
 } from '../contract/tour.js'
 import type { Derived } from '../store/derived-store.js'
-import { fileDelta, findBasis, reviewKeyOf } from '../review/incremental.js'
+import { fileDelta } from '../review/incremental.js'
 import { commitLogDescription, UNCOMMITTED_STATE } from '../git/local-target.js'
 import { loadPromptFile } from '../prompt-files.js'
 import { PACKAGE_ROOT } from '../paths.js'
@@ -29,9 +28,10 @@ import { countedPr, resolveTargetPr } from '../review/prepare.js'
 import { PublishError } from '../review/publish.js'
 import type { AppContext } from '../server/context.js'
 import { readText, writeJsonAtomic, writeTextAtomic } from '../store/atomic-json.js'
-import { type TourPage, tourPageKey } from '../store/tour-store.js'
+import type { TourPage } from '../store/tour-store.js'
 import { tourSharingOn } from './link.js'
 import { renderTourPrompt } from './prompt.js'
+import { tourReview } from './review.js'
 
 /** The scene guide the generator reads: the tour skill's, as the package ships it. */
 export const SCENE_GUIDE_PATH = path.join(PACKAGE_ROOT, 'tour-kit', 'scenes.md')
@@ -66,8 +66,8 @@ export interface TourPrepareResult {
   local?: { review: LocalKey; base: string; headRef: string; uncommitted: boolean }
 }
 
-/** What an earlier run left behind goes; the built tour and the plan filed for it stay. */
-const KEPT_ON_PREPARE = new Set(['tour.json', 'tour.log', 'plan.json', 'plan.md'])
+/** What an earlier run left behind goes, with the plan of the tour that is written again. The built tour stays. */
+const KEPT_ON_PREPARE = new Set(['tour.json', 'tour.log'])
 
 async function clearTourDir(tourDir: string): Promise<void> {
   let names: string[]
@@ -92,24 +92,16 @@ export function tourModelOf(artifact: TourArtifact): TourModel {
 }
 
 /**
- * The tour this one updates: the newest tour of the same review whose head is an ancestor of this
- * one, copied into `<tourDir>/basis/` as a model and its picture files. Null when the tour is written
- * from a blank page: `--force`, `tour.incremental: false`, a ref comparison, no such tour, or one
- * whose diff this clone can no longer read.
+ * The tour this one updates, copied into `<tourDir>/basis/` as a model and its picture files. The
+ * artifact shows it, so it is the one to update even when its commit was amended or rebased away.
+ * Null when this clone can no longer read its diff.
  */
-async function resolveTourBasis(
+async function copyTourBasis(
   ctx: AppContext,
-  target: PrepareTarget,
-  pr: Pr,
+  sha: string,
   head: Derived,
   tourDir: string
 ): Promise<TourBasis | null> {
-  const owner = reviewKeyOf(target)
-  if (owner === undefined) return null
-  const sha = await findBasis(ctx.git, pr.headSha, (await ctx.tours.readIndex()).tours, entry =>
-    ctx.tours.belongsTo(entry, owner)
-  )
-  if (sha === null) return null
   const artifact = await ctx.tours.read(sha)
   if (artifact === null) return null
   const basis = await ctx.derived.readOrBuild({ headSha: sha, mergeBaseSha: artifact.mergeBaseSha })
@@ -147,6 +139,7 @@ export async function prepareTour(
   const { target, pr } = await resolveTargetPr(ctx, input, opts.log)
   const tourDir = ctx.tours.tourDir(pr.headSha)
   const scenesDir = ctx.tours.scenesDir(pr.headSha)
+  const { tour, page } = await tourReview(ctx, target, pr)
   const guidePath = config.tour.guide
   const guideText = await readText(path.resolve(ctx.config.repoRoot, guidePath))
   const result: Omit<TourPrepareResult, 'status' | 'blastRadius' | 'budget'> = {
@@ -159,7 +152,7 @@ export async function prepareTour(
     sceneGuidePath: SCENE_GUIDE_PATH,
     models: { ...config.generation.models, ...config.tour.models },
     sharing: target.kind === 'pr' && (await tourSharingOn(ctx)) ? 'on' : 'off',
-    page: await ctx.tours.page(tourPageKey(target, pr), pr.headSha),
+    page,
     guide: guideText === null ? null : guidePath,
   }
   if (target.kind === 'local') {
@@ -177,7 +170,7 @@ export async function prepareTour(
   const deletions = derived.files.reduce((n, f) => n + f.deletions, 0)
   const blastRadius = blastRadiusOf(derived.files, config.highRisk, matchesGlob)
   const budget = computeBudget(additions + deletions, blastRadius, config.tour.budget)
-  if (!opts.force && (await ctx.tours.exists(pr.headSha))) {
+  if (!opts.force && tour?.current === true) {
     return { ...result, status: 'exists', blastRadius, budget }
   }
 
@@ -234,7 +227,9 @@ export async function prepareTour(
   await mkdir(scenesDir, { recursive: true })
   // `--force` means start over, so it never reads a basis, whatever the project config says.
   const basis =
-    opts.force || !config.tour.incremental ? null : await resolveTourBasis(ctx, target, pr, derived, tourDir)
+    opts.force || !config.tour.incremental || tour === null
+      ? null
+      : await copyTourBasis(ctx, tour.headSha, derived, tourDir)
   if (basis !== null) context.basis = basis
   const template =
     opts.template ??

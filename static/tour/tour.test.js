@@ -496,8 +496,10 @@ describe('talking to Claude', () => {
     // What was settled is in view, and the way on has the focus.
     expect($('#chat').hidden).toBe(true)
     expect(document.activeElement?.getAttribute('data-act')).toBe('next')
-    // It can be edited on the decision, as they approved it.
+    // It can be edited on the decision, as they approved it, and the plan keeps it meanwhile.
     await press('revise')
+    await settle(450)
+    expect(saved('state').picks[first.key].change).toMatchObject({ what: 'Multiply both' })
     await goTo('#landmark-sum')
     await goTo('#decision-sum-over-product')
     expect($('[data-part="proposal"] #re-what').value).toBe('Multiply both')
@@ -517,6 +519,12 @@ describe('talking to Claude', () => {
         .at(-1).kind
     ).toBe('change')
     expect($('#re-what')).toBeNull()
+    await claudeSays({ text: 'Like this.', change: { ...change, what: 'Multiply none' } })
+    expect($('#re-what').value).toBe('Multiply none')
+    // Another side takes the place of all that.
+    await choose('keep')
+    expect($('#re-what')).toBeNull()
+    expect(chosen()).toBe('keep')
   })
 
   it("takes the reader's words as they are when the project turned the talk off, or they would rather", async () => {
@@ -800,6 +808,42 @@ describe('finishing', () => {
     expect(store().docs.get(`record/${READER}`)).not.toHaveProperty('picks')
   })
 
+  it('keeps a plan confirmed over a reload, with what came of it', async () => {
+    const picks = { ...kept, [first.key]: { pick: 'other', asked: askedOf(first), change } }
+    await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks } } })
+    await press('confirm')
+    await press('apply')
+    await claudeSays({ text: 'Both are made.' })
+    await settle(450)
+    const docs = Object.fromEntries(store().docs)
+    leave()
+    await open({ hash: '#plan', docs })
+    expect(text()).toContain('Confirmed.')
+    expect(text()).toContain('Both are made.')
+    expect($('[data-act="apply"]')).toBeNull()
+  })
+
+  it('shows on the updated tour what the reader asked for and what Claude answered', async () => {
+    await open({ docs: { 'live/tour': { headSha: base.headSha, prHead: 'e'.repeat(40) } } })
+    await press('update')
+    await settle(450)
+    const docs = Object.fromEntries(store().docs)
+    leave()
+    await open({ docs, data: { tour: syntheticTour({ headSha: 'e'.repeat(40) }) } })
+    await claudeSays({ text: 'The tour is up to date.' })
+    expect($('#ask-new').textContent).toBe('1 new')
+    await press('chat')
+    expect($('#said').textContent).toContain('The tour is up to date.')
+    // What was read is noted once, however often the page opens.
+    await settle(450)
+    const read = Object.fromEntries(store().docs)
+    leave()
+    await open({ docs: read, slowMs: 30, data: { tour: syntheticTour({ headSha: 'e'.repeat(40) }) } })
+    await press('chat')
+    await settle(500)
+    expect(saved('state').heard).toHaveLength(1)
+  })
+
   it('hands each plan over once, on this commit and on the next', async () => {
     await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks: kept } } })
     await press('confirm')
@@ -817,7 +861,7 @@ describe('finishing', () => {
     leave()
     const next = syntheticTour({ headSha: 'e'.repeat(40), decisions: [first, second] })
     await open({ hash: '#plan', docs, data: { tour: next } })
-    expect(text()).not.toContain('Make the changes in the plan.')
+    expect($('.merge').textContent).not.toContain('Make the changes in the plan.')
     await press('confirm')
     await press('apply')
     expect(sent().filter(m => m.kind === 'apply')).toHaveLength(3)
@@ -867,7 +911,7 @@ describe('when the database does not go along', () => {
 
   it('offers its owner an update once the pull request moved', async () => {
     await open({ docs: { 'live/tour': { headSha: base.headSha, prHead: 'f'.repeat(40) } } })
-    expect($('#notice').textContent).toContain('moved to fffffff')
+    expect($('#notice').textContent).toContain('The latest is fffffff')
     await press('update')
     expect(sent()).toMatchObject([{ kind: 'update' }])
   })
@@ -884,7 +928,7 @@ describe('when the database does not go along', () => {
     expect($('#notice').textContent).toBe('')
     leave()
     await open(at('e'))
-    expect($('#notice').textContent).toContain('moved to eeeeeee')
+    expect($('#notice').textContent).toContain('The latest is eeeeeee')
   })
 
   it('says nothing of a move while the store still speaks of the tour before an update', async () => {

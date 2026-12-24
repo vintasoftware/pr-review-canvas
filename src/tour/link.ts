@@ -7,7 +7,7 @@ import type { TourArtifact } from '../contract/tour.js'
 import { PublishError } from '../review/publish.js'
 import type { AppContext } from '../server/context.js'
 import { writeJsonAtomic } from '../store/atomic-json.js'
-import { tourPageKey } from '../store/tour-store.js'
+import { tourReviewOf } from '../store/tour-store.js'
 import { readTourContext } from './build.js'
 import { pageHashes } from './page.js'
 
@@ -66,7 +66,7 @@ export async function linkTour(
   if (tour === null) {
     throw new PublishError('NOT_FOUND', `${tourDir} has no tour.json`, 'run `pr-review tour build` first')
   }
-  await ctx.tours.setPage(tourPageKey(context.target, context.pr), {
+  await ctx.tours.setPage(tourReviewOf(context.target, context.pr), {
     url,
     headSha: context.headSha,
     files: await pageHashes(path.join(tourDir, 'page')),

@@ -21,7 +21,7 @@
  * @property {Record<string, Pick>} picks
  * @property {Record<string, { asked: string, chosen: number[] }>} quiz the options tried, in order
  * @property {Record<string, { asked: string, text: string }>} notes by landmark
- * @property {Record<string, string>} seen each landmark marked as viewed, and its title then
+ * @property {Record<string, string>} seen each landmark marked as viewed, and its text then
  * @property {string[]} heard the answers read, by their ids
  * @property {{ at: string, headSha: string, basis: string, filed?: boolean }} [finished] `filed` once the session was sent it
  * @property {string} [bell] the comment thread that wakes the reader's session
@@ -100,12 +100,16 @@ export function askedOf(d) {
   return `${d.title}\n${d.anchor.path}`
 }
 
-/** What a step asks, the same on a later tour only when it asks the same. @param {Step} step @param {TourData['tour']} tour */
-export function stepAsks(step, tour) {
+/** What a step asks, the same on a later tour only when it asks the same. @param {Step} step */
+export function stepAsks(step) {
   if (step.kind === 'landmark') return step.landmark.title
   if (step.kind === 'decision') return askedOf(step.decision)
-  return step.kind === 'question' ? step.question.question : tour.headSha
+  // The overview and the plan are the same steps in every tour.
+  return step.kind === 'question' ? step.question.question : ''
 }
+
+/** What the reader has viewed: a landmark whose words an update changed is new to them. @param {Landmark} l */
+export const viewedAs = l => [l.title, l.lead, ...l.body].join('\n')
 
 /** @param {ReaderState} state @param {Landmark} l */
 export function noteOf(state, l) {
@@ -161,7 +165,8 @@ export function stepSettled(step, state, options) {
  * @returns {'done' | 'wrong' | 'open'}
  */
 export function progressOf(step, state, tour) {
-  if (step.kind === 'landmark') return state.seen[step.landmark.id] === step.landmark.title ? 'done' : 'open'
+  if (step.kind === 'landmark')
+    return state.seen[step.landmark.id] === viewedAs(step.landmark) ? 'done' : 'open'
   if (step.kind === 'decision') return pickSettled(pickOf(state, step.decision)) ? 'done' : 'open'
   if (step.kind === 'question') {
     const { chosen, right } = answerOf(state, step.question)
@@ -251,7 +256,7 @@ export function outcomeOf(said, finished) {
  * @param {ReaderState} state
  */
 export function threadState(messages, step, tour, state) {
-  const said = thread(messages, step.id, stepAsks(step, tour))
+  const said = thread(messages, step.id, stepAsks(step))
   if (said.length === 0) return null
   return {
     count: said.filter(m => m.text !== '').length,
@@ -327,7 +332,8 @@ export function planBasis(tour, state, mode) {
   return JSON.stringify([
     mode,
     kept.map(d => d.key),
-    changes.map(c => [c.decision.key, c.change]),
+    // One by one: the database gives an object's keys back in an order of its own.
+    changes.map(c => [c.decision.key, c.change.what, c.change.where, c.change.unchanged ?? '']),
     notes.map(n => [n.landmark.id, n.text]),
   ])
 }
@@ -340,6 +346,9 @@ function changeLines(change, indent) {
     ...(change.unchanged ? [`${indent}Stays the same: ${change.unchanged}`] : []),
   ]
 }
+
+/** The change in a heading: a pull request by its number, and local work by its title. @param {TourData} data */
+const named = ({ tour }) => (tour.pr.number === null ? `“${tour.pr.title}”` : `PR #${tour.pr.number}`)
 
 /** @param {TourData} data */
 function headLines({ tour, key }) {
@@ -357,11 +366,10 @@ function headLines({ tour, key }) {
 export function authorPrompt(data, state) {
   const { tour, key } = data
   const { kept, changes, notes } = planOf(tour, state)
-  const what = tour.pr.number === null ? `the ${key} change` : `PR #${tour.pr.number}`
   const world = tour.landmarks.find(l => l.stage === 'world')
   const respect = tour.landmarks.find(l => l.stage === 'respect')
   return [
-    `# ${changes.length > 0 ? 'Re-implement' : 'Keep'} ${what} as the tour settled it`,
+    `# ${changes.length > 0 ? 'Re-implement' : 'Keep'} ${named(data)} as the tour settled it`,
     '',
     ...headLines(data),
     ...(world === undefined ? [] : ['', '## Intent', world.lead, ...world.body]),
@@ -425,7 +433,7 @@ export function answerLine(author, d) {
  * @param {AuthorAnswers | null} author
  */
 export function reviewSuggestion(data, state, author) {
-  const { tour, key } = data
+  const { tour } = data
   const { kept, changes, notes } = planOf(tour, state)
   /** @param {Decision} d */
   const beside = d => {
@@ -433,7 +441,7 @@ export function reviewSuggestion(data, state, author) {
     return line === null ? '' : ` (${line})`
   }
   return [
-    `# Review of ${tour.pr.number === null ? `the ${key} change` : `PR #${tour.pr.number}`} from its tour`,
+    `# Review of ${named(data)} from its tour`,
     '',
     ...headLines(data),
     '',

@@ -33,6 +33,11 @@ background: its end wakes you. While `wakes` is `false` and a message came in th
 After four hours, write `"state": "away"`, tell the user that `/pr-tour <url>` picks it up again, and
 stop.
 
+**Post the link once the tour is shared.** This is for the artifact's owner, when `tour status` answers
+`postWhenShared: true` and the artifact was private when you started. Read who can open it on each look.
+When its read value becomes `org` or `public`, run `pr-review tour link <tourDir> --url <url> --shared` without
+asking: the project's settings say so. Tell the user that the pull request has the link, and stop checking.
+
 A message has a `place` (the step's address: `landmark-…`, `decision-<key>`, `question-<id>`, `plan`, or `cover` for
 the tour as a whole),
 a `kind`, and the reader's `text`. The tour itself is in `tour.json`, one of the artifact's files
@@ -92,6 +97,6 @@ session.
 ## Keep the page honest
 
 About every half hour, and when a message arrives after a quiet spell, see whether the change moved:
-`pr-review tour status --pr <n>` (or `--branch`, `--uncommitted`). When `currentHeadSha` is no longer
+`pr-review tour status` with the options that `prepare` takes. When `currentHeadSha` is no longer
 the tour's `headSha` and you run as the artifact's owner, merge `{ "prHead": "<currentHeadSha>" }` into
 `live/tour`: the page then says the tour is of an earlier commit and offers to update it.

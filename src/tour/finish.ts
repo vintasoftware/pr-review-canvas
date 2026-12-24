@@ -72,7 +72,7 @@ export async function finishTour(ctx: AppContext, plan: TourPlan): Promise<TourF
   const planPath = path.join(dir, 'plan.md')
   await writeTextAtomic(planPath, `${plan.text}\n`)
   await writeJsonAtomic(planFile(ctx, plan.headSha), plan)
-  await ctx.tours.recordPlan(plan.headSha, plan.number, plan.at)
+  await ctx.tours.recordPlan(plan)
   const result: TourFinishResult = {
     status: 'filed',
     mode: plan.mode,

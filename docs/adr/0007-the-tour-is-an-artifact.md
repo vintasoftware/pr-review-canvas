@@ -38,8 +38,9 @@ runs the server. An artifact opens in a browser, on a phone too.
    which puts a reviewer's change requests in their pending review, and carries out an author's plan
    when they ask for it on the page.
 
-One pull request has one artifact. A tour of a later commit is a new version of it, so its address,
-its sharing, and the answers on decisions that still stand stay.
+One pull request has one artifact, and so has one branch, whose artifact becomes the pull request's when
+one is opened from it. A tour of a later commit is a new version of it, so its address, its sharing, and the
+answers on decisions that still stand stay.
 
 ## Decisions
 
@@ -100,7 +101,8 @@ request stays private.
 
 **The link waits for sharing.** A comment that links the tour is posted on the
 pull request only once other people can open it, and the comment holds the link and what the tour has,
-never the tour.
+never the tour. The watching session sees that the owner shared it and posts the link without asking, since
+sharing with the organization is what the project's settings ask for.
 
 ## Consequences
 

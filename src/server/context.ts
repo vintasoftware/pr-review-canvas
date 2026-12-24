@@ -129,7 +129,7 @@ export function createStores(dataDir: string, config: RuntimeConfig, git: Git, n
     derived: createDerivedStore(canvases, git, now),
     prs,
     state: createStateStore(stateFiles(prs), now),
-    tours: createTourStore(root, config.worktree),
+    tours: createTourStore(root),
   }
 }
 

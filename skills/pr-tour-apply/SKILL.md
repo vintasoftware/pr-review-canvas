@@ -12,7 +12,7 @@ so carry it out as it stands: a kept decision stays, and an approved change is m
 ## 1. Read the plan
 
 ```bash
-pr-review tour plan --pr <n>        # or --branch, --uncommitted
+pr-review tour plan --pr <n>        # or --branch, --uncommitted, --base <ref> --head <ref>
 ```
 
 `status: "finished"` gives `planPath`; read that file in full. `"unfinished"` means the author has not
@@ -24,7 +24,9 @@ top of them.
 ## 2. Be on the change
 
 The working tree must contain `headSha` (`git merge-base --is-ancestor <headSha> HEAD`) and have no
-edits of the user's own in the files the plan names. When either fails, say what you found and which
+edits of the user's own in the files the plan names. A plan of uncommitted work is another case: its
+`headSha` is a snapshot on no branch, the user's edits are the change, and `outdated: false` says that the
+working tree is still what the tour shows. When a check fails, say what you found and which
 branch the pull request is on, and stop: switching branches and setting work aside are the user's.
 
 ## 3. Make the changes

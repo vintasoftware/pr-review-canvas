@@ -14,8 +14,9 @@ import { UNCOMMITTED_STATE } from '../git/local-target.js'
 import { currentHead, parseModelText, PublishError, recordAttempt } from '../review/publish.js'
 import type { AppContext } from '../server/context.js'
 import { readJson, readText } from '../store/atomic-json.js'
-import { type TourPage, tourPageKey } from '../store/tour-store.js'
+import type { TourPage } from '../store/tour-store.js'
 import { type PageBuild, writeTourPage } from './page.js'
+import { tourReview } from './review.js'
 import { type TourValidationInput, type TourValidationResult, validateTourModel } from './validate.js'
 
 export interface TourBuildOptions {
@@ -190,9 +191,9 @@ export async function buildTour(
   if (opts.model !== undefined) generator.model = opts.model
   const artifact = tourArtifactOf(context, result.output, { generatedAt: now, generator })
   const worktree = context.target.kind === 'local' && context.pr.state === UNCOMMITTED_STATE
-  await ctx.tours.write(context.headSha, artifact, { worktree })
+  const { review, page } = await tourReview(ctx, context.target, context.pr)
+  await ctx.tours.write(artifact, review)
   if (worktree) await ctx.git.anchorCommit(context.headSha)
-  const page = await ctx.tours.page(tourPageKey(context.target, context.pr), context.headSha)
   const built = await writeTourPage(ctx.config.host, tourDir, context, artifact, page?.files ?? {})
   return {
     status: 'built',

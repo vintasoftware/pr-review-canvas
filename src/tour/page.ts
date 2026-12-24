@@ -5,10 +5,10 @@
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { PrepareTarget } from '../contract/generation-context.js'
 import type { TourArtifact, TourContext } from '../contract/tour.js'
 import type { Host } from '../host/host.js'
 import { STATIC_DIR } from '../paths.js'
-import { reviewKeyOf } from '../review/incremental.js'
 import { inlineIcons } from './scene.js'
 
 export const TOUR_STATIC_DIR = path.join(STATIC_DIR, 'tour')
@@ -84,6 +84,12 @@ function escapeHtml(text: string): string {
   )
 }
 
+/** What `/pr-tour` takes to come back to this change. */
+function flagsOf(target: PrepareTarget): string {
+  if (target.kind === 'pr') return String(target.number)
+  return target.kind === 'local' ? target.source : `--base ${target.base} --head ${target.head}`
+}
+
 export function tourPageData(host: Host, context: TourContext, tour: TourArtifact): TourPageData {
   const { finalQuiz, grill, dictation, ownChange } = context.options
   const { owner, name } = tour.repo
@@ -97,7 +103,7 @@ export function tourPageData(host: Host, context: TourContext, tour: TourArtifac
         ...(l.micro === undefined ? {} : { micro: inlineIcons(l.micro) }),
       })),
     },
-    key: String(reviewKeyOf(context.target) ?? 'branch'),
+    key: flagsOf(context.target),
     options: { finalQuiz, grill, dictation, ownChange },
     blobBase: tour.pr.number === null ? null : `${host.webBase}/${owner}/${name}/${blob}/${tour.headSha}/`,
   }

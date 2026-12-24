@@ -26,6 +26,7 @@ import {
   stepAsks,
   thread,
   threadState,
+  viewedAs,
   waitingOf,
 } from './model.js'
 
@@ -102,8 +103,9 @@ describe('how far the reader is', () => {
 
   it('is done where a step was read, settled, answered right, or confirmed on this commit', () => {
     expect([cover, sum, step, asked, plan].map(s => at(s))).toEqual(Array(5).fill('open'))
-    expect(at(sum, { seen: { sum: landmark('sum').title } })).toBe('done')
-    expect(at(sum, { seen: { sum: 'another idea' } })).toBe('open')
+    expect(at(sum, { seen: { sum: viewedAs(landmark('sum')) } })).toBe('done')
+    // An update that rewrote it gives the reader something they have not read.
+    expect(at(sum, { seen: { sum: viewedAs({ ...landmark('sum'), body: ['New.'] }) } })).toBe('open')
     expect(at(step, picked('keep'))).toBe('done')
     expect(at(step, picked('other'))).toBe('open')
     const quiz = (/** @type {number[]} */ chosen) => ({
@@ -165,14 +167,14 @@ describe('the conversation', () => {
     expect(thread(all, 'plan', 'now').map(m => m.id)).toEqual(['a', 'to-a', 'b'])
   })
 
-  it('ties a step to what it asks: its words, or for the cover and the plan the commit', () => {
-    const asks = Object.fromEntries(buildSteps(data).map(s => [s.id, stepAsks(s, data.tour)]))
+  it('ties a step to what it asks, and the cover and the plan to nothing, since every tour has them', () => {
+    const asks = Object.fromEntries(buildSteps(data).map(s => [s.id, stepAsks(s)]))
     expect(asks).toMatchObject({
-      cover: data.tour.headSha,
+      cover: '',
       'landmark-sum': landmark('sum').title,
       'decision-sum-over-product': askedOf(decision),
       'question-q-run': question.question,
-      plan: data.tour.headSha,
+      plan: '',
     })
   })
 
@@ -192,7 +194,7 @@ describe('the conversation', () => {
 
   it('sums up a step: how much was said, whether an answer is due, and which one is unread', () => {
     const [cover] = /** @type {[import('./model.js').Step]} */ (buildSteps(data))
-    const about = { place: 'cover', asked: data.tour.headSha }
+    const about = { place: 'cover', asked: '' }
     const all = [message({ id: 'a', status: 'waiting', ...about })]
     const state = (/** @type {string[]} */ heard = []) =>
       threadState(all, cover, data.tour, { ...freshState(), heard })
@@ -266,7 +268,7 @@ describe('the plan', () => {
       { pr: { ...data.tour.pr, number: null }, guide: 'docs/pr-tour.md', landmarks: [] }
     )
     const text = authorPrompt({ ...local, key: 'branch' }, picked('keep'))
-    expect(text).toMatch(/^# Keep the branch change as the tour settled it\n/)
+    expect(text).toMatch(/^# Keep “feat: add b” as the tour settled it\n/)
     expect(text).toContain('- sum-over-product: Sum (src/app.ts:4)')
     expect(text).toContain('as the guide (docs/pr-tour.md, "The agent may run") names them')
     for (const absent of ['## Changes to make', '## Notes', '## Intent', '## What a change must respect']) {
@@ -283,7 +285,7 @@ describe('the plan', () => {
     expect(text).not.toContain(question.question)
     const local = dataOf({}, { pr: { ...data.tour.pr, number: null } })
     const kept = reviewSuggestion({ ...local, key: 'branch' }, picked('keep'), null)
-    expect(kept).toMatch(/^# Review of the branch change/)
+    expect(kept).toMatch(/^# Review of “feat: add b” from its tour/)
     expect(kept).toContain('- Sum over product? Keep: Sum.')
     expect(kept).toContain('the verdict is yours')
   })

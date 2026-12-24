@@ -181,7 +181,7 @@ describe('tour prepare', () => {
     // A forced run clears the model and the scenes, but not the published tour.
     const forced = await prepareTour(t.ctx, { kind: 'pr', number: 42 }, { force: true, log: () => undefined })
     expect(forced.status).toBe('prepared')
-    expect(await t.ctx.tours.exists(HEAD_SHA)).toBe(true)
+    expect(await t.ctx.tours.read(HEAD_SHA)).not.toBeNull()
     await expect(readFile(path.join(first.tourDir, 'tour-model.json'))).rejects.toThrow()
     // A project that turns try-it off keeps it off, whatever recipe the guide has.
     t.ctx.projectConfig = {
@@ -288,7 +288,7 @@ describe('tour build', () => {
     await writeTourFiles(tourDir, scenesDir, model)
     const err = await buildTour(t.ctx, tourDir, OPTS).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(TourInvalidError)
-    expect(await t.ctx.tours.exists(HEAD_SHA)).toBe(false)
+    expect(await t.ctx.tours.read(HEAD_SHA)).toBeNull()
     const { io, out } = capture()
     expect(reportFailure(io, err)).toBe(5)
     expect(out[0]).toMatch(/^ANCHOR_OUTSIDE_DIFF /)
@@ -335,11 +335,13 @@ describe('tour build', () => {
       { force: false, log: () => undefined }
     )
     // Two refs may hold anyone's commits, so naming them makes nobody their author.
-    expect((await readTourContext(refs.tourDir)).options.ownChange).toBe(false)
+    const context = await readTourContext(refs.tourDir)
+    expect(context.options.ownChange).toBe(false)
+    expect(tourPageData(t.ctx.config.host, context, syntheticTour()).key).toBe('--base main --head feat/b')
     await writeTourFiles(refs.tourDir, refs.scenesDir)
     git.options.refs!['feat/b'] = 'c'.repeat(40)
     await expect(buildTour(t.ctx, refs.tourDir, OPTS)).rejects.toMatchObject({ code: 'CANVAS_STALE' })
-    expect(await t.ctx.tours.exists(HEAD_SHA)).toBe(false)
+    expect(await t.ctx.tours.read(HEAD_SHA)).toBeNull()
     expect((await buildTour(t.ctx, refs.tourDir, { ...OPTS, allowStale: true })).status).toBe('built')
   })
 
@@ -374,7 +376,7 @@ describe('tour build', () => {
     expect(result.title).toBe('Tour of feat/b')
     const data = JSON.parse(await readFile(path.join(result.pageDir, 'tour.json'), 'utf8'))
     expect(data).toMatchObject({ key: 'uncommitted', blobBase: null, options: { ownChange: true } })
-    expect((await t.ctx.tours.readIndex()).tours[local.headSha]).toMatchObject({ worktree: true })
+    expect((await t.ctx.tours.readIndex()).tours[local.headSha]).toMatchObject({ review: 'branch:feat/b' })
     expect(await linkTour(t.ctx, local.tourDir, { url: URL, shared: true })).toMatchObject({
       comment: { status: 'local' },
       askToShare: false,
@@ -606,7 +608,7 @@ describe('the tour CLI', () => {
     const { io, out, err, last } = capture()
     const run = (...argv: string[]) => runTour(t.ctx, argv, io)
     expect(await run('status', '--pr', '42')).toBe(0)
-    expect(last()).toMatchObject({ status: 'missing', headSha: null, tourDir: null, page: null })
+    expect(last()).toMatchObject({ status: 'missing', headSha: null, page: null, postWhenShared: true })
     expect(await run('plan', '--pr', '42')).toBe(0)
     expect(last()).toEqual({ status: 'unfinished', page: null })
     // The author took the tour a teammate built, and filed the plan here: it is found here.
@@ -643,6 +645,9 @@ describe('the tour CLI', () => {
     expect(await run('plan', '--pr', '42')).toBe(0)
     expect(last()).toMatchObject({ status: 'finished', outdated: false, changes: 1, kept: 2 })
     expect(await readFile(String(last()['planPath']), 'utf8')).toBe('# Re-implement\n')
+    // Two refs are a review of their own, which names the refs again. The diff is the same one here.
+    expect(await run('status', '--base', 'main', '--head', 'feat/b')).toBe(0)
+    expect(last()).toMatchObject({ status: 'ready', postWhenShared: false })
 
     const hunk = (await readTourContext(tourDir)).files[0]!.hunks[0]!
     expect(await run('hunk', tourDir, hunk.id)).toBe(0)
@@ -651,6 +656,16 @@ describe('the tour CLI', () => {
     expect(await run('gallery')).toBe(0)
     expect(last()).toMatchObject({ status: 'listed' })
     expect(await run('gallery', 'no-such-scene', '--out', t.dataDir)).toBe(5)
+
+    // A tour written again asks its decisions again, so the plan of the one before it is over.
+    expect(await run('prepare', '--pr', '42', '--force')).toBe(0)
+    expect(await run('plan', '--pr', '42')).toBe(0)
+    expect(last()).toMatchObject({ status: 'unfinished' })
+    // A project whose tours not everyone may read posts nothing by itself.
+    const tour = { ...DEFAULT_PROJECT_CONFIG.tour, shareWithOrganization: false }
+    t.ctx.projectConfig = { config: { ...DEFAULT_PROJECT_CONFIG, tour }, warnings: [], source: null }
+    expect(await run('status', '--pr', '42')).toBe(0)
+    expect(last()).toMatchObject({ postWhenShared: false })
   })
 
   it('prints each problem of an invalid model, as lines or as JSON', async () => {
@@ -774,13 +789,7 @@ describe('a tour that updates an earlier one', () => {
       warnings: [],
       source: null,
     }
-    await t.ctx.tours.write(
-      OLD,
-      syntheticTour({
-        headSha: OLD,
-        generatedAt: '2026-09-09T12:00:00.000Z',
-      })
-    )
+    await t.ctx.tours.write(syntheticTour({ headSha: OLD, generatedAt: '2026-09-09T12:00:00.000Z' }), '42')
   }
 
   const prepare = (force = false) =>
@@ -791,12 +800,10 @@ describe('a tour that updates an earlier one', () => {
     // The respect landmark was drawn as a micro-world alone.
     const micro = '<div class="scene" data-technique="checks">try it</div>'
     const old = await t.ctx.tours.read(OLD)
-    await t.ctx.tours.write(OLD, {
-      ...old!,
-      landmarks: old!.landmarks.map(({ scene, ...l }) =>
-        l.id === 'respect' ? { ...l, micro } : { ...l, scene }
-      ),
-    })
+    const landmarks = old!.landmarks.map(({ scene, ...l }) =>
+      l.id === 'respect' ? { ...l, micro } : { ...l, scene }
+    )
+    await t.ctx.tours.write({ ...old!, landmarks }, '42')
     const result = await prepare()
     const basisDir = path.join(result.tourDir, 'basis')
     expect(result.basis).toEqual({
@@ -822,23 +829,19 @@ describe('a tour that updates an earlier one', () => {
     expect(context.basis?.files.unchanged).toEqual(context.files.map(f => f.path).sort())
     const prompt = await readFile(result.promptPath, 'utf8')
     expect(prompt).toContain('## The earlier tour')
-    expect(prompt).toContain(`This head builds on \`${OLD}\``)
+    expect(prompt).toContain(`An earlier version of this change, \`${OLD}\``)
     expect(prompt).toContain('; changed: none; new: none. These are gone from the diff: none.')
   })
 
-  it('starts blank with --force, with tour.incremental off, and with no tour of an ancestor', async () => {
+  it('starts blank with --force, with tour.incremental off, and with a tour this clone cannot read', async () => {
     await withOldTour()
-    expect((await prepare(true)).basis).toBeUndefined()
+    const forced = await prepare(true)
+    expect(forced.basis).toBeUndefined()
+    expect(await readFile(forced.promptPath, 'utf8')).not.toContain('## The earlier tour')
     await t.cleanup()
     await withOldTour(false)
     expect((await prepare()).basis).toBeUndefined()
-    await t.cleanup()
-    await withOldTour()
-    delete oldGit.options.ancestors?.[`${OLD}..${HEAD_SHA}`]
-    const unrelated = await prepare()
-    expect(unrelated.basis).toBeUndefined()
-    expect(await readFile(unrelated.promptPath, 'utf8')).not.toContain('## The earlier tour')
-    // Nor from one the index names but whose file is gone, or whose commit this clone no longer has.
+    // One the index names but whose file is gone, or whose commit this clone no longer has.
     await t.cleanup()
     await withOldTour()
     await rm(path.join(t.ctx.tours.tourDir(OLD), 'tour.json'))
@@ -847,5 +850,62 @@ describe('a tour that updates an earlier one', () => {
     await withOldTour()
     delete oldGit.options.refs?.['old']
     expect((await prepare()).basis).toBeUndefined()
+  })
+
+  it('starts from the earlier tour though its commit was amended or rebased away', async () => {
+    await withOldTour()
+    delete oldGit.options.ancestors?.[`${OLD}..${HEAD_SHA}`]
+    expect((await prepare()).basis?.tourSha).toBe(OLD)
+  })
+
+  it('writes a new tour for the same commit against another base', async () => {
+    await withOldTour()
+    const { tourDir, scenesDir } = await prepare()
+    await writeTourFiles(tourDir, scenesDir)
+    await buildTour(t.ctx, tourDir, OPTS)
+    expect((await prepare()).status).toBe('exists')
+    oldGit.options.diffs![`${OLD}..${HEAD_SHA}`] = SYNTHETIC_DIFF
+    const tour = await t.ctx.tours.read(HEAD_SHA)
+    await t.ctx.tours.write({ ...tour!, mergeBaseSha: OLD }, '42')
+    expect((await prepare()).status).toBe('prepared')
+  })
+
+  /** A tour of PR 42's branch, made before the pull request, at `headSha`. */
+  async function withBranchTour(headSha: string) {
+    await withOldTour()
+    await t.cleanup()
+    t = await makeTestContext({ git: oldGit, gh: ghFor42() })
+    const { headRef } = syntheticTour().pr
+    const page = { url: URL, headSha, files: {} }
+    const pr = { ...syntheticTour().pr, number: null, headSha }
+    await t.ctx.tours.write(syntheticTour({ headSha, pr }), `branch:${headRef}`)
+    await t.ctx.tours.setPage(`branch:${headRef}`, page)
+    return page
+  }
+
+  it("takes over the artifact of the pull request's branch, on the same commit or a later one", async () => {
+    for (const sha of [HEAD_SHA, OLD]) {
+      const page = await withBranchTour(sha)
+      const result = await prepare()
+      expect(result).toMatchObject({ status: 'prepared', page, basis: { tourSha: sha } })
+      await writeTourFiles(result.tourDir, result.scenesDir)
+      const next = { title: 'Tour of PR 42', page: { url: URL } }
+      expect(await buildTour(t.ctx, result.tourDir, OPTS)).toMatchObject(next)
+      // Built and not published yet, it is still that artifact.
+      expect(await buildTour(t.ctx, result.tourDir, OPTS)).toMatchObject(next)
+      const linked = await linkTour(t.ctx, result.tourDir, { url: URL, shared: false })
+      expect(linked.askToShare).toBe(true)
+      expect(Object.keys((await t.ctx.tours.readIndex()).pages)).toEqual(['42'])
+      expect((await prepare()).status).toBe('exists')
+      await t.cleanup()
+    }
+  })
+
+  it('leaves alone the artifact of a branch that only has the same name', async () => {
+    await withBranchTour(OLD)
+    delete oldGit.options.ancestors?.[`${OLD}..${HEAD_SHA}`]
+    const result = await prepare()
+    expect(result.page).toBeNull()
+    expect(result.basis).toBeUndefined()
   })
 })

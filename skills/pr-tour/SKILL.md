@@ -38,7 +38,7 @@ pr-review tour prepare --pr <n>          # or --branch, --uncommitted, --base <r
   [watch.md](watch.md) and watch it. Otherwise go to step 4.
 - `guide: null`: the project has no tour guide. Offer `/pr-tour-setup`, once, and go on without it
   unless the user takes the offer; a tour without a guide has no try-it recipes.
-- `basis`: this tour updates the one of an earlier commit. The prompt says what carries.
+- `basis`: this tour updates an earlier one of the same change. The prompt says what carries.
 - `page`: the artifact this review's tour already has. You will update it in place, so the reader's
   answers stay.
 
@@ -116,7 +116,6 @@ person save their answers; **Editor** also lets their questions wake their own s
 change the page for everyone. When `link` answered `askToShare: true`, for a new tour or an update, ask the
 user to share it with their organization as **Contributor**, so the team can take it. Where the
 repository holds health information, say that the tour stays private instead of asking.
-Once the read value says that others can open it, run `tour link … --shared` again, which puts the link
-on the pull request.
+Once they have, the watch puts the link on the pull request by itself.
 
 Then read [watch.md](watch.md) and start watching, without being asked.

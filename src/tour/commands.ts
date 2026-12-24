@@ -13,16 +13,13 @@ import {
 } from '../commands.js'
 import { HARNESSES } from '../contract/review-artifact.js'
 import { budgetLimits, formatTourError } from '../contract/tour.js'
-import { reviewKeyOf } from '../review/incremental.js'
 import { resolveTargetPr } from '../review/prepare.js'
-import type { ReviewKey } from '../contract/review-key.js'
 import type { AppContext } from '../server/context.js'
-import { tourPageKey } from '../store/tour-store.js'
 import { buildTour, checkTour, readTourContext } from './build.js'
 import { finishTour, readPlan, readPlanFile } from './finish.js'
 import { renderGallery } from './gallery.js'
 import { HunkNotFound, tourChunk } from './hunk.js'
-import { linkTour } from './link.js'
+import { linkTour, tourSharingOn } from './link.js'
 import {
   TOUR_BUILD_OPTIONS,
   TOUR_LINK_OPTIONS,
@@ -31,6 +28,7 @@ import {
 } from './named-dir.js'
 import { prepareTour } from './prepare.js'
 import { headlessScreenshot, previewTour } from './preview.js'
+import { tourReview } from './review.js'
 
 type Step = (ctx: AppContext, argv: string[], io: CliIo) => Promise<number>
 
@@ -174,35 +172,37 @@ const REVIEW_OPTIONS = {
   pr: { type: 'string' },
   branch: { type: 'boolean' },
   uncommitted: { type: 'boolean' },
+  base: { type: 'string' },
+  head: { type: 'string' },
 } as const
 
 /** The review as it is now, and the artifact its tour was published to. */
 async function currentReview(ctx: AppContext, values: PrepareFlags) {
   const { target, pr } = await resolveTargetPr(ctx, parsePrepareTarget(values), () => undefined)
-  const page = await ctx.tours.page(tourPageKey(target, pr), pr.headSha)
-  return {
-    // The options leave out two refs, the one target with no key.
-    key: reviewKeyOf(target) as ReviewKey,
-    pr,
-    page: page === null ? null : { url: page.url, headSha: page.headSha },
-  }
+  const { review, tour, page } = await tourReview(ctx, target, pr)
+  return { target, pr, review, tour, page: page === null ? null : { url: page.url, headSha: page.headSha } }
 }
 
 /**
- * `tour status (--pr <n> | --branch | --uncommitted)`: the tour a review has here, whether the
- * change moved on since, and its artifact.
+ * `tour status (--pr <n> | --branch | --uncommitted | --base <ref> --head <ref>)`: the tour a review has
+ * here, whether the change moved on since, and its artifact.
  */
 async function runTourStatus(ctx: AppContext, argv: string[], io: CliIo): Promise<number> {
   const { values } = parseArgs({ args: argv, options: REVIEW_OPTIONS, strict: true })
-  const { key, pr, page } = await currentReview(ctx, values)
-  const headSha = await ctx.tours.findFor(key, pr.headSha)
+  const { target, pr, tour, page } = await currentReview(ctx, values)
+  const headSha = tour?.headSha ?? null
   printJson(io, {
-    status: headSha === null ? 'missing' : headSha === pr.headSha ? 'ready' : 'outdated',
+    status: tour === null ? 'missing' : tour.current ? 'ready' : 'outdated',
     currentHeadSha: pr.headSha,
     mergeBaseSha: pr.mergeBaseSha,
     headSha,
     tourDir: headSha === null ? null : ctx.tours.tourDir(headSha),
     page,
+    // Whether the session posts the tour's link by itself once the organization can open it.
+    postWhenShared:
+      target.kind === 'pr' &&
+      ctx.projectConfig.config.tour.shareWithOrganization &&
+      (await tourSharingOn(ctx)),
   })
   return EXIT.ok
 }
@@ -215,24 +215,24 @@ async function runTourFinish(ctx: AppContext, argv: string[], io: CliIo): Promis
 }
 
 /**
- * `tour plan (--pr <n> | --branch | --uncommitted)`: the author's plan, for the apply skill. It is
+ * `tour plan`, with the same options: the author's plan, for the apply skill. It is
  * the one filed in this clone, whoever built the tour.
  */
 async function runTourPlan(ctx: AppContext, argv: string[], io: CliIo): Promise<number> {
   const { values } = parseArgs({ args: argv, options: REVIEW_OPTIONS, strict: true })
-  const { key, pr, page } = await currentReview(ctx, values)
-  const headSha = await ctx.tours.findPlan(key, pr.headSha)
-  const plan = headSha === null ? null : await readPlan(ctx, headSha)
-  if (headSha === null || plan === null || plan.mode !== 'author') {
+  const { review, pr, page } = await currentReview(ctx, values)
+  const found = await ctx.tours.findPlan(review, pr)
+  const plan = found === null ? null : await readPlan(ctx, found.headSha)
+  if (found === null || plan === null || plan.mode !== 'author') {
     printJson(io, { status: 'unfinished', page })
     return EXIT.ok
   }
   printJson(io, {
     status: 'finished',
-    headSha,
+    headSha: found.headSha,
     currentHeadSha: pr.headSha,
-    outdated: headSha !== pr.headSha,
-    planPath: path.join(ctx.tours.tourDir(headSha), 'plan.md'),
+    outdated: !found.current,
+    planPath: path.join(ctx.tours.tourDir(found.headSha), 'plan.md'),
     finishedAt: plan.at,
     changes: plan.changes.length,
     kept: plan.kept,

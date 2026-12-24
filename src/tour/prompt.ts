@@ -104,7 +104,7 @@ function basisMarkdown(ctx: TourContext): string {
   return [
     '## The earlier tour',
     '',
-    `This head builds on \`${basis.tourSha}\`, an ancestor that already has a tour. Update that tour rather than writing one from a blank page. Its model is \`${basis.modelPath}\`, in the form \`<model>\` takes, and its pictures are in \`${basis.scenesDir}\`, named as \`<scenes>\` names them. Read both before you plan.`,
+    `An earlier version of this change, \`${basis.tourSha}\`, already has a tour. Update that tour rather than writing one from a blank page. Its model is \`${basis.modelPath}\`, in the form \`<model>\` takes, and its pictures are in \`${basis.scenesDir}\`, named as \`<scenes>\` names them. Read both before you plan.`,
     '',
     `Against the earlier tour's diff, these files of this diff are unchanged: ${pathList(f.unchanged)}; changed: ${pathList(f.changed)}; new: ${pathList(f.added)}. These are gone from the diff: ${pathList(f.removed)}.`,
     '',
