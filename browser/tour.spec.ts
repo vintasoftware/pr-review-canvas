@@ -106,6 +106,19 @@ test('the steps, the step, and AI Chat each stay in reach, and none covers the w
   if (size.width < 1000) await expect(steps).toBeHidden()
 })
 
+test('typing in the chat beside the tour leaves the page where it is', async ({ page, openTour }) => {
+  await page.setViewportSize({ width: 1500, height: 600 })
+  await openTour()
+  await goTo(page, 'landmark-l1')
+  await page.getByLabel('Message to Claude').focus()
+  await page.evaluate(() => window.scrollTo(0, 20))
+  for (let i = 0; i < 6; i += 1) {
+    await page.keyboard.type('A line')
+    await page.keyboard.press('Shift+Enter')
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(20)
+})
+
 test('up and down pick another answer, and right goes on with the one picked', async ({ page, openTour }) => {
   await openTour({ hash: '#decision-pipe-means-json' })
   await page.getByRole('radio', { name: /A pipe means JSON/ }).click()

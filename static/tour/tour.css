@@ -248,34 +248,20 @@ textarea:focus {
 label {
   font-weight: 600;
 }
-/* The mic has a column of its own, so it covers neither the text nor its scroll bar. */
 .box {
-  display: flex;
-  align-items: end;
+  position: relative;
   margin-top: 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--bg);
 }
-.box textarea {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: none;
-}
-.box textarea:focus {
-  outline: none;
-}
-.box:has(textarea:focus) {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
+/* The mic floats over the text, clear of the scroll bar and the resize corner. */
 .mic {
   --icon: var(--i-mic);
-  flex: none;
-  margin: 3px;
+  position: absolute;
+  right: 20px;
+  bottom: 4px;
   border: 0;
-  background: none;
+  /* Behind the icon alone: a finger's button is larger. */
+  --back: color-mix(in srgb, var(--bg) 70%, transparent);
+  background: linear-gradient(var(--back), var(--back)) center / 22px 22px no-repeat;
   opacity: 0.75;
 }
 .mic:hover,
@@ -1037,10 +1023,10 @@ dialog dd {
   #layout.chatting {
     grid-template-columns: 280px minmax(0, 1fr) 380px;
   }
+  /* Fixed over the column kept for it: in a sticky one, the browser scrolls the page at each line typed. */
   #chat {
-    position: sticky;
-    inset: 0 auto auto;
-    width: auto;
+    inset: auto 0 0 auto;
+    width: 380px;
     height: calc(100dvh - var(--above, 0px));
     border-width: 0 0 0 1px;
     border-radius: 0;
