@@ -72,7 +72,15 @@
           <label class="sr" for="message">Message to Claude</label>
           <div class="box">
             <textarea id="message" rows="3" maxlength="4000"></textarea
-            ><button type="button" class="mic" data-act="mic" data-for="message" hidden>Speak</button>
+            ><button
+              type="button"
+              class="icon mic"
+              data-act="mic"
+              data-for="message"
+              aria-label="Speak"
+              title="Speak"
+              hidden
+            ></button>
           </div>
           <div class="row">
             <button type="button" class="go" data-act="send">Send</button

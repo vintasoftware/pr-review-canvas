@@ -595,12 +595,14 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       dictation.stop()
       return
     }
-    hearing = box
-    mic.textContent = 'Stop'
-    const idle = () => {
-      hearing = null
-      mic.textContent = 'Speak'
+    const hears = (/** @type {boolean} */ on) => {
+      hearing = on ? box : null
+      mic.toggleAttribute('data-on', on)
+      mic.title = on ? 'Stop' : 'Speak'
+      mic.ariaLabel = mic.title
     }
+    hears(true)
+    const idle = () => hears(false)
     dictation.start().catch(idle)
     const stops = [
       dictation.onFinal((/** @type {{ text: string }} */ { text }) => {

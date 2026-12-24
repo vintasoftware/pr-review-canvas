@@ -103,7 +103,7 @@ function button(act, label, more = '') {
 /** A text box with a mic beside it. @param {string} id @param {string} label @param {string} text */
 function box(id, label, text) {
   return `<label for="${id}">${label}</label>
-<div class="box"><textarea id="${id}" rows="3" maxlength="4000">${esc(text)}</textarea>${button('mic', 'Speak', `class="mic" data-for="${id}" hidden`)}</div>`
+<div class="box"><textarea id="${id}" rows="3" maxlength="4000">${esc(text)}</textarea>${button('mic', '', `class="icon mic" data-for="${id}" aria-label="Speak" title="Speak" hidden`)}</div>`
 }
 
 /** A part of a card that the reader opens. @param {string} title @param {string} body @param {string} [more] */

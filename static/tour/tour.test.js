@@ -867,7 +867,7 @@ describe('speaking', () => {
     const mic = $('.mic[data-for="note-sum"]')
     expect(mic.hidden).toBe(false)
     mic.click()
-    expect(mic.textContent).toBe('Stop')
+    expect(mic.title).toBe('Stop')
     hears['state']?.({ state: 'listening' })
     hears['final']?.({ text: ' why' })
     hears['final']?.({ text: ' a sum' })
@@ -875,11 +875,11 @@ describe('speaking', () => {
     mic.click()
     expect(dictation.stop).toHaveBeenCalled()
     hears['state']?.({ state: 'idle' })
-    expect(mic.textContent).toBe('Speak')
+    expect(mic.title).toBe('Speak')
     dictation.start.mockRejectedValueOnce({ code: 'not_granted' })
     mic.click()
     await settle()
-    expect(mic.textContent).toBe('Speak')
+    expect(mic.title).toBe('Speak')
   })
 
   it('offers no button where the project or the browser has none', async () => {
