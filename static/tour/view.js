@@ -611,7 +611,7 @@ ${written}`
   const next =
     mode === 'author'
       ? changes.length === 0
-        ? 'You kept everything, so there is nothing to change.'
+        ? 'You kept every decision. Your notes are in the prompt.'
         : 'Claude can make these changes in your clone and run the project checks. It asks you before it commits.'
       : data.tour.pr.number === null || changes.length === 0
         ? 'Copy the suggestion into your review.'

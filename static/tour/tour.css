@@ -390,8 +390,10 @@ h1 {
   gap: 12px;
 }
 #nav .hint {
-  flex: 1 0 auto;
   white-space: nowrap;
+}
+#nav .go {
+  margin-inline-start: auto;
 }
 .t {
   overflow: hidden;
@@ -1276,12 +1278,6 @@ dialog dd {
   }
   #nav {
     gap: 8px;
-  }
-  #nav .hint {
-    flex: 1;
-    font-size: 12px;
-    white-space: normal;
-    line-height: 1.3;
   }
   #chat {
     inset: 0;

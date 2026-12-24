@@ -83,9 +83,9 @@ so each kilobyte costs every first publish. Nothing is bundled, code in the diff
 new version sends only the files that changed.
 
 **The page is a tab of the review.** It takes the canvas's GitHub theme, its list beside the content, and
-its AI Chat: beside the step in a wide window, over it in a narrower one, a sheet on a phone. A tour is
-taken in order, so a narrow window opens the list of steps from a bar that names the current one, where
-the canvas has a strip of chips. Everything said to Claude is said in that one chat, one conversation for
+its AI Chat: beside the step in a wide window, over it in a narrower one, a sheet on a phone. In a
+narrow window the list of steps opens from a bar that names the current one, where the canvas has a strip
+of chips. Everything said to Claude is said in that one chat, one conversation for
 each step, and a change it restates is approved there.
 
 **Scenes stay in a frame with no origin.** A scene is generated HTML with scripts. Its frame runs under

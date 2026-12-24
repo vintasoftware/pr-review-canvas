@@ -339,7 +339,9 @@ describe('tour build', () => {
     // Two refs may hold anyone's commits, so naming them makes nobody their author.
     const context = await readTourContext(refs.tourDir)
     expect(context.options.ownChange).toBe(false)
-    expect(tourPageData(t.ctx.config.host, context, syntheticTour()).key).toBe('--base main --head feat/b')
+    expect(tourPageData(t.ctx.config.host, context, syntheticTour(), null).key).toBe(
+      '--base main --head feat/b'
+    )
     await writeTourFiles(refs.tourDir, refs.scenesDir)
     git.options.refs!['feat/b'] = 'c'.repeat(40)
     await expect(buildTour(t.ctx, refs.tourDir, OPTS)).rejects.toMatchObject({ code: 'CANVAS_STALE' })
@@ -388,7 +390,7 @@ describe('tour build', () => {
   it('opens a file of a GitLab merge request where GitLab keeps it', async () => {
     const { tourDir } = await built()
     const tour = await t.ctx.tours.read(HEAD_SHA)
-    const data = tourPageData(gitlabHost('gitlab.example.com'), await readTourContext(tourDir), tour!)
+    const data = tourPageData(gitlabHost('gitlab.example.com'), await readTourContext(tourDir), tour!, null)
     expect(data.blobBase).toBe(`https://gitlab.example.com/acme/widgets/-/blob/${HEAD_SHA}/`)
   })
 })

@@ -234,7 +234,7 @@ describe('moving through the tour', () => {
     expect($('#stage').dataset.kind).toBe('cover')
   })
 
-  it('opens every step for the screenshots', async () => {
+  it('says nothing about saving in the screenshots', async () => {
     await open({ hash: '#plan', runtime: false, start: { preview: true } })
     expect($('#stage').dataset.kind).toBe('plan')
     expect($('#notice').textContent).toBe('')
@@ -973,11 +973,23 @@ describe('finishing', () => {
 
   it('tells Claude nothing when everything is kept, unless a plan it filed is to be taken back', async () => {
     const all = Object.fromEntries([first, second].map(d => [d.key, { pick: 'keep', asked: askedOf(d) }]))
-    await open({ hash: '#plan', isOwner: false, docs: { [`${MINE}/state`]: { picks: all } } })
+    // The tour of an earlier commit had a plan. This one starts over.
+    const old = {
+      place: 'plan',
+      role: 'reader',
+      kind: 'finish',
+      text: '',
+      at: '2026-01-01',
+      status: 'done',
+      headSha: 'c'.repeat(40),
+    }
+    const docs = { [`${MINE}/state`]: { picks: all }, [`${MINE}/talk/m/old`]: old }
+    await open({ hash: '#plan', isOwner: false, docs })
     await press('confirm')
     expect(text()).toContain('Finished.')
+    expect(text()).not.toContain('filing')
     expect(store().docs.get(`record/${READER}`)).toMatchObject({ mode: 'reviewer' })
-    expect(sent()).toEqual([])
+    expect(sent().filter(m => m.headSha !== old.headSha)).toEqual([])
     await goTo('#decision-export-b')
     await key('c')
     await goTo('#plan')
@@ -986,7 +998,7 @@ describe('finishing', () => {
     await key('k')
     await goTo('#plan')
     await press('confirm')
-    expect(sent().map(m => m.kind)).toEqual(['finish', 'finish'])
+    expect(sent().filter(m => m.headSha !== old.headSha)).toHaveLength(2)
     expect(saved('plan')).toMatchObject({ changes: [] })
   })
 })

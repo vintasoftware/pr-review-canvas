@@ -411,9 +411,12 @@ describe('handing the plan over', () => {
     )
     const [landmark] = /** @type {[import('./model.js').Landmark]} */ (tour.landmarks)
     const notes = { [landmark.id]: { asked: landmark.title, text: 'Rename it.' } }
-    expect(handoffHtml(data, { ...base, mode: 'author', state: { ...state, notes } })).toContain(
-      'Confirm plan'
-    )
+    const noted = { ...state, notes }
+    expect(handoffHtml(data, { ...base, mode: 'author', state: noted })).toContain('Confirm plan')
+    const settled = { ...finished, basis: planBasis(tour, noted, 'author'), filed: true }
+    const told = handoffHtml(data, { ...base, mode: 'author', state: { ...noted, finished: settled } })
+    expect(told).toContain('Your notes are in the prompt.')
+    expect(told).toContain('Rename it.')
   })
 
   it('offers the author to have the changes made, once', () => {

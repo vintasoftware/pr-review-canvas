@@ -103,6 +103,8 @@ test('the steps, the step, and AI Chat each stay in reach, and none covers the w
   await steps.getByRole('link', { name: 'What a new command must respect' }).click()
   await expect(page.locator('#stage h2')).toHaveText('What a new command must respect')
   if (size.width < 1000) await expect(steps).toBeHidden()
+  // Next stands at the end of its bar, away from Back.
+  expect((await box('[data-act="next"]')).right).toBeGreaterThan((await box('#nav')).right - 1)
 })
 
 test('typing in the chat beside the tour leaves the page where it is', async ({ page, openTour }) => {

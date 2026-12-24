@@ -100,7 +100,7 @@
         if (!response.ok) throw new Error(`${file} answered ${response.status}`)
         return response.text()
       }
-      // `?preview` opens every step for a screenshot; `?preview=390` also draws the page that wide, in a
+      // `?preview` is the page for a screenshot; `?preview=390` also draws the page that wide, in a
       // browser whose window goes no narrower than 500.
       const preview = new URLSearchParams(location.search).get('preview')
       if (preview) document.documentElement.style.width = `${Number(preview)}px`

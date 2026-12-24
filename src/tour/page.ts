@@ -96,7 +96,7 @@ export function tourPageData(
   host: Host,
   context: TourContext,
   tour: TourArtifact,
-  canvas: string | null = null
+  canvas: string | null
 ): TourPageData {
   const { finalQuiz, grill, dictation, ownChange } = context.options
   const { owner, name } = tour.repo

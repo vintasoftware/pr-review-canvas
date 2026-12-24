@@ -23,7 +23,7 @@
  * @property {Record<string, { asked: string, text: string }>} notes by landmark
  * @property {Record<string, string>} seen each landmark marked as viewed, and its text then
  * @property {string[]} heard the answers read, by their ids
- * @property {{ at: string, headSha: string, basis: string, filed?: boolean }} [finished] `filed` once the session was sent it
+ * @property {{ at: string, headSha: string, basis: string, filed?: boolean }} [finished] `filed` once it is saved, and the session was sent what it has to do
  * @property {string} [bell] the comment thread that wakes the reader's session
  */
 /**

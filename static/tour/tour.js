@@ -77,7 +77,7 @@ const typed = id =>
 /**
  * @param {TourData} data
  * @param {{ kit: string, runtime: string }} scenes
- * @param {{ preview?: boolean, drafts?: Record<string, string> }} [opts] `preview` opens every step, for the screenshots
+ * @param {{ preview?: boolean, drafts?: Record<string, string> }} [opts] `preview` is a page for the screenshots, with no notice that nothing is saved
  */
 export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   const { tour, options, key } = data
@@ -513,8 +513,10 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     const as = mode()
     const confirmed = { at: now, headSha: tour.headSha, basis: planBasis(tour, state, as), filed: false }
     const { changes, notes } = planOf(tour, state)
-    // With nothing to carry out, Claude has work only where a plan it filed before is to be taken back.
-    const asks = changes.length + notes.length > 0 || messages.some(m => m.kind === 'finish')
+    // With nothing to carry out, Claude has work only where a plan of this very tour is to be taken back.
+    const asks =
+      changes.length + notes.length > 0 ||
+      messages.some(m => m.kind === 'finish' && m.headSha === tour.headSha)
     if (live !== null) {
       try {
         await live.finish(planDoc(data, state, as, now, author()), signOff(tour, state, as, now))
@@ -892,7 +894,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       early = null
       for (const make of again) make(state)
       if (again.length > 0) live?.save(state)
-      // A step the reader had not reached, or a note saved on another device, shows now.
+      // A note saved on another device shows now.
       const here = step()
       const note =
         here.kind === 'landmark'
@@ -903,8 +905,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
         note.value = noteOf(state, here.landmark)
         if (note.value !== '') note.closest('details')?.setAttribute('open', '')
       }
-      if (`#${here.id}` !== (location.hash || '#cover')) follow()
-      else draw()
+      draw()
     },
     messages: all => {
       messages = all
