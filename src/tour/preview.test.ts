@@ -81,9 +81,9 @@ for arg in "$@"; do case "$arg" in --screenshot=*) printf png > "\${arg#--screen
       'browser',
       `for arg in "$@"; do case "$arg" in file://*) cp "\${arg#file://}" '${opened}';; esac; done`
     )
-    await headlessScreenshot(browser, 'http://127.0.0.1:9/', path.join(dir, 'phone.png'), PHONE_VIEWPORT)
+    await headlessScreenshot(browser, 'file:///picture.html', path.join(dir, 'phone.png'), PHONE_VIEWPORT)
     expect(await readFile(opened, 'utf8')).toContain(
-      '<iframe src="http://127.0.0.1:9/" style="display:block;border:0;width:390px;height:1600px">'
+      '<iframe src="file:///picture.html" style="display:block;border:0;width:390px;height:1600px">'
     )
   })
 
@@ -164,6 +164,8 @@ describe('previewTour', () => {
       '02-world-micro-phone.png',
     ])
     expect(shots.slice(0, 4).map(s => s.width)).toEqual([1280, 390, 848, 390])
+    // The page is told the phone's width, which the browser gives no window.
+    expect(shots[1]?.url).toMatch(/\/\?preview=390#landmark-before$/)
     expect(shots.slice(-2).map(s => s.name)).toEqual(['d1-sum-over-product.png', 'q1-q-run.png'])
     expect(shots.at(-2)?.url).toMatch(/\/\?preview#decision-sum-over-product$/)
     expect(result.screenshots).toHaveLength(shots.length)

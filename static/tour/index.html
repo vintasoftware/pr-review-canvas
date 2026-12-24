@@ -90,12 +90,16 @@
         if (!response.ok) throw new Error(`${file} answered ${response.status}`)
         return response.text()
       }
+      // `?preview` opens every step for a screenshot; `?preview=390` also draws the page that wide, in a
+      // browser whose window goes no narrower than 500.
+      const preview = new URLSearchParams(location.search).get('preview')
+      if (preview) document.documentElement.style.width = `${Number(preview)}px`
       const hot = self.claude?.hot
       let tour
       async function open(kept) {
         try {
           const [data, kit, runtime] = await Promise.all(['./tour.json', './scene.css', './scene-runtime.js'].map(text))
-          tour = startTour(JSON.parse(data), { kit, runtime }, { preview: location.search === '?preview', drafts: kept?.drafts })
+          tour = startTour(JSON.parse(data), { kit, runtime }, { preview: preview !== null, drafts: kept?.drafts })
         } catch (error) {
           document.querySelector('#header p').textContent = `The tour could not be opened: ${error.message}. Reload the page to try again.`
         }

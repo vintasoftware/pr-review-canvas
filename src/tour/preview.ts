@@ -178,12 +178,16 @@ export async function previewTour(
     await deps.screenshot(browser, url, file, viewport)
     screenshots.push(file)
   }
-  const step = (id: string) => `${server.origin}/?preview#${id}`
+  const step = (id: string, width = '') => `${server.origin}/?preview${width}#${id}`
   try {
     for (const { n, landmark } of landmarks) {
       const name = `${n}-${landmark.id}`
       await shoot(`${name}-desktop`, step(`landmark-${landmark.id}`), PREVIEW_VIEWPORT)
-      await shoot(`${name}-phone`, step(`landmark-${landmark.id}`), PHONE_VIEWPORT)
+      await shoot(
+        `${name}-phone`,
+        step(`landmark-${landmark.id}`, `=${PHONE_VIEWPORT.width}`),
+        PHONE_VIEWPORT
+      )
       for (const kind of ['scene', 'micro'] as const) {
         const scene = landmark[kind]
         if (scene === undefined) continue
@@ -225,9 +229,9 @@ export async function headlessScreenshot(
   const profile = await mkdtemp(path.join(tmpdir(), 'pr-review-preview-'))
   try {
     let shown = url
-    if (viewport.width < MIN_LAYOUT_WIDTH) {
-      // Below this width Chrome still lays the page out this wide and crops the picture, so a phone's
-      // page is drawn in a frame as wide as the phone.
+    if (viewport.width < MIN_LAYOUT_WIDTH && url.startsWith('file:')) {
+      // Below this width Chrome still lays the page out this wide and crops the picture. The tour's page
+      // is told how wide to be; a picture alone is drawn in a frame of that width.
       const phone = path.join(profile, 'phone.html')
       const size = `width:${viewport.width}px;height:${viewport.height}px`
       await writeFile(

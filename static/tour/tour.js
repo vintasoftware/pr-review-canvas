@@ -361,6 +361,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       draw()
       return false
     }
+    if (trouble === 'unsaved' && !live.dirty) trouble = null
+    draw()
     const bell = await live.ring(
       `On the tour, at “${here.title}”. The message is in the tour's database.`,
       near,

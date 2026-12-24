@@ -54,7 +54,7 @@ export function freshState() {
 }
 
 /**
- * The saved document as a state: a part that is missing, or was written by an older page, is empty.
+ * The saved document as a state: a part that was not saved yet is empty.
  * @param {Record<string, unknown> | undefined} saved
  * @returns {ReaderState}
  */

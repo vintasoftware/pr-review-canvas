@@ -138,7 +138,7 @@ export function installRuntime(
 
 export type Store = {
   /** What a test makes every write wait for; one that rejects refuses them. */
-  hold?: Promise<unknown>
+  hold?: Promise<unknown> | undefined
   docs: Map<string, Record<string, unknown>>
   write(path: string, data: unknown): void
   comments: Array<{ text: string; threadId: string }>

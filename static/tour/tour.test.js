@@ -577,6 +577,7 @@ describe('AI Chat', () => {
     await open({ hash: '#decision-sum-over-product', docs: { [`${MINE}/state`]: { picks: settled } } })
     await press('revise')
     await press('chat')
+    await settle(450)
     type('#message', 'on second thought')
     /** @type {(reason: Error) => void} */
     let refuse = () => undefined
@@ -589,6 +590,11 @@ describe('AI Chat', () => {
     expect($('#message').value).toBe('on second thought\nand another thing')
     expect($('#chat-watch').textContent).toContain('could not be saved')
     expect($('[data-part="proposal"] #re-what').value).toBe('Multiply them')
+    // Sent again, it goes, and the chat is back to saying who reads it.
+    store().hold = undefined
+    await press('send')
+    expect(sent()).toHaveLength(1)
+    expect($('#chat-watch').textContent).toContain('No Claude is watching')
   })
 
   it('files the plan under the plan, wherever the reader went since', async () => {
