@@ -424,6 +424,8 @@ export function initOneLayer(root, opts) {
       if (wasPoints || sectionOf(root, el)?.hidden === true) {
         expandOpenPoint(el)
         scrollIntoViewSafe(el, 'start')
+        // Showing its section landed on the section.
+        landOn(el)
         return
       }
       revealFragment(win.location.hash)

@@ -317,6 +317,13 @@ test.describe('one layer at a time', () => {
     await expect(page.locator('#layer-run-path')).toBeVisible()
     await expect(page.locator('#layer-other')).toBeHidden()
     await expect(files(page)).toBeVisible()
+    // Back from another layer's file, the keys act on this one.
+    await fileRow(page, 'src/gone.ts').locator('a.mk').click()
+    await expect(page.locator('#layer-other')).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('#layer-run-path')).toBeVisible()
+    await page.keyboard.press('r')
+    await expect(page.locator('#file-src_app_ts')).toHaveClass(/is-reviewed/)
   })
 })
 
@@ -382,6 +389,27 @@ test.describe('reading by attention points', () => {
     await expect.poll(inStrip).toBe(true)
     // No switch back: the layers leave the switch above the screen, and reaching it marks the
     // overview, which moves the strip on its own, under a click in flight (issue #211).
+  })
+
+  test('Back from a point to a file no stop shows leaves the point for the file', async ({
+    page,
+    reviewUrl,
+  }) => {
+    await page.goto(reviewUrl)
+    await page.locator('nav.rail .rail-view [data-view="files"]').click()
+    await fileRow(page, 'src/new.ts').locator('a.mk').click()
+    await fileRow(page, 'src/app.test.ts').locator('a.mk').click()
+    await page.locator('nav.rail .rail-view [data-view="points"]').click()
+    await page.keyboard.press(']')
+    await expect(page.locator('[data-point].is-focused')).toHaveCount(1)
+    await page.evaluate(() => history.go(-2))
+    await expect(page).toHaveURL(/#file-src_new_ts$/)
+    await expect(page.locator('[data-lens]')).toHaveCount(0)
+    // The file is what the keys act on, not the point whose stop is gone.
+    await page.keyboard.press('d')
+    await page.keyboard.press('r')
+    await expect(page.locator('#file-src_new_ts')).toHaveClass(/is-reviewed/)
+    await expect(page.locator('[data-point].is-handled')).toHaveCount(0)
   })
 
   test('back from the Files index, the points open in the layer being read', async ({
