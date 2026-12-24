@@ -63,13 +63,14 @@ export function fileRead(section, height) {
 
 /**
  * Marks the rail links to what is being read: a section, which the layers link to, and the file
- * card in it, which the Files index links to. A rail lists links to one or the other.
+ * card in it, which a mark in the Files index links to. A rail lists links to one or the other. The
+ * link of the file that mark belongs to is current too, so a screen reader hears it on the file.
  * @param {ParentNode} root
  * @param {...string} anchorIds
  */
 export function markRailCurrent(root, ...anchorIds) {
   const hrefs = new Set(anchorIds.map(id => `#${id}`))
-  for (const link of root.querySelectorAll('nav.rail a[href]')) {
+  for (const link of root.querySelectorAll('nav.rail a[href]:not(.fl)')) {
     if (hrefs.has(link.getAttribute('href') ?? '')) {
       if (link.getAttribute('aria-current') !== 'location') {
         link.setAttribute('aria-current', 'location')
@@ -79,6 +80,13 @@ export function markRailCurrent(root, ...anchorIds) {
       link.removeAttribute('aria-current')
     }
   }
+  for (const file of root.querySelectorAll('nav.rail a.fl')) {
+    if (file.closest('li')?.querySelector('.mk[aria-current]')) {
+      file.setAttribute('aria-current', 'true')
+    } else {
+      file.removeAttribute('aria-current')
+    }
+  }
 }
 
 /**
@@ -86,18 +94,21 @@ export function markRailCurrent(root, ...anchorIds) {
  * page. A list that scrolls up and down (the rail beside the page, or the Files list on a narrow
  * screen) is moved only when the link's row is out of its view, which it then centers. On a narrow
  * screen the layers are a strip of chips that scrolls sideways, which always brings the current
- * chip into its middle. A rail that does not scroll, or a row it does not draw, is left as it
- * is.
+ * chip into its middle. A row that a folded folder hides shows as that folder's. A rail that does
+ * not scroll, or is not drawn, is left as it is.
  * @param {Element | null | undefined} link the current rail link
  */
 export function showRailCurrent(link) {
   if (!(link instanceof HTMLElement)) {
     return
   }
-  const row = link.closest('li') ?? link
-  // A row the rail does not draw, such as one a folded folder hides, has no place to show.
-  if (row.getClientRects().length === 0) {
-    return
+  let row = link.closest('li') ?? link
+  while (row.getClientRects().length === 0) {
+    const folder = row.parentElement?.closest('li')
+    if (!folder) {
+      return
+    }
+    row = folder
   }
   for (const list of [link.closest('.rail-files'), link.closest('nav.rail')]) {
     if (list instanceof HTMLElement && list.scrollHeight > list.clientHeight) {

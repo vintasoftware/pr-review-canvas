@@ -106,7 +106,7 @@ export function flash(el, ms = 2000) {
 /**
  * Moves the focus to where a followed link landed, as the browser does for a plain fragment, so
  * the keyboard and a screen reader carry on from there. An element that takes no focus of its own
- * takes it from code only.
+ * takes it from code only. `landed` goes up from it, so the review screen's keys act on it too.
  * @param {HTMLElement} el
  */
 export function focusLanding(el) {
@@ -114,6 +114,7 @@ export function focusLanding(el) {
     el.tabIndex = -1
   }
   el.focus({ preventScroll: true })
+  el.dispatchEvent(new CustomEvent('landed', { bubbles: true }))
 }
 
 /**

@@ -35,9 +35,13 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await fileRow(page, 'src/app.ts').locator('a.fl').click()
   await expect(page).toHaveURL(/#file:src\/app\.ts$/)
   await expect(page.locator('#file-src_app_ts')).toBeFocused()
-  await expect(page.locator('nav.rail .rail-files [aria-current]')).toHaveAttribute(
+  await expect(page.locator('nav.rail .rail-files .mk[aria-current]')).toHaveAttribute(
     'href',
     '#file-src_app_ts'
+  )
+  await expect(page.locator('nav.rail .rail-files .fl[aria-current]')).toHaveAttribute(
+    'href',
+    '#file:src/app.ts'
   )
   // The skin marks the row, in both GitHub skins; the current mark keeps its ring, with no bar.
   for (const skin of ['github', 'olive']) {
@@ -57,13 +61,13 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await expect(page.locator('#file-src_app_ts-other')).toHaveClass(/is-target/)
   await expect(page.locator('#file-src_app_ts-other .file-body')).toBeVisible()
   await expect.poll(() => onScreen(page, page.locator('#file-src_app_ts-other'))).toBe(true)
-  await expect(page.locator('nav.rail .rail-files [aria-current]')).toHaveAttribute(
+  await expect(page.locator('nav.rail .rail-files .mk[aria-current]')).toHaveAttribute(
     'href',
     '#file-src_app_ts-other'
   )
   // A file with no chunk on the canvas, a binary one here, is listed with nothing to go to.
   await expect(
-    page.locator('nav.rail .rail-files span.fl[title$=": no chunk to show on this canvas"]')
+    page.locator('nav.rail .rail-files span.fl .fp[title$=": no chunk to show on this canvas"]')
   ).toHaveCount(2)
 
   // Marking a part reviewed shows on the file's mark, and the file is reviewed once every part
@@ -123,6 +127,130 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   await expect(page.locator('nav.rail .rail-files .dn:visible')).toHaveCount(0)
 })
 
+test('the keys walk the Files index as a tree, and then act on the file they opened', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  const at = (href: string) => page.locator(`nav.rail .rail-files a[href="${href}"]`)
+  await at('#file:src/app.test.ts').focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(at('#file:src/app.ts')).toBeFocused()
+  // Tab goes from a file to its other part's mark: the first mark goes where the file does.
+  await page.keyboard.press('Tab')
+  await expect(at('#file-src_app_ts-other')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(at('#file:src/app.ts')).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(at('#file:src/new.ts')).toBeFocused()
+  // A phone lists the files without their folders.
+  if (testInfo.project.name !== 'mobile') {
+    const src = page.locator('nav.rail .rail-files button[data-dir="src/"]')
+    await page.keyboard.press('ArrowLeft')
+    await expect(src).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(src).toHaveAttribute('aria-expanded', 'false')
+    await expect(fileRow(page, 'src/app.ts')).toBeHidden()
+    await page.keyboard.press('ArrowRight')
+    await expect(fileRow(page, 'src/app.ts')).toBeVisible()
+  }
+  // The card a link lands on has the ring, whole on screen, and the keys act on it.
+  await at('#file:src/new-name.ts').focus()
+  await page.keyboard.press('Enter')
+  const card = page.locator('#file-src_new_name_ts')
+  await expect(card).toHaveClass(/is-focused/)
+  expect((await card.boundingBox())?.y).toBeGreaterThanOrEqual(4)
+  await page.keyboard.press('o')
+  await expect(card.locator('.file-body')).toBeHidden()
+})
+
+test('r and R act on what a click in the rail opened, not on what the keys left behind', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.goto(reviewUrl)
+  await expect(page.locator('#layer-run-path')).toBeVisible()
+  await page.keyboard.press('n')
+  await expect(page.locator('#file-src_app_ts')).toHaveClass(/is-focused/)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  await fileRow(page, 'src/new-name.ts').locator('a.fl').click()
+  // A click shows no ring, and takes the old one away.
+  await expect(page.locator('.is-focused')).toHaveCount(0)
+  await page.keyboard.press('r')
+  await expect(page.locator('#file-src_new_name_ts')).toHaveClass(/is-reviewed/)
+  await expect(page.locator('#file-src_app_ts')).not.toHaveClass(/is-reviewed/)
+  await page.locator('nav.rail .rail-view [data-view="layers"]').click()
+  await page.locator('nav.rail a[href="#layer-run-path"]').click()
+  await page.keyboard.press('R')
+  await expect(page.locator('#layer-run-path')).toHaveClass(/is-reviewed/)
+})
+
+test('a row of the Files index is one target, with marks large enough for a finger', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  for (const mark of await files(page).locator('.mk').all()) {
+    const box = await mark.boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(24)
+    expect(box?.height).toBeGreaterThanOrEqual(24)
+  }
+  // The pointer at the row's start, in the indent, is on the link, and the whole row shows it.
+  const row = fileRow(page, 'src/new-name.ts')
+  await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await row.hover({ position: { x: 2, y: 12 } })
+  await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page).toHaveURL(/#file:src\/new-name\.ts$/)
+})
+
+test('the rail scrolls to the folded folder that holds the file being read', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile')
+  // Short enough that the rail scrolls.
+  await page.setViewportSize({ width: 1100, height: 180 })
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  const src = page.locator('nav.rail .rail-files button[data-dir="src/"]')
+  await src.click()
+  await page.locator('nav.rail').evaluate(rail => (rail.scrollTop = 0))
+  await page.locator('#file-src_app_ts').evaluate(card => card.scrollIntoView())
+  await expect(src).toBeInViewport({ ratio: 1 })
+})
+
+test('the settings keep the Files index through a new layer view, and leave it for the points', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.goto(reviewUrl)
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  const save = async () => {
+    await page.locator('[data-act="settings-save"]').click()
+    await expect(page.locator('#settings-dialog')).toBeHidden()
+  }
+  await page.locator('#settings').click()
+  await page.locator('#set-layer-view').selectOption('one')
+  await save()
+  await expect(page.locator('#layer-other')).toBeHidden()
+  await expect(files(page)).toBeVisible()
+  await page.locator('#settings').click()
+  await page.locator('#set-read-by-points').check()
+  await save()
+  await expect(page.locator('nav.rail .rail-points')).toBeVisible()
+  await expect(files(page)).toHaveCount(0)
+  // Turned off again, the rail lists the layers: the files were left behind.
+  await page.locator('#settings').click()
+  await page.locator('#set-read-by-points').uncheck()
+  await save()
+  await expect(page.locator('nav.rail .layers')).toHaveCount(1)
+  await expect(files(page)).toHaveCount(0)
+})
+
 test('a file name too long for its row is cut in the middle, its ending kept', async ({
   page,
   reviewUrl,
@@ -130,7 +258,7 @@ test('a file name too long for its row is cut in the middle, its ending kept', a
   await page.goto(reviewUrl)
   await page.locator('nav.rail .rail-view [data-view="files"]').click()
   // Squeeze the rows, as a long name in the rail would be.
-  await page.addStyleTag({ content: '.tree .rail-files .fl { max-width: 70px }' })
+  await page.addStyleTag({ content: '.tree .rail-files .fl { max-width: 70px; padding-left: 0 }' })
   const cut = await fileRow(page, 'src/app.test.ts').evaluate(li => {
     const row = li.querySelector('.fl')?.getBoundingClientRect()
     const head = li.querySelector('.bh')
@@ -155,8 +283,10 @@ test('a file deep in its folders keeps its name off its marks', async ({ page, r
     li.style.setProperty('--depth', '14')
     const link = li.querySelector('.fl')?.getBoundingClientRect()
     const tail = li.querySelector('.bt')?.getBoundingClientRect()
-    if (link === undefined || tail === undefined) return null
-    // The gap between the link and the marks shows the row, not the name run over it.
+    const marks = li.querySelector<HTMLElement>('.marks')
+    if (link === undefined || tail === undefined || marks === null) return null
+    // Under the marks is the row, not the name run over it.
+    marks.style.visibility = 'hidden'
     return document.elementFromPoint(link.right + 3, tail.top + tail.height / 2) === li
   })
   expect(hit).toBe(true)

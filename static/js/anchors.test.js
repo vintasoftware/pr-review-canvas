@@ -107,6 +107,21 @@ describe('jumpTo', () => {
   })
 })
 
+describe('keyFromPath', () => {
+  it('tells apart two paths that sanitize alike, also when one has no card on the page', () => {
+    document.body.innerHTML = `
+      <article class="file" id="file-src_a_b_ts" data-path="src/a_b.ts" data-key="src_a_b_ts"></article>
+      <article class="file" id="file-src_c_d_ts_2" data-path="src/c_d.ts" data-key="src_c_d_ts_2"></article>`
+    expect(keyFromPath('src/a_b.ts')).toBe('src_a_b_ts')
+    expect(keyFromPath('src/c_d.ts')).toBe('src_c_d_ts_2')
+    expect(keyFromPath('src/c-d.ts')).toBe('src_c_d_ts')
+    // Its key is the other file's, so a link to it goes nowhere rather than there.
+    expect(keyFromPath('src/a-b.ts')).toBe('src/a-b.ts')
+    expect(jumpTo('#file:src/a-b.ts')).toBe(false)
+    expect(jumpTo('#file:src/a_b.ts')).toBe(true)
+  })
+})
+
 describe('helpers', () => {
   it('sanitizes keys and escapes css identifiers with or without CSS.escape', () => {
     expect(keyFromPath('a/b.ts')).toBe('a_b_ts')

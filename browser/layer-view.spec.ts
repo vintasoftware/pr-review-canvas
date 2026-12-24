@@ -479,6 +479,17 @@ test.describe('reading by attention points', () => {
     await lands('[', 'point-p-1')
   })
 
+  test('] puts the focus on the point of a stop that a link to a line opened', async ({
+    page,
+    reviewUrl,
+  }) => {
+    await page.goto(`${reviewUrl}#line:src/app.ts:4`)
+    await expect(page.locator('#layer-run-path')).toHaveAttribute('data-lens', 'point')
+    await expect(page.locator('#L-src_app_ts-new-4')).toBeFocused()
+    await page.keyboard.press(']')
+    await expect(page.locator('#point-p-1')).toHaveClass(/is-focused/)
+  })
+
   test('r marks the file of the point in focus in its stop', async ({ page, reviewUrl }) => {
     await page.goto(reviewUrl + '#point-p-1')
     await expect(page.locator('#layer-run-path')).toHaveAttribute('data-lens', 'point')

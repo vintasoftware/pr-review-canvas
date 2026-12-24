@@ -11,7 +11,7 @@
 import { cssEscape } from './anchors.js'
 import { toast } from './commands.js'
 import { decodeHash, plainClick } from './deep-link.js'
-import { scrollIntoViewSafe } from './dom.js'
+import { focusLanding, scrollIntoViewSafe } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { getRenderContext, openCard, scrollToDrawn } from './layers.js'
 import {
@@ -384,19 +384,22 @@ export function initOneLayer(root, opts) {
       const href = link.getAttribute('href') ?? ''
       const fromBar = link.closest('nav.step-nav') !== null
       const target = targetFor(href)
+      if (view === 'points') {
+        if (followInPoints(href)) {
+          event.preventDefault()
+          win.history.pushState(STOP_ENTRY, '', href)
+        }
+        return
+      }
       if (openAtTop(target)) {
         event.preventDefault()
-        // Move the focus into the section, as the browser does for a fragment. After a bar link,
-        // the focus stays on the new bar.
-        if (!fromBar && target instanceof HTMLElement) {
-          target.tabIndex = -1
-          target.focus({ preventScroll: true })
-        }
-      } else if (view !== 'points') {
+      } else {
         revealFragment(href)
-      } else if (followInPoints(href)) {
-        event.preventDefault()
-        win.history.pushState(STOP_ENTRY, '', href)
+      }
+      // The focus goes into the section, for the keys to act on. After a bar link it stays on the
+      // new bar.
+      if (!fromBar && target !== null && isPageSection(target)) {
+        focusLanding(target)
       }
     },
     { signal: listeners.signal }

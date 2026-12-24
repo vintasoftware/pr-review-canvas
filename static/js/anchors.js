@@ -20,12 +20,15 @@ export {
 /**
  * The key a path's cards and rows carry: the one its card on the page holds, which the diff keeps
  * apart from another path's that sanitizes alike (`src/a-b.ts`, `src/a_b.ts`). A path with no card
- * on the page has its sanitized key.
+ * on the page has its sanitized key, or, when another path's card holds that one, the path itself,
+ * which is no card's key: a link to it then goes nowhere rather than to the other file.
  * @param {string} path
  * @param {ParentNode} [root]
  */
 export function keyFromPath(path, root = document) {
-  return fileCardOf(root, path)?.getAttribute('data-key') ?? sanitizeKey(path)
+  const key = sanitizeKey(path)
+  const taken = root.querySelector(`article.file[data-key="${key}"]`) !== null
+  return fileCardOf(root, path)?.getAttribute('data-key') ?? (taken ? path : key)
 }
 
 /**

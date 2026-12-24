@@ -162,15 +162,27 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 14px 2px calc(14px + var(--depth, 0) * 12px);
+  padding: 2px 14px 2px 0;
   font-size: 12.5px;
   line-height: 1.35;
+}
+/* The indent is part of the link or the button, so a click anywhere before the marks goes there.
+   Its focus ring is drawn inside, since the rail starts at the edge of the screen. */
+.tree .rail-files .fl,
+.tree .rail-files .dn {
+  padding-left: calc(14px + var(--depth, 0) * 12px);
+  outline-offset: -3px;
+}
+.tree .rail-files .dn:hover,
+.tree .rail-files .file-row:hover:has(a) {
+  background: var(--panel-2);
 }
 /* A folder is a button that folds the list under it. */
 .tree .rail-files .dn {
   gap: 4px;
   width: 100%;
   min-width: 0;
+  min-height: 24px;
   margin: 0;
   border: 0;
   padding-top: 4px;
@@ -228,7 +240,9 @@
   overflow: hidden;
   margin: 0;
   border: 0;
-  padding: 2px 0;
+  padding-block: 2px;
+  padding-right: 0;
+  background: none;
   box-shadow: none;
   color: var(--fg);
   font-size: inherit;
@@ -283,20 +297,22 @@
 .tree .rail-files .marks {
   display: flex;
   flex: 0 0 auto;
-  gap: 2px;
+  margin: -2px -5px;
 }
 /* A layer's mark is its rail dot, smaller: a ring in the layer's color, filled once that part of
-   the file is reviewed. The Other layer's is a thinner gray ring. */
+   the file is reviewed. The Other layer's is a thinner gray ring. It is drawn in the middle of a
+   24px target, large enough for a finger, which reaches into the row's padding. */
 .tree .rail-files .mk {
   --dc: var(--fg-dim);
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   margin: 0;
   border: 0;
   padding: 0;
   box-shadow: none;
   border-radius: 50%;
+  outline-offset: -5px;
   background: radial-gradient(circle, transparent 0 3px, var(--dc) 3px 5px, transparent 5px);
 }
 .tree .rail-files .mk.on {
@@ -308,8 +324,7 @@
 .tree .rail-files .mk.other.on {
   background: radial-gradient(circle, var(--fg-dim) 0 4px, transparent 4px);
 }
-.tree .rail-files .mk:hover,
-.tree .rail-files .mk[aria-current] {
+.tree .rail-files .mk:not(:focus-visible):is(:hover, [aria-current]) {
   outline: 1px solid var(--dc);
 }
 /* The file being read reads as the rail's current link does; its mark for the part being read is

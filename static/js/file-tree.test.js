@@ -136,6 +136,20 @@ describe('fileTree', () => {
     ])
   })
 
+  it('sorts names by character code: capitals first, and file10 before file2', () => {
+    const tree = fileTree(['file2.ts', 'app.ts', 'lib/x.ts', 'File1.ts', 'Docs/a.md', 'file10.ts'].map(bare))
+    expect(outline(tree)).toEqual([
+      'Docs/',
+      '  Docs/a.md',
+      'lib/',
+      '  lib/x.ts',
+      'File1.ts',
+      'app.ts',
+      'file10.ts',
+      'file2.ts',
+    ])
+  })
+
   it('folds a chain of folders with one child each into one row', () => {
     const tree = fileTree(
       ['src/git/diff/a.ts', 'src/git/diff/b.ts', 'src/git/log/c.ts', 'packages/one/lib/d.ts'].map(bare)
