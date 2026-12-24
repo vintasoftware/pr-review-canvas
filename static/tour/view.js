@@ -10,7 +10,7 @@
 /** @typedef {import('./model.js').Mode} Mode */
 /** Whether the reader's session is there: woken by each message, or looking every few minutes. @typedef {'wakes' | 'checks' | null} Watching */
 /** @typedef {import('./live.js').SignOff} SignOff */
-import { esc, inline, rich } from './markdown.js'
+import { COPY, esc, inline, rich } from './markdown.js'
 import {
   answerOf,
   authorPrompt,
@@ -185,7 +185,7 @@ export function watchHtml(watching, command, rings = false) {
   const faster = `<code hidden>${esc(command)}</code> ${button('copy', 'Answer faster', `data-copied="Copied. Paste it in Claude Code" title="${about}"`)}`
   return watching === 'checks'
     ? `<p class="watch on">Your Claude checks this tour from time to time. ${rings ? faster : ''}</p>`
-    : `<p class="watch off">No Claude is watching. To get answers, send this to Claude Code in your clone: <code>${esc(command)}</code> ${button('copy', 'Copy')}</p>`
+    : `<p class="watch off"><span>No Claude is watching. To get answers, send this to Claude Code in your clone: <code>${esc(command)}</code></span>${COPY}</p>`
 }
 
 /**

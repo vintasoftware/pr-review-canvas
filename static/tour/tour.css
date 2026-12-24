@@ -496,7 +496,7 @@ button .t code {
   font-size: 12px;
 }
 .watch.off {
-  display: block;
+  flex-wrap: nowrap;
 }
 .watch.off::before {
   content: none;
@@ -1032,13 +1032,15 @@ button.option::before {
   border-radius: var(--r);
   background: color-mix(in srgb, var(--panel-2) 80%, transparent);
 }
-.tools .icon {
+:is(.tools, .watch) .icon {
+  flex: none;
   width: 28px;
+  padding: 0;
   border: 0;
   background: transparent;
   opacity: 0.6;
 }
-.tools .icon:is(:hover, :focus-visible, [data-done]) {
+:is(.tools, .watch) .icon:is(:hover, :focus-visible, [data-done]) {
   opacity: 1;
 }
 .wrap {

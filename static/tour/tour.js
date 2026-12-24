@@ -674,26 +674,22 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       messageBox().value = words
       messageBox().focus({ preventScroll: true })
     },
-    'copy-code': async t => {
-      const code = /** @type {HTMLElement} */ (t.closest('.block')?.querySelector('pre'))
-      const said = (/** @type {boolean} */ done) => {
-        t.toggleAttribute('data-done', done)
-        t.title = done ? 'Copied' : 'Copy'
-        t.ariaLabel = t.title
-      }
-      if (!(await copied(code))) return
-      said(true)
-      setTimeout(said, 2000, false)
-    },
     copy: async t => {
       const text = /** @type {HTMLElement} */ (
-        t.previousElementSibling?.matches('code') ? t.previousElementSibling : el('plan-text')
+        t.closest('.block')?.querySelector('pre') ?? t.parentElement?.querySelector('code') ?? el('plan-text')
       )
-      if (await copied(text)) t.textContent = t.dataset['copied'] ?? 'Copied'
-      else {
+      if (!(await copied(text))) {
         text.hidden = false
         text.closest('details')?.setAttribute('open', '')
-      }
+      } else if (t.matches('.icon')) {
+        const said = (/** @type {boolean} */ done) => {
+          t.toggleAttribute('data-done', done)
+          t.title = done ? 'Copied' : 'Copy'
+          t.ariaLabel = t.title
+        }
+        said(true)
+        setTimeout(said, 2000, false)
+      } else t.textContent = t.dataset['copied'] ?? 'Copied'
     },
     mic: t => speak(/** @type {HTMLTextAreaElement} */ (el(t.dataset['for'] ?? '')), t),
     help: () => {

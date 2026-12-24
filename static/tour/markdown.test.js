@@ -63,7 +63,7 @@ describe('a message as Markdown', () => {
 
   it('has code as written, with what copies it, and what lets long lines run on', () => {
     expect(rich('```ts\nif (a < b) {}\n```\nend')).toBe(
-      '<div class="block"><pre tabindex="0">if (a &lt; b) {}</pre><div class="tools"><button type="button" data-act="copy-code" class="icon copy" aria-label="Copy" title="Copy"></button></div></div><p>end</p>'
+      '<div class="block"><pre tabindex="0">if (a &lt; b) {}</pre><div class="tools"><button type="button" data-act="copy" class="icon copy" aria-label="Copy" title="Copy"></button></div></div><p>end</p>'
     )
     expect(rich(`~~~\n${'x'.repeat(41)}\n~~~`)).toContain('data-act="wrap"')
     // One that never ends, and one that holds another.

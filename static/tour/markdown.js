@@ -166,13 +166,17 @@ function blocks(lines, blobBase) {
   return html
 }
 
+/** Copies the code beside it. */
+export const COPY =
+  '<button type="button" data-act="copy" class="icon copy" aria-label="Copy" title="Copy"></button>'
+
 /** Code to copy, with a button that lets long lines run on where there are any. @param {string} code */
 function codeHtml(code) {
   const long = code.split('\n').some(line => line.length > 40)
   const wrap = long
     ? '<button type="button" data-act="wrap" class="icon wrap" aria-pressed="true" aria-label="Wrap lines" title="Wrap lines"></button>'
     : ''
-  return `<div class="block${long ? ' long' : ''}"><pre tabindex="0">${esc(code)}</pre><div class="tools">${wrap}<button type="button" data-act="copy-code" class="icon copy" aria-label="Copy" title="Copy"></button></div></div>`
+  return `<div class="block${long ? ' long' : ''}"><pre tabindex="0">${esc(code)}</pre><div class="tools">${wrap}${COPY}</div></div>`
 }
 
 /**

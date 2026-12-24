@@ -481,7 +481,7 @@ describe('talking to Claude', () => {
     type('#message', 'How?')
     await press('send')
     await claudeSays({ text: 'So:\n```ts\nsum(\n  a < b\n)\n```' })
-    const copy = $('#said [data-act="copy-code"]')
+    const copy = $('#said [data-act="copy"]')
     copy.click()
     await settle()
     expect(write).toHaveBeenCalledWith('sum(\n  a < b\n)')
