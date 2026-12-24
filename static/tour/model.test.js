@@ -100,10 +100,12 @@ describe('the steps', () => {
 describe('how far the reader is', () => {
   const [cover, , , sum, , step, asked, plan] = /** @type {import('./model.js').Step[]} */ (buildSteps(data))
   /** @param {any} s @param {object} [state] */
-  const at = (s, state = {}) => progressOf(s, { ...freshState(), ...state }, data.tour)
+  const at = (s, state = {}) => progressOf(s, { ...freshState(), ...state })
 
-  it('is done where a step was read, settled, answered right, or confirmed on this commit', () => {
-    expect([cover, sum, step, asked, plan].map(s => at(s))).toEqual(Array(5).fill('open'))
+  it('is done where a step was read, settled, or answered right', () => {
+    expect([sum, step, asked].map(s => at(s))).toEqual(['open', 'open', 'open'])
+    // Neither is a thing to get done.
+    expect([cover, plan].map(s => at(s))).toEqual([null, null])
     expect(at(sum, { seen: { sum: viewedAs(landmark('sum')) } })).toBe('done')
     // An update that rewrote it gives the reader something they have not read.
     expect(at(sum, { seen: { sum: viewedAs({ ...landmark('sum'), body: ['New.'] }) } })).toBe('open')
@@ -114,9 +116,6 @@ describe('how far the reader is', () => {
     })
     expect(at(asked, quiz([0]))).toBe('wrong')
     expect(at(asked, quiz([0, 1]))).toBe('done')
-    const finished = { at: '', basis: '', headSha: data.tour.headSha }
-    expect(at(plan, { finished })).toBe('done')
-    expect(at(plan, { finished: { ...finished, headSha: 'c'.repeat(40) } })).toBe('open')
   })
 })
 

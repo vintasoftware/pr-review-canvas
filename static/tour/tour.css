@@ -424,6 +424,10 @@ button .t code {
 #steps h3 span {
   font-weight: 400;
 }
+/* The plan, a section of its own as the overview is. */
+#steps ol:last-child {
+  padding-top: 14px;
+}
 .pop :is(ol, ul) {
   padding: 0;
   list-style: none;

@@ -157,14 +157,14 @@ export function stepSettled(step, state, options) {
 }
 
 /**
- * How far the reader is with a step, as the list of steps marks it: `done` once it is read, settled,
- * answered right, or confirmed, and `wrong` while the last answer to a question was not the right one.
+ * How far the reader is with a step, as the list of steps marks it: `done` once it is read, settled, or
+ * answered right, and `wrong` while the last answer to a question was not the right one. The overview and
+ * the plan have no mark.
  * @param {Step} step
  * @param {ReaderState} state
- * @param {TourData['tour']} tour
- * @returns {'done' | 'wrong' | 'open'}
+ * @returns {'done' | 'wrong' | 'open' | null}
  */
-export function progressOf(step, state, tour) {
+export function progressOf(step, state) {
   if (step.kind === 'landmark')
     return state.seen[step.landmark.id] === viewedAs(step.landmark) ? 'done' : 'open'
   if (step.kind === 'decision') return pickSettled(pickOf(state, step.decision)) ? 'done' : 'open'
@@ -172,7 +172,7 @@ export function progressOf(step, state, tour) {
     const { chosen, right } = answerOf(state, step.question)
     return right ? 'done' : chosen.length > 0 ? 'wrong' : 'open'
   }
-  return step.kind === 'plan' && state.finished?.headSha === tour.headSha ? 'done' : 'open'
+  return null
 }
 
 /**

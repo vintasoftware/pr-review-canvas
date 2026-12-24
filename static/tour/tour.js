@@ -207,7 +207,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     const shown = chatShown()
     const unread = (/** @type {import('./model.js').Step} */ s) =>
       threadOf(s)?.unread === true && !(shown && s === here)
-    put(el('steps'), stepsHtml(steps, { at, progress: s => progressOf(s, state, tour), unread }))
+    put(el('steps'), stepsHtml(steps, { at, progress: s => progressOf(s, state), unread }))
     put(el('where'), whereHtml(steps, at))
     put(el('nav'), navHtml(steps, at))
     // Just after an update, the document still speaks of the tour before this one.

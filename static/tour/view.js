@@ -104,14 +104,14 @@ const MARKS = {
 /**
  * Every step, grouped by kind and marked as GitHub marks its checks.
  * @param {Step[]} steps
- * @param {{ at: number, progress: (step: Step) => 'done' | 'wrong' | 'open', unread: (step: Step) => boolean }} now
+ * @param {{ at: number, progress: (step: Step) => 'done' | 'wrong' | 'open' | null, unread: (step: Step) => boolean }} now
  */
 export function stepsHtml(steps, { at, progress, unread }) {
   const row = (/** @type {Step} */ s) => {
     const i = steps.indexOf(s)
     const mark = progress(s)
-    const notes = [MARKS[mark], unread(s) ? 'new answer' : ''].filter(n => n !== '')
-    return `<li><a href="#${s.id}" ${s.kind === 'cover' ? '' : `data-mark="${mark}"`} ${i === at ? 'aria-current="step"' : ''}><span class="t">${inline(s.title)}</span>${notes.length === 0 ? '' : ` <span class="sr">(${notes.join(', ')})</span>`}${unread(s) ? '<span class="new" aria-hidden="true">new</span>' : ''}</a></li>`
+    const notes = [mark === null ? '' : MARKS[mark], unread(s) ? 'new answer' : ''].filter(n => n !== '')
+    return `<li><a href="#${s.id}" ${mark === null ? '' : `data-mark="${mark}"`} ${i === at ? 'aria-current="step"' : ''}><span class="t">${inline(s.title)}</span>${notes.length === 0 ? '' : ` <span class="sr">(${notes.join(', ')})</span>`}${unread(s) ? '<span class="new" aria-hidden="true">new</span>' : ''}</a></li>`
   }
   return GROUPS.map(([kind, name]) => {
     const group = steps.filter(s => s.kind === kind)
