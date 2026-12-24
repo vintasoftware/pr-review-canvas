@@ -22,6 +22,7 @@
  * @property {Record<string, { asked: string, chosen: number[] }>} quiz the options tried, in order
  * @property {Record<string, { asked: string, text: string }>} notes by landmark
  * @property {Record<string, string>} seen each landmark read, and what it asked
+ * @property {Record<string, string>} heard the last answer read on each step, by its id
  * @property {{ at: string, headSha: string, basis: string, filed?: boolean }} [finished] `filed` once the session was sent it
  * @property {string} [bell] the comment thread that wakes the reader's session
  */
@@ -49,7 +50,7 @@
 
 /** @returns {ReaderState} */
 export function freshState() {
-  return { picks: {}, quiz: {}, notes: {}, seen: {} }
+  return { picks: {}, quiz: {}, notes: {}, seen: {}, heard: {} }
 }
 
 /**
@@ -69,7 +70,7 @@ export function readState(saved) {
  */
 export function buildSteps({ tour, options }) {
   return [
-    { kind: 'cover', id: 'cover', title: 'Cover' },
+    { kind: 'cover', id: 'cover', title: 'Overview' },
     ...tour.landmarks.map(l => /** @type {Step} */ ({
       kind: 'landmark',
       id: `landmark-${l.id}`,
@@ -84,10 +85,10 @@ export function buildSteps({ tour, options }) {
     })),
     ...(options.finalQuiz === 'off'
       ? []
-      : tour.quiz.map((q, i) => /** @type {Step} */ ({
+      : tour.quiz.map(q => /** @type {Step} */ ({
           kind: 'question',
           id: `question-${q.id}`,
-          title: `Question ${i + 1}`,
+          title: q.question,
           question: q,
         }))),
     { kind: 'plan', id: 'plan', title: 'The plan' },
@@ -152,6 +153,24 @@ export function stepSettled(step, state, options) {
 }
 
 /**
+ * How far the reader is with a step, as the list of steps marks it: `done` once it is read, settled,
+ * answered right, or confirmed, and `wrong` while the last answer to a question was not the right one.
+ * @param {Step} step
+ * @param {ReaderState} state
+ * @param {TourData['tour']} tour
+ * @returns {'done' | 'wrong' | 'open'}
+ */
+export function progressOf(step, state, tour) {
+  if (step.kind === 'landmark') return state.seen[step.landmark.id] === step.landmark.title ? 'done' : 'open'
+  if (step.kind === 'decision') return pickSettled(pickOf(state, step.decision)) ? 'done' : 'open'
+  if (step.kind === 'question') {
+    const { chosen, right } = answerOf(state, step.question)
+    return right ? 'done' : chosen.length > 0 ? 'wrong' : 'open'
+  }
+  return step.kind === 'plan' && state.finished?.headSha === tour.headSha ? 'done' : 'open'
+}
+
+/**
  * The first step before `i` that holds the way, or -1 when `i` is open.
  * @param {Step[]} steps
  * @param {number} i
@@ -208,6 +227,25 @@ export function thread(messages, place, asks) {
 export function waitingOf(messages) {
   const answered = new Set(messages.map(m => m.replyTo))
   return messages.filter(m => m.role === 'reader' && m.status === 'waiting' && !answered.has(m.id))
+}
+
+/**
+ * One step's conversation in short: how much was said, whether an answer is due, and whether the
+ * last one was read. Null where nothing was said.
+ * @param {readonly Message[]} messages
+ * @param {Step} step
+ * @param {TourData['tour']} tour
+ * @param {ReaderState} state
+ */
+export function threadState(messages, step, tour, state) {
+  const said = thread(messages, step.id, stepAsks(step, tour))
+  if (said.length === 0) return null
+  const answer = said.findLast(m => m.role === 'claude')
+  return {
+    count: said.filter(m => m.text !== '').length,
+    waiting: waitingOf(said).length > 0,
+    unread: answer !== undefined && state.heard[step.id] !== answer.id ? answer.id : null,
+  }
 }
 
 /**

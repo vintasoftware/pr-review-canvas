@@ -141,7 +141,7 @@ export async function prepareTour(
     throw new PublishError(
       'BAD_REQUEST',
       'tours are off for this project: their page, with excerpts of the diff, is stored on claude.ai',
-      'when the project may keep its code there, set tour.enabled: true in pr-review.config.yml; a canvas needs no such leave'
+      'when the project may keep its code there, remove tour.enabled: false from pr-review.config.yml; a canvas needs no such leave'
     )
   }
   const { target, pr } = await resolveTargetPr(ctx, input, opts.log)

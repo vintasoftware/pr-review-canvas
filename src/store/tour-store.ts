@@ -25,11 +25,10 @@ export type TourPage = z.infer<typeof TourPageSchema>
 
 export const TourIndexSchema = z.object({
   tours: CanvasIndexSchema.shape.canvases,
-  // An index written before tours were artifacts has neither of these.
   /** By `tourPageKey`. */
-  pages: z.record(z.string(), TourPageSchema).default({}),
+  pages: z.record(z.string(), TourPageSchema),
   /** The plans filed here, by commit. The tour itself may be another clone's. */
-  plans: CanvasIndexSchema.shape.canvases.default({}),
+  plans: CanvasIndexSchema.shape.canvases,
 })
 export type TourIndex = z.infer<typeof TourIndexSchema>
 

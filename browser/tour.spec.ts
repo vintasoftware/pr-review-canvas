@@ -1,6 +1,15 @@
 // A tour taken from the cover to the plan on its real page, talking to a session, at every width. The
 // stand-in runtime says nothing of claude.ai itself: docs/contributing.md lists what to try there.
+import type { Page } from '@playwright/test'
 import { expect, READER, test } from './tour-fixtures.js'
+
+const chat = (page: Page) => page.locator('#chat')
+/** Opens AI Chat where it does not already stand beside the tour. */
+async function openChat(page: Page) {
+  if (!(await chat(page).isVisible())) await page.getByRole('button', { name: 'AI Chat about' }).click()
+  await expect(chat(page)).toBeVisible()
+}
+const goTo = (page: Page, step: string) => page.goto(`${page.url().split('#')[0]}#${step}`)
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', error => {
@@ -14,29 +23,30 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
 }) => {
   const session = await openTour()
   await session.watch()
-  const next = page.getByRole('button', { name: /^(Start|Next|To the plan)$/ })
+  const next = page.getByRole('button', { name: /^(Start|Next)/ })
   await next.click()
-  const heading = page.getByRole('heading', { level: 2 })
+  const heading = page.locator('#stage h2')
   await expect(heading).toHaveText('A CLI built for an agent, then handed to people')
   await expect(heading).toBeFocused()
 
-  await page.getByRole('button', { name: 'Ask Claude' }).click()
-  await page.getByLabel('Your question').fill('Who else reads the JSON?')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await openChat(page)
+  await page.getByLabel('Message to Claude').fill('Who else reads the JSON?')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Message to Claude')).toHaveValue('')
   await expect(page.getByText('Claude is reading the code to answer…')).toBeVisible()
   expect(await session.comments()).toHaveLength(1)
   await session.answer('Only `src/upgrade.ts:210`.')
-  await expect(page.locator('#talk-thread')).toContainText('Only src/upgrade.ts:210.')
-  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#said')).toContainText('Only src/upgrade.ts:210.')
+  await page.getByRole('button', { name: 'Close AI Chat' }).click()
 
-  await page.goto(`${page.url().split('#')[0]}#decision-pipe-means-json`)
+  await goTo(page, 'decision-pipe-means-json')
   await expect(next).toBeDisabled()
-  await page.getByRole('button', { name: /A pipe means JSON/ }).click()
+  await page.getByRole('radio', { name: /A pipe means JSON/ }).check()
   await next.click()
-  await page.getByRole('button', { name: /Something else/ }).click()
-  await page.getByLabel('Your answer').fill('Only when the parent runs in a terminal.')
-  await page.getByRole('button', { name: 'Talk it through' }).click()
-  await expect(page.locator('[data-part="thread"]')).toContainText('Only when the parent runs in a terminal.')
+  await page.getByRole('radio', { name: /Something else/ }).check()
+  await page.getByLabel('What would you rather have?').fill('Only when the parent runs in a terminal.')
+  await page.getByRole('button', { name: 'Talk it through with Claude' }).click()
+  await expect(page.locator('#said')).toContainText('Only when the parent runs in a terminal.')
   await session.answer('I have enough.', {
     what: 'Pass --json only from a terminal.',
     where: ['src/upgrade.ts:210'],
@@ -44,9 +54,10 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
   })
   await page.getByLabel('What changes').fill('Pass --json from a terminal alone.')
   await page.getByRole('button', { name: 'Put it in the plan' }).click()
+  await expect(next).toBeFocused()
   await next.click()
   await page.keyboard.press('k')
-  await page.goto(`${page.url().split('#')[0]}#plan`)
+  await goTo(page, 'plan')
   await expect(page.locator('[data-part="plan"]')).toContainText('Pass --json from a terminal alone.')
 
   await page.getByRole('button', { name: 'Confirm the plan' }).click()
@@ -56,6 +67,55 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
   expect(await session.mine('plan')).toMatchObject({ mode: 'author', kept: 2, changes: [{ line: 213 }] })
   expect(await session.read(`record/${READER}`)).toMatchObject({ mode: 'author' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+test('the steps, the step, and AI Chat each stay in reach, and none covers the way on', async ({
+  page,
+  openTour,
+}) => {
+  const session = await openTour({ hash: '#landmark-l1' })
+  await session.watch()
+  await openChat(page)
+  const size = page.viewportSize() ?? { width: 0, height: 0 }
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).boundingBox()
+    if (found === null) throw new Error(`${selector} is not drawn`)
+    return { ...found, right: found.x + found.width, bottom: found.y + found.height }
+  }
+  // With the title still on top, and once it is scrolled away.
+  for (const scrolled of [0, 5000]) {
+    await page.evaluate(y => window.scrollTo(0, y), scrolled)
+    await expect.poll(async () => (await box('#chat [data-act="send"]')).bottom).toBeLessThan(size.height)
+    const pane = await box('#chat')
+    const bar = await box('#nav')
+    // A scrolled page lies between two pixels.
+    expect(pane.y).toBeGreaterThan(-1)
+    expect(pane.right).toBeLessThan(size.width + 1)
+    expect(pane.bottom < bar.y + 1 || pane.x > bar.right - 1).toBe(true)
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+  if (size.width < 1000) await page.locator('#where').click()
+  const steps = page.getByRole('navigation', { name: 'The steps of the tour' })
+  const plan = steps.getByRole('link', { name: 'The plan' })
+  await plan.scrollIntoViewIfNeeded()
+  expect((await box('#steps a[href="#plan"]')).bottom).toBeLessThanOrEqual((await box('#bar')).bottom)
+  // Closed until the decisions are settled: pressing it goes nowhere.
+  await expect(plan).toHaveAttribute('aria-disabled', 'true')
+  await steps.getByRole('link', { name: 'What a new command must respect' }).click()
+  await expect(page.locator('#stage h2')).toHaveText('What a new command must respect')
+  if (size.width < 1000) await expect(steps).toBeHidden()
+})
+
+test('up and down pick another answer, and right goes on with the one picked', async ({ page, openTour }) => {
+  await openTour({ hash: '#decision-pipe-means-json' })
+  await page.getByRole('radio', { name: /A pipe means JSON/ }).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('input[value="change"]')).toBeChecked()
+  await expect(page.locator('input[value="change"]')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('#stage h2')).toContainText('Should the handoff pass --json')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('input[value="change"]')).toBeChecked()
 })
 
 test('a reload lands on the step the reader was on, with their answers, and back goes back', async ({
@@ -70,13 +130,10 @@ test('a reload lands on the step the reader was on, with their answers, and back
     docs: { [`data/users/${READER}/state`]: { picks } },
     slowMs: 150,
   })
-  const heading = page.getByRole('heading', { level: 2 })
+  const heading = page.locator('#stage h2')
   await expect(heading).toContainText('Should the handoff pass --json')
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(page.getByRole('button', { name: /A pipe means JSON/ })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  )
+  await expect(page.getByRole('radio', { name: /A pipe means JSON/ })).toBeChecked()
   await page.goBack()
   await expect(heading).toContainText('Should the handoff pass --json')
 })
@@ -130,14 +187,14 @@ test('a reviewer who cannot save or ring still takes the tour and leaves with a 
   const url = 'https://claude.ai/artifact/abc'
   await openTour({ isOwner: false, readOnly: true, canSend: 'writers_only', docs: { 'live/tour': { url } } })
   await expect(page.getByLabel('I am settling this change as its author')).not.toBeChecked()
-  await page.goto(`${page.url().split('#')[0]}#decision-pipe-means-json`)
+  await goTo(page, 'decision-pipe-means-json')
   for (let i = 0; i < 3; i += 1) {
     await expect(page.locator('#stage')).toHaveAttribute('data-kind', 'decision')
     await page.keyboard.press('k')
     await page.getByRole('button', { name: 'Next' }).click()
   }
   await expect(page.locator('#notice')).toContainText('make you a Contributor')
-  await page.goto(`${page.url().split('#')[0]}#plan`)
+  await goTo(page, 'plan')
   await page.getByRole('button', { name: 'Confirm the plan' }).click()
   await page.getByText('The suggestion', { exact: true }).click()
   await expect(page.locator('#plan-text')).toContainText('# Review of PR #67 from its tour')
@@ -149,6 +206,7 @@ test('the page opened with no runtime is whole, and says nothing is saved', asyn
   await openTour({ runtime: false })
   await expect(page.locator('#notice')).toContainText('Nothing is saved here')
   await page.locator('#stage').getByRole('link', { name: 'What a new command must respect' }).click()
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText('What a new command must respect')
-  await expect(page.getByRole('button', { name: 'Ask Claude' })).toBeHidden()
+  await expect(page.locator('#stage h2')).toHaveText('What a new command must respect')
+  await expect(page.locator('#ask')).toBeHidden()
+  await expect(chat(page)).toBeHidden()
 })

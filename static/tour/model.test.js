@@ -17,12 +17,14 @@ import {
   planBasis,
   planDoc,
   planOf,
+  progressOf,
   readState,
   noteOf,
   reviewSuggestion,
   signOff,
   stepAsks,
   thread,
+  threadState,
   waitingOf,
 } from './model.js'
 
@@ -92,6 +94,28 @@ describe('the steps', () => {
   })
 })
 
+describe('how far the reader is', () => {
+  const [cover, , , sum, , step, asked, plan] = /** @type {import('./model.js').Step[]} */ (buildSteps(data))
+  /** @param {any} s @param {object} [state] */
+  const at = (s, state = {}) => progressOf(s, { ...freshState(), ...state }, data.tour)
+
+  it('is done where a step was read, settled, answered right, or confirmed on this commit', () => {
+    expect([cover, sum, step, asked, plan].map(s => at(s))).toEqual(Array(5).fill('open'))
+    expect(at(sum, { seen: { sum: landmark('sum').title } })).toBe('done')
+    expect(at(sum, { seen: { sum: 'another idea' } })).toBe('open')
+    expect(at(step, picked('keep'))).toBe('done')
+    expect(at(step, picked('other'))).toBe('open')
+    const quiz = (/** @type {number[]} */ chosen) => ({
+      quiz: { 'q-run': { asked: question.question, chosen } },
+    })
+    expect(at(asked, quiz([0]))).toBe('wrong')
+    expect(at(asked, quiz([0, 1]))).toBe('done')
+    const finished = { at: '', basis: '', headSha: data.tour.headSha }
+    expect(at(plan, { finished })).toBe('done')
+    expect(at(plan, { finished: { ...finished, headSha: 'c'.repeat(40) } })).toBe('open')
+  })
+})
+
 describe('what the reader saved', () => {
   it('fills what an older page did not save, and leaves the saved document alone', () => {
     const saved = Object.freeze({ seen: Object.freeze({ sum: 'Sum' }) })
@@ -149,6 +173,19 @@ describe('the conversation', () => {
       'question-q-run': question.question,
       plan: data.tour.headSha,
     })
+  })
+
+  it('sums up a step: how much was said, whether an answer is due, and which one is unread', () => {
+    const [cover] = /** @type {[import('./model.js').Step]} */ (buildSteps(data))
+    const about = { place: 'cover', asked: data.tour.headSha }
+    const all = [message({ id: 'a', status: 'waiting', ...about })]
+    const state = (/** @type {Record<string, string>} */ heard = {}) =>
+      threadState(all, cover, data.tour, { ...freshState(), heard })
+    expect(threadState([], cover, data.tour, freshState())).toBeNull()
+    expect(state()).toEqual({ count: 1, waiting: true, unread: null })
+    all.push(message({ id: 'r', role: 'claude', replyTo: 'a', ...about }))
+    expect(state()).toEqual({ count: 2, waiting: false, unread: 'r' })
+    expect(state({ cover: 'r' })).toMatchObject({ unread: null })
   })
 
   it('counts a question as waiting until something answers it', () => {

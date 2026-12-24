@@ -105,6 +105,7 @@ describe('saving', () => {
       quiz: {},
       notes: { a: { asked: 'A', text: note } },
       seen: {},
+      heard: {},
     })
     live?.save(state('1'))
     live?.save(state('2'))
@@ -139,7 +140,7 @@ describe('saving', () => {
     vi.useFakeTimers()
     const { set } = runtime()
     const live = await connect(hears())
-    const state = { picks: {}, quiz: {}, notes: {}, seen: {} }
+    const state = { picks: {}, quiz: {}, notes: {}, seen: {}, heard: {} }
     set.mockRejectedValueOnce({ code: 'unavailable' })
     live?.save(state)
     await vi.advanceTimersByTimeAsync(400)

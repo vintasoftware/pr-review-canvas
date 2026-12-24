@@ -1,7 +1,7 @@
 # Drawing scenes and micro-worlds
 
 A scene is the picture at the heart of a landmark. It sits right under the title and the lead, wider
-than the prose (up to 1120 px on a desktop), and the reader looks at it before reading anything
+than the prose (up to 850 px on a desktop), and the reader looks at it before reading anything
 else. So the scene carries the idea, and the prose under it explains what the picture cannot: the
 why, the history, the cost. A reader who only looked at the pictures should still come away with
 the shape of the change.
@@ -105,7 +105,7 @@ write there, and four words on why. The second teaches the same rule in a glance
 - **Words in the markup.** Labels, numbers, and verdicts are HTML (or short SVG `<text>` labels), so
   the browser wraps and aligns them. You write a scene before you see it, and the browser's layout
   is what keeps text from colliding; validation refuses a scene whose markup has no words.
-- **Room to breathe.** Use the width. A diagram of six nodes laid out across 1120 px reads at a
+- **Room to breathe.** Use the width. A diagram of six nodes laid out across the frame reads at a
   glance; the same six crammed into a column do not. Leave white space between groups; let one
   thing be big. Start a tour with a light picture: the first scene is met before the reader holds
   any of the change, so it shows the few parts the change touches, not every wire.
@@ -113,7 +113,7 @@ write there, and four words on why. The second teaches the same rule in a glance
   one picture, labels of a few words, and no label under 0.75 rem. A picture that needs more is two
   landmarks, or the extra parts go in the prose. A moved function, its callers, and its cache are
   three ideas: draw the one the landmark is about.
-- **A phone composition of its own.** On a phone the frame is about 320 px wide, and a diagram
+- **A phone composition of its own.** On a phone the frame is about 390 px wide, and a diagram
   whose meaning is in its wires loses it when its columns stack and the wires go. Draw the phone
   version on purpose under `@media (max-width: 40rem)`: stack each source above its destination
   with a labeled arrow down, turn a matrix into a compact table, keep before and after as two
@@ -388,15 +388,15 @@ Rules:
   a `<script>` may sit inside it. Each scene is its own document in its own frame, so
   `document.querySelector` finds only its own elements, and two landmarks may reuse the same ids
   and class names.
-- **Its size.** The frame is up to 1120 px wide on a desktop (about 75 rem; 1 rem is 15 px) and
-  about 320 px on a phone (about 27 rem at 12 px), and as tall as the scene: nothing is shrunk or
+- **Its size.** The frame is up to 850 px wide on a desktop (about 56 rem; 1 rem is 15 px) and as
+  wide as the screen on a phone (about 32 rem at 12 px), and as tall as the scene: nothing is shrunk or
   cut off, and a tall scene pushes the prose after it down. Lay out with flex and grid, size
   canvases and SVG by width and `aspect-ratio` or `viewBox`, and let rows wrap. A scene taller than
   about 700 px on a desktop pushes the prose out of sight: prefer wide to tall. A `grid` keeps its
   columns on a phone, and three become cramped: set `--cols-phone` (`style="--cols: 3;
 --cols-phone: 1"`) to stack it, or use a `row` that wraps.
 - **Narrow by default.** A `window`, a `term`, a `file`, `bars`, a `timeline`, and a `thread` are
-  at most 26 to 28 rem wide and centered, about a third of a desktop frame, so two sit side by side.
+  at most 26 to 28 rem wide and centered, about half of a desktop frame, so two sit side by side.
   One that should fill the frame, or a long line of code or output, takes
   `style="max-width: none"`; check it in the preview.
 - **What scripts get.** `window.scene` has `reducedMotion` and `color(name)` (a kit token resolved

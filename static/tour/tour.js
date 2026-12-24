@@ -22,16 +22,19 @@ import {
   pickOf,
   planBasis,
   planDoc,
+  progressOf,
   readState,
   signOff,
   stepAsks,
   stepSettled,
   thread,
+  threadState,
   waitingOf,
 } from './model.js'
 import {
   answersHtml,
   codeHtml,
+  emptyHtml,
   handoffHtml,
   headerHtml,
   helpHtml,
@@ -40,18 +43,27 @@ import {
   navHtml,
   noticeHtml,
   optionsHtml,
-  otherRowHtml,
   peopleHtml,
   planListHtml,
-  railHtml,
   restatementHtml,
   stepHtml,
+  stepsHtml,
+  talkHtml,
+  threadHeadHtml,
   threadHtml,
+  threadsHtml,
+  waitingHtml,
   watchHtml,
+  whereHtml,
 } from './view.js'
+
+/** Where the browser remembers that the reader closed AI Chat beside the tour. */
+const CHAT_KEY = 'pr-tour.chat'
 
 /** @param {string} id @returns {HTMLElement} */
 const el = id => /** @type {HTMLElement} */ (document.getElementById(id))
+/** The box a message to Claude is written in. */
+const messageBox = () => /** @type {HTMLTextAreaElement} */ (el('message'))
 /** @param {string} id @returns {string} */
 const typed = id =>
   /** @type {HTMLTextAreaElement | null} */ (document.getElementById(id))?.value.trim() ?? ''
@@ -85,8 +97,12 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /** Changes taken back out of the plan to talk about again, as the reader had approved them. @type {Record<string, import('./model.js').Restatement>} */
   const reopened = {}
   let at = 0
-  /** Whether the asking panel is open; it follows the reader from step to step. */
-  let asking = false
+  /** Nobody can be talked to here: no runtime, no signed-in reader, or a preview. */
+  let alone = preview || typeof (/** @type {any} */ (globalThis).claude?.use) !== 'function'
+  /** AI Chat stands beside the tour in a wide window, floats over it in a narrower one, and is a sheet on a phone. */
+  const wide = matchMedia('(min-width: 1360px)')
+  const phone = matchMedia('(max-width: 599px)')
+  let chatting = wide.matches && remembered() !== 'closed'
 
   const step = () => /** @type {import('./model.js').Step} */ (steps[at])
   const mode = () => modeOf(state, options, live?.isOwner ?? false)
@@ -111,40 +127,78 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   }
 
   const drawn = new WeakMap()
-  /** Puts HTML in a part of the page only when it differs, so focus and text boxes stay. @param {Element | null} host @param {string} html */
+  /**
+   * Puts HTML in a part of the page only when it differs, so focus and text boxes stay.
+   * @param {Element | null} host @param {string} html @returns {boolean} whether it did
+   */
   function put(host, html) {
-    if (host === null || drawn.get(host) === html) return
+    if (host === null || drawn.get(host) === html) return false
     drawn.set(host, html)
-    // The button in use is often inside what is redrawn: the new one in its place takes the focus.
-    const focused = host.contains(document.activeElement) ? document.activeElement : null
-    const nth = focused === null ? -1 : [...host.querySelectorAll('button, input')].indexOf(focused)
+    // The control in use is often inside what is redrawn: the new one in its place takes the focus.
+    const controls = () => /** @type {HTMLElement[]} */ ([...host.querySelectorAll('a, button, input')])
+    const nth = controls().findIndex(c => c === document.activeElement)
     host.innerHTML = html
-    const again = /** @type {HTMLElement | undefined} */ ([...host.querySelectorAll('button, input')][nth])
-    again?.focus()
+    controls()[nth]?.focus()
+    return true
   }
   /** @param {string} name */
   const part = name => el('stage').querySelector(`[data-part="${name}"]`)
+
+  /**
+   * Puts the conversation in AI Chat. A screen reader is read what is added to it, and not the whole
+   * of another step's.
+   * @param {string} html @returns {boolean} whether it changed
+   */
+  function say(html) {
+    const host = el('said')
+    const before = drawn.get(host) ?? ''
+    if (html === before) return false
+    const added = before !== '' && html.startsWith(before)
+    host.setAttribute('aria-live', added ? 'polite' : 'off')
+    if (added) host.insertAdjacentHTML('beforeend', html.slice(before.length))
+    else host.innerHTML = html
+    drawn.set(host, html)
+    return true
+  }
+
+  /** The first step that holds the way, or -1. */
+  const heldAt = () => (preview ? -1 : steps.findIndex(s => !stepSettled(s, state, options)))
+  const chatShown = () => chatting && !alone
+  /** @param {import('./model.js').Step} s */
+  const threadOf = s => threadState(messages, s, tour, state)
+  /** The reader's own change, chosen and not in the plan yet: what they write now is about it. */
+  const changing = () => {
+    const here = step()
+    const chosen = here.kind === 'decision' ? pickOf(state, here.decision) : undefined
+    return here.kind === 'decision' && chosen?.pick === 'other' && chosen.change === undefined
+      ? here.decision
+      : null
+  }
+
+  /** What the reader does before the next step opens, or null. */
+  function toGoOn() {
+    if (preview || stepSettled(step(), state, options)) return null
+    if (changing() !== null) return 'Put your change in the plan to go on'
+    return step().kind === 'decision' ? 'Pick an answer to go on' : 'Find the answer to go on'
+  }
 
   /** Draws everything an answer, a message, or the store can change. */
   function draw() {
     const here = step()
     const said = thread(messages, here.id, stepAsks(here, tour))
     const waiting = waitingOf(said).length > 0
-    const held = !preview && !stepSettled(here, state, options)
-    put(
-      el('rail'),
-      railHtml(steps, at, preview ? -1 : steps.findIndex(s => !stepSettled(s, state, options)), s =>
-        s.kind === 'landmark'
-          ? state.seen[s.landmark.id] === s.landmark.title
-          : s.kind === 'question'
-            ? answerOf(state, s.question).right
-            : s.kind === 'decision' && stepSettled(s, state, options)
-      )
-    )
-    put(el('nav'), navHtml(steps, at, held))
+    const held = heldAt()
+    const shown = chatShown()
+    const unread = (/** @type {import('./model.js').Step} */ s) =>
+      (threadOf(s)?.unread ?? null) !== null && !(shown && s === here)
+    put(el('steps'), stepsHtml(steps, { at, held, progress: s => progressOf(s, state, tour), unread }))
+    put(el('where'), whereHtml(steps, at))
+    put(el('nav'), navHtml(steps, at, toGoOn()))
     const outdated = doc.prHead !== undefined && doc.prHead !== tour.headSha ? doc.prHead : null
     put(el('notice'), noticeHtml({ trouble, outdated, isOwner: live?.isOwner ?? false }))
     const status = live === null ? '' : watchHtml(watching(), command())
+    const proposed = changing() === null ? undefined : openRestatement(said)
+    const talks = options.grill && !alone
 
     if (here.kind === 'cover') {
       put(part('mode'), modeHtml(mode()))
@@ -154,6 +208,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       put(part('answers'), answersHtml(here.question, state, landmark?.title ?? ''))
     } else if (here.kind === 'plan') {
       put(part('plan'), planListHtml(data, state))
+      const outcome = said.filter(ofThePlan)
       put(
         part('handoff'),
         handoffHtml(data, {
@@ -163,40 +218,79 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
           live: live !== null,
           watching: watching(),
           command: command(),
-          said,
-          waiting,
+          said: outcome,
+          waiting: waitingOf(outcome).length > 0,
         })
       )
     } else if (here.kind === 'decision') {
-      const chosen = pickOf(state, here.decision)
-      const talks = options.grill && live !== null
-      const open = chosen?.pick === 'other' && chosen.change === undefined
+      const { key: decision } = here.decision
       const shared = mode() === 'author' ? null : answerLine(author(), here.decision)
-      put(part('options'), optionsHtml(here.decision, chosen, shared))
-      part('other-box')?.toggleAttribute('hidden', !open)
-      put(part('watch'), talks ? status : '')
-      put(part('thread'), threadHtml(said, waiting, watching()))
-      put(part('restatement'), restatementHtml(reopened[here.decision.key] ?? openRestatement(said)))
-      put(
-        part('other-row'),
-        otherRowHtml(
-          talks,
-          said.some(m => m.kind === 'change')
-        )
-      )
+      const begun = said.some(m => m.kind === 'change')
+      const again = changing() === null ? undefined : reopened[decision]
+      put(part('options'), optionsHtml(here.decision, pickOf(state, here.decision), shared))
+      part('other')?.toggleAttribute('hidden', changing() === null)
+      part('words')?.toggleAttribute('hidden', again !== undefined || (talks && begun))
+      const talk = { talks, begun, waiting, proposed: proposed !== undefined }
+      put(part('talk'), again === undefined ? talkHtml(talk) : '')
+      put(part('proposal'), restatementHtml(again))
     }
 
-    // The reader's own change is talked through on the decision itself, and the plan's on the plan.
-    const talking =
-      here.kind === 'plan' || (here.kind === 'decision' && pickOf(state, here.decision)?.pick === 'other')
-    const canAsk = live !== null && here.kind !== 'cover' && !talking
-    el('ask').hidden = !canAsk
-    el('ask').setAttribute('aria-expanded', String(asking))
-    el('talk').hidden = !canAsk || !asking
-    document.body.classList.toggle('talking', canAsk && asking)
+    const fresh = steps.filter(unread).length
+    el('ask').hidden = alone || (shown && wide.matches)
+    el('ask').setAttribute('aria-expanded', String(shown))
+    el('ask-new').hidden = fresh === 0
+    el('ask-new').textContent = `${fresh} new`
+    el('chat').hidden = !shown
+    el('layout').classList.toggle('chatting', shown)
+    const sheet = shown && phone.matches
+    el('chat').setAttribute('role', sheet ? 'dialog' : 'complementary')
+    el('chat').setAttribute('aria-modal', String(sheet))
+    for (const id of ['header', 'notice', 'rail', 'page']) el(id).toggleAttribute('inert', sheet)
+    put(el('thread'), threadHeadHtml(here, fresh))
+    put(el('threads'), threadsHtml(steps, { at, held, state: threadOf }))
+    put(el('chat-watch'), status)
+    const told = say(threadHtml(said) || emptyHtml(here))
+    const due = put(el('waiting'), waitingHtml(waiting, watching()))
+    const offered = put(
+      el('proposal'),
+      restatementHtml(
+        here.kind === 'decision' && reopened[here.decision.key] === undefined ? proposed : undefined
+      )
+    )
+    // A proposed change is read from its top; anything else said, at its end.
+    const transcript = el('transcript')
+    messageBox().rows = el('proposal').innerHTML === '' ? 3 : 1
+    if (told || due || offered)
+      transcript.scrollTop =
+        el('proposal').innerHTML === '' ? transcript.scrollHeight : el('proposal').offsetTop - 12
+    fit()
+    messageBox().placeholder =
+      changing() !== null && options.grill
+        ? 'Say more about the change you want…'
+        : `Ask about ${here.kind === 'cover' ? 'the tour' : here.kind === 'plan' ? 'the plan' : `this ${here.kind}`}…`
+    const enough = /** @type {HTMLElement} */ (el('chat').querySelector('[data-act="enough"]'))
+    enough.hidden =
+      !talks || changing() === null || !said.some(m => m.kind === 'change') || proposed !== undefined
     for (const mic of document.querySelectorAll('.mic')) /** @type {HTMLElement} */ (mic).hidden = !canSpeak()
-    put(el('talk-watch'), status)
-    put(el('talk-thread'), threadHtml(said, waiting, watching()))
+    hear(here, said)
+  }
+
+  /**
+   * An answer counts as read once it is on screen: in AI Chat, or on the plan for what came of it.
+   * @param {import('./model.js').Step} here @param {Message[]} said
+   */
+  function hear(here, said) {
+    const unread = threadOf(here)?.unread ?? null
+    if (unread === null) return
+    const answer = said.find(m => m.id === unread)
+    if (chatShown() || (here.kind === 'plan' && answer !== undefined && ofThePlan(answer)))
+      change(s => void (s.heard[here.id] = unread))
+  }
+
+  /** Whether a message is what came of the plan, which the plan's own box shows. @param {Message} m */
+  const ofThePlan = m => {
+    const asked = m.role === 'reader' ? m : messages.find(a => a.id === m.replyTo)
+    return asked?.kind === 'finish' || asked?.kind === 'apply'
   }
 
   /** Draws the step at `at` whole: its text boxes, its frames, and then its changing parts. */
@@ -209,8 +303,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       data,
       id => drafts[id] ?? (here.kind === 'landmark' ? noteOf(state, here.landmark) : '')
     )
-    const question = /** @type {HTMLTextAreaElement} */ (el('talk-text'))
-    question.value = drafts[`ask-${here.id}`] ?? ''
+    messageBox().value = drafts[`ask-${here.id}`] ?? ''
     if (here.kind === 'landmark') {
       const { landmark } = here
       for (const host of /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll('[data-frame]'))) {
@@ -227,7 +320,13 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       if (state.seen[landmark.id] !== landmark.title) change(s => void (s.seen[landmark.id] = landmark.title))
     }
     draw()
-    el('rail').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    el('steps').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** Tells the styles how much of the window the title still takes, so what stands beside the step fits under it. */
+  function fit() {
+    const above = Math.max(0, el('layout').getBoundingClientRect().top)
+    el('layout').style.setProperty('--above', `${above}px`)
   }
 
   /** The step the address names, or the first one still held open before it. */
@@ -244,7 +343,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /** Shows the step the address names from its top, its heading the place a screen reader goes on from. */
   function arrive() {
     follow()
-    window.scrollTo(0, 0)
+    // The title of the pull request, once scrolled past, stays out of the way.
+    const top = el('layout').getBoundingClientRect().top + window.scrollY
+    window.scrollTo(0, Math.min(window.scrollY, top))
     el('stage').querySelector('h2')?.focus({ preventScroll: true })
   }
 
@@ -275,13 +376,20 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     return true
   }
 
-  /** Sends what a box holds and empties it once it is on its way. @param {Message['kind']} kind @param {string} id @param {string} draft */
+  /**
+   * Sends what a box holds, and empties it at once. What could not be sent is put back.
+   * @param {Message['kind']} kind @param {string} id @param {string} draft
+   */
   async function sendBox(kind, id, draft) {
-    const text = typed(id)
-    if (text === '' || !(await send(kind, text))) return
+    const box = /** @type {HTMLTextAreaElement} */ (el(id))
+    const text = box.value.trim()
+    if (text === '') return
+    box.value = ''
     delete drafts[draft]
-    const box = /** @type {HTMLTextAreaElement | null} */ (document.getElementById(id))
-    if (box?.value.trim() === text) box.value = ''
+    if (await send(kind, text)) return
+    drafts[draft] = text
+    // The message box is every step's: it takes the words back only on the step they are about.
+    if (id !== 'message' || draft === `ask-${step().id}`) box.value = text
   }
 
   /** @param {import('./model.js').Pick['pick']} side */
@@ -290,14 +398,10 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     if (here.kind !== 'decision') return
     const d = here.decision
     const chosen = pickOf(state, d)
-    // The change already in the plan opens again to be talked through; any other choice is undone.
-    if (chosen?.pick === side && chosen.change === undefined) {
-      undo()
-      return
-    }
+    if (chosen?.pick === side && chosen.change === undefined) return
+    // The change already in the plan opens again, to be edited or talked through.
     if (side === 'other' && chosen?.change !== undefined) reopened[d.key] = chosen.change
     change(s => void (s.picks[d.key] = { pick: side, asked: askedOf(d) }))
-    if (side === 'other') document.getElementById(`other-${d.key}`)?.focus()
   }
 
   function undo() {
@@ -334,11 +438,46 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     change(s => void (s.finished = finished))
   }
 
+  /** What the browser remembers of AI Chat, where it may keep anything. */
+  function remembered() {
+    try {
+      return localStorage.getItem(CHAT_KEY)
+    } catch {
+      return null
+    }
+  }
+
+  /** @param {boolean} open */
+  function setChat(open) {
+    chatting = open
+    try {
+      // Only a chat beside the tour is a way of working; a floating one is opened for a question.
+      if (wide.matches) localStorage.setItem(CHAT_KEY, open ? 'open' : 'closed')
+    } catch {
+      // It opens as it does for everyone the next time.
+    }
+    draw()
+    if (!open) el('ask').focus()
+    // On a touch screen the focus would bring up the keyboard over what the reader came to read.
+    else if (matchMedia('(pointer: coarse)').matches) el('chat').querySelector('h2')?.focus()
+    else messageBox().focus({ preventScroll: true })
+  }
+
+  /** Opens or closes the list under a button, and closes the other one. @param {HTMLElement | null} button */
+  function pop(button) {
+    for (const each of document.querySelectorAll('[data-pop]')) {
+      const open = each === button && each.getAttribute('aria-expanded') !== 'true'
+      each.setAttribute('aria-expanded', String(open))
+      if (open) each.nextElementSibling?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
   /** @type {Record<string, (target: HTMLElement) => unknown>} */
   const acts = {
+    pop,
     back: () => go(at - 1),
     next: () => go(at + 1),
-    pick: t => pick(/** @type {any} */ (t.dataset['pick'])),
+    revise: () => pick('other'),
     undo,
     answer: t => {
       const here = step()
@@ -360,29 +499,28 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
         tab.setAttribute('aria-pressed', String(tab === t))
       put(el('code').querySelector('[data-code]'), codeHtml(here.landmark, data.blobBase, view))
     },
-    ask: () => {
-      asking = !asking
-      draw()
-      if (asking) el('talk-text').focus()
+    chat: () => setChat(!chatting),
+    'open-chat': () => setChat(true),
+    'close-chat': () => setChat(false),
+    send: () => {
+      const d = options.grill ? changing() : null
+      if (d !== null && typed('message') !== '') delete reopened[d.key]
+      return sendBox(d === null ? 'question' : 'change', 'message', `ask-${step().id}`)
     },
-    'close-talk': () => {
-      asking = false
-      draw()
-      el('ask').focus()
-    },
-    'send-ask': () => sendBox('question', 'talk-text', `ask-${step().id}`),
     say: () => {
-      const here = step()
-      if (here.kind !== 'decision') return undefined
-      delete reopened[here.decision.key]
-      return sendBox('change', `other-${here.decision.key}`, `other-${here.decision.key}`)
+      const d = changing()
+      if (d === null || typed(`other-${d.key}`) === '') return undefined
+      const sent = sendBox('change', `other-${d.key}`, `other-${d.key}`)
+      setChat(true)
+      return sent
     },
     enough: () => send('enough', ''),
     'own-words': () => {
       const here = step()
       if (here.kind !== 'decision') return
       const said = thread(messages, here.id, stepAsks(here, tour))
-      settle(ownWords(said, typed(`other-${here.decision.key}`), here.decision))
+      const draft = [typed(`other-${here.decision.key}`), changing() === null ? '' : typed('message')]
+      settle(ownWords(said, draft.filter(w => w !== '').join('\n'), here.decision))
     },
     approve: () => {
       const where = typed('re-where')
@@ -392,12 +530,21 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       const unchanged = typed('re-same')
       if (typed('re-what') !== '')
         settle({ what: typed('re-what'), where, ...(unchanged === '' ? {} : { unchanged }) })
+      // What was settled is on the step, which a floating chat would cover.
+      if (chatShown() && !wide.matches) setChat(false)
+      const next = /** @type {HTMLElement | null} */ (el('nav').querySelector('[data-act="next"]'))
+      next?.focus()
     },
     confirm,
     apply: () => send('apply', 'Make the changes in the plan.'),
-    update: () => send('update', 'Update the tour to the pull request as it is now.', el('notice')),
+    update: () => {
+      setChat(true)
+      return send('update', 'Update the tour to the pull request as it is now.', el('notice'))
+    },
     copy: async t => {
-      const text = el('plan-text')
+      const text = /** @type {HTMLElement} */ (
+        t.previousElementSibling?.matches('code') ? t.previousElementSibling : el('plan-text')
+      )
       try {
         await navigator.clipboard.writeText(text.textContent ?? '')
         t.textContent = 'Copied'
@@ -452,39 +599,63 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     const target = /** @type {Element} */ (event.target)
     if (target.closest('a[aria-disabled="true"]') !== null) event.preventDefault()
     const acting = /** @type {HTMLElement | null} */ (target.closest('[data-act]'))
+    // A press outside an open list closes it, and so does the link chosen in it.
+    const inList = target.closest('.pop') !== null && target.closest('a:not([aria-disabled])') === null
+    if (acting?.dataset['pop'] === undefined && !inList) pop(null)
     if (acting !== null) acts[acting.dataset['act'] ?? '']?.(acting)
   })
   document.addEventListener('change', event => {
     const target = /** @type {HTMLInputElement} */ (event.target)
     if (target.id === 'mode') change(s => void (s.mode = target.checked ? 'author' : 'reviewer'))
+    else if (target.name === 'pick') pick(/** @type {any} */ (target.value))
   })
   document.addEventListener('input', event => {
     const { id, value } = /** @type {HTMLTextAreaElement} */ (event.target)
     const here = step()
     if (id.startsWith('note-') && here.kind === 'landmark')
       change(s => void (s.notes[here.landmark.id] = { asked: here.landmark.title, text: value }))
-    else if (id === 'talk-text') drafts[`ask-${step().id}`] = value
+    else if (id === 'message') drafts[`ask-${here.id}`] = value
     else if (id.startsWith('other-')) drafts[id] = value
   })
   document.addEventListener('keydown', event => {
     const target = /** @type {Element} */ (event.target)
-    if (event.key === 'Escape' && asking && el('talk').contains(target)) acts['close-talk']?.(el('talk'))
-    if (event.metaKey || event.ctrlKey || event.altKey || target.closest('textarea, input, dialog') !== null)
+    if (target.closest('dialog') !== null) return
+    if (event.key === 'Escape') {
+      const open = /** @type {HTMLElement | null} */ (
+        document.querySelector('[data-pop][aria-expanded="true"]')
+      )
+      if (open !== null) {
+        pop(null)
+        open.focus()
+      } else if (chatShown() && (!wide.matches || el('chat').contains(target))) setChat(false)
       return
+    }
+    // Enter sends, as in any chat; it ends a word being composed, and is a new line on a touch keyboard.
+    if (event.key === 'Enter' && target.id === 'message') {
+      if (event.shiftKey || event.isComposing || matchMedia('(pointer: coarse)').matches) return
+      event.preventDefault()
+      acts['send']?.(el('message'))
+      return
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey || target.closest('textarea') !== null) return
     /** @type {Record<string, () => unknown>} */
     const keys = {
+      // Also on an answer's radio, whose up and down pick another one: going on must not change it.
       ArrowRight: () => go(at + 1),
       ArrowLeft: () => go(at - 1),
       k: () => pick('keep'),
       a: () => pick('change'),
-      c: () => pick('other'),
+      c: () => {
+        pick('other')
+        part('other')?.querySelector('textarea')?.focus()
+      },
       i: () => {
         const code = /** @type {HTMLDetailsElement | null} */ (document.getElementById('code'))
         if (code === null) return
         code.open = !code.open
         if (code.open) code.scrollIntoView({ block: 'start' })
       },
-      '/': () => el('ask').hidden || acts['ask']?.(el('ask')),
+      '/': () => alone || setChat(true),
       '?': () => acts['help']?.(el('ask')),
     }
     const act = keys[event.key]
@@ -499,6 +670,13 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   new MutationObserver(() => tellFramesTheme(theme())).observe(document.documentElement, {
     attributeFilter: ['data-theme'],
   })
+  window.addEventListener('scroll', fit, { passive: true })
+  window.addEventListener('resize', fit)
+  for (const width of [wide, phone])
+    width.addEventListener('change', () => {
+      if (width === wide) chatting = wide.matches && remembered() !== 'closed'
+      draw()
+    })
   // "Watching" goes stale by the clock alone, so it is looked at again now and then.
   setInterval(draw, 60_000)
 
@@ -521,8 +699,10 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
         here.kind === 'landmark'
           ? /** @type {HTMLTextAreaElement | null} */ (document.getElementById(`note-${here.landmark.id}`))
           : null
-      if (note !== null && note !== document.activeElement && here.kind === 'landmark')
+      if (note !== null && note !== document.activeElement && here.kind === 'landmark') {
         note.value = noteOf(state, here.landmark)
+        if (note.value !== '') note.closest('details')?.setAttribute('open', '')
+      }
       if (`#${here.id}` !== (location.hash || '#cover')) follow()
       else draw()
     },
@@ -551,6 +731,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   async function join() {
     live = await connecting
     if (live === null) {
+      alone = true
       trouble = preview ? null : 'alone'
     } else {
       if (early === null) live.save(state)

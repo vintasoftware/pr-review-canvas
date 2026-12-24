@@ -1,7 +1,7 @@
 # The gallery
 
 Real pull requests from open-source projects, each drawn with one technique at its best, at
-the 1120 px a tour page gives a picture. Draw the entries you want to see with
+the 850 px a tour page gives a picture. Draw the entries you want to see with
 `pr-review tour gallery <slug> [<slug>…]`, which prints the path of each picture, and look at
 the pictures before reading the HTML: the picture is the lesson, the HTML is how it was built.
 Copy the craft, never the content: your tour draws its own change.

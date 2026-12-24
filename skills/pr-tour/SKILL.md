@@ -32,8 +32,8 @@ pr-review tour prepare --pr <n>          # or --branch, --uncommitted, --base <r
 
 `--force` writes the tour again from a blank page. Add it only when the user passes it.
 
-- `error` saying that tours are off: tell the user what it says about where the page is stored, and turn
-  them on in `pr-review.config.yml` only when the user says the project allows it.
+- `error` saying that tours are off: the project chose that. Tell the user what it says about where the
+  page is stored, and leave `pr-review.config.yml` as it is unless they say the project now allows it.
 - `status: "exists"`: this commit has a tour. When `page.headSha` is this `headSha`, it is published: read
   [watch.md](watch.md) and watch it. Otherwise go to step 4.
 - `guide: null`: the project has no tour guide. Offer `/pr-tour-setup`, once, and go on without it

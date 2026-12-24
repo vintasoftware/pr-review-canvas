@@ -1,6 +1,5 @@
 // A tour model of the synthetic pull request, valid against its diff: what the tour tests write
 // and what the validator is expected to pass.
-import { DEFAULT_PROJECT_CONFIG, type LoadedProjectConfig, type ProjectConfig } from '../project-config.js'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { TourArtifact, TourModel } from '../contract/tour.js'
@@ -113,13 +112,4 @@ export async function writeTourFiles(
   await writeFile(path.join(tourDir, 'tour-model.json'), JSON.stringify({ ...model, landmarks }))
   await mkdir(scenesDir, { recursive: true })
   for (const l of model.landmarks) await writeFile(path.join(scenesDir, `${l.id}.scene.html`), l.scene ?? '')
-}
-
-/** A project that turned tours on, with whatever else a test sets; the shipped config has them off. */
-export function toursOn(tour: Partial<ProjectConfig['tour']> = {}): LoadedProjectConfig {
-  const config = {
-    ...DEFAULT_PROJECT_CONFIG,
-    tour: { ...DEFAULT_PROJECT_CONFIG.tour, enabled: true, ...tour },
-  }
-  return { config, warnings: [], source: null }
 }

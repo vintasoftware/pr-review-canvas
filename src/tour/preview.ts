@@ -22,19 +22,19 @@ export interface Viewport {
 }
 
 /**
- * The desktop the tour's stage is drawn for: the prose is 760 pixels wide, the pictures up to
- * 1120, and the window is tall enough to hold the title, the lead, and the picture under them.
+ * A desktop window that gives a step its full width beside the list of steps, and is tall enough to
+ * hold the title, the lead, and the picture under them.
  */
 export const PREVIEW_VIEWPORT: Viewport = { width: 1280, height: 1400 }
 /** A phone, where a scene must still read: the design promises phone parity. */
 export const PHONE_VIEWPORT: Viewport = { width: 390, height: 1600 }
 /** A picture alone, at the width the desktop page gives it, so a tall one is seen whole. */
-export const FIGURE_VIEWPORT: Viewport = { width: 1120, height: 1400 }
+export const FIGURE_VIEWPORT: Viewport = { width: 848, height: 1400 }
 /**
  * A picture alone at the width a phone page gives it: a phone page is taller than any window, so
  * this is where the phone composition of a picture is seen whole.
  */
-export const FIGURE_PHONE_VIEWPORT: Viewport = { width: 350, height: 2400 }
+export const FIGURE_PHONE_VIEWPORT: Viewport = { width: 390, height: 2400 }
 
 export interface PreviewDeps {
   env: NodeJS.ProcessEnv

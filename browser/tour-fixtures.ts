@@ -84,8 +84,6 @@ export const test = base.extend<{ openTour: OpenTour }>({
   openTour: async ({ page }, use) => {
     const dir = await mkdtemp(path.join(tmpdir(), 'tour-page-'))
     const closers: Array<() => Promise<void>> = []
-    // The fonts come from the web on claude.ai; a spec draws with the ones installed.
-    await page.route('https://fonts.googleapis.com/**', route => route.abort())
     await use(async ({ hash = '', options, tour: over, ...runtime } = {}) => {
       const tour = { ...(await fixtureTour()), ...over }
       const context = {

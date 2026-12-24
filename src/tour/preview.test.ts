@@ -5,7 +5,7 @@ import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ghFor42, gitForLocal } from '../testing/synthetic.js'
-import { syntheticTourModel, toursOn, writeTourFiles } from '../testing/synthetic-tour.js'
+import { syntheticTourModel, writeTourFiles } from '../testing/synthetic-tour.js'
 import { makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
 import { prepareTour } from './prepare.js'
 import { findBrowser, headlessScreenshot, PHONE_VIEWPORT, previewTour, servePage } from './preview.js'
@@ -123,7 +123,7 @@ describe('servePage', () => {
 
 describe('previewTour', () => {
   async function preparedLocal() {
-    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42(), projectConfig: toursOn() })
+    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
     const prepared = await prepareTour(
       t.ctx,
       { kind: 'local', source: 'uncommitted' },
@@ -163,7 +163,7 @@ describe('previewTour', () => {
       '02-world-micro.png',
       '02-world-micro-phone.png',
     ])
-    expect(shots.slice(0, 4).map(s => s.width)).toEqual([1280, 390, 1120, 350])
+    expect(shots.slice(0, 4).map(s => s.width)).toEqual([1280, 390, 848, 390])
     expect(shots.slice(-2).map(s => s.name)).toEqual(['d1-sum-over-product.png', 'q1-q-run.png'])
     expect(shots.at(-2)?.url).toMatch(/\/\?preview#decision-sum-over-product$/)
     expect(result.screenshots).toHaveLength(shots.length)

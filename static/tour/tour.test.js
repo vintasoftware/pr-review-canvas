@@ -38,6 +38,32 @@ const type = (selector, value) => {
   $(selector).value = value
   $(selector).dispatchEvent(new Event('input', { bubbles: true }))
 }
+/** @param {'keep' | 'change' | 'other'} side the answer's radio, pressed */
+const choose = async side => {
+  $(`input[value="${side}"]`).click()
+  await settle()
+}
+const chosen = () => $('input[name="pick"]:checked')?.value
+/** The width of the window, for the page's own media queries. @param {number} px */
+const windowOf = px => {
+  const lists = /** @type {Array<() => void>} */ ([])
+  let width = px
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+    const [, bound, at] = /\((min|max)-width: (\d+)px\)/.exec(query) ?? []
+    return /** @type {any} */ ({
+      get matches() {
+        return bound === 'min' ? width >= Number(at) : bound === 'max' ? width <= Number(at) : coarse
+      },
+      addEventListener: (/** @type {string} */ _name, /** @type {() => void} */ run) => lists.push(run),
+    })
+  })
+  return (/** @type {number} */ next) => {
+    width = next
+    for (const run of lists) run()
+  }
+}
+/** Whether the pointer is a finger. */
+let coarse = false
 /** @param {string} hash */
 const goTo = async hash => {
   location.hash = hash
@@ -124,6 +150,8 @@ async function open({ options = {}, data = {}, hash = '', start = {}, ...runtime
 
 beforeEach(() => {
   undo = []
+  coarse = false
+  localStorage.clear()
   window.scrollTo = () => undefined
   Element.prototype.scrollIntoView = () => undefined
 })
@@ -163,7 +191,7 @@ describe('moving through the tour', () => {
     expect(location.hash).toBe('#decision-sum-over-product')
     expect($('#stage').dataset.kind).toBe('decision')
     // A link to a closed step does nothing.
-    $('#rail a[href="#plan"]').click()
+    $('#steps a[href="#plan"]').click()
     await settle()
     expect(location.hash).toBe('#decision-sum-over-product')
     await goTo('#no-such-step')
@@ -250,15 +278,19 @@ describe('scenes', () => {
 })
 
 describe('answering', () => {
-  it('chooses, undoes, and chooses again, and saves only the last', async () => {
+  it('chooses, clears, and chooses again, and saves only the last', async () => {
     await open({ hash: '#decision-sum-over-product' })
-    await press('pick', '[data-pick="change"]')
+    await choose('change')
+    expect(chosen()).toBe('change')
     await press('undo')
-    expect($('[data-act="pick"][aria-pressed="true"]')).toBeNull()
+    expect(chosen()).toBeUndefined()
     await key('a')
     await key('a')
-    expect($('[data-act="pick"][aria-pressed="true"]')).toBeNull()
-    await key('k')
+    expect(chosen()).toBe('change')
+    await choose('keep')
+    // With the focus still on the answer, going on leaves it as it is.
+    await key('ArrowRight', $('input[value="keep"]'))
+    expect(location.hash).toBe('#decision-export-b')
     await settle(450)
     expect(saved('state').picks).toEqual({ [first.key]: { pick: 'keep', asked: askedOf(first) } })
   })
@@ -285,7 +317,7 @@ describe('answering', () => {
       hash: '#landmark-sum',
       start: { drafts: { 'ask-landmark-sum': 'kept over a reload' } },
     })
-    expect($('#talk-text').value).toBe('kept over a reload')
+    expect($('#message').value).toBe('kept over a reload')
     type('#note-sum', 'why a sum?')
     await settle(450)
     expect(saved('state').notes).toEqual({ sum: { asked: 'Sum, not product', text: 'why a sum?' } })
@@ -295,7 +327,7 @@ describe('answering', () => {
     })
     await settle()
     expect($('#note-sum').value).toBe('from my phone')
-    type('#talk-text', 'half a question')
+    type('#message', 'half a question')
     expect(page.drafts).toMatchObject({ 'ask-landmark-sum': 'half a question' })
   })
 
@@ -317,10 +349,11 @@ describe('talking to Claude', () => {
   it('asks about the step on screen, rings for the session, and draws its answer there', async () => {
     await open({ hash: '#landmark-sum' })
     await key('/')
-    await press('send-ask')
+    expect(document.activeElement?.id).toBe('message')
+    await press('send')
     expect(sent()).toEqual([])
-    type('#talk-text', 'Why not a product?')
-    await press('send-ask')
+    type('#message', 'Why not a product?')
+    await press('send')
     expect(sent()).toMatchObject([
       {
         place: 'landmark-sum',
@@ -330,24 +363,26 @@ describe('talking to Claude', () => {
         text: 'Why not a product?',
       },
     ])
-    expect($('#talk-text').value).toBe('')
+    expect($('#message').value).toBe('')
     expect(store().comments).toHaveLength(1)
     expect(store().comments[0]?.text).not.toContain('Why not a product?')
-    expect($('#talk-thread').textContent).toContain('It waits until your Claude is watching')
+    expect($('#waiting').textContent).toContain('It waits until your Claude is watching')
     store().write(`${MINE}/watch`, { state: 'watching', at: new Date().toISOString(), every: 5 })
     await settle()
-    expect($('#talk-thread').textContent).toContain('Claude is reading the code')
+    expect($('#waiting').textContent).toContain('Claude is reading the code')
     await claudeSays({ text: 'The spec says **sum**.' })
-    expect($('#talk-thread strong').textContent).toBe('sum')
+    expect($('#said strong').textContent).toBe('sum')
+    expect($('#waiting').textContent).toBe('')
     // The same thread rings the next time, and closing gives the button the focus back.
-    type('#talk-text', 'Where?')
-    await press('send-ask')
+    type('#message', 'Where?')
+    await press('send')
     expect(new Set(store().comments.map(c => c.threadId)).size).toBe(1)
-    await key('Escape', $('#talk-text'))
-    expect($('#talk').hidden).toBe(true)
-    await press('ask')
-    await press('ask')
-    expect($('#talk').hidden).toBe(true)
+    await key('Escape', $('#message'))
+    expect($('#chat').hidden).toBe(true)
+    expect(document.activeElement?.id).toBe('ask')
+    await press('chat')
+    await press('chat')
+    expect($('#chat').hidden).toBe(true)
   })
 
   it('takes a session that missed two looks as gone', async () => {
@@ -356,13 +391,13 @@ describe('talking to Claude', () => {
       hash: '#landmark-sum',
       docs: { [`${MINE}/watch`]: { state: 'watching', at: old, every: 5 } },
     })
-    expect($('#talk-watch').textContent).toContain('No Claude is watching yet')
+    expect($('#chat-watch').textContent).toContain('No Claude is watching')
     store().write(`${MINE}/watch`, { state: 'watching', at: old, every: 30 })
     await settle()
-    expect($('#talk-watch').textContent).toContain('is watching this tour')
+    expect($('#chat-watch').textContent).toContain('is watching this tour')
     store().write(`${MINE}/watch`, { state: 'away', at: new Date().toISOString(), every: 5 })
     await settle()
-    expect($('#talk-watch').textContent).toContain('/pr-tour 42')
+    expect($('#chat-watch').textContent).toContain('/pr-tour 42')
   })
 
   it("gives a teammate the tour's address to run, since their clone may not know it", async () => {
@@ -373,10 +408,10 @@ describe('talking to Claude', () => {
       canSend: 'writers_only',
       docs: { 'live/tour': { url } },
     })
-    expect($('#talk-watch').textContent).toContain(`/pr-tour ${url}`)
-    await press('ask')
-    type('#talk-text', 'Why?')
-    await press('send-ask')
+    expect($('#chat-watch').textContent).toContain(`/pr-tour ${url}`)
+    await press('chat')
+    type('#message', 'Why?')
+    await press('send')
     // They cannot ring, so the message waits for their session to look.
     expect(sent()).toHaveLength(1)
     expect(store().comments).toEqual([])
@@ -388,38 +423,56 @@ describe('talking to Claude', () => {
     expect(document.activeElement?.id).toBe('other-sum-over-product')
     type('#other-sum-over-product', 'a product')
     await press('say')
+    // The talk goes on in AI Chat, and the decision says where it stands.
+    expect($('#chat').hidden).toBe(false)
+    expect($('[data-part="words"]').hidden).toBe(true)
+    expect($('[data-part="talk"]').textContent).toContain('reading your message')
     await claudeSays({ text: 'For which callers?' })
-    expect($('[data-act="say"]').textContent).toBe('Send')
+    expect($('[data-part="talk"]').textContent).toContain('your turn')
+    type('#message', 'all of them')
+    await key('Enter', $('#message'))
     await press('enough')
     await claudeSays({ text: 'I have enough.', change })
+    expect($('[data-act="enough"]').hidden).toBe(true)
+    expect($('[data-part="talk"]').textContent).toContain('Claude proposed a change')
+    await press('close-chat')
+    await press('open-chat')
     expect(
       sent()
         .filter(m => m.role === 'reader')
         .map(m => m.kind)
-    ).toEqual(['change', 'enough'])
+    ).toEqual(['change', 'change', 'enough'])
     $('#re-what').value = ''
     await press('approve')
     expect($('#re-what')).not.toBeNull()
     $('#re-what').value = 'Multiply both'
     $('#re-same').value = ''
     await press('approve')
-    expect($('[data-pick="other"]').textContent).toContain('Multiply both')
-    expect($('[data-part="other-box"]').hidden).toBe(true)
-    // Choosing it again opens the conversation where it was, with the change as they approved it.
-    await key('c')
+    expect($('[data-part="options"]').textContent).toContain('Multiply both')
+    expect($('[data-part="other"]').hidden).toBe(true)
+    // What was settled is in view, and the way on has the focus.
+    expect($('#chat').hidden).toBe(true)
+    expect(document.activeElement?.getAttribute('data-act')).toBe('next')
+    // It can be edited on the decision, as they approved it.
+    await press('revise')
     await goTo('#landmark-sum')
     await goTo('#decision-sum-over-product')
-    expect($('#re-what').value).toBe('Multiply both')
-    expect($('[data-part="other-box"]').hidden).toBe(false)
-    expect($('[data-part="thread"]').textContent).toContain('For which callers?')
+    expect($('[data-part="proposal"] #re-what').value).toBe('Multiply both')
+    expect($('[data-part="other"]').hidden).toBe(false)
+    expect($('#said').textContent).toContain('For which callers?')
     $('#re-same').value = 'the import'
     await press('approve')
     await settle(450)
     expect(saved('state').picks[first.key].change).toEqual({ ...change, what: 'Multiply both' })
     // Writing again sets it aside, for Claude to restate.
     await key('c')
-    type('#other-sum-over-product', 'on second thought')
-    await press('say')
+    type('#message', 'on second thought')
+    await press('send')
+    expect(
+      sent()
+        .filter(m => m.role === 'reader')
+        .at(-1).kind
+    ).toBe('change')
     expect($('#re-what')).toBeNull()
   })
 
@@ -428,10 +481,16 @@ describe('talking to Claude', () => {
     await key('c')
     expect($('[data-act="say"]')).toBeNull()
     await press('own-words')
-    expect($('[data-part="other-box"]').hidden).toBe(false)
+    expect($('[data-part="other"]').hidden).toBe(false)
     type('#other-sum-over-product', 'a product')
     await press('own-words')
-    expect($('[data-pick="other"]').textContent).toContain('a product')
+    expect($('[data-part="options"]').textContent).toContain('a product')
+    // A message on that decision is a question: nobody talks changes through here.
+    await press('revise')
+    await press('chat')
+    type('#message', 'What else calls it?')
+    await press('send')
+    expect(sent()).toMatchObject([{ kind: 'question' }])
   })
 
   it('shows a reviewer what the author decided, and picks nothing for them', async () => {
@@ -451,7 +510,141 @@ describe('talking to Claude', () => {
     expect($('[data-part="people"]').textContent).toContain('Someone, as the author')
     await goTo('#decision-sum-over-product')
     expect(text()).toContain('For reference: Name of u_ana, as the author, kept it.')
-    expect($('[data-act="pick"][aria-pressed="true"]')).toBeNull()
+    expect(chosen()).toBeUndefined()
+  })
+})
+
+describe('AI Chat', () => {
+  const answered = {
+    [`${MINE}/talk/m/q`]: {
+      place: 'landmark-sum',
+      asked: 'Sum, not product',
+      role: 'reader',
+      kind: 'question',
+      status: 'done',
+      text: 'Why?',
+      at: '2026-01-01T00:00:00Z',
+    },
+    [`${MINE}/talk/m/r`]: {
+      place: 'landmark-sum',
+      role: 'claude',
+      kind: 'answer',
+      text: 'Because.',
+      at: '2026-01-01T00:01:00Z',
+      replyTo: 'q',
+    },
+  }
+
+  it('stands beside the tour in a wide window, until the reader closes it there', async () => {
+    const resize = windowOf(1440)
+    await open()
+    expect($('#chat').hidden).toBe(false)
+    expect($('#ask').hidden).toBe(true)
+    await press('close-chat')
+    expect($('#ask').hidden).toBe(false)
+    // In a narrower window it floats over the step, so it opens for a question and is not kept.
+    resize(1100)
+    expect($('#chat').hidden).toBe(true)
+    await press('chat')
+    expect($('#chat').getAttribute('role')).toBe('complementary')
+    await key('Escape')
+    expect($('#chat').hidden).toBe(true)
+    leave()
+    windowOf(1440)
+    await open()
+    expect($('#chat').hidden).toBe(true)
+  })
+
+  it('covers a phone, where nothing behind it can be reached', async () => {
+    windowOf(390)
+    coarse = true
+    await open({ hash: '#landmark-sum' })
+    await press('chat')
+    expect($('#chat').getAttribute('role')).toBe('dialog')
+    expect($('#page').hasAttribute('inert')).toBe(true)
+    // No keyboard comes up over the conversation, and Enter is a new line there.
+    expect(document.activeElement).toBe($('#chat h2'))
+    type('#message', 'Why?')
+    await key('Enter', $('#message'))
+    expect(sent()).toEqual([])
+    await press('close-chat')
+    expect($('#page').hasAttribute('inert')).toBe(false)
+  })
+
+  it('sends with Enter, but not a new line or a word still being composed', async () => {
+    await open({ hash: '#landmark-sum' })
+    await press('chat')
+    type('#message', 'Why?')
+    for (const how of [{ shiftKey: true }, { isComposing: true }]) {
+      $('#message').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...how }))
+      await settle()
+      expect(sent()).toEqual([])
+    }
+    await key('Enter', $('#message'))
+    expect(sent()).toMatchObject([{ kind: 'question', text: 'Why?' }])
+  })
+
+  it('marks an answer nobody read, on the step and on the button, until it is on screen', async () => {
+    await open({ docs: answered })
+    expect($('#ask-new').textContent).toBe('1 new')
+    expect($('#steps a[href="#landmark-sum"]').textContent).toContain('new answer')
+    await press('chat')
+    await press('pop', '#thread')
+    expect($('#threads').textContent).toContain('new answer')
+    // Choosing a conversation goes to its step.
+    $('#threads a').click()
+    location.hash = '#landmark-sum'
+    await settle()
+    expect($('#thread').getAttribute('aria-expanded')).toBe('false')
+    expect($('#said').textContent).toContain('Because.')
+    expect($('#ask-new').hidden).toBe(true)
+    await settle(450)
+    expect(saved('state').heard).toEqual({ 'landmark-sum': 'r' })
+    expect($('#threads').textContent).toContain('2 messages')
+  })
+
+  it('reads out what is added to a conversation, and not the whole of another one', async () => {
+    await open({ hash: '#landmark-sum', docs: answered })
+    await press('chat')
+    expect($('#said').getAttribute('aria-live')).toBe('off')
+    type('#message', 'Sure?')
+    await press('send')
+    await claudeSays({ text: 'Quite.' })
+    expect($('#said').getAttribute('aria-live')).toBe('polite')
+    expect($('#said').textContent).toBe('YouWhy?ClaudeBecause.YouSure?ClaudeQuite.')
+    await goTo('#landmark-world')
+    expect($('#said').getAttribute('aria-live')).toBe('off')
+  })
+
+  it('opens one list at a time, and closes it with Escape or a press outside', async () => {
+    await open({ hash: '#landmark-sum' })
+    await press('chat')
+    await press('pop', '#where')
+    await press('pop', '#thread')
+    expect($('#where').getAttribute('aria-expanded')).toBe('false')
+    await key('Escape')
+    expect($('#thread').getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe($('#thread'))
+    expect($('#chat').hidden).toBe(false)
+    // A step that is closed yet says why, and leaves the list open.
+    await press('pop', '#where')
+    $('#steps a[href="#plan"]').click()
+    expect($('#where').getAttribute('aria-expanded')).toBe('true')
+    $('#stage h2').click()
+    expect($('#where').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('opens the same where the browser keeps nothing', async () => {
+    windowOf(1440)
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    await open()
+    await press('close-chat')
+    expect($('#chat').hidden).toBe(true)
   })
 })
 
@@ -470,14 +663,21 @@ describe('finishing', () => {
     await press('apply')
     expect(sent().at(-1)).toMatchObject({ kind: 'apply' })
     expect($('[data-act="apply"]')).toBeNull()
+    const copy = async (/** @type {string} */ from) => {
+      $(`${from} [data-act="copy"]`).click()
+      await settle()
+    }
     const write = vi.fn(async () => undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText: write } })
-    await press('copy')
-    expect(write).toHaveBeenCalledWith(expect.stringContaining('# Re-implement PR #42'))
-    expect($('[data-act="copy"]').textContent).toBe('Copied')
+    await copy('.row')
+    expect(write).toHaveBeenLastCalledWith(expect.stringContaining('# Re-implement PR #42'))
+    expect($('.row [data-act="copy"]').textContent).toBe('Copied')
+    // Beside the command to run, it copies the command.
+    await copy('.watch')
+    expect(write).toHaveBeenLastCalledWith('/pr-tour 42')
     // Without a clipboard the text is shown and selected.
     vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('no')) } })
-    await press('copy')
+    await copy('.row')
     expect($('#plan-text').closest('details').open).toBe(true)
     vi.unstubAllGlobals()
   })
@@ -534,10 +734,15 @@ describe('when the database does not go along', () => {
     expect($('#notice').textContent).toContain('ask its owner to make you a Contributor')
     await key('ArrowRight')
     expect(location.hash).toBe('#decision-export-b')
-    await press('ask')
-    type('#talk-text', 'Why?')
-    await press('send-ask')
-    expect($('#talk-text').value).toBe('Why?')
+    await press('chat')
+    type('#message', 'Why?')
+    await press('send')
+    // What could not be sent is back in its box, on the step it is about and on no other.
+    expect($('#message').value).toBe('Why?')
+    await goTo('#decision-sum-over-product')
+    expect($('#message').value).toBe('')
+    await goTo('#decision-export-b')
+    expect($('#message').value).toBe('Why?')
     await key('k')
     await goTo('#plan')
     await press('confirm')

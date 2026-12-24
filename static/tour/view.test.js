@@ -13,12 +13,17 @@ import {
   noticeHtml,
   optionsHtml,
   peopleHtml,
-  railHtml,
   restatementHtml,
   rich,
   stepHtml,
+  stepsHtml,
+  talkHtml,
+  threadHeadHtml,
   threadHtml,
+  threadsHtml,
+  waitingHtml,
   watchHtml,
+  whereHtml,
 } from './view.js'
 
 const tour = syntheticTour()
@@ -49,15 +54,19 @@ describe('text from data', () => {
     const drawn = [
       headerHtml(evil),
       ...buildSteps(evil).map(s => stepHtml(s, evil, () => XSS)),
-      railHtml(buildSteps(evil), 0, -1, () => false),
+      stepsHtml(buildSteps(evil), { at: 0, held: -1, progress: () => 'open', unread: () => true }),
+      threadsHtml(buildSteps(evil), {
+        at: 0,
+        held: -1,
+        state: () => ({ count: 1, waiting: false, unread: null }),
+      }),
+      ...buildSteps(evil).flatMap((s, i) => [threadHeadHtml(s, 1), whereHtml(buildSteps(evil), i)]),
+      ...buildSteps(evil).map((_, i) => navHtml(buildSteps(evil), i, null)),
+      watchHtml(false, XSS),
       optionsHtml(/** @type {any} */ (evil.tour.decisions[0]), undefined, null),
       peopleHtml([{ id: 'u', headSha: 'a', mode: 'author', at: XSS }], { u: { name: XSS } }, 'a'),
       restatementHtml({ what: XSS, where: [XSS], unchanged: XSS }),
-      threadHtml(
-        [{ id: 'm', place: 'plan', role: 'claude', kind: 'answer', text: XSS, at: '' }],
-        false,
-        true
-      ),
+      threadHtml([{ id: 'm', place: 'plan', role: 'claude', kind: 'answer', text: XSS, at: '' }]),
     ].join('')
     expect(drawn).not.toContain('<img')
     expect(drawn).toContain('&lt;img')
@@ -118,7 +127,7 @@ describe('the steps', () => {
     const tried = { ...data, blobBase: null, tour: { ...tour, decisions: [{ ...decision, tryIt }] } }
     const drawn = stepHtml(/** @type {any} */ (buildSteps(tried)[5]), tried, () => '')
     expect(drawn).toContain('<li><code>pnpm start</code></li><li>Open <code>/review/1</code></li>')
-    expect(drawn).toContain('· src/app.ts:4</p>')
+    expect(drawn).toContain('in <code>src/app.ts:4</code></p>')
   })
 
   it('say on the plan what the tour left out, when it left something', () => {
@@ -130,23 +139,43 @@ describe('the steps', () => {
   })
 })
 
-describe('the route and the way on', () => {
+describe('the list of steps and the way on', () => {
   const steps = buildSteps(data)
 
   it('mark where the reader is, what is done, and what is still closed', () => {
-    const rail = railHtml(steps, 5, 5, s => s.id === 'landmark-before')
-    expect(rail).toContain('<li class="landmark done"><a href="#landmark-before"')
-    expect(rail).toContain(
-      '<li class="decision here"><a href="#decision-sum-over-product"  aria-current="step"'
-    )
-    expect(rail.match(/aria-disabled/g)).toHaveLength(2)
+    const list = stepsHtml(steps, {
+      at: 5,
+      held: 5,
+      progress: s => (s.id === 'landmark-before' ? 'done' : 'open'),
+      unread: s => s.id === 'landmark-sum',
+    })
+    expect(list).toContain('<a href="#landmark-before" data-mark="done"')
+    expect(list).toContain('<span class="sr">1 of 4 done</span>')
+    expect(list).toContain('<a href="#decision-sum-over-product" data-mark="open"  aria-current="step"')
+    expect(list.match(/data-mark="closed" aria-disabled="true" title="Opens once/g)).toHaveLength(2)
+    expect(list).toContain('(new answer)')
+    expect(whereHtml(steps, 5)).toContain('6 of 8')
   })
 
   it('hold the next step while this one is not settled, and end at the plan', () => {
-    expect(navHtml(steps, 0, false)).toContain('>Start<')
-    expect(navHtml(steps, 5, true)).toMatch(/data-act="next" class="go" disabled>Next</)
-    expect(navHtml(steps, 6, false)).toContain('>To the plan<')
-    expect(navHtml(steps, 7, false)).not.toContain('data-act="next"')
+    expect(navHtml(steps, 0, null)).toContain('>Start<')
+    const held = navHtml(steps, 5, 'Pick an answer to go on')
+    expect(held).toMatch(/data-act="next" class="go" disabled>Next</)
+    expect(held).toContain('Pick an answer to go on')
+    expect(navHtml(steps, 6, null)).toContain('>Next<span class="t">The plan<')
+    expect(navHtml(steps, 7, null)).not.toContain('data-act="next"')
+  })
+
+  it('say where each conversation stands', () => {
+    /** @type {Record<string, any>} */
+    const states = {
+      cover: { count: 2, waiting: false, unread: null },
+      'landmark-sum': { count: 1, waiting: true, unread: null },
+      plan: { count: 3, waiting: false, unread: 'r' },
+    }
+    const list = threadsHtml(steps, { at: 0, held: 5, state: s => states[s.id] ?? null })
+    expect(list).toMatch(/The whole tour<.*2 messages.*waiting.*#plan" aria-disabled.*new answer/)
+    expect(threadsHtml(steps, { at: 0, held: -1, state: () => null })).toContain('No conversations yet')
   })
 })
 
@@ -186,14 +215,25 @@ describe('the answers', () => {
 
   it('choose nothing for the reader, and show what the author answered for reference', () => {
     const fresh = optionsHtml(decision, undefined, 'Ana, as the author, kept it')
-    expect(fresh).not.toContain('aria-pressed="true"')
+    expect(fresh).not.toContain('checked')
     expect(fresh).toContain('For reference: Ana, as the author, kept it.')
-    expect(fresh).not.toContain('Undo')
+    expect(fresh).not.toContain('Clear my answer')
     const change = { what: 'Multiply', where: [] }
     const settled = optionsHtml(decision, { pick: 'other', asked, change }, null)
     expect(settled).toContain('Multiply')
-    expect(settled).toContain('Undo')
-    expect(optionsHtml(decision, { pick: 'other', asked }, null)).not.toContain('Undo')
+    expect(settled).toContain('Clear my answer')
+    expect(settled).toContain('Edit the change')
+    expect(optionsHtml(decision, { pick: 'keep', asked }, null)).not.toContain('Edit the change')
+    expect(optionsHtml(decision, { pick: 'other', asked }, null)).not.toContain('Clear my answer')
+  })
+
+  it("say where the reader's own change stands", () => {
+    const at = { talks: true, begun: false, waiting: false, proposed: false }
+    expect(talkHtml(at)).toContain('data-act="say"')
+    expect(talkHtml({ ...at, talks: false })).toMatch(/^<p class="row"><button [^>]*"own-words" class="go"/)
+    expect(talkHtml({ ...at, begun: true, waiting: true })).toContain('reading your message')
+    expect(talkHtml({ ...at, begun: true })).toContain('your turn')
+    expect(talkHtml({ ...at, begun: true, proposed: true })).toContain('Review it in AI Chat')
   })
 
   it('say on the cover what each part means for who sees the answers', () => {
@@ -220,8 +260,9 @@ describe('what the reader is told', () => {
   it('says whether a session is there, and what to run when none is', () => {
     expect(watchHtml(true, '/pr-tour 42')).toContain('is watching')
     expect(watchHtml(false, '/pr-tour 42')).toContain('<code>/pr-tour 42</code>')
-    expect(threadHtml([], true, true)).toContain('reading the code')
-    expect(threadHtml([], true, false)).toContain('waits until your Claude is watching')
+    expect(waitingHtml(true, true)).toContain('reading the code')
+    expect(waitingHtml(true, false)).toContain('waits until your Claude is watching')
+    expect(waitingHtml(false, true)).toBe('')
   })
 
   it('says what is wrong with saving, and that the pull request moved', () => {

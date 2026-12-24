@@ -2,9 +2,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { type TourContext, TourContextSchema } from '../contract/tour.js'
+import { DEFAULT_PROJECT_CONFIG } from '../project-config.js'
 import { makeTestContext, type TestContext } from '../testing/fakes.js'
 import { ghFor42, gitFor42 } from '../testing/synthetic.js'
-import { toursOn } from '../testing/synthetic-tour.js'
 import { prepareTour } from './prepare.js'
 import { renderTourPrompt } from './prompt.js'
 
@@ -15,7 +15,7 @@ const EXTRAS = { sceneGuidePath: '/g.md', guidePath: 'docs/pr-tour.md' }
 
 /** The context and the patches prepare wrote for the synthetic pull request. */
 async function prepared(): Promise<{ context: TourContext; patches: Record<string, string> }> {
-  t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: toursOn() })
+  t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
   const result = await prepareTour(t.ctx, { kind: 'pr', number: 42 }, { force: false, log: () => undefined })
   const context = TourContextSchema.parse(JSON.parse(await readFile(result.contextPath, 'utf8')))
   const { patches } = await t.ctx.derived.ensure(context)
@@ -27,7 +27,14 @@ describe('renderTourPrompt', () => {
     t = await makeTestContext({
       git: gitFor42(),
       gh: ghFor42(),
-      projectConfig: toursOn({ guide: 'notes/tours.md' }),
+      projectConfig: {
+        config: {
+          ...DEFAULT_PROJECT_CONFIG,
+          tour: { ...DEFAULT_PROJECT_CONFIG.tour, guide: 'notes/tours.md' },
+        },
+        warnings: [],
+        source: null,
+      },
     })
     t.ctx.config.repoRoot = t.dataDir
     const prepare = () =>

@@ -100,7 +100,7 @@ const TourBudgetConfigSchema = z.strictObject({
 
 /** The tour's settings, under `tour:`. */
 export const TourConfigSchema = z.strictObject({
-  /** Off until a project turns it on: a tour's page, with excerpts of the diff, is stored on claude.ai. */
+  /** A tour's page, with excerpts of the diff, is stored on claude.ai: off for a project that may not keep them there. */
   enabled: z.boolean(),
   budget: TourBudgetConfigSchema,
   /** `required`: the plan opens only once every question was answered right. */
@@ -135,7 +135,7 @@ const PartialTourConfigSchema = TourConfigSchema.extend({
 }).partial()
 
 export const DEFAULT_TOUR_CONFIG: TourConfig = {
-  enabled: false,
+  enabled: true,
   budget: { whyLandmarks: 4, decisions: 5, quiz: 5, linesPerLandmark: 400 },
   finalQuiz: 'on',
   grill: 'on',

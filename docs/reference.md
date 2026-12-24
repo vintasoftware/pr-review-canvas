@@ -1550,12 +1550,13 @@ A tour is a guided pass over one change, published as a Claude artifact that the
 session watches. The words are in [CONTEXT.md](../CONTEXT.md), the design in
 [ADR 0007](adr/0007-the-tour-is-an-artifact.md).
 
-The page holds the tour's text and the excerpts of the diff behind it, and is stored on claude.ai, so
-tours are off until the project turns them on in `pr-review.config.yml`:
+The page holds the tour's text and the excerpts of the diff behind it, and is stored on claude.ai,
+private to whoever made it until they share it. A project whose code may not be kept there turns tours
+off in `pr-review.config.yml`:
 
 ```yaml
 tour:
-    enabled: true
+    enabled: false
 ```
 
 | Skill                                         | What it does                                                                              |
@@ -1568,15 +1569,17 @@ tour:
 
 ### Taking a tour
 
-- The first page, the cover, asks whether you are settling the change as its author. The author's
+- The overview asks whether you are settling the change as its author. The author's
   decisions are shown to everyone who takes the tour. A reviewer's stay private.
 - A decision has three answers: keep it, take the alternative, or something else, which you talk through
-  with Claude until it restates the change for you to approve. **Use my words** skips the talk.
-- **Ask Claude** asks about the step you are on. The page says whether a session is watching; a message
-  sent without one waits for it.
+  with Claude until it restates the change for you to approve. **Put my words in the plan** skips the talk.
+- **AI Chat** holds one conversation for each step and follows you from step to step. Its list opens any
+  other one, and an answer you have not read is marked **new**. It says whether a session is watching; a
+  message sent without one waits for it.
 - Confirming the plan gives the author a prompt, which Claude can carry out in your clone, and gives a
   reviewer a review suggestion, with each change request on its line in their pending review.
-- `←` and `→` move, `k`, `a`, and `c` answer a decision, `i` shows the code, `/` asks, `?` lists the keys.
+- `←` and `→` move, `k`, `a`, and `c` answer a decision, `i` shows the code, `/` writes to
+  Claude, `Esc` closes AI Chat, and `?` lists the keys.
 
 ### What others need
 
@@ -1622,7 +1625,7 @@ The `tour` block of `pr-review.config.yml`:
 
 | Key           | Values                                                                                                                                | Default             |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `enabled`     | `true`, `false`                                                                                                                       | `false`             |
+| `enabled`     | `true`, `false`                                                                                                                       | `true`              |
 | `budget`      | `whyLandmarks`, `decisions`, `quiz`: hard ceilings; `linesPerLandmark`                                                                | 4, 5, 5; 400        |
 | `finalQuiz`   | `on`, `off`, `required` before the plan                                                                                               | `on`                |
 | `grill`       | `on`, `off`: "something else" takes your words as written                                                                             | `on`                |

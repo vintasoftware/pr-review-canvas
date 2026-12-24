@@ -185,7 +185,7 @@ The landmark a tour gives a change to a schema, a migration, or the shape of sto
 _Avoid_: Migration landmark, Database landmark
 
 **Blast radius**:
-What a change touches among the areas the project marks as high risk, shown on the cover. It raises the tour's budget and tells a team whether the tour is required.
+What a change touches among the areas the project marks as high risk, shown at the top of the tour. It raises the tour's budget and tells a team whether the tour is required.
 _Avoid_: Risk score, Severity
 
 **Not toured**:
@@ -193,7 +193,7 @@ What a tour's budget left out, listed at the end with a link to the code.
 _Avoid_: Excluded, Skipped, Fold
 
 **Author mode**:
-Taking the tour as the one who settles the change: the decisions are shown to every reader, and the plan is a prompt that carries them out. The cover starts there for someone who made the tour of their own change.
+Taking the tour as the one who settles the change: the decisions are shown to every reader, and the plan is a prompt that carries them out. The overview starts there for someone who made the tour of their own change.
 _Avoid_: Self-review, Owner mode
 
 **Reviewer mode**:

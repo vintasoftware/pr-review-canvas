@@ -5,70 +5,83 @@
     <title>{{TITLE}}</title>
     <meta
       name="claude:search"
-      content="A guided tour of one code change: landmarks that explain it with pictures, decisions to keep or change, a few questions, and a plan at the end. Pastel sightseeing-bus look, one step at a time. A code review walkthrough you can talk to Claude in."
+      content="A guided tour of one code change: landmarks that explain it with pictures, decisions to keep or change, a few questions, and a plan at the end. Looks like a GitHub pull request, one step at a time, with a chat beside it. A code review walkthrough you can talk to Claude in."
     />
     <!-- A scene's frame is written here and goes nowhere: this refuses it any address. -->
     <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@95,800&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&display=swap"
-    />
     <link rel="stylesheet" href="./tour.css" />
   </head>
   <body>
-    <header>
-      <div id="header">
-        <div class="wide">
-          <h1><span class="sign">Tour</span></h1>
-          <p>Opening the tour…</p>
+    <header id="header">
+      <h1>Tour</h1>
+      <p>Opening the tour…</p>
+    </header>
+    <div id="notice" role="status"></div>
+    <div id="layout">
+      <div id="rail">
+        <button
+          type="button"
+          id="where"
+          data-act="pop"
+          data-pop
+          aria-expanded="false"
+          aria-controls="steps"
+        ></button>
+        <nav id="steps" class="pop" aria-label="The steps of the tour"></nav>
+      </div>
+      <div id="page">
+        <main id="stage"></main>
+        <div id="bar">
+          <div id="nav"></div>
+          <button type="button" id="ask" data-act="chat" aria-controls="chat" aria-expanded="false" hidden>
+            AI Chat<span class="sr"> about this tour</span><span id="ask-new" class="new" hidden></span>
+          </button>
+          <button type="button" class="icon help" data-act="help" aria-label="Keys" title="Keys"></button>
         </div>
       </div>
-      <svg class="skyline" viewBox="0 0 1200 124" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-        <path
-          class="city"
-          d="M0 124V74h40V54h30v20h20V34h12V14h4v20h12v40h30V59h50v65ZM260 124V64l40-30 40 30v60ZM360 124V44h20V24h10v20h20v80ZM440 124V79q40-50 80 0v45ZM560 124V54h60v70ZM660 124V69h30V39h20v30h40v55ZM800 124V84l30-50 30 50v40ZM900 124V49h50v75ZM1060 124V59h20V34l10-10 10 10v25h20v65ZM1140 124V79h60v45Z"
-        />
-        <path class="road" d="M0 106h1200v18H0Z" />
-        <path class="lane" d="M0 114h1200v2H0Z" />
-        <g transform="translate(980 52)">
-          <rect class="bus" width="134" height="56" rx="10" />
-          <path class="lane" d="M0 25h134v5H0Z" />
-          <path
-            class="glass"
-            d="M10 6h20v14H10ZM36 6h20v14H36ZM62 6h20v14H62ZM88 6h20v14H88ZM114 6h12v14h-12ZM10 34h20v12H10ZM36 34h20v12H36ZM62 34h20v12H62ZM102 34h14v20h-14Z"
-          />
-          <circle class="wheel" cx="30" cy="58" r="9" />
-          <circle class="wheel" cx="104" cy="58" r="9" />
-        </g>
-      </svg>
-    </header>
-    <nav id="rail" aria-label="The steps of the tour"></nav>
-    <div id="notice" role="status"></div>
-    <div class="wide body">
-      <main id="stage"></main>
-      <aside id="talk" aria-label="Ask Claude" hidden>
-        <div class="row">
-          <h3>Ask Claude about this step</h3>
-          <button type="button" class="quiet" data-act="close-talk">Close</button>
+      <aside id="chat" aria-label="AI Chat" hidden>
+        <div class="chat-h">
+          <h2 tabindex="-1">AI Chat</h2>
+          <button
+            type="button"
+            class="icon minimize"
+            data-act="close-chat"
+            aria-label="Close AI Chat"
+            title="Close (Esc)"
+          ></button>
         </div>
-        <div id="talk-watch"></div>
-        <div id="talk-thread" aria-live="polite"></div>
-        <label for="talk-text">Your question</label>
-        <div class="box">
-          <textarea id="talk-text" rows="3" maxlength="4000"></textarea
-          ><button type="button" class="quiet mic" data-act="mic" data-for="talk-text" hidden>Speak</button>
+        <div class="threads">
+          <button
+            type="button"
+            id="thread"
+            data-act="pop"
+            data-pop
+            aria-expanded="false"
+            aria-controls="threads"
+          ></button>
+          <nav id="threads" class="pop" aria-label="Conversations"></nav>
         </div>
-        <button type="button" class="go" data-act="send-ask">Send</button>
+        <div id="chat-watch"></div>
+        <div id="transcript" tabindex="0" role="region" aria-label="Transcript">
+          <div id="said" role="log"></div>
+          <div id="waiting" role="status"></div>
+          <div id="proposal"></div>
+        </div>
+        <div class="composer">
+          <label class="sr" for="message">Message to Claude</label>
+          <div class="box">
+            <textarea id="message" rows="3" maxlength="4000"></textarea
+            ><button type="button" class="mic" data-act="mic" data-for="message" hidden>Speak</button>
+          </div>
+          <div class="row">
+            <button type="button" class="go" data-act="send">Send</button
+            ><button type="button" data-act="enough" hidden>That is enough, restate it</button
+            ><span class="hint enter">Enter to send</span>
+          </div>
+        </div>
       </aside>
     </div>
-    <footer>
-      <div class="wide">
-        <div id="nav"></div>
-        <button type="button" id="ask" data-act="ask" aria-controls="talk" hidden>Ask Claude</button
-        ><button type="button" class="quiet" data-act="help" aria-label="Keys">?</button>
-      </div>
-    </footer>
     <dialog id="help" aria-label="Keys"></dialog>
     <script type="module">
       import { startTour } from './tour.js'

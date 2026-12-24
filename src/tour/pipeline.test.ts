@@ -7,7 +7,7 @@ import path from 'node:path'
 import { type CliIo, reportFailure } from '../commands.js'
 import { TourContextSchema, type TourPlan } from '../contract/tour.js'
 import { gitlabHost } from '../host/host.js'
-import { DEFAULT_PROJECT_CONFIG as SHIPPED_CONFIG } from '../project-config.js'
+import { DEFAULT_PROJECT_CONFIG } from '../project-config.js'
 import { installRuntime, READER } from '../testing/artifact-runtime.js'
 import { ghPost, makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
 import {
@@ -19,7 +19,7 @@ import {
   HEAD_SHA,
   SYNTHETIC_DIFF,
 } from '../testing/synthetic.js'
-import { syntheticTour, syntheticTourModel, toursOn, writeTourFiles } from '../testing/synthetic-tour.js'
+import { syntheticTour, syntheticTourModel, writeTourFiles } from '../testing/synthetic-tour.js'
 import { buildTour, readTourContext, TourInvalidError } from './build.js'
 import { runTour } from './commands.js'
 import { finishTour, readPlanFile } from './finish.js'
@@ -28,9 +28,6 @@ import { namedTourDir } from './named-dir.js'
 import { type TOUR_DB_RULES, tourCapabilities, tourPageData } from './page.js'
 import { guideHasRunRecipe, prepareTour } from './prepare.js'
 import { renderTourPrompt } from './prompt.js'
-
-const TOURS_ON = toursOn()
-const DEFAULT_PROJECT_CONFIG = TOURS_ON.config
 
 let t: TestContext
 afterEach(() => t?.cleanup())
@@ -50,7 +47,7 @@ function capture(): { io: CliIo; out: string[]; err: string[]; last: () => Recor
 }
 
 async function prepared(extra: Parameters<typeof makeTestContext>[0] = {}) {
-  t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON, ...extra })
+  t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), ...extra })
   return prepareTour(t.ctx, { kind: 'pr', number: 42 }, { force: false, log: () => undefined })
 }
 
@@ -165,7 +162,7 @@ describe('tour prepare', () => {
   })
 
   it('reads the guide, turns try-it on when it has a run recipe, and says when a tour exists', async () => {
-    t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON })
+    t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
     t.ctx.config.repoRoot = t.dataDir
     await mkdir(path.join(t.dataDir, 'docs'), { recursive: true })
     await writeFile(
@@ -199,7 +196,7 @@ describe('tour prepare', () => {
   })
 
   it('names the local review it prepared', async () => {
-    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42(), projectConfig: TOURS_ON })
+    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
     const result = await prepareTour(
       t.ctx,
       { kind: 'local', source: 'uncommitted' },
@@ -216,11 +213,12 @@ describe('tour prepare', () => {
     expect((await readTourContext(result.tourDir)).options.ownChange).toBe(true)
   })
 
-  it('refuses until the project turns tours on, before it fetches anything', async () => {
-    const shipped = { config: SHIPPED_CONFIG, warnings: [], source: null }
-    await expect(prepared({ projectConfig: shipped })).rejects.toMatchObject({
+  it('refuses where the project turned tours off, before it fetches anything', async () => {
+    const tour = { ...DEFAULT_PROJECT_CONFIG.tour, enabled: false }
+    const off = { config: { ...DEFAULT_PROJECT_CONFIG, tour }, warnings: [], source: null }
+    await expect(prepared({ projectConfig: off })).rejects.toMatchObject({
       message: expect.stringContaining('stored on claude.ai'),
-      hint: expect.stringContaining('tour.enabled: true'),
+      hint: expect.stringContaining('tour.enabled: false'),
     })
   })
 
@@ -330,7 +328,7 @@ describe('tour build', () => {
     await expect(buildTour(t.ctx, elsewhere, OPTS)).rejects.toMatchObject({ code: 'CANVAS_ELSEWHERE' })
     await t.cleanup()
     const git = gitFor42()
-    t = await makeTestContext({ git, gh: ghFor42(), projectConfig: TOURS_ON })
+    t = await makeTestContext({ git, gh: ghFor42() })
     const refs = await prepareTour(
       t.ctx,
       { kind: 'refs', base: 'main', head: 'feat/b' },
@@ -345,20 +343,15 @@ describe('tour build', () => {
     expect((await buildTour(t.ctx, refs.tourDir, { ...OPTS, allowStale: true })).status).toBe('built')
   })
 
-  it('builds a tour from before tours were artifacts, in the folder it was given', async () => {
+  it('builds in the folder it was given, though the data dir was moved since', async () => {
     const { tourDir, scenesDir } = await prepared()
     await writeTourFiles(tourDir, scenesDir)
     const file = path.join(tourDir, 'context.json')
     const context = JSON.parse(await readFile(file, 'utf8'))
-    for (const key of ['grill', 'dictation', 'ownChange']) delete context.options[key]
-    // The data dir was copied, or moved, since: the context still names where it was.
     context.tourDir = path.join(t.dataDir, 'where-it-was')
     await writeFile(file, JSON.stringify(context))
-    await writeFile(path.join(tourDir, '..', 'index.json'), JSON.stringify({ tours: {} }))
     const result = await buildTour(t.ctx, tourDir, OPTS)
     expect(result.pageDir).toBe(path.join(tourDir, 'page'))
-    const { options } = JSON.parse(await readFile(path.join(result.pageDir, 'tour.json'), 'utf8'))
-    expect(options).toEqual({ finalQuiz: 'on', grill: true, dictation: true, ownChange: false })
   })
 
   it('names what changed since the artifact was published, and the artifact to update', async () => {
@@ -370,7 +363,7 @@ describe('tour build', () => {
   })
 
   it('builds a tour of uncommitted work, keeps its commit, and links to no forge', async () => {
-    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42(), projectConfig: TOURS_ON })
+    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
     const local = await prepareTour(
       t.ctx,
       { kind: 'local', source: 'uncommitted' },
@@ -597,7 +590,7 @@ describe('tour finish', () => {
 
 describe('the tour CLI', () => {
   it('runs each step and prints what the skills read', async () => {
-    t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON })
+    t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
     const { io, out, err, last } = capture()
     const run = (...argv: string[]) => runTour(t.ctx, argv, io)
     expect(await run('status', '--pr', '42')).toBe(0)
@@ -704,7 +697,7 @@ describe('the tour CLI', () => {
     [['hunk', 'x', 'h', '--from', '2'], 'usage: pr-review tour hunk'],
     [['hunk', 'x', 'h', '--from', '0', '--to', '2'], 'usage: pr-review tour hunk'],
   ])('refuses %j', async (argv, message) => {
-    t = await makeTestContext({ git: gitFor42(), gh: ghFor42(), projectConfig: TOURS_ON })
+    t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
     await expect(runTour(t.ctx, argv, capture().io)).rejects.toThrow(message)
   })
 
@@ -762,7 +755,7 @@ describe('a tour that updates an earlier one', () => {
     Object.assign(git.options.refs ?? {}, { old: OLD })
     Object.assign(git.options.diffs ?? {}, { [`${BASE_SHA}..${OLD}`]: SYNTHETIC_DIFF })
     git.options.ancestors = { ...git.options.ancestors, [`${OLD}..${HEAD_SHA}`]: true }
-    t = await makeTestContext({ git, gh: ghFor42(), projectConfig: TOURS_ON })
+    t = await makeTestContext({ git, gh: ghFor42() })
     oldGit = git
     t.ctx.projectConfig = {
       config: { ...DEFAULT_PROJECT_CONFIG, tour: { ...DEFAULT_PROJECT_CONFIG.tour, incremental } },

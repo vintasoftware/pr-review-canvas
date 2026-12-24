@@ -109,8 +109,9 @@ canvas:
 # The tour: a guided pass over one change, written by /pr-tour and taken as a Claude artifact.
 tour:
   # The tour's page holds its text and the excerpts of the diff behind it, and is stored on claude.ai,
-  # private to whoever made it until they share it. Set true once your client terms allow that.
-  enabled: false
+  # private to whoever made it until they share it. Set false when your client terms do not allow that,
+  # as where the code or its fixtures may hold protected health information.
+  enabled: true
   budget:
     whyLandmarks: 4 # hard ceilings; the background, the world, and what to respect are one each
     decisions: 5

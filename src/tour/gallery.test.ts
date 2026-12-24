@@ -82,7 +82,7 @@ describe('renderGallery', () => {
       { slug: 'sequence', kind: 'scene', png: path.join(outDir, 'sequence.png') },
       { slug: 'race-lab', kind: 'micro', png: path.join(outDir, 'race-lab.png') },
     ])
-    expect(shots.map(s => s.width)).toEqual([1120, 1120])
+    expect(shots.map(s => s.width)).toEqual([848, 848])
     expect(shots[0]?.url).toMatch(/^file:\/\/.*sequence\.frame\.html$/)
     const frame = await readFile(path.join(outDir, 'sequence.frame.html'), 'utf8')
     expect(frame).toContain(

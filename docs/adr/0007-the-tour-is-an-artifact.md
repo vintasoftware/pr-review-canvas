@@ -75,6 +75,12 @@ suggestion, to copy. The CLI checks the plan's shape and files it; it does not b
 so each kilobyte costs every first publish. Nothing is bundled, code in the diff is not colored, and a
 new version sends only the files that changed.
 
+**The page is a tab of the review.** It takes the canvas's GitHub theme, its list beside the content, and
+its AI Chat: beside the step in a wide window, over it in a narrower one, a sheet on a phone. A tour is
+taken in order, so a narrow window opens the list of steps from a bar that names the current one, where
+the canvas has a strip of chips. Everything said to Claude is said in that one chat, one conversation for
+each step, and a change it restates is approved there.
+
 **Scenes stay in a frame with no origin.** A scene is generated HTML with scripts. Its frame runs under
 `sandbox="allow-scripts"` with a policy of its own that shuts the network, and the page's policy refuses
 it any address to go to, so it can reach neither the page, nor the database, nor claude.ai, nor anyone
@@ -90,8 +96,9 @@ never the tour.
 
 ## Consequences
 
-- The tour's text and the excerpts of the diff behind it are stored on claude.ai. Tours are therefore
-  off until a project sets `tour.enabled: true`, and `prepare` refuses with that hint.
+- The tour's text and the excerpts of the diff behind it are stored on claude.ai, private to whoever
+  made the tour until they share it. A project whose code may not be kept there sets
+  `tour.enabled: false`, and `prepare` refuses.
 - Taking a tour with a conversation needs Claude Code and artifact tools. Codex can write a tour, and
   has nowhere to publish it.
 - Answers stop when the session does. The page says whether one is watching, and what to run.

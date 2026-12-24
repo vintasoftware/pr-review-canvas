@@ -7,16 +7,17 @@
 - `/pr-tour <n>` writes a tour of a pull request, your branch, or uncommitted work: landmarks that
   explain the change with pictures, decisions to keep or change, a short quiz, and a plan. It is
   published as a Claude artifact, private to you until you share it.
-- You take the tour in the browser and talk to Claude there. The session that made the tour, or one
+- You take the tour in the browser, on a page that looks like the review app, and talk to Claude in its
+  AI Chat, which keeps a conversation for each step. The session that made the tour, or one
   you start with `/pr-tour <the tour's address>`, reads the code in your clone and answers on the page.
 - As the author, you end with a prompt that carries out what you decided, and Claude can run it. As a
   reviewer, you end with a review suggestion, and your change requests go into your pending review.
 - `/pr-tour-setup` writes the project's tour guide, and `/pr-tour-apply` carries out a plan.
 - `pr-review install-skill` and `pr-review upgrade` install and refresh every bundled skill.
   `pr-review doctor` says when one is missing or outdated.
-- Tours are off until a project sets `tour.enabled: true` in `pr-review.config.yml`, since the page is
-  stored on claude.ai with excerpts of the diff. The `tour` block also sets its size, its parts, and
-  whether the pull request links it.
+- The page is stored on claude.ai with excerpts of the diff, private to whoever made it until they share
+  it. A project whose code may not be kept there sets `tour.enabled: false` in `pr-review.config.yml`.
+  The `tour` block also sets a tour's size, its parts, and whether the pull request links it.
 
 ### Fixes
 

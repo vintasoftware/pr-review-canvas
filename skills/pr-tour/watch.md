@@ -26,7 +26,8 @@ background: its end wakes you. After an hour without a message, sleep 1500 and w
 After four hours, write `"state": "away"`, tell the user that `/pr-tour <url>` picks it up again, and
 stop.
 
-A message has a `place` (the step's address: `landmark-…`, `decision-<key>`, `question-<id>`, `plan`),
+A message has a `place` (the step's address: `landmark-…`, `decision-<key>`, `question-<id>`, `plan`, or `cover` for
+the tour as a whole),
 a `kind`, and the reader's `text`. The tour itself is in `tour.json`, one of the artifact's files
 (`<tourDir>/page/tour.json` here, when this clone built it); read the step a message is about.
 
