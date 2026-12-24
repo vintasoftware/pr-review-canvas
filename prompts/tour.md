@@ -94,6 +94,13 @@ text a reader sees: titles, leads, bodies, labels and captions in the pictures, 
 - **Say it once, directly.** Two facts that differ are two plain sentences.
 - **Keep one name for each thing**, the one the reader met first, and put a label from the screen in
   quotation marks.
+- **Call a thing by its name, not by its place or a stand-in.** "The second limit" makes sense only beside
+  the list that it counts, and each decision, question, and `why` is read on its own. Name the thing again
+  there, with the term of `background` when it has one, and say which part of it you mean.
+- **Explain the {{TARGET_WORD}} as it is now.** The reader meets it once, finished. What it was like in an
+  earlier commit, and what a review found and the author then fixed, is not part of it: give the reason for
+  what the code does, without that story. What it replaces in the project is another matter, and belongs to
+  the landmarks of the world before it.
 
 The same facts, from an unrelated change, as a tour gets them wrong and as it should say them:
 
@@ -106,6 +113,8 @@ The same facts, from an unrelated change, as a tour gets them wrong and as it sh
 | Body | "`scheduleRetry()` backs off by `2 ** n` seconds up to `MAX_DELAY`, and only `RETRYABLE` types are held." | "The queue waits a little longer before each new attempt. Other jobs keep running in the meantime." |
 | Body | "Your place in the rota decides what a failure becomes." | "The person on call gets a page when a job fails. Everyone else sees it in the daily report." |
 | Decision title | "Retries outlive a cancel" | "Should a job be retried after the user cancels it?" |
+| Body | "This limit closes a gap that a reviewer found in an earlier version." | "Without this limit, a user could retry another team's job." |
+| Quiz `why` | "The second limit stops it." | "The retry policy allows five attempts, and this would be the sixth." |
 
 ## The {{TARGET_WORD}}
 
