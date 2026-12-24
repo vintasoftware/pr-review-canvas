@@ -81,9 +81,85 @@ export const PromptOverridesSchema = z
     'layering-guidance.md': z.string().min(1).optional(),
     'writing.md': z.string().min(1).optional(),
     'chat-seed.md': z.string().min(1).optional(),
+    'tour.md': z.string().min(1).optional(),
   })
   .strict()
 export type PromptOverrides = z.infer<typeof PromptOverridesSchema>
+
+export const TOUR_CATEGORIES = ['trade-off', 'architecture', 'product', 'pokayoke', 'nfr', 'spec'] as const
+const OnOff = z.enum(['on', 'off'])
+
+const TourBudgetConfigSchema = z.strictObject({
+  /** Hard ceilings: at most this many why landmarks, decisions, and quiz questions. */
+  whyLandmarks: z.number().int().positive(),
+  decisions: z.number().int().positive(),
+  quiz: z.number().int().positive(),
+  /** About one why landmark per this many changed lines. */
+  linesPerLandmark: z.number().int().positive(),
+})
+
+/** The tour's settings, under `tour:`. */
+export const TourConfigSchema = z.strictObject({
+  /** A tour's page, with excerpts of the diff, is stored on claude.ai: off for a project that may not keep them there. */
+  enabled: z.boolean(),
+  budget: TourBudgetConfigSchema,
+  /** `required`: the plan can be confirmed only once every question was answered right. */
+  finalQuiz: z.enum(['on', 'off', 'required']),
+  /** Whether Claude talks a reader's own change through, or the page takes their words as written. */
+  grill: OnOff,
+  /** Speaking instead of typing, through claude.ai's own dictation. */
+  dictation: OnOff,
+  microWorld: OnOff,
+  /** `auto`: on when the guide has a run recipe. */
+  tryIt: z.enum(['on', 'off', 'auto']),
+  categories: z.array(z.enum(TOUR_CATEGORIES)),
+  /** Whether the pull request gets a comment linking the tour; `auto` follows `sharing.canvasComment`. */
+  share: z.enum(['on', 'off', 'auto']),
+  /** Whether a pull request's tour is meant for everyone in the organization: while it is private, the skill asks its owner to share it. */
+  shareWithOrganization: z.boolean(),
+  /**
+   * Where a pull request's tour links its canvas: the review app on the reader's machine, the viewer that
+   * `sharing.viewerLink` names, another viewer by its address, or nowhere.
+   */
+  canvasLink: z.union([
+    z.enum(['local', 'viewer', 'off']),
+    z.string().refine(isViewerAddress, 'local, viewer, off, or the address of a static viewer'),
+  ]),
+  /** The model each agent generates tours with; falls back to `generation.models`. */
+  models: GenerationModelsSchema,
+  /** The committed guide, a file of the repository: its text goes into the prompt, and from there into the tour. */
+  guide: z
+    .string()
+    .min(1)
+    .refine(
+      p => !path.isAbsolute(p) && !p.split(/[\\/]/).includes('..'),
+      'names a file inside the repository'
+    ),
+  /** A tour of a later commit updates the newest tour of an ancestor, rather than starting blank. */
+  incremental: z.boolean(),
+})
+export type TourConfig = z.infer<typeof TourConfigSchema>
+
+const PartialTourConfigSchema = TourConfigSchema.extend({
+  budget: TourBudgetConfigSchema.partial(),
+}).partial()
+
+export const DEFAULT_TOUR_CONFIG: TourConfig = {
+  enabled: true,
+  budget: { whyLandmarks: 4, decisions: 5, quiz: 5, linesPerLandmark: 400 },
+  finalQuiz: 'on',
+  grill: 'on',
+  dictation: 'on',
+  microWorld: 'on',
+  tryIt: 'auto',
+  categories: [...TOUR_CATEGORIES],
+  share: 'auto',
+  shareWithOrganization: true,
+  canvasLink: 'local',
+  models: {},
+  guide: 'docs/pr-tour.md',
+  incremental: true,
+}
 
 export const ProjectConfigSchema = z.object({
   version: z.literal(1),
@@ -123,6 +199,7 @@ export const ProjectConfigSchema = z.object({
   }),
   /** What publish and the review page put on the PR/MR. `.pr-review/settings.yml` can override both. */
   sharing: SharingSchema,
+  tour: TourConfigSchema,
 })
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>
 
@@ -158,7 +235,18 @@ const PartialProjectConfigSchema = z.strictObject({
       viewerLink: ViewerLinkSchema.optional(),
     })
     .optional(),
+  tour: PartialTourConfigSchema.optional(),
 })
+
+function mergeTourConfig(user: z.infer<typeof PartialTourConfigSchema> = {}): TourConfig {
+  // A key left out of the file is absent from the parsed object, so it never overwrites a default.
+  const { budget, ...rest } = user
+  return TourConfigSchema.parse({
+    ...structuredClone(DEFAULT_TOUR_CONFIG),
+    ...rest,
+    budget: { ...DEFAULT_TOUR_CONFIG.budget, ...budget },
+  })
+}
 
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   version: 1,
@@ -175,6 +263,7 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   chat: { enabled: true },
   canvas: { keepForIdenticalDiff: true, incremental: true },
   sharing: { canvasComment: true, mentionCanvas: true, viewerLink: false },
+  tour: DEFAULT_TOUR_CONFIG,
 }
 
 /**
@@ -239,6 +328,7 @@ export function mergeProjectConfig(raw: unknown): { config: ProjectConfig; warni
       mentionCanvas: user.sharing?.mentionCanvas ?? DEFAULT_PROJECT_CONFIG.sharing.mentionCanvas,
       viewerLink: user.sharing?.viewerLink ?? DEFAULT_PROJECT_CONFIG.sharing.viewerLink,
     },
+    tour: mergeTourConfig(user.tour),
   }
   if (user.rulebook !== undefined) {
     config.rulebook = user.rulebook

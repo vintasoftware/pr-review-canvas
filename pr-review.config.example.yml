@@ -105,3 +105,34 @@ canvas:
   # built on, keeping the layers, folds, notes and attention points its diff leaves untouched.
   # Set false to generate every canvas from a blank page, as `--force` always does.
   incremental: true
+
+# The tour: a guided pass over one change, written by /pr-tour and taken as a Claude artifact.
+tour:
+  # The tour's page holds its text and the excerpts of the diff behind it, and is stored on claude.ai,
+  # private to whoever made it until they share it. Set false when your client terms do not allow that,
+  # as where the code or its fixtures may hold protected health information.
+  enabled: true
+  budget:
+    whyLandmarks: 4 # hard ceilings; the background, the world, and what to respect are one each
+    decisions: 5
+    quiz: 5
+    linesPerLandmark: 400 # about one why landmark per this many changed lines
+  finalQuiz: on # off, or required: every question answered right before the plan is confirmed
+  grill: on # Claude talks "something else" through; off takes the reader's words as written
+  dictation: on # speaking instead of typing, through claude.ai
+  microWorld: on # models of the changed behavior the reader plays with
+  tryIt: auto # recipes to run the change. auto: your own changes, when the guide says how to run the
+  # app. on: everyone's, which runs a pull request's code on the machine of whoever makes the tour
+  categories: [trade-off, architecture, product, pokayoke, nfr, spec]
+  share: auto # link the tour on the pull request once others can open it; auto follows canvasComment
+  # A pull request's tour is for everyone in your claude.ai organization: while it is private, Claude asks
+  # its owner to share it, since only they can. Set false where not everyone there may read this code.
+  shareWithOrganization: true
+  # Where the tour links the pull request's canvas: local (the review app on the reader's machine, on its
+  # default port), viewer (the one sharing.viewerLink names, or local when it names none), another
+  # viewer's address, or off. A GitLab project gets local, since the viewer reads GitHub only.
+  canvasLink: local
+  # models: # the model each agent writes tours with; falls back to generation.models
+  #   claude: opus
+  guide: docs/pr-tour.md # the committed guide /pr-tour-setup writes
+  incremental: true # a later commit's tour updates the earlier one

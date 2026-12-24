@@ -73,6 +73,7 @@
     "static/",
     "prompts/",
     "skills/",
+    "tour-kit/",
     "pr-review.config.example.yml",
     "docs/reference.md",
     "!src/**/*.test.ts",

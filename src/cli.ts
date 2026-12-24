@@ -45,6 +45,7 @@ import { type AppContext, readPackageVersion, resolveVendorRoots } from './serve
 import { startHubServer } from './server/node-server.js'
 import { openBrowser } from './server/open-browser.js'
 import { PACKAGE_ROOT, STATIC_DIR } from './paths.js'
+import { runTour } from './tour/commands.js'
 import { type CommandResult, runUpgrade } from './upgrade.js'
 
 const SUBCOMMANDS = [
@@ -54,6 +55,7 @@ const SUBCOMMANDS = [
   'prepare',
   'validate',
   'publish',
+  'tour',
   'export',
   'import',
   'install-skill',
@@ -305,6 +307,8 @@ export async function main(argv: string[]): Promise<number> {
             return await runPrepare(ctx, own, io)
           case 'validate':
             return await runValidate(ctx, own, io)
+          case 'tour':
+            return await runTour(ctx, own, io)
           case 'export':
             return await runExport(ctx, own, io)
           case 'import':

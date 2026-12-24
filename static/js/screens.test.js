@@ -681,6 +681,15 @@ describe('overview', () => {
 })
 
 describe('empty state', () => {
+  it("says how many of the reader's drafts wait in their review", () => {
+    const drafts = (/** @type {number} */ n) =>
+      renderEmptyState(
+        bundle({ status: 'missing', state: { ...bundle().state, pending: Array(n).fill({}) } })
+      )
+    expect(drafts(2)).toContain('2 pending comments waiting in your review')
+    expect(drafts(0)).not.toContain('waiting in your review')
+  })
+
   it('shows the skill command with one filled copy command, a live drop zone, and no callout', () => {
     document.body.innerHTML = renderEmptyState(
       bundle({

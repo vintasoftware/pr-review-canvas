@@ -110,7 +110,13 @@ export interface Host {
   ): Promise<{ comments: number; url: string } | null>
   probeCapabilities(client: HostClient, repo: Repo): Promise<Capabilities>
   canvasCommentLimit: number
-  shareCanvas(client: HostClient, repo: Repo, number: number, body: string): Promise<IssueComment>
+  shareCanvas(
+    client: HostClient,
+    repo: Repo,
+    number: number,
+    body: string,
+    marker?: string
+  ): Promise<IssueComment>
   attachments: HostAttachments
   /**
    * Whether `author` has a role on the repository. Besides the review's own author, only such a
@@ -169,7 +175,8 @@ export function gitlabHost(hostname: string): Host {
     pendingReview: () => Promise.resolve(null),
     probeCapabilities: probeGitlabCapabilities,
     canvasCommentLimit: 1_000_000,
-    shareCanvas: (client, repo, number, body) => shareGitlabCanvas(client, repo, number, body, webBase),
+    shareCanvas: (client, repo, number, body, marker) =>
+      shareGitlabCanvas(client, repo, number, body, webBase, marker),
     attachments: gitlabAttachments(hostname, webBase),
     hasRepositoryRole: hasGitlabRole,
   }

@@ -3,6 +3,7 @@
 import { DISMISS_BAR_HTML } from './bar-dismissal.js'
 import { esc } from './dom.js'
 import { isViewer } from './host.js'
+import { pendingCount, pendingLabel } from './pending.js'
 
 export const DROP_ZONE_ID = 'zip'
 
@@ -159,11 +160,18 @@ function dropZoneHtml() {
  */
 export function renderEmptyState(bundle) {
   const heading = LOCAL_HEADINGS[bundle.local ?? ''] ?? 'No review canvas for this PR yet'
+  // The hosted viewer's drafts are on GitHub, where the reader sees them.
+  const drafts = isViewer() ? 0 : pendingCount(bundle.state)
+  const waiting =
+    drafts === 0
+      ? ''
+      : `<div class="callout" role="status">${pendingLabel(drafts)} waiting in your review, such as from a tour. Generate or import a canvas to read and send them here.</div>`
   const transfer = bundle.local || isViewer() ? '' : dropZoneHtml() + sharedCanvasCalloutHtml(bundle)
   return (
     '<section class="panel empty" id="empty-state" aria-labelledby="es-h">' +
     `<div class="panel-h"><h2 id="es-h">${heading}</h2></div>` +
     '<div class="body center">' +
+    waiting +
     (bundle.chat.enabled
       ? '<div class="cmdbox"><button class="cmd fill" type="button" id="generate-start" aria-haspopup="dialog">generate canvas</button></div>'
       : '') +

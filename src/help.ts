@@ -108,8 +108,28 @@ const COMMANDS: CommandHelp[] = [
     ],
   },
   {
+    name: 'tour <step>',
+    summary:
+      'Prepare, check, and build a tour of a change. The pr-tour skill runs the steps and publishes the page.',
+    flags: [
+      { form: 'prepare --pr <n> [--force]', detail: 'or --branch, --uncommitted, --base <ref> --head <ref>' },
+      { form: 'validate <model> --tour <dir>', detail: '[--human]' },
+      { form: 'preview <dir> [--landmark <id>]', detail: 'screenshots of every step' },
+      {
+        form: 'build <dir> --agent <id>',
+        detail: '--harness claude-code|codex|other [--model <id>] [--allow-stale]',
+      },
+      { form: 'link <dir> --url <url>', detail: '[--shared]: the artifact it was published to' },
+      { form: 'status --pr <n>', detail: 'or --branch, --uncommitted, --url <url>' },
+      { form: 'finish <file>', detail: "file the plan a reader confirmed on the tour's page" },
+      { form: 'plan --pr <n>', detail: 'or --branch, --uncommitted: where the confirmed plan is' },
+      { form: 'gallery [<slug>…]', detail: '[--out <dir>]: example scenes, drawn as pictures' },
+      { form: 'hunk <dir> <hunk id>', detail: '[--from <line> --to <line>]: one code chunk for the model' },
+    ],
+  },
+  {
     name: 'install-skill',
-    summary: 'Copy the skill into Claude Code and Codex.',
+    summary: 'Copy the bundled skills into Claude Code and Codex.',
     flags: [
       { form: '--claude-dir <dir>', detail: `default ${CLAUDE_SKILLS_DIR}` },
       { form: '--codex-dir <dir>', detail: `default ${CODEX_SKILLS_DIR}` },

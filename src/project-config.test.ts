@@ -5,6 +5,7 @@ import { TEXT_CAPS } from './contract/review-artifact.js'
 import { ConfigError } from './config.js'
 import {
   DEFAULT_PROJECT_CONFIG,
+  DEFAULT_TOUR_CONFIG,
   loadProjectConfig,
   mergeProjectConfig,
   ProjectConfigSchema,
@@ -52,6 +53,7 @@ describe('mergeProjectConfig', () => {
       chat: { enabled: false },
       canvas: { keepForIdenticalDiff: true, incremental: true },
       sharing: { canvasComment: true, mentionCanvas: true, viewerLink: false },
+      tour: DEFAULT_TOUR_CONFIG,
     })
     expect(ProjectConfigSchema.parse(config)).toEqual(config)
     const allCaps = Object.fromEntries(Object.keys(TEXT_CAPS).map(k => [k, 1]))

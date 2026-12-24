@@ -15,7 +15,8 @@
     ".agents/**",
     ".claude/skills/**",
     ".codex/**",
-    "prompts/**"
+    "prompts/**",
+    "tour-kit/gallery/*.html"
   ],
   "embeddedLanguageFormatting": "off",
   "proseWrap": "preserve"

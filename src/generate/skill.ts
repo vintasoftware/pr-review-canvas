@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { GenerationSkill } from '../contract/generation.js'
 import type { ChatAgent } from '../contract/settings.js'
-import { findSkillCopies, SKILL_SOURCE_DIR } from '../review/install-skill.js'
+import { findSkillCopies, SKILL_NAME, SKILL_SOURCE_DIR } from '../review/install-skill.js'
 import { skillContent } from '../review/skill-content.js'
 import { AppError } from '../server/errors.js'
 
@@ -25,7 +25,8 @@ export async function loadGenerationSkill(
   version: string
 ): Promise<LoadedSkill> {
   const copies = await findSkillCopies(repoRoot)
-  const copy = copies.find(c => c.kind === agent) ?? copies[0]
+  const named = copies.flatMap(c => (c.skill === SKILL_NAME && c.state !== 'missing' ? [c] : []))
+  const copy = named.find(c => c.kind === agent) ?? named[0]
   if (copy === undefined) {
     const shipped = skillContent(await readFile(path.join(SKILL_SOURCE_DIR, 'SKILL.md'), 'utf8'))
     return { info: { source: 'default', version }, body: shipped.body }

@@ -11,13 +11,15 @@ export async function shareGitlabCanvas(
   repo: Repo,
   number: number,
   body: string,
-  webBase: string
+  webBase: string,
+  marker?: string
 ): Promise<IssueComment> {
   const user = z.object({ username: z.string() }).parse(await client.api('user'))
   const base = `${gitlabProjectApi(repo)}/merge_requests/${number}/notes`
   const toComment = (raw: unknown): IssueComment =>
     mapGitLabIssueComment(GlNoteSchema.parse(raw), { webBase, repo, iid: number })
-  const existing = ownCanvasComment((await fetchAllPages(client, base)).map(toComment), user.username)
+  const comments = (await fetchAllPages(client, base)).map(toComment)
+  const existing = ownCanvasComment(comments, user.username, marker)
   const response =
     existing === undefined
       ? await client.post(base, { body })

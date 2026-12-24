@@ -13,6 +13,9 @@ import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 
+/** The scene kit: generated scenes write its classes, and the scene guide is where they are taught. */
+const SCENE_KIT = 'static/tour/scene.css'
+
 /** @type {Array<{ name: string, css: string[], sources: string[], dynamic: RegExp[] }>} */
 const SCOPES = [
   {
@@ -21,6 +24,19 @@ const SCOPES = [
     sources: ['static/js/**/*.js', 'src/**/*.ts'],
     // Prism writes its token classes at run time.
     dynamic: [/^prism-/],
+  },
+  {
+    name: 'tour',
+    css: ['static/tour/tour.css'],
+    sources: ['static/tour/*.js', 'static/tour/index.html'],
+    dynamic: [],
+  },
+  {
+    // A kit class no guide example or kit entry names is one no generator will ever write.
+    name: 'scene',
+    css: [SCENE_KIT],
+    sources: ['tour-kit/scenes.md', 'static/tour/scene-runtime.js', 'static/tour/frame.js'],
+    dynamic: [],
   },
   {
     name: 'site',

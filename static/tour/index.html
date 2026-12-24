@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{TITLE}}</title>
+    <meta
+      name="claude:search"
+      content="A guided tour of one code change: landmarks that explain it with pictures, decisions to keep or change, a few questions, and a plan at the end. Looks like a GitHub pull request, one step at a time, with a chat beside it. A code review walkthrough you can talk to Claude in."
+    />
+    <!-- A scene's frame is written here and goes nowhere: this refuses it any address. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./tour.css" />
+  </head>
+  <body>
+    <header id="header">
+      <h1>Tour</h1>
+      <p>Opening the tour…</p>
+    </header>
+    <div id="notice" role="status"></div>
+    <div id="layout">
+      <div id="rail">
+        <button
+          type="button"
+          id="where"
+          data-act="pop"
+          data-pop
+          aria-expanded="false"
+          aria-controls="steps"
+        ></button>
+        <nav id="steps" class="pop" aria-label="The steps of the tour"></nav>
+      </div>
+      <div id="page">
+        <main id="stage"></main>
+        <div id="bar">
+          <div id="nav"></div>
+          <button type="button" id="ask" data-act="chat" aria-controls="chat" aria-expanded="false" hidden>
+            AI Chat<span class="sr"> about this tour</span><span id="ask-new" class="new" hidden></span>
+          </button>
+          <button type="button" class="icon help" data-act="help" aria-label="Keys" title="Keys"></button>
+        </div>
+      </div>
+      <aside id="chat" aria-label="AI Chat" hidden>
+        <div class="chat-h">
+          <h2 tabindex="-1">AI Chat</h2>
+          <button
+            type="button"
+            class="icon minimize"
+            data-act="close-chat"
+            aria-label="Close AI Chat"
+            title="Close (Esc)"
+          ></button>
+        </div>
+        <div class="threads">
+          <button
+            type="button"
+            id="thread"
+            data-act="pop"
+            data-pop
+            aria-expanded="false"
+            aria-controls="threads"
+          ></button>
+          <nav id="threads" class="pop" aria-label="Conversations"></nav>
+        </div>
+        <div id="chat-watch"></div>
+        <div id="transcript" tabindex="0" role="region" aria-label="Transcript">
+          <div id="said" role="log"></div>
+          <div id="queue"></div>
+          <div id="waiting" role="status"></div>
+          <div id="proposal"></div>
+        </div>
+        <div class="composer">
+          <button type="button" id="latest" data-act="latest" hidden>New message</button>
+          <label class="sr" for="message">Message to Claude</label>
+          <div class="box">
+            <textarea id="message" rows="3" maxlength="4000"></textarea
+            ><button
+              type="button"
+              class="icon mic"
+              data-act="mic"
+              data-for="message"
+              aria-label="Speak"
+              title="Speak"
+              hidden
+            ></button>
+          </div>
+          <div class="row">
+            <button type="button" class="go" data-act="send">Send</button
+            ><button type="button" data-act="enough" hidden>Restate it</button
+            ><span class="hint enter">Enter to send</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <dialog id="help" aria-label="Keys"></dialog>
+    <script type="module">
+      import { startTour } from './tour.js'
+      const text = async file => {
+        const response = await fetch(file)
+        if (!response.ok) throw new Error(`${file} answered ${response.status}`)
+        return response.text()
+      }
+      // `?preview` is the page for a screenshot; `?preview=390` also draws the page that wide, in a
+      // browser whose window goes no narrower than 500.
+      const preview = new URLSearchParams(location.search).get('preview')
+      if (preview) document.documentElement.style.width = `${Number(preview)}px`
+      const hot = self.claude?.hot
+      let tour
+      async function open(kept) {
+        try {
+          const [data, kit, runtime] = await Promise.all(['./tour.json', './scene.css', './scene-runtime.js'].map(text))
+          tour = startTour(JSON.parse(data), { kit, runtime }, { preview: preview !== null, drafts: kept?.drafts })
+        } catch (error) {
+          document.querySelector('#header p').textContent = `The tour could not be opened: ${error.message}. Reload the page to try again.`
+        }
+      }
+      // A new version of the tour reloads the page: what was typed and not sent is put back.
+      hot?.snapshot?.(() => ({ drafts: tour?.drafts ?? {} }))
+      if (hot?.ready) hot.ready(open)
+      else open()
+    </script>
+  </body>
+</html>

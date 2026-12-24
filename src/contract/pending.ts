@@ -26,6 +26,11 @@ export const PendingCommentSchema = z.object({
   pointFingerprint: z.string().min(1).optional(),
   /** Identity of the chat proposal, preserved when its draft is edited. */
   proposalFingerprint: z.string().min(1).max(300).optional(),
+  /**
+   * Set on a change request from a tour's plan: the decision it is about, and the plan's own words for
+   * it, which stay when the reviewer edits the draft, so filing a plan again knows what it asked.
+   */
+  tour: z.object({ key: z.string().min(1), asked: z.string() }).optional(),
   /** The commit the reviewer was reading when they wrote it. */
   headSha: z.string(),
   /**
