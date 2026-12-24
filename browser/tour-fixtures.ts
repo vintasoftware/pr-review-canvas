@@ -36,7 +36,12 @@ export class Session {
   }
 
   watch(state: 'watching' | 'away' = 'watching'): Promise<void> {
-    return this.write(`data/users/${READER}/watch`, { state, at: new Date().toISOString(), every: 5 })
+    return this.write(`data/users/${READER}/watch`, {
+      state,
+      at: new Date().toISOString(),
+      every: 5,
+      wakes: true,
+    })
   }
 
   waiting(): Promise<Array<Record<string, unknown>>> {

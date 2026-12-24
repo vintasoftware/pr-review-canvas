@@ -8,6 +8,7 @@
 /** @typedef {import('./model.js').Message} Message */
 /** @typedef {import('./model.js').Pick} Pick */
 /** @typedef {import('./model.js').Mode} Mode */
+/** Whether the reader's session is there: woken by each message, or looking every few minutes. @typedef {'wakes' | 'checks' | null} Watching */
 /** @typedef {import('./live.js').SignOff} SignOff */
 import {
   answerOf,
@@ -221,17 +222,17 @@ export function helpHtml() {
 
 /**
  * Whether anyone is there to answer.
- * @param {boolean} watching @param {string} command
+ * @param {Watching} watching @param {string} command
  */
 export function watchHtml(watching, command) {
-  return watching
-    ? '<p class="watch on">Your Claude is watching this tour.</p>'
+  return watching !== null
+    ? `<p class="watch on">${watching === 'wakes' ? 'Your Claude is watching this tour.' : 'Your Claude checks this tour every few minutes.'}</p>`
     : `<p class="watch off">No Claude is watching. To get answers, run <code>${esc(command)}</code> ${button('copy', 'Copy')} in your clone.</p>`
 }
 
 /**
  * What the reader should know before they write: what keeps a message from being sent, or who reads it.
- * @param {{ trouble: string | null, joined: boolean, watching: boolean, command: string }} at
+ * @param {{ trouble: string | null, joined: boolean, watching: Watching, command: string }} at
  */
 export function chatStatusHtml({ trouble, joined, watching, command }) {
   if (trouble !== null) return `<p class="watch off">${TROUBLE[trouble]}</p>`
@@ -256,10 +257,10 @@ const DOING = {
   update: 'Claude is updating the tour…',
 }
 
-/** What becomes of a message nobody answered yet. @param {Message | undefined} due @param {boolean} watching */
+/** What becomes of a message nobody answered yet. @param {Message | undefined} due @param {Watching} watching */
 export function waitingHtml(due, watching) {
   if (due === undefined) return ''
-  return `<p class="waiting">${watching ? (DOING[due.kind] ?? 'Claude is reading the code to answer…') : 'Sent. Claude answers once it is watching this tour.'}</p>`
+  return `<p class="waiting">${watching === 'wakes' ? (DOING[due.kind] ?? 'Claude is reading the code to answer…') : watching === 'checks' ? 'Sent. Claude answers the next time it checks this tour.' : 'Sent. Claude answers once it is watching this tour.'}</p>`
 }
 
 /** What the pane says where nobody asked anything yet. @param {Step} step */
@@ -562,7 +563,7 @@ export function planListHtml({ tour }, state) {
 /**
  * Confirming the plan, and what to do with it once confirmed.
  * @param {TourData} data
- * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: boolean, command: string, said: Message[], due: Message | undefined }} at
+ * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: Watching, command: string, said: Message[], due: Message | undefined }} at
  *   `said` is what came of this very plan, and `due` what of it nobody answered yet
  */
 export function handoffHtml(data, { state, mode, author, live, watching, command, said, due }) {

@@ -40,6 +40,8 @@ against a stand-in for the artifact runtime (`src/testing/artifact-runtime.ts`),
 1. An answer is still there after a reload.
 2. A question wakes a session that is watching, and its answer shows on the step without a reload.
 3. A picture draws, and a micro-world takes clicks.
-4. Signed in as a Contributor, answers save, and the owner's session sees none of them.
+4. With a session started by `/pr-tour <n>` alone, only that session answers, on its next look. After the
+   tour's link is pasted there, it answers at once.
+5. Signed in as a Contributor, answers save, and the owner's session sees none of them.
 
 See [Publishing to npm](publishing.md) for release checks and first-publish instructions.

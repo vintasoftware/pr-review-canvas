@@ -114,8 +114,11 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   const step = () => /** @type {import('./model.js').Step} */ (steps[at])
   const mode = () => modeOf(state, options, live?.isOwner ?? false)
   /** A session checks in every few minutes; one that missed two turns is taken as gone. */
-  const watching = () =>
-    watch?.state === 'watching' && Date.now() - Date.parse(watch.at) < (watch.every * 2 + 2) * 60_000
+  const watching = () => {
+    if (watch?.state !== 'watching') return null
+    if (Date.now() - Date.parse(watch.at) >= (watch.every * 2 + 2) * 60_000) return null
+    return watch.wakes === true ? 'wakes' : 'checks'
+  }
   const command = () => `/pr-tour ${live?.isOwner === false && doc.url ? doc.url : key}`
   /** The latest decisions the author shared for this commit. */
   const author = () => {
@@ -383,6 +386,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     }
     if (trouble === 'unsaved' && !live.dirty) trouble = null
     draw()
+    if (watching() !== 'wakes') return true
     const bell = await live.ring(
       `On the tour, at “${here.title}”. The message is in the tour's database.`,
       near,

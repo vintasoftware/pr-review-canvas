@@ -6,7 +6,7 @@
 /** @typedef {import('./model.js').Message} Message */
 /** @typedef {{ id: string, headSha: string, mode: string, at: string, picks?: Record<string, import('./model.js').Pick> }} SignOff */
 /** @typedef {{ url?: string, headSha?: string, prHead?: string }} TourDoc what the publishing session says of the change */
-/** @typedef {{ state: 'watching' | 'away', at: string, every: number }} Watch `every` in minutes */
+/** @typedef {{ state: 'watching' | 'away', at: string, every: number, wakes?: boolean }} Watch `every` in minutes; `wakes`: a comment to Claude reaches this session */
 /**
  * What the page hears. Each call carries the whole of its part.
  * @typedef {object} Hears
@@ -115,7 +115,8 @@ export async function connect(hears) {
 
     /**
      * Wakes the session with a comment to Claude, which is what claude.ai delivers to a session
-     * watching an artifact. One thread serves the whole tour; the words are in the database, so
+     * watching an artifact. With no session that takes it, claude.ai gives the comment to a Claude of
+     * its own in the cloud, so this is only for a reader whose session says it can be woken. One thread serves the whole tour; the words are in the database, so
      * the comment only says where to look. Answers the thread, or null when nothing could be sent:
      * the message then waits for the session's next look.
      * @param {string} text

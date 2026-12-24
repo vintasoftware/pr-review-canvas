@@ -1589,9 +1589,11 @@ An artifact is private until you share it from its Share menu, which only its ow
 pull request's tour is private, Claude asks you to share it with your claude.ai organization, as
 **Contributor**, each time it makes or updates the tour. It then links the tour on the pull request.
 Set `tour.shareWithOrganization: false` where not everyone there may read the code. A **Viewer**
-reads the tour. A **Contributor** from your organization also saves answers and signs off. An
-**Editor**'s questions also wake their session at once; anyone else's session finds them when it
-next looks, every few minutes.
+reads the tour. A **Contributor** from your organization also saves answers and signs off.
+
+A session looks for new messages every few minutes. It answers at once when its user is the owner or an
+**Editor** and has pasted the tour's link into the session, which claude.ai asks for before it lets a page
+wake a session. The page says which of the two it is. It never sends a message to any other Claude.
 
 An Editor can change the page, and so what it sends to everyone's session. Make Editors only of people
 you would let change your code. A session makes the changes of a plan from a shared tour only after its

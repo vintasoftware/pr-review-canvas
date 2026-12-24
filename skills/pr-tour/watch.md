@@ -11,18 +11,25 @@ has their own part and their own session, so you serve one person: your user.
    (`git cat-file -e <headSha>`, else `git fetch origin pull/<number>/head`, or
    `merge-requests/<number>/head` on GitLab).
 2. **Who.** Ask the database who you are (`db_whoami`). Below, `<me>` is `data/users/<your id>`.
-3. **Say you are here.** Write `<me>/watch`:
-   `{ "state": "watching", "at": "<now, ISO 8601>", "every": 5 }`. The page tells the reader that
-   their Claude is watching for as long as `at` is recent, so write it again on every look.
-4. **Arm the bell.** `watch` the artifact. When the reader writes, the page also sends you a comment,
-   which wakes this session. It reaches you only for a user who can edit the artifact, and may be
-   late, so look on a timer too.
+3. **Arm the bell.** `watch` the artifact, and read what it answers. A comment sent to Claude wakes this
+   session only when your user can edit the artifact and has named it by its link in a message of their
+   own; `/pr-tour <n>` does not name it. When the answer says that comments do not wake you, ask your
+   user once: "Paste the tour's link here, and your questions will reach me at once." When they do,
+   `watch` again.
+4. **Say you are here.** Write `<me>/watch`:
+   `{ "state": "watching", "at": "<now, ISO 8601>", "every": 5, "wakes": <true or false> }`. The page
+   tells the reader that their Claude is there for as long as `at` is recent, so write it again on every
+   look. `wakes` is what `watch` last answered. The page sends its comment only while it is `true`,
+   because claude.ai gives a comment that no session takes to a Claude of its own in the cloud, which
+   would answer in your place without this clone. Write `false` as soon as a notice says that the watch
+   ended.
 
 ## Look
 
 Query `<me>/talk/m` for `status` `waiting`, oldest first, and answer each one. Do this at the start,
 whenever a comment wakes you, and whenever the timer runs out. For the timer, run `sleep 240` in the
-background: its end wakes you. After an hour without a message, sleep 1500 and write `every: 30`.
+background: its end wakes you. While `wakes` is `false` and a message came in the last ten minutes, sleep
+60 instead. After an hour without a message, sleep 1500 and write `every: 30`.
 After four hours, write `"state": "away"`, tell the user that `/pr-tour <url>` picks it up again, and
 stop.
 

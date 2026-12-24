@@ -63,7 +63,7 @@ describe('text from data', () => {
       }),
       ...buildSteps(evil).flatMap((s, i) => [threadHeadHtml(s, 1), whereHtml(buildSteps(evil), i)]),
       ...buildSteps(evil).map((_, i) => navHtml(buildSteps(evil), i, null)),
-      watchHtml(false, XSS),
+      watchHtml(null, XSS),
       optionsHtml(/** @type {any} */ (evil.tour.decisions[0]), undefined, null),
       peopleHtml([{ id: 'u', headSha: 'a', mode: 'author', at: XSS }], { u: { name: XSS } }, 'a'),
       restatementHtml({ what: XSS, where: [XSS], unchanged: XSS }),
@@ -261,9 +261,15 @@ describe('the answers', () => {
 
 describe('what the reader is told', () => {
   it('says whether a session is there, and what to run when none is', () => {
-    expect(watchHtml(true, '/pr-tour 42')).toContain('is watching')
-    expect(watchHtml(false, '/pr-tour 42')).toContain('<code>/pr-tour 42</code>')
-    const at = { trouble: null, joined: true, watching: true, command: '/pr-tour 42' }
+    expect(watchHtml('wakes', '/pr-tour 42')).toContain('is watching')
+    expect(watchHtml('checks', '/pr-tour 42')).toContain('checks this tour')
+    expect(watchHtml(null, '/pr-tour 42')).toContain('<code>/pr-tour 42</code>')
+    const at = {
+      trouble: null,
+      joined: true,
+      watching: /** @type {const} */ ('wakes'),
+      command: '/pr-tour 42',
+    }
     expect(chatStatusHtml(at)).toContain('is watching')
     expect(chatStatusHtml({ ...at, joined: false })).toContain('Connecting')
     expect(chatStatusHtml({ ...at, trouble: 'readonly' })).toContain('ask its owner')
@@ -276,10 +282,10 @@ describe('what the reader is told', () => {
       text: '',
       at: '',
     })
-    expect(waitingHtml(due('question'), true)).toContain('reading the code')
-    expect(waitingHtml(due('finish'), true)).toContain('filing the plan')
-    expect(waitingHtml(due('finish'), false)).toContain('Claude answers once it is watching')
-    expect(waitingHtml(undefined, true)).toBe('')
+    expect(waitingHtml(due('question'), 'wakes')).toContain('reading the code')
+    expect(waitingHtml(due('finish'), 'wakes')).toContain('filing the plan')
+    expect(waitingHtml(due('finish'), null)).toContain('Claude answers once it is watching')
+    expect(waitingHtml(undefined, 'wakes')).toBe('')
   })
 
   it('says what is wrong with saving, and that the pull request moved', () => {
@@ -299,7 +305,7 @@ describe('handing the plan over', () => {
   const base = {
     author: null,
     live: true,
-    watching: true,
+    watching: /** @type {const} */ ('wakes'),
     command: '/pr-tour 42',
     said: [],
     due: undefined,

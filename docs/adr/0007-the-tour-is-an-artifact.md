@@ -31,8 +31,8 @@ runs the server. An artifact opens in a browser, on a phone too.
 3. The reader takes the tour in the page. Answers are saved in their own part of the artifact's
    database.
 4. A question, or a change the reader wants to talk through, is a document in that same part with the
-   status `waiting`. The page then sends Claude a comment, which claude.ai delivers to the session
-   watching the artifact. The session reads the code, writes its answer beside the question, and the
+   status `waiting`. When the session says that it can be woken, the page also sends Claude a comment,
+   which claude.ai delivers to it. The session reads the code, writes its answer beside the question, and the
    page draws it.
 5. Confirming the plan writes it to the database. The session files it with `pr-review tour finish`,
    which puts a reviewer's change requests in their pending review, and carries out an author's plan
@@ -54,8 +54,10 @@ the conversation works.
 **The database holds the conversation, and a comment is only the bell.** Comments alone would have
 been less code, but a page cannot read them, so an answer could not appear on the step it is about,
 nor a restated change as a card to approve. A bell alone is not enough either: it reaches a session
-only for a reader who can edit the artifact, and only while that session is idle. So the session also
-looks on a timer.
+only for a reader who can edit the artifact and has given the session its link, and only while that
+session is idle. A comment that no session takes goes to a Claude that claude.ai runs in the cloud, which
+answers without the reader's clone or their rules. So the session says whether a comment reaches it, the
+page sends none otherwise, and the session also looks on a timer.
 
 **Two kinds of document leave a reader's private part.** Finishing writes a sign-off everybody sees:
 who, when, on which commit, and, for the author alone, what they decided. Only that person can write

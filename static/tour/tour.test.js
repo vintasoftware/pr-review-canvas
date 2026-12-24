@@ -392,19 +392,33 @@ describe('talking to Claude', () => {
       },
     ])
     expect($('#message').value).toBe('')
-    expect(store().comments).toHaveLength(1)
-    expect(store().comments[0]?.text).not.toContain('Why not a product?')
+    // No session of the reader's would get a comment, and claude.ai's own Claude would answer it.
+    expect(store().comments).toEqual([])
     expect($('#waiting').textContent).toContain('Claude answers once it is watching')
-    store().write(`${MINE}/watch`, { state: 'watching', at: new Date().toISOString(), every: 5 })
+    const watch = { state: 'watching', at: new Date().toISOString(), every: 5 }
+    store().write(`${MINE}/watch`, watch)
+    await settle()
+    expect($('#waiting').textContent).toContain('the next time it checks')
+    store().write(`${MINE}/watch`, { ...watch, wakes: true })
     await settle()
     expect($('#waiting').textContent).toContain('Claude is reading the code')
     await claudeSays({ text: 'The spec says **sum**.' })
     expect($('#said strong').textContent).toBe('sum')
     expect($('#waiting').textContent).toBe('')
-    // The same thread rings the next time, and closing gives the button the focus back.
-    type('#message', 'Where?')
-    await press('send')
+    // The same thread rings each time, and closing gives the button the focus back.
+    for (const more of ['Where?', 'Since when?']) {
+      type('#message', more)
+      await press('send')
+    }
+    expect(store().comments).toHaveLength(2)
+    expect(store().comments[0]?.text).not.toContain('Where?')
     expect(new Set(store().comments.map(c => c.threadId)).size).toBe(1)
+    store().write(`${MINE}/watch`, watch)
+    await settle()
+    type('#message', 'And a sum of what?')
+    await press('send')
+    expect(sent()).toHaveLength(5)
+    expect(store().comments).toHaveLength(2)
     await key('Escape', $('#message'))
     expect($('#chat').hidden).toBe(true)
     expect(document.activeElement?.id).toBe('ask')
@@ -422,7 +436,7 @@ describe('talking to Claude', () => {
     expect($('#chat-watch').textContent).toContain('No Claude is watching')
     store().write(`${MINE}/watch`, { state: 'watching', at: old, every: 30 })
     await settle()
-    expect($('#chat-watch').textContent).toContain('is watching this tour')
+    expect($('#chat-watch').textContent).toContain('checks this tour every few minutes')
     store().write(`${MINE}/watch`, { state: 'away', at: new Date().toISOString(), every: 5 })
     await settle()
     expect($('#chat-watch').textContent).toContain('/pr-tour 42')
@@ -627,7 +641,8 @@ describe('AI Chat', () => {
 
   it('files the plan under the plan, wherever the reader went since', async () => {
     const picks = Object.fromEntries([first, second].map(d => [d.key, { pick: 'keep', asked: askedOf(d) }]))
-    await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks } } })
+    const watch = { state: 'watching', at: new Date().toISOString(), every: 5, wakes: true }
+    await open({ hash: '#plan', docs: { [`${MINE}/state`]: { picks }, [`${MINE}/watch`]: watch } })
     $('[data-act="confirm"]').click()
     await goTo('#landmark-sum')
     await settle()
