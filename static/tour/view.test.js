@@ -8,14 +8,12 @@ import {
   codeHtml,
   handoffHtml,
   headerHtml,
-  inline,
   modeHtml,
   navHtml,
   noticeHtml,
   optionsHtml,
   peopleHtml,
   restatementHtml,
-  rich,
   stepHtml,
   stepsHtml,
   talkHtml,
@@ -40,7 +38,6 @@ const XSS = '<img src=x onerror=alert(1)>'
 
 describe('text from data', () => {
   it('is escaped wherever it is drawn', () => {
-    expect(inline(`${XSS} \`<b>\``)).toBe('&lt;img src=x onerror=alert(1)&gt; <code>&lt;b&gt;</code>')
     const evil = {
       ...data,
       tour: {
@@ -73,17 +70,32 @@ describe('text from data', () => {
     expect(drawn).toContain('&lt;img')
   })
 
-  it('of a message is light Markdown, with links left as written', () => {
-    expect(
-      rich(
-        'It is **kept**:\n\n- `a.ts:1` reads it\n- [x](https://evil.example)\n\n```ts\nif (a < b) {}\n```\nend'
-      )
-    ).toBe(
-      '<p>It is <strong>kept</strong>:</p><ul><li><code>a.ts:1</code> reads it</li><li>[x](https://evil.example)</li></ul><div class="block"><pre>if (a &lt; b) {}\n</pre><button type="button" data-act="copy-code" class="icon copy" aria-label="Copy" title="Copy"></button></div><p>end</p>'
-    )
-    // A list right under its sentence is a list too, and a dash inside a paragraph is not.
-    expect(rich('Two read it:\n- one\n- two')).toBe('<p>Two read it:</p><ul><li>one</li><li>two</li></ul>')
-    expect(rich('It is\n- no list\nhere')).toBe('<p>It is<br>- no list<br>here</p>')
+  it('of a message offers what the reader can still do to it, and opens the files it was about', () => {
+    const asked = {
+      id: 'q',
+      place: 'plan',
+      role: /** @type {const} */ ('reader'),
+      kind: /** @type {const} */ ('question'),
+      text: 'Why?',
+      at: '',
+      headSha: 'b'.repeat(40),
+    }
+    const taken = threadHtml([{ ...asked, status: 'reading' }])
+    expect(taken).not.toContain('take-back')
+    const waits = threadHtml([{ ...asked, status: 'waiting' }])
+    expect(waits).toMatch(/data-id="q" data-edit>Edit<.*data-id="q">Remove</)
+    // What is not in the reader's own words can only be dropped.
+    expect(threadHtml([{ ...asked, kind: 'apply', status: 'waiting' }])).not.toContain('Edit')
+    const answer = {
+      ...asked,
+      id: 'a',
+      role: /** @type {const} */ ('claude'),
+      text: 'src/a.ts:3',
+      replyTo: 'q',
+      headSha: '',
+    }
+    expect(threadHtml([asked, answer], data.blobBase)).toContain(`/blob/${'b'.repeat(40)}/src/a.ts#L3`)
+    expect(threadHtml([answer], data.blobBase)).toContain('/blob/abc/src/a.ts#L3')
   })
 })
 
@@ -287,8 +299,11 @@ describe('what the reader is told', () => {
       text: '',
       at: '',
     })
-    expect(waitingHtml(due('question'), 'wakes')).toContain('reading the code')
-    expect(waitingHtml(due('finish'), 'wakes')).toContain('filing the plan')
+    const taken = { status: /** @type {const} */ ('reading') }
+    expect(waitingHtml({ ...due('question'), ...taken }, 'wakes')).toContain('reading the code')
+    expect(waitingHtml({ ...due('finish'), ...taken }, 'checks')).toContain('filing the plan')
+    expect(waitingHtml(due('question'), 'wakes')).toContain('takes it in a moment')
+    expect(waitingHtml(due('question'), 'checks')).toContain('next time it checks')
     expect(waitingHtml(due('finish'), null)).toContain('Claude answers once it is watching')
     expect(waitingHtml(undefined, 'wakes')).toBe('')
   })

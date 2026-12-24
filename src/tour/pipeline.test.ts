@@ -244,6 +244,7 @@ describe('tour build', () => {
       'frame.js',
       'index.html',
       'live.js',
+      'markdown.js',
       'model.js',
       'scene-runtime.js',
       'scene.css',

@@ -65,10 +65,12 @@
         <div id="chat-watch"></div>
         <div id="transcript" tabindex="0" role="region" aria-label="Transcript">
           <div id="said" role="log"></div>
+          <div id="queue"></div>
           <div id="waiting" role="status"></div>
           <div id="proposal"></div>
         </div>
         <div class="composer">
+          <button type="button" id="latest" data-act="latest" hidden>New message</button>
           <label class="sr" for="message">Message to Claude</label>
           <div class="box">
             <textarea id="message" rows="3" maxlength="4000"></textarea

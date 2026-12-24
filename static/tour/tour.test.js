@@ -77,6 +77,12 @@ const sent = () =>
   [...store().docs.entries()]
     .filter(([p]) => p.startsWith(`${MINE}/talk/m/`))
     .map(([p, d]) => ({ ...d, id: p.split('/').at(-1) }))
+/** The session takes the newest message, as the skill says to before it acts on it. */
+const claudeTakes = async () => {
+  const { id, ...message } = sent().at(-1)
+  store().write(`${MINE}/talk/m/${id}`, { ...message, status: 'reading' })
+  await settle()
+}
 /** @param {Record<string, unknown>} said */
 const claudeSays = async said => {
   const asked = sent().at(-1)
@@ -401,7 +407,12 @@ describe('talking to Claude', () => {
     expect($('#waiting').textContent).toContain('the next time it checks')
     store().write(`${MINE}/watch`, { ...watch, wakes: true })
     await settle()
+    expect($('#waiting').textContent).toContain('takes it in a moment')
+    expect($('#queue').textContent).toContain('Why not a product?')
+    await claudeTakes()
     expect($('#waiting').textContent).toContain('Claude is reading the code')
+    expect($('#queue').textContent).toBe('')
+    expect($('#said').textContent).toContain('Why not a product?')
     await claudeSays({ text: 'The spec says **sum**.' })
     expect($('#said strong').textContent).toBe('sum')
     expect($('#waiting').textContent).toBe('')
@@ -425,6 +436,60 @@ describe('talking to Claude', () => {
     await press('chat')
     await press('chat')
     expect($('#chat').hidden).toBe(true)
+  })
+
+  it('takes a message back while it waits: to the box to be edited, or away', async () => {
+    await open({ hash: '#landmark-sum' })
+    for (const words of ['One?', 'Two?']) {
+      type('#message', words)
+      await press('send')
+    }
+    expect(
+      [...document.querySelectorAll('#queue .turn')].map(t => t.querySelector('p')?.textContent)
+    ).toEqual(['One?', 'Two?'])
+    type('#message', 'and more')
+    $('#queue [data-edit]').click()
+    await settle()
+    expect($('#message').value).toBe('One?\nand more')
+    expect(document.activeElement).toBe($('#message'))
+    expect(sent().map(m => m.text)).toEqual(['Two?'])
+    // Sent again it is a message of its own, after the one that waited behind it.
+    await press('send')
+    expect(sent().map(m => m.text)).toEqual(['Two?', 'One?\nand more'])
+    $('#queue .queued button:not([data-edit])').click()
+    await settle()
+    expect(sent().map(m => m.text)).toEqual(['One?\nand more'])
+    expect($('#message').value).toBe('')
+    await claudeTakes()
+    expect($('[data-act="take-back"]')).toBeNull()
+  })
+
+  it('keeps a message it could not take back, and says so', async () => {
+    await open({ hash: '#landmark-sum' })
+    type('#message', 'One?')
+    await press('send')
+    store().hold = Promise.reject(new Error('unavailable'))
+    store().hold?.catch(() => undefined)
+    $('#queue [data-edit]').click()
+    await settle()
+    expect($('#message').value).toBe('')
+    expect($('#queue').textContent).toContain('One?')
+    expect($('#chat-watch').textContent).toContain('could not be saved')
+  })
+
+  it('lets long lines of code run on, and remembers it', async () => {
+    const long = `${'x'.repeat(50)}`
+    await open({ hash: '#landmark-sum' })
+    type('#message', 'How?')
+    await press('send')
+    await claudeSays({ text: `\`\`\`\n${long}\n\`\`\`` })
+    expect($('.wrap').getAttribute('aria-pressed')).toBe('true')
+    await press('wrap')
+    expect($('.wrap').getAttribute('aria-pressed')).toBe('false')
+    expect($('#layout').classList.contains('runs-on')).toBe(true)
+    leave()
+    await open()
+    expect($('#layout').classList.contains('runs-on')).toBe(true)
   })
 
   it('copies the code of an answer, or selects it where there is no clipboard', async () => {

@@ -105,6 +105,17 @@ export function installRuntime(
         }
         write(p, data)
       },
+      update: async (data: object) => {
+        if (store.hold !== undefined) await store.hold
+        if (!docs.has(p) || !may('write', p)) throw { code: 'invalid_argument', message: 'refused' }
+        write(p, { ...(docs.get(p) as object), ...data })
+      },
+      get: async () => docSnap(p),
+      delete: async () => {
+        docs.delete(p)
+        for (const l of listeners)
+          if (l.collection ? parent(p) === l.path : p === l.path) setTimeout(tell, 0, l)
+      },
       onSnapshot: (next: Listener['next']) => listen({ path: p, collection: false, next }),
     }
   }

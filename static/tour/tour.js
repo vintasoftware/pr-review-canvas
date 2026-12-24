@@ -56,6 +56,7 @@ import {
   threadHtml,
   threadsHtml,
   viewedHtml,
+  queued,
   waitingHtml,
   whereHtml,
 } from './view.js'
@@ -63,6 +64,7 @@ import {
 /** Where the browser remembers that the reader closed AI Chat beside the tour. */
 const CHAT_KEY = 'pr-tour.chat'
 /** Where it remembers the commit of the last notice they dismissed: the next commit shows a new one. */
+const WRAP_KEY = 'pr-tour.wrap'
 const DISMISSED_KEY = 'pr-tour.dismissed'
 
 /** @param {string} id @returns {HTMLElement} */
@@ -113,6 +115,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   const phone = matchMedia('(max-width: 599px)')
   let chatting = wide.matches && remembered(CHAT_KEY) !== 'closed'
   let dismissed = remembered(DISMISSED_KEY)
+  let wraps = remembered(WRAP_KEY) !== 'off'
+  /** The conversation AI Chat has on screen, and how much Claude had said in it. */
+  let reading = { step: '', answers: 0 }
   /** The reader took the mark off the landmark on screen. */
   let unticked = false
 
@@ -166,13 +171,14 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   /**
    * Puts the conversation in AI Chat. A screen reader is read what is added to it, and not the whole
    * of another step's.
-   * @param {string} html @returns {boolean} whether it changed
+   * @param {string} html @param {boolean} same whether it is the conversation that was there
+   * @returns {boolean} whether it changed
    */
-  function say(html) {
+  function say(html, same) {
     const host = el('said')
     const before = drawn.get(host) ?? ''
     if (html === before) return false
-    const added = before !== '' && html.startsWith(before)
+    const added = same && html.startsWith(before)
     host.setAttribute('aria-live', added ? 'polite' : 'off')
     if (added) host.insertAdjacentHTML('beforeend', html.slice(before.length))
     else host.innerHTML = html
@@ -207,7 +213,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   function draw() {
     const here = step()
     const said = thread(messages, here.id, stepAsks(here))
-    const due = waitingOf(said).at(-1)
+    const open = waitingOf(said)
+    const due = open.find(m => m.status === 'reading') ?? open.at(-1)
     const held = heldAt()
     const shown = chatShown()
     const unread = (/** @type {import('./model.js').Step} */ s) =>
@@ -251,8 +258,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       const begun = said.some(m => m.kind === 'change')
       const again = (changing() !== null && reopened[decision]) || undefined
       const chosen = pickOf(state, here.decision)
-      const open = chosen && { pick: chosen.pick, asked: chosen.asked }
-      put(part('options'), optionsHtml(here.decision, changing() === null ? chosen : open, shared))
+      const bare = chosen && { pick: chosen.pick, asked: chosen.asked }
+      put(part('options'), optionsHtml(here.decision, changing() === null ? chosen : bare, shared))
       part('other')?.toggleAttribute('hidden', changing() === null)
       part('words')?.toggleAttribute('hidden', again !== undefined || (talks && begun))
       const talk = { talks, begun, waiting: due !== undefined, proposed: proposed !== undefined }
@@ -276,18 +283,39 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     const joined = live !== null
     const link = (live?.canRing && doc.url) || null
     put(el('chat-watch'), chatStatusHtml({ trouble, joined, watching: watching(), command: command(), link }))
-    const told = say(threadHtml(said) || emptyHtml(here))
+    const transcript = el('transcript')
+    const { scrollTop } = transcript
+    const same = shown && reading.step === here.id
+    const atEnd = !same || transcript.scrollHeight - scrollTop - transcript.clientHeight < 48
+    // What still waits stands apart, with what the reader can do to it, until the session takes it.
+    const waiting = open.filter(queued)
+    const settled = said.filter(m => !waiting.includes(m))
+    const told = say(
+      threadHtml(settled, data.blobBase) || (waiting.length === 0 ? emptyHtml(here) : ''),
+      same
+    )
+    const queue = put(el('queue'), threadHtml(waiting))
     const waits = put(el('waiting'), waitingHtml(due, watching()))
     const offered = put(
       el('proposal'),
       restatementHtml(here.kind === 'decision' && !reopened[here.decision.key] ? proposed : undefined)
     )
-    // A proposed change is read from its top; anything else said, at its end.
-    const transcript = el('transcript')
     messageBox().rows = el('proposal').innerHTML === '' ? 3 : 1
-    if (told || waits || offered)
-      transcript.scrollTop =
-        el('proposal').innerHTML === '' ? transcript.scrollHeight : el('proposal').offsetTop - 12
+    const answers = said.filter(m => m.role === 'claude').length
+    const answered = same && answers > reading.answers
+    if (!same) el('latest').hidden = true
+    if (!same || told || queue || waits || offered) {
+      // Someone reading further up stays there, and is told what came.
+      if (atEnd) toLatest(answered)
+      else {
+        transcript.scrollTop = scrollTop
+        if (answered) el('latest').hidden = false
+      }
+    }
+    reading = { step: shown ? here.id : '', answers }
+    el('layout').classList.toggle('runs-on', !wraps)
+    for (const button of document.querySelectorAll('.wrap'))
+      button.setAttribute('aria-pressed', String(wraps))
     fit()
     messageBox().placeholder =
       changing() !== null && options.grill
@@ -300,11 +328,25 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     hear(here, said)
   }
 
+  /** Where what Claude said last begins: a change it proposes, or its words. @returns {HTMLElement | undefined} */
+  const newest = () =>
+    el('proposal').innerHTML === ''
+      ? [.../** @type {NodeListOf<HTMLElement>} */ (el('said').querySelectorAll('.turn.claude'))].at(-1)
+      : el('proposal')
+
+  /** The end of the conversation, or where Claude's last words begin when they are new. @param {boolean} fresh */
+  function toLatest(fresh) {
+    const from = fresh || el('proposal').innerHTML !== '' ? newest() : undefined
+    el('transcript').scrollTop = from === undefined ? el('transcript').scrollHeight : from.offsetTop - 12
+  }
+
   /**
    * An answer counts as read once it is on screen: in AI Chat, or on the plan for what came of it.
    * @param {import('./model.js').Step} here @param {Message[]} said
    */
   function hear(here, said) {
+    // One that came below what the reader is reading is not.
+    if (chatShown() && !el('latest').hidden) return
     const onScreen = chatShown() ? said : here.kind === 'plan' ? outcomeOf(said, finished()) : []
     const fresh = onScreen.filter(m => m.role === 'claude' && !state.heard.includes(m.id)).map(m => m.id)
     // Before the saved answers arrive, every answer looks new.
@@ -391,7 +433,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
   async function send(kind, text, here = step(), near = el('stage')) {
     if (live === null) return false
     try {
-      await live.send({ place: here.id, asked: stepAsks(here), kind, text })
+      await live.send({ place: here.id, asked: stepAsks(here), kind, text, headSha: tour.headSha })
     } catch {
       // That they may only read says more, and what to do about it.
       if (trouble !== 'readonly') trouble = 'unsaved'
@@ -422,6 +464,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     if (text === '' || live === null) return false
     box.value = ''
     delete drafts[draft]
+    // What they send, they want to see.
+    toLatest(false)
     if (await send(kind, text)) return true
     const words = [text, drafts[draft] ?? ''].filter(w => w !== '').join('\n')
     drafts[draft] = words
@@ -463,6 +507,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     delete reopened[decision]
     change(s => void (s.picks[decision] = { pick: 'other', asked: askedOf(here.decision), change: settled }))
   }
+
+  /** Messages on their way back to the reader. @type {Set<string>} */
+  const leaving = new Set()
 
   let confirming = false
   async function confirm() {
@@ -604,15 +651,46 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       if (dismissed !== null) remember(DISMISSED_KEY, dismissed)
       draw()
     },
+    latest: () => {
+      toLatest(true)
+      el('latest').hidden = true
+      el('transcript').focus({ preventScroll: true })
+      draw()
+    },
+    wrap: () => {
+      wraps = !wraps
+      remember(WRAP_KEY, wraps ? 'on' : 'off')
+      draw()
+    },
+    'take-back': async t => {
+      const message = messages.find(m => m.id === t.dataset['id'])
+      if (live === null || message === undefined || leaving.has(message.id)) return
+      leaving.add(message.id)
+      let back = false
+      try {
+        back = await live.takeBack(message.id)
+      } catch {
+        trouble = 'unsaved'
+      }
+      leaving.delete(message.id)
+      draw()
+      if (!back || t.dataset['edit'] === undefined) return
+      // To be edited, it goes back to the box it came from, before what was written since.
+      const words = [message.text, drafts[`ask-${message.place}`] ?? ''].filter(w => w !== '').join('\n')
+      drafts[`ask-${message.place}`] = words
+      if (step().id !== message.place) return
+      messageBox().value = words
+      messageBox().focus({ preventScroll: true })
+    },
     'copy-code': async t => {
-      const code = /** @type {HTMLElement} */ (t.previousElementSibling)
+      const code = /** @type {HTMLElement} */ (t.closest('.block')?.querySelector('pre'))
       const said = (/** @type {boolean} */ copied) => {
         t.toggleAttribute('data-done', copied)
         t.title = copied ? 'Copied' : 'Copy'
         t.ariaLabel = t.title
       }
       try {
-        await navigator.clipboard.writeText((code.textContent ?? '').replace(/\n$/, ''))
+        await navigator.clipboard.writeText(code.textContent ?? '')
         said(true)
         setTimeout(said, 2000, false)
       } catch {
@@ -819,6 +897,16 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     attributeFilter: ['data-theme'],
   })
   window.addEventListener('scroll', fit, { passive: true })
+  el('transcript').addEventListener(
+    'scroll',
+    () => {
+      const { scrollTop, clientHeight } = el('transcript')
+      if (el('latest').hidden || (newest()?.offsetTop ?? 0) > scrollTop + clientHeight - 48) return
+      el('latest').hidden = true
+      draw()
+    },
+    { passive: true }
+  )
   window.addEventListener('resize', fit)
   for (const width of [wide, phone])
     width.addEventListener('change', () => {
@@ -856,7 +944,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       else draw()
     },
     messages: all => {
-      messages = all
+      messages = all.filter(m => m.withdrawn !== true)
       draw()
     },
     watch: now => {

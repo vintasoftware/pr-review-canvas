@@ -30,8 +30,8 @@ timer, leave the record as it is, and tell your user in a sentence.
 
 ## Look
 
-Query `<me>/talk/m` for `status` `waiting`, oldest first, and answer each one. Do this at the start,
-whenever a comment wakes you, and whenever the timer runs out. For the timer, run `sleep 240` in the
+Query `<me>/talk/m` for `status` `waiting`, oldest first. Do this at the start, whenever a comment wakes
+you, and whenever the timer runs out. For the timer, run `sleep 240` in the
 background: its end wakes you. While `wakes` is `false`, sleep 60 instead for the first ten minutes, and for
 ten minutes after each message. After an hour without a message, sleep 1500 and write `every: 30`.
 After four hours, write `"state": "away"`, tell the user that sending you the tour's link picks it up again,
@@ -47,11 +47,25 @@ the tour as a whole),
 a `kind`, and the reader's `text`. The tour itself is in `tour.json`, one of the artifact's files
 (`<tourDir>/page/tour.json` here, when this clone built it); read the step a message is about.
 
+**Take one message at a time, before you act on it.** The reader can edit or remove a message for as long as
+it waits. So for the oldest one that has no `withdrawn: true`, merge `{ "status": "reading" }` into it, with the
+version you read it at:
+
+- taken: its text at that version is what to answer, and the page no longer offers to change it;
+- refused: it was changed or removed since you read it. Forget what it said, and query again.
+
+Query again after each answer too, instead of going on from the list you had. When you start, also look for
+`reading`: an ended session left those. Answer them, but ask your user in this session before you go on with an
+`apply` or an `update`, which may be half done.
+
 **Answer** in one database write of two operations, so the page never shows one without the other:
 
 - set `<me>/talk/m/<new id>`: `{ "place": <same>, "role": "claude", "kind": "answer", "text": "…",
 "at": "<now>", "replyTo": "<the message's id>" }`, with `change` when it restates one (below);
-- merge `{ "status": "done" }` into the message, with its version.
+- merge `{ "status": "done" }` into the message, with the version that taking it gave.
+
+When this is refused, read the message again. If it is gone, write nothing. Otherwise write the same answer
+with its version now.
 
 Then resolve the comment thread that rang, without a reply: the answer is on the page. Its author reads
 as the page itself, and it says nothing but where to look. A comment the
@@ -59,8 +73,8 @@ reader wrote themselves, on a spot of the tour, is a conversation of its own: an
 
 ## What each kind asks
 
-- **`question`**: read the code and answer, in at most six sentences. The page shows `code`, **bold**,
-  lists, and fences; name places as `path:line`. For a yes-or-no question, the answer comes first. Say
+- **`question`**: read the code and answer, in at most six sentences. The page shows Markdown, without
+  images or links; name places as `path:line`, which it links to the code. For a yes-or-no question, the answer comes first. Say
   what each side of a decision would mean and give your view when asked, and leave the pick to the
   reader. On a quiz question, help them reason from the landmark; the right option stays theirs to
   find.

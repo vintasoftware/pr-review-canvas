@@ -47,6 +47,7 @@
   --i-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z'/%3E%3C/svg%3E");
   --i-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z'/%3E%3C/svg%3E");
   --i-mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='5.75' y='1' width='4.5' height='8' rx='2.25'/%3E%3Cpath d='M3 7.25a5 5 0 0 0 10 0M8 12.25V15M5.75 15h4.5'/%3E%3C/g%3E%3C/svg%3E");
+  --i-wrap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='M1.75 3.25h12.5M1.75 8h10a2.4 2.4 0 0 1 0 4.8H8M10 10.75l-2 2 2 2M1.75 12.75h2.5'/%3E%3C/svg%3E");
   --i-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='5.75' y='5.75' width='8.5' height='8.5' rx='1.5'/%3E%3Cpath d='M10.25 3.25v-.5a1 1 0 0 0-1-1h-6.5a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5'/%3E%3C/g%3E%3C/svg%3E");
   --i-stop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3.5' y='3.5' width='9' height='9' rx='1.5'/%3E%3C/svg%3E");
   --i-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 7.75A.75.75 0 0 1 2.75 7h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 7.75Z'/%3E%3C/svg%3E");
@@ -985,34 +986,115 @@ button.option::before {
 .turn > * + * {
   margin-top: 4px;
 }
-.turn > * + :is(p, ul, .block):not(b + *) {
+.turn :is(p, ul, ol, h4, hr, blockquote, .block, .table):not(b + *, :first-child) {
   margin-top: 10px;
 }
-/* The button stays in its corner as the code scrolls under it. */
+/* The buttons stay in their corner as the code scrolls under them. */
 .block {
   position: relative;
 }
 .block pre {
   padding-right: 40px;
 }
-.copy {
-  --icon: var(--i-copy);
+.block.long pre {
+  padding-right: 68px;
+}
+.runs-on .block pre {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.tools {
+  display: flex;
   position: absolute;
   top: 4px;
   right: 4px;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--panel-2) 80%, transparent);
+}
+.tools .icon {
+  width: 28px;
   border: 0;
   background: transparent;
   opacity: 0.6;
 }
-.copy:is(:hover, :focus-visible, [data-done]) {
+.tools .icon:is(:hover, :focus-visible, [data-done]) {
   opacity: 1;
+}
+.wrap {
+  --icon: var(--i-wrap);
+}
+.wrap[aria-pressed='true'] {
+  color: var(--accent);
+}
+.copy {
+  --icon: var(--i-copy);
 }
 .copy[data-done] {
   --icon: var(--i-done);
   color: var(--ok);
 }
-.turn ul {
+.turn :is(ul, ol) {
   padding-left: 20px;
+}
+.turn h4 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.turn blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: var(--fg-muted);
+}
+.turn hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.table {
+  overflow-x: auto;
+}
+.table table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table :is(th, td) {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  overflow-wrap: normal;
+  text-align: left;
+}
+.table .mid {
+  text-align: center;
+}
+.table .end {
+  text-align: right;
+}
+.queued {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.queued button {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+#latest {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  min-height: 28px;
+  padding: 2px 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: var(--drop-shadow);
+  font-size: 12px;
+  translate: -50%;
 }
 .waiting {
   color: var(--fg-muted);
@@ -1039,6 +1121,7 @@ button.option::before {
   }
 }
 .composer {
+  position: relative;
   display: grid;
   gap: 8px;
   padding: 4px 16px 12px;

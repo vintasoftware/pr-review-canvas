@@ -25,7 +25,7 @@ runs the server. An artifact opens in a browser, on a phone too.
 ## How it works
 
 1. `/pr-tour <n>` prepares the change and writes the tour, as before. `pr-review tour build` checks it
-   and writes the page: nine fixed files and `tour.json`.
+   and writes the page: ten fixed files and `tour.json`.
 2. The agent publishes the folder with its own artifact tools and declares the database's rules, which
    the CLI prints. The CLI never talks to claude.ai: it has no credentials for it and asks for none.
 3. The reader takes the tour in the page. Answers are saved in their own part of the artifact's
@@ -59,6 +59,11 @@ only for a reader who can edit the artifact, in a session that published it or w
 session is idle. A comment that no session takes goes to a Claude that claude.ai runs in the cloud, which
 answers without the reader's clone or their rules. So the session says whether a comment reaches it, the
 page sends none otherwise, and the session also looks on a timer.
+
+**A message is the reader's until the session takes it.** They can edit or remove one that waits. A page's
+write to the database goes over any other, and the session's can be refused when the document changed. So the
+session takes a message by marking it at the version it read, and the page marks the message it takes back and
+then reads which came first. An answer to words the reader took back is refused.
 
 **Two kinds of document leave a reader's private part.** Finishing writes a sign-off everybody sees:
 who, when, on which commit, and, for the author alone, what they decided. Only that person can write

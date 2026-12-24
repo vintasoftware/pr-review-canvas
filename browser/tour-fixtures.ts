@@ -47,9 +47,17 @@ export class Session {
   waiting(): Promise<Array<Record<string, unknown>>> {
     return this.page.evaluate(() =>
       [...window.artifactStore.docs.entries()]
-        .filter(([p, d]) => p.includes('/talk/m/') && d['status'] === 'waiting')
+        .filter(
+          ([p, d]) => p.includes('/talk/m/') && (d['status'] === 'waiting' || d['status'] === 'reading')
+        )
         .map(([p, d]) => ({ ...d, id: p.split('/').at(-1) }))
     )
+  }
+
+  /** Takes the newest waiting message, as the skill says to before acting on it. */
+  async take(): Promise<void> {
+    const { id, ...message } = (await this.waiting()).at(-1) ?? {}
+    await this.write(`data/users/${READER}/talk/m/${String(id)}`, { ...message, status: 'reading' })
   }
 
   /** Answers the newest waiting message as the skill says to: the answer, then the question done. */

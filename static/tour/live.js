@@ -116,6 +116,26 @@ export async function connect(hears) {
     },
 
     /**
+     * Takes back a message the session has not taken yet, and answers whether it did. A page's write goes
+     * over any other, so it marks the message first and then reads which came first: the session takes a
+     * message only as it last read it, so after the mark it cannot.
+     * @param {string} id
+     */
+    async takeBack(id) {
+      const message = talk.doc(id)
+      await message.update({ withdrawn: true })
+      const now = await message.get().catch(() => null)
+      if (now?.exists === false) return false
+      if (now?.data().status === 'waiting' && !now.metadata.fromCache) {
+        // Marked, it is as good as gone.
+        await message.delete().catch(() => undefined)
+        return true
+      }
+      await message.update({ withdrawn: false })
+      return false
+    },
+
+    /**
      * Wakes the session with a comment to Claude, which is what claude.ai delivers to a session
      * watching an artifact. With no session that takes it, claude.ai gives the comment to a Claude of
      * its own in the cloud, so this is only for a reader whose session says it can be woken. One thread serves the whole tour; the words are in the database, so

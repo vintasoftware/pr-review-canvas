@@ -37,7 +37,9 @@
  * @property {'question' | 'change' | 'enough' | 'finish' | 'apply' | 'update' | 'answer'} kind
  * @property {string} text
  * @property {string} at
- * @property {'waiting' | 'done'} [status] on a reader's message
+ * @property {'waiting' | 'reading' | 'done'} [status] on a reader's message: `reading` once the session took it
+ * @property {boolean} [withdrawn] on a reader's message they are taking back
+ * @property {string} [headSha] on a reader's message: the commit the tour was of
  * @property {string} [replyTo] on Claude's: the message it answers
  * @property {Restatement} [change] on Claude's: the reader's change in its own words
  */
@@ -231,7 +233,9 @@ export function thread(messages, place, asks) {
  */
 export function waitingOf(messages) {
   const answered = new Set(messages.map(m => m.replyTo))
-  return messages.filter(m => m.role === 'reader' && m.status === 'waiting' && !answered.has(m.id))
+  return messages.filter(
+    m => m.role === 'reader' && (m.status === 'waiting' || m.status === 'reading') && !answered.has(m.id)
+  )
 }
 
 /**

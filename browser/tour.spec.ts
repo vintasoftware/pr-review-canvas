@@ -33,6 +33,8 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
   await page.getByLabel('Message to Claude').fill('Who else reads the JSON?')
   await page.keyboard.press('Enter')
   await expect(page.getByLabel('Message to Claude')).toHaveValue('')
+  await expect(page.locator('#queue')).toContainText('Who else reads the JSON?')
+  await session.take()
   await expect(page.getByText('Claude is reading the code to answer…')).toBeVisible()
   expect(await session.comments()).toHaveLength(1)
   await session.answer('Only `src/upgrade.ts:210`.')
@@ -46,7 +48,7 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
   await page.getByRole('radio', { name: /Something else/ }).check()
   await page.getByLabel('What would you rather have?').fill('Only when the parent runs in a terminal.')
   await page.getByRole('button', { name: 'Discuss' }).click()
-  await expect(page.locator('#said')).toContainText('Only when the parent runs in a terminal.')
+  await expect(page.locator('#queue')).toContainText('Only when the parent runs in a terminal.')
   await session.answer('I have enough.', {
     what: 'Pass --json only from a terminal.',
     where: ['src/upgrade.ts:210'],
@@ -144,6 +146,49 @@ test('speaking follows the words in their box, and moves nothing else', async ({
   expect(top).toBe(10)
   expect(await box.boundingBox()).toEqual(before)
   expect(await page.evaluate(() => window.scrollY)).toBe(20)
+})
+
+test('an answer leaves the reader where they are reading, and says it came', async ({ page, openTour }) => {
+  await page.setViewportSize({ width: 1500, height: 600 })
+  const session = await openTour()
+  await session.watch()
+  const box = page.getByLabel('Message to Claude')
+  const transcript = page.locator('#transcript')
+  const top = () => transcript.evaluate(t => Math.round(t.scrollTop))
+  const left = () => transcript.evaluate(t => t.scrollHeight - t.clientHeight - t.scrollTop)
+  const long = Array.from({ length: 30 }, (_, i) => `${i + 1}. A line of the answer`).join('\n')
+  const ask = async (words: string) => {
+    await box.fill(words)
+    await box.press('Enter')
+    await expect(page.locator('#queue')).toContainText(words)
+  }
+  await ask('First?')
+  await session.answer(`The start.\n\n${long}`)
+  // A long answer opens where it begins, and not at its end.
+  await expect(page.locator('#said ol')).toBeInViewport()
+  await expect(page.getByText('The start.')).toBeInViewport()
+  expect(await left()).toBeGreaterThan(50)
+  await expect(page.locator('#latest')).toBeHidden()
+
+  await ask('Second?')
+  expect(await left()).toBeLessThan(2)
+  await transcript.evaluate(t => t.scrollTo(0, 120))
+  await ask('And?')
+  await transcript.evaluate(t => t.scrollTo(0, 120))
+  await session.answer('The other answer.')
+  await expect(page.locator('#latest')).toBeVisible()
+  expect(await top()).toBe(120)
+  await page.locator('#latest').click()
+  await expect(page.getByText('The other answer.')).toBeInViewport()
+  await expect(page.locator('#latest')).toBeHidden()
+
+  // Scrolling down to it is as good.
+  await ask('Third?')
+  await transcript.evaluate(t => t.scrollTo(0, 0))
+  await session.answer('The last answer.')
+  await expect(page.locator('#latest')).toBeVisible()
+  await transcript.evaluate(t => t.scrollTo(0, t.scrollHeight))
+  await expect(page.locator('#latest')).toBeHidden()
 })
 
 test('up and down pick another answer, and right goes on with the one picked', async ({ page, openTour }) => {

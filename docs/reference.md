@@ -1577,7 +1577,11 @@ tour:
   with Claude until it restates the change for you to approve. **Add to plan** takes your own words as they are.
 - **AI Chat** holds one conversation for each step and follows you from step to step. Its list opens any
   other one, and an answer you have not read is marked **new**. It says whether a session is watching; a
-  message sent without one waits for it.
+  message sent without one waits for it. Until Claude takes a message, **Edit** puts it back in the box and
+  **Remove** drops it. Nothing on the page can stop an answer that Claude has begun: press `Esc` in Claude Code.
+- An answer is shown as Markdown, and on a pull request `path:line` opens the code. A block of code has a button that
+  copies it and, when it has long lines, one that lets them run on. An answer that comes while you read further up leaves you there and shows
+  **New message**.
 - Confirming the plan gives the author a prompt, which Claude can carry out in your clone, and gives a
   reviewer a review suggestion, with each change request on its line in their pending review.
 - `←` and `→` move, `k`, `a`, and `c` answer a decision, `i` shows the code, `/` writes to

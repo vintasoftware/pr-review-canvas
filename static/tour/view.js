@@ -10,6 +10,7 @@
 /** @typedef {import('./model.js').Mode} Mode */
 /** Whether the reader's session is there: woken by each message, or looking every few minutes. @typedef {'wakes' | 'checks' | null} Watching */
 /** @typedef {import('./live.js').SignOff} SignOff */
+import { esc, inline, rich } from './markdown.js'
 import {
   answerOf,
   authorPrompt,
@@ -48,61 +49,6 @@ const CATEGORY = {
   pokayoke: 'Pokayoke',
   nfr: 'Non-functional',
   spec: 'Spec fidelity',
-}
-
-/** @param {unknown} text */
-export function esc(text) {
-  return String(text).replace(
-    /[&<>"']/g,
-    c =>
-      /** @type {Record<string, string>} */ ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[c] ?? c
-  )
-}
-
-/** Prose with `code` spans, the one bit of markup the tour's own text carries. @param {string} text */
-export function inline(text) {
-  return esc(text).replace(/`([^`]+)`/g, '<code>$1</code>')
-}
-
-/**
- * A message as light Markdown: fences, lists, `code`, and **bold**. A link stays as written, since
- * the words may come from code the session read.
- * @param {string} text
- */
-export function rich(text) {
-  return text
-    .split(/^```[^\n]*\n([\s\S]*?)^```[ \t]*$/m)
-    .map((part, i) => {
-      if (i % 2 === 1)
-        return `<div class="block"><pre>${esc(part)}</pre>${button('copy-code', '', 'class="icon copy" aria-label="Copy" title="Copy"')}</div>`
-      return part
-        .split(/\n{2,}/)
-        .filter(block => block.trim() !== '')
-        .map(block => {
-          const lines = block.trim().split('\n')
-          const styled = (/** @type {string} */ s) =>
-            inline(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-          const item = /^\s*[-*] /
-          // A list often follows its sentence with no empty line between them.
-          const from = lines.findIndex(l => item.test(l))
-          const list = from !== -1 && lines.slice(from).every(l => item.test(l)) ? lines.slice(from) : []
-          const said = lines.slice(0, lines.length - list.length)
-          return (
-            (said.length === 0 ? '' : `<p>${said.map(styled).join('<br>')}</p>`) +
-            (list.length === 0
-              ? ''
-              : `<ul>${list.map(l => `<li>${styled(l.replace(item, ''))}</li>`).join('')}</ul>`)
-          )
-        })
-        .join('')
-    })
-    .join('')
 }
 
 /** @param {string} act @param {string} label @param {string} [more] attributes and classes, written by hand */
@@ -253,12 +199,29 @@ export function chatStatusHtml({ trouble, joined, watching, command, link }) {
   return joined ? watchHtml(watching, command, link) : '<p class="hint">Connecting…</p>'
 }
 
-/** One step's conversation. @param {Message[]} said */
-export function threadHtml(said) {
+/** Whether the reader can still take a message back: the session has not taken it. @param {Message} m */
+export const queued = m => m.role === 'reader' && m.status === 'waiting' && m.text !== ''
+
+/** One step's conversation, or part of it. @param {Message[]} said @param {string | null} [blobBase] */
+export function threadHtml(said, blobBase = null) {
+  /** The files as they were when the reader asked: a later commit has other lines there. @param {Message} m */
+  const base = m => {
+    const { headSha } = said.find(asked => asked.id === m.replyTo) ?? m
+    return blobBase !== null && /^[0-9a-f]{40}$/.test(headSha ?? '')
+      ? blobBase.replace(/[^/]+\/$/, `${headSha}/`)
+      : blobBase
+  }
+  /** @param {Message} m */
+  const controls = m => {
+    const id = `data-id="${esc(m.id)}"`
+    const edits = m.kind === 'question' || m.kind === 'change'
+    return `<p class="queued">Waiting${edits ? button('take-back', 'Edit', `${id} data-edit`) : ''}${button('take-back', 'Remove', id)}</p>`
+  }
   return said
     .filter(m => m.text !== '')
     .map(
-      m => `<div class="turn ${m.role}"><b>${m.role === 'claude' ? 'Claude' : 'You'}</b>${rich(m.text)}</div>`
+      m =>
+        `<div class="turn ${m.role}"><b>${m.role === 'claude' ? 'Claude' : 'You'}</b>${rich(m.text, base(m))}${queued(m) && !said.some(a => a.replyTo === m.id) ? controls(m) : ''}</div>`
     )
     .join('')
 }
@@ -274,7 +237,15 @@ const DOING = {
 /** What becomes of a message nobody answered yet. @param {Message | undefined} due @param {Watching} watching */
 export function waitingHtml(due, watching) {
   if (due === undefined) return ''
-  return `<p class="waiting">${watching === 'wakes' ? (DOING[due.kind] ?? 'Claude is reading the code to answer…') : watching === 'checks' ? 'Sent. Claude answers the next time it checks this tour.' : 'Sent. Claude answers once it is watching this tour.'}</p>`
+  const now =
+    watching === null
+      ? 'Sent. Claude answers once it is watching this tour.'
+      : due.status === 'reading'
+        ? (DOING[due.kind] ?? 'Claude is reading the code to answer…')
+        : watching === 'wakes'
+          ? 'Sent. Claude takes it in a moment.'
+          : 'Sent. Claude answers the next time it checks this tour.'
+  return `<p class="waiting">${now}</p>`
 }
 
 /** What the pane says where nobody asked anything yet. @param {Step} step */
@@ -621,6 +592,6 @@ ${written}`
         : 'Claude adds each change request to your pending review as a draft comment. You decide which ones to send.'
   return `${status}<p><b>Confirmed.</b> ${next}</p>
 <p class="row">${live && settling && changes.length > 0 && !applied ? button('apply', 'Make changes', 'class="go"') : ''}${copy}</p>
-${threadHtml(said)}${waitingHtml(due, watching)}
+${threadHtml(said, data.blobBase)}${waitingHtml(due, watching)}
 ${written}`
 }
