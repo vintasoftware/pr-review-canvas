@@ -163,7 +163,7 @@ describe('the list of steps and the way on', () => {
     const held = navHtml(steps, 5, 'Pick an answer to go on')
     expect(held).toMatch(/data-act="next" class="go" disabled>Next</)
     expect(held).toContain('Pick an answer to go on')
-    expect(navHtml(steps, 6, null)).toContain('>Next<span class="t">The plan<')
+    expect(navHtml(steps, 6, null)).toContain('>Next<')
     expect(navHtml(steps, 7, null)).not.toContain('data-act="next"')
   })
 
@@ -218,14 +218,14 @@ describe('the answers', () => {
     const fresh = optionsHtml(decision, undefined, 'Ana, as the author, kept it')
     expect(fresh).not.toContain('checked')
     expect(fresh).toContain('For reference: Ana, as the author, kept it.')
-    expect(fresh).not.toContain('Clear my answer')
+    expect(fresh).not.toContain('Clear answer')
     const change = { what: 'Multiply', where: [] }
     const settled = optionsHtml(decision, { pick: 'other', asked, change }, null)
     expect(settled).toContain('Multiply')
-    expect(settled).toContain('Clear my answer')
-    expect(settled).toContain('Edit the change')
-    expect(optionsHtml(decision, { pick: 'keep', asked }, null)).not.toContain('Edit the change')
-    expect(optionsHtml(decision, { pick: 'other', asked }, null)).not.toContain('Clear my answer')
+    expect(settled).toContain('Clear answer')
+    expect(settled).toContain('>Edit<')
+    expect(optionsHtml(decision, { pick: 'keep', asked }, null)).not.toContain('>Edit<')
+    expect(optionsHtml(decision, { pick: 'other', asked }, null)).not.toContain('Clear answer')
   })
 
   it("say where the reader's own change stands", () => {
@@ -234,7 +234,7 @@ describe('the answers', () => {
     expect(talkHtml({ ...at, talks: false })).toMatch(/^<p class="row"><button [^>]*"own-words" class="go"/)
     expect(talkHtml({ ...at, begun: true, waiting: true })).toContain('reading your message')
     expect(talkHtml({ ...at, begun: true })).toContain('your turn')
-    expect(talkHtml({ ...at, begun: true, proposed: true })).toContain('Review it in AI Chat')
+    expect(talkHtml({ ...at, begun: true, proposed: true })).toContain('>Review<')
   })
 
   it('say on the cover what each part means for who sees the answers', () => {
@@ -337,7 +337,7 @@ describe('handing the plan over', () => {
     expect(handed('author', 'change', { said })).not.toContain('data-act="apply"')
     const alone = handed('author', 'change', { live: false })
     expect(alone).not.toContain('data-act="apply"')
-    expect(alone).toContain('Copy the prompt')
+    expect(alone).toContain('Copy prompt')
   })
 
   it('points a reviewer to their pending review, when there is one to use', () => {

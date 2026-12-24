@@ -171,15 +171,10 @@ export function whereHtml(steps, at) {
 
 /** @param {Step[]} steps @param {number} at @param {string | null} held what the reader does before going on */
 export function navHtml(steps, at, held) {
-  const next = steps[at + 1]
   const on =
-    next === undefined
+    at === steps.length - 1
       ? ''
-      : button(
-          'next',
-          `${at === 0 ? 'Start' : 'Next'}<span class="t">${inline(next.title)}</span>`,
-          `class="go" ${held === null ? '' : 'disabled'}`
-        )
+      : button('next', at === 0 ? 'Start' : 'Next', `class="go" ${held === null ? '' : 'disabled'}`)
   return `${button('back', 'Back', at === 0 ? 'disabled' : '')}<span class="hint">${held ?? `<span class="n">${at + 1} of ${steps.length}</span>`}</span>${on}`
 }
 
@@ -203,7 +198,7 @@ export function noticeHtml({ trouble, outdated, isOwner }) {
     trouble === null ? '' : `<p>${TROUBLE[trouble]}</p>`,
     outdated === null
       ? ''
-      : `<p>The pull request moved to <code>${esc(outdated.slice(0, 7))}</code> after this tour was written. ${isOwner ? button('update', 'Ask Claude to update the tour') : 'Its owner can update it.'}</p>`,
+      : `<p>The pull request moved to <code>${esc(outdated.slice(0, 7))}</code> after this tour was written. ${isOwner ? button('update', 'Update tour') : 'Its owner can update it.'}</p>`,
   ].join('')
 }
 
@@ -311,7 +306,7 @@ export function restatementHtml(change) {
 <label for="re-what">What changes</label><textarea id="re-what" rows="2">${esc(change.what)}</textarea>
 <label for="re-where">Where, one place per line</label><textarea id="re-where" rows="2">${esc(change.where.join('\n'))}</textarea>
 <label for="re-same">What stays the same</label><textarea id="re-same" rows="2">${esc(change.unchanged ?? '')}</textarea>
-<p class="row">${button('approve', 'Put it in the plan', 'class="go"')}</p></div>`
+<p class="row">${button('approve', 'Add to plan', 'class="go"')}</p></div>`
 }
 
 // ---- the steps --------------------------------------------------------------------------------
@@ -355,8 +350,8 @@ export function modeHtml(mode) {
   return `<label class="check"><input type="checkbox" id="mode" ${mode === 'author' ? 'checked' : ''}> I am settling this change as its author</label>
 <p class="hint">${
     mode === 'author'
-      ? 'Your decisions are shown to everyone who takes the tour, and the plan is a prompt that carries them out.'
-      : 'Your answers stay yours. The plan is a suggestion for your review, and only that you finished is shown.'
+      ? 'Your decisions are shown to everyone who takes the tour.'
+      : 'Your answers stay yours. Only that you finished is shown.'
   }</p>`
 }
 
@@ -477,7 +472,7 @@ export function optionsHtml(d, pick, shared) {
   ) =>
     `<label class="option"><input type="radio" name="pick" value="${side}" ${pick?.pick === side ? 'checked' : ''}><span><b>${inline(label)}</b> <span>${inline(text)}</span></span> <kbd>${key}</kbd></label>`
   const other = pick?.change?.what ?? 'Say what you would rather have, and Claude turns it into a change.'
-  const settled = `<p class="row"><span class="watch on">In your plan.</span>${pick?.pick === 'other' ? button('revise', 'Edit the change') : ''}${button('undo', 'Clear my answer')}</p>`
+  const settled = `<p class="row"><span class="watch on">In your plan.</span>${pick?.pick === 'other' ? button('revise', 'Edit') : ''}${button('undo', 'Clear answer')}</p>`
   return `<fieldset class="options"><legend class="sr">${esc(d.title)}</legend>${option('keep', d.keep.label, d.keep.consequence, 'k')}${option('change', d.change.label, d.change.consequence, 'a')}${option('other', 'Something else', other, 'c')}</fieldset>
 ${shared === null ? '' : `<p class="hint">For reference: ${esc(shared)}.</p>`}
 ${pickSettled(pick) ? settled : ''}`
@@ -488,13 +483,12 @@ ${pickSettled(pick) ? settled : ''}`
  * @param {{ talks: boolean, begun: boolean, waiting: boolean, proposed: boolean }} at `talks`: whether Claude talks it through here
  */
 export function talkHtml({ talks, begun, waiting, proposed }) {
-  const own = button('own-words', 'Put my words in the plan', talks ? '' : 'class="go"')
+  const own = button('own-words', 'Add to plan', talks ? '' : 'class="go"')
   if (!talks) return `<p class="row">${own}</p>`
-  if (!begun && !proposed)
-    return `<p class="row">${button('say', 'Talk it through with Claude', 'class="go"')}${own}</p>`
+  if (!begun && !proposed) return `<p class="row">${button('say', 'Discuss', 'class="go"')}${own}</p>`
   if (proposed)
     return `<p role="status">Claude proposed a change for you to approve.</p>
-<p class="row">${button('open-chat', 'Review it in AI Chat', 'class="go"')}</p>`
+<p class="row">${button('open-chat', 'Review', 'class="go"')}</p>`
   return `<p role="status">You are talking this through with Claude. ${waiting ? 'It is reading your message.' : 'It is your turn.'}</p>
 <p class="row">${button('open-chat', 'Open AI Chat')}${own}</p>`
 }
@@ -572,18 +566,18 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
     finished?.headSha === data.tour.headSha && finished.basis === planBasis(data.tour, state, mode)
   if (!current) {
     return `${status}<p>${finished?.headSha === data.tour.headSha ? 'You changed something after confirming. Confirm the plan again to use it.' : mode === 'author' ? 'Confirming writes the prompt that carries it out, and shows your decisions to everyone who takes the tour.' : 'Confirming writes a suggestion for your review, and shows that you finished the tour.'}</p>
-<p class="row">${button('confirm', 'Confirm the plan', 'class="go"')}</p>`
+<p class="row">${button('confirm', 'Confirm plan', 'class="go"')}</p>`
   }
   const settling = mode === 'author'
   const text = settling ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
-  const copy = button('copy', settling ? 'Copy the prompt' : 'Copy the suggestion')
+  const copy = button('copy', settling ? 'Copy prompt' : 'Copy suggestion')
   const written = fold(
     settling ? 'The prompt' : 'The suggestion',
     `<pre id="plan-text" tabindex="0">${esc(text)}</pre>`
   )
   if (live && finished.filed !== true) {
     return `${status}<p>The plan could not be saved, so your Claude does not have it. Try again, or copy it.</p>
-<p class="row">${button('confirm', 'Confirm the plan', 'class="go"')}${copy}</p>
+<p class="row">${button('confirm', 'Confirm plan', 'class="go"')}${copy}</p>
 ${written}`
   }
   const applied = said.some(m => m.kind === 'apply')
@@ -596,7 +590,7 @@ ${written}`
         ? 'Copy the suggestion into your review.'
         : 'Your Claude puts each change request on its line in your pending review, where you send it, or not, with your verdict.'
   return `${status}<p><b>Confirmed.</b> ${next}</p>
-<p class="row">${live && settling && changes.length > 0 && !applied ? button('apply', 'Ask Claude to make the changes', 'class="go"') : ''}${copy}</p>
+<p class="row">${live && settling && changes.length > 0 && !applied ? button('apply', 'Make changes', 'class="go"') : ''}${copy}</p>
 ${threadHtml(said)}${waitingHtml(due, watching)}
 ${written}`
 }

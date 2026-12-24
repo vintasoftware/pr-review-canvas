@@ -366,15 +366,6 @@ h1 {
   flex: 1 0 auto;
   white-space: nowrap;
 }
-#nav .go {
-  max-width: 420px;
-}
-#nav [data-act='back'] {
-  flex: none;
-}
-#nav .t {
-  font-weight: 400;
-}
 .t {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1110,9 +1101,6 @@ dialog dd {
   }
   #nav {
     gap: 8px;
-  }
-  #nav .t {
-    display: none;
   }
   #nav .hint {
     flex: 1;

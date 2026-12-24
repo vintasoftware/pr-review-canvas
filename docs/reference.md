@@ -1572,7 +1572,7 @@ tour:
 - The overview asks whether you are settling the change as its author. The author's
   decisions are shown to everyone who takes the tour. A reviewer's stay private.
 - A decision has three answers: keep it, take the alternative, or something else, which you talk through
-  with Claude until it restates the change for you to approve. **Put my words in the plan** skips the talk.
+  with Claude until it restates the change for you to approve. **Add to plan** takes your own words as they are.
 - **AI Chat** holds one conversation for each step and follows you from step to step. Its list opens any
   other one, and an answer you have not read is marked **new**. It says whether a session is watching; a
   message sent without one waits for it.

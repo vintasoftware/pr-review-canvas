@@ -45,7 +45,7 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
   await next.click()
   await page.getByRole('radio', { name: /Something else/ }).check()
   await page.getByLabel('What would you rather have?').fill('Only when the parent runs in a terminal.')
-  await page.getByRole('button', { name: 'Talk it through with Claude' }).click()
+  await page.getByRole('button', { name: 'Discuss' }).click()
   await expect(page.locator('#said')).toContainText('Only when the parent runs in a terminal.')
   await session.answer('I have enough.', {
     what: 'Pass --json only from a terminal.',
@@ -53,16 +53,16 @@ test('an author takes the tour, talks a change through, and hands the plan to Cl
     unchanged: 'What the parent prints.',
   })
   await page.getByLabel('What changes').fill('Pass --json from a terminal alone.')
-  await page.getByRole('button', { name: 'Put it in the plan' }).click()
+  await page.getByRole('button', { name: 'Add to plan' }).click()
   await expect(next).toBeFocused()
   await next.click()
   await page.keyboard.press('k')
   await goTo(page, 'plan')
   await expect(page.locator('[data-part="plan"]')).toContainText('Pass --json from a terminal alone.')
 
-  await page.getByRole('button', { name: 'Confirm the plan' }).click()
-  await page.getByRole('button', { name: 'Ask Claude to make the changes' }).click()
-  await expect(page.getByRole('button', { name: 'Ask Claude to make the changes' })).toBeHidden()
+  await page.getByRole('button', { name: 'Confirm plan' }).click()
+  await page.getByRole('button', { name: 'Make changes' }).click()
+  await expect(page.getByRole('button', { name: 'Make changes' })).toBeHidden()
   expect((await session.waiting()).map(m => m['kind'])).toEqual(['finish', 'apply'])
   expect(await session.mine('plan')).toMatchObject({ mode: 'author', kept: 2, changes: [{ line: 213 }] })
   expect(await session.read(`record/${READER}`)).toMatchObject({ mode: 'author' })
@@ -195,11 +195,11 @@ test('a reviewer who cannot save or ring still takes the tour and leaves with a 
   }
   await expect(page.locator('#notice')).toContainText('make you a Contributor')
   await goTo(page, 'plan')
-  await page.getByRole('button', { name: 'Confirm the plan' }).click()
+  await page.getByRole('button', { name: 'Confirm plan' }).click()
   await page.getByText('The suggestion', { exact: true }).click()
   await expect(page.locator('#plan-text')).toContainText('# Review of PR #67 from its tour')
   await expect(page.locator('#stage')).toContainText('could not be saved')
-  await expect(page.getByRole('button', { name: 'Confirm the plan' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm plan' })).toBeVisible()
 })
 
 test('the page opened with no runtime is whole, and says nothing is saved', async ({ page, openTour }) => {
