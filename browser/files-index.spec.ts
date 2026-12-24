@@ -181,9 +181,17 @@ test('r and R act on what a click in the rail opened, not on what the keys left 
   await expect(page.locator('#file-src_new_name_ts')).toHaveClass(/is-reviewed/)
   await expect(page.locator('#file-src_app_ts')).not.toHaveClass(/is-reviewed/)
   await page.locator('nav.rail .rail-view [data-view="layers"]').click()
+  const layer = page.locator('#layer-run-path')
   await page.locator('nav.rail a[href="#layer-run-path"]').click()
   await page.keyboard.press('R')
-  await expect(page.locator('#layer-run-path')).toHaveClass(/is-reviewed/)
+  await expect(layer).toHaveClass(/is-reviewed/)
+  // Back to it from another layer, the keys act on it again.
+  await page.locator('nav.rail a[href="#layer-other"]').click()
+  await expect(page).toHaveURL(/#layer-other$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/#layer-run-path$/)
+  await page.keyboard.press('R')
+  await expect(layer).not.toHaveClass(/is-reviewed/)
 })
 
 test('a row of the Files index is one target, with marks large enough for a finger', async ({

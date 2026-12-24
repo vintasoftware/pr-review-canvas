@@ -11,7 +11,7 @@
 import { cssEscape } from './anchors.js'
 import { toast } from './commands.js'
 import { decodeHash, plainClick } from './deep-link.js'
-import { focusLanding, scrollIntoViewSafe } from './dom.js'
+import { focusLanding, landOn, scrollIntoViewSafe } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { getRenderContext, openCard, scrollToDrawn } from './layers.js'
 import {
@@ -158,10 +158,15 @@ export function initOneLayer(root, opts) {
     placeStepBars(section, layerNavHtml(artifact, index, reviewed), 'Previous and next layer')
   }
 
-  /** @param {HTMLElement} section */
+  /**
+   * Shows `section`, or a stop in it, in place of what showed before, which the keys then no longer
+   * act on. The first draw replaces nothing.
+   * @param {HTMLElement} section
+   */
   const showSection = section => {
     showOnly(root, section)
     openCard(section)
+    if (shownHash !== '') landOn(section)
     shownHash = `#${section.id}`
     showLayerBars(section)
   }
@@ -384,21 +389,18 @@ export function initOneLayer(root, opts) {
       const href = link.getAttribute('href') ?? ''
       const fromBar = link.closest('nav.step-nav') !== null
       const target = targetFor(href)
-      if (view === 'points') {
-        if (followInPoints(href)) {
-          event.preventDefault()
-          win.history.pushState(STOP_ENTRY, '', href)
-        }
-        return
-      }
       if (openAtTop(target)) {
         event.preventDefault()
-      } else {
+      } else if (view !== 'points') {
         revealFragment(href)
+      } else if (followInPoints(href)) {
+        event.preventDefault()
+        win.history.pushState(STOP_ENTRY, '', href)
+        return
       }
-      // The focus goes into the section, for the keys to act on. After a bar link it stays on the
-      // new bar.
-      if (!fromBar && target !== null && isPageSection(target)) {
+      // The focus goes to the target, as the browser moves it for a fragment. After a bar link, it
+      // stays on the new bar.
+      if (!fromBar && target !== null) {
         focusLanding(target)
       }
     },
@@ -428,6 +430,17 @@ export function initOneLayer(root, opts) {
       if (win.history.state?.stop === true) {
         el.scrollIntoView({ block: 'start' })
       }
+    },
+    { signal: listeners.signal }
+  )
+
+  // The reader lands where back and forward go. `hashchange` comes too late for it: it follows a
+  // clicked link as well, after a key pressed right behind the click. A stop lands as it shows.
+  win.addEventListener(
+    'popstate',
+    () => {
+      const el = view === 'points' ? null : targetFor(win.location.hash || '#overview')
+      if (el !== null) landOn(el)
     },
     { signal: listeners.signal }
   )

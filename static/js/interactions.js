@@ -463,8 +463,9 @@ export function wireReview(root, session, opts = {}) {
   }
 
   /**
-   * Where a followed link landed is what the keys act on next. It is ringed as a key's step is when
-   * the reader followed the link from the keyboard; after a click it has no ring, only its flash.
+   * Where the reader landed, by a link or as one section took the place of another, is what the keys
+   * act on next. It is ringed as a key's step is when it took the focus from the keyboard; after a
+   * click it has no ring.
    * @param {Event} event
    */
   const onLanded = event => {
@@ -480,13 +481,13 @@ export function wireReview(root, session, opts = {}) {
    * @param {{ openTarget?: boolean }} [reveal] `openTarget: false` keeps a closed card closed
    */
   const focusItem = (el, block = 'start', reveal = {}) => {
+    if (el instanceof HTMLElement && block !== null) {
+      // Scrolls first, which opens what hides the element: a hidden element cannot take the
+      // focus, and showing its section lands there. `reveal` can keep the card itself closed.
+      scrollToDrawn(root, el, block, reveal)
+    }
     setFocused(el instanceof HTMLElement ? el : null)
     if (el instanceof HTMLElement) {
-      if (block !== null) {
-        // Scrolls first, which opens what hides the element: a hidden element cannot take the
-        // focus. `reveal` can keep the card itself closed.
-        scrollToDrawn(root, el, block, reveal)
-      }
       // The ring follows the keyboard, so the focus does too: a screen reader reads the card
       // the reader moved to instead of the command they pressed the key on.
       el.tabIndex = -1
@@ -513,9 +514,7 @@ export function wireReview(root, session, opts = {}) {
    * @returns {Element | null}
    */
   const here = order => {
-    // Focus left in a layer the page stopped showing marks no place: the reader moved away from it.
-    const kept = focused()
-    const el = kept !== null && inHiddenSection(kept) ? null : kept
+    const el = focused()
     const top = el === null ? null : drawnTop(el)
     // A focused element that is not drawn, such as a point just dismissed, still marks the place.
     if (el !== null && (top === null || (top > -FOCUS_GAP && top < window.innerHeight))) {
@@ -1617,9 +1616,8 @@ export function wireReview(root, session, opts = {}) {
         const open = new Set(points.map(p => p.id))
         // The section, or a line a link landed on, is not the point: a point shown there is still
         // the next one.
-        const at = focused()?.closest('[data-point]') ?? null
-        const onStop = at !== null && at.closest('[data-lens]') !== null && at.getClientRects().length > 0
-        const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onStop)
+        const onPoint = (focused()?.closest('[data-point]') ?? null) !== null
+        const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onPoint)
         if (stop === undefined) {
           stepPoint(order, points, direction)
         } else if (stop !== null) {

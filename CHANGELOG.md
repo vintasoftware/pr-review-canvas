@@ -71,8 +71,9 @@
 - A link in the canvas to a file or a line moves the keyboard focus to where it lands. It also opens the
   right file when two paths differ only in a character such as `-` or `_`. Before, it could open the
   other one.
-- After a link in the canvas or the rail, `r`, `R`, `o` and `a` act on the file or layer it opened.
-  Before, they acted on the one the keys last stopped at, even off screen.
+- After a link in the canvas, the rail or a layer's bar, or back and forward, `r`, `R`, `o` and `a` act
+  on the file or layer it opened. Before, they and `d` acted on what the keys last stopped at, even
+  when the page no longer showed it.
 
 ## 0.12.1
 
