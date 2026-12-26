@@ -524,6 +524,9 @@ describe('stepRailFiles', () => {
     expect(press('ArrowLeft')).toEqual(['src/', true])
     expect(press('ArrowRight')).toEqual(['src/', true])
     expect(open()).toBe('true')
+    // An open folder with no focusable file stays put on ArrowRight rather than leaving the folder.
+    focus('[data-dir="assets/"]')
+    expect(press('ArrowRight')).toEqual(['assets/', true])
   })
 
   it('goes from a file to the marks of its other parts and back', () => {

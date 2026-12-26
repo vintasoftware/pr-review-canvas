@@ -10,7 +10,8 @@
 /* Room for the focus ring above what a link or a key scrolls to the top of the screen. */
 .panel,
 .layer,
-.file {
+.file,
+.finding {
   scroll-margin-top: 8px;
 }
 .panel-h,

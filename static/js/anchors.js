@@ -20,15 +20,19 @@ export {
 /**
  * The key a path's cards and rows carry: the one its card on the page holds, which the diff keeps
  * apart from another path's that sanitizes alike (`src/a-b.ts`, `src/a_b.ts`). A path with no card
- * on the page has its sanitized key, or, when another path's card holds that one, the path itself,
- * which is no card's key: a link to it then goes nowhere rather than to the other file.
+ * on the page has its sanitized key, or `null` when another path's card holds that one: a link to
+ * it then goes nowhere rather than to the other file.
  * @param {string} path
  * @param {ParentNode} [root]
+ * @returns {string | null}
  */
 export function keyFromPath(path, root = document) {
+  const own = fileCardOf(root, path)?.getAttribute('data-key')
+  if (own !== null && own !== undefined) {
+    return own
+  }
   const key = sanitizeKey(path)
-  const taken = root.querySelector(`article.file[data-key="${key}"]`) !== null
-  return fileCardOf(root, path)?.getAttribute('data-key') ?? (taken ? path : key)
+  return root.querySelector(`article.file[data-key="${key}"]`) === null ? key : null
 }
 
 /**
@@ -106,7 +110,11 @@ export function jumpTo(href, root = document) {
   if (!link) {
     return false
   }
-  const id = linkTargetId(link, path => keyFromPath(path, root))
+  const key = link.kind === 'layer' ? '' : keyFromPath(link.path, root)
+  if (key === null) {
+    return false
+  }
+  const id = linkTargetId(link, () => key)
   if (link.kind === 'hunk' || link.kind === 'line') {
     drawCardsOf(root, link.path)
   } else if (link.kind === 'file') {

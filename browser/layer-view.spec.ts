@@ -184,6 +184,23 @@ test.describe('the bar of one layer at a time', () => {
     await expect(page.locator('#file-src_app_ts-other')).not.toHaveClass(/is-reviewed/)
   })
 
+  test('switching from one layer to all layers via Settings leaves the off-screen file behind', async ({
+    page,
+    reviewUrl,
+  }) => {
+    await page.goto(reviewUrl + '#layer-other')
+    await expect(page.locator('#layer-other')).toBeVisible()
+    await page.keyboard.press('n')
+    await expect(page.locator('#file-src_app_ts-other')).toHaveClass(/is-focused/)
+    await page.locator('#settings').click()
+    await page.locator('#set-layer-view').selectOption('all')
+    await page.locator('[data-act="settings-save"]').click()
+    await expect(page.locator('#settings-dialog')).toBeHidden()
+    await expect(page.locator('.is-focused')).toHaveCount(0)
+    await page.keyboard.press('r')
+    await expect(page.locator('#file-src_app_ts-other')).not.toHaveClass(/is-reviewed/)
+  })
+
   test('g o opens the overview under its bar', async ({ page, reviewUrl }) => {
     await page.goto(reviewUrl + '#layer-other')
     await expect(page.locator('#layer-other')).toBeVisible()
@@ -268,9 +285,10 @@ test.describe('the bar of one layer at a time', () => {
       await page.locator('nav.rail [data-act="layer-view"][data-view="layers"]').click()
       await expect(page.locator('#stop-nav')).toHaveAttribute('aria-label', 'Previous and next layer')
       await expect(page).toHaveURL(/#point-p-1$/)
+      // Under the 8px gap that shows the card's focus ring.
       await expect
         .poll(() =>
-          page.locator('#point-p-1').evaluate(card => Math.abs(card.getBoundingClientRect().top) < 1)
+          page.locator('#point-p-1').evaluate(card => Math.abs(card.getBoundingClientRect().top - 8) < 1)
         )
         .toBe(true)
     })

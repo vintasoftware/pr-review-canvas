@@ -205,6 +205,8 @@ function railFilesHtml(artifact, state, files, current, folded) {
   return `<ul class="rail-files">${rows(fileTree(changedFiles(artifact, files, state)), 0)}</ul>`
 }
 
+const TREE_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
+
 /**
  * Moves the keyboard in the Files index as in a tree: up and down through the rows on screen, Home
  * and End to the first and the last. Right opens a folder, then goes into it, and goes from a file
@@ -212,10 +214,13 @@ function railFilesHtml(artifact, state, files, current, folded) {
  * @param {KeyboardEvent} event
  */
 export function stepRailFiles(event) {
+  if (!TREE_KEYS.has(event.key) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+    return
+  }
   const at = event.target instanceof Element ? event.target.closest('.rail-files :is(.dn, a)') : null
   const row = at?.closest('li')
   const head = row?.querySelector('.dn, .fl')
-  if (!(head instanceof HTMLElement) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+  if (!(head instanceof HTMLElement)) {
     return
   }
   const heads = Array.from(head.closest('.rail-files')?.querySelectorAll('.dn, a.fl') ?? []).filter(
@@ -242,14 +247,12 @@ export function stepRailFiles(event) {
       break
     case 'ArrowRight':
       if (open === 'false') head.click()
-      else to = open === 'true' ? heads[i + 1] : across[j + 1]
+      else to = open === 'true' ? (row?.contains(heads[i + 1] ?? null) ? heads[i + 1] : null) : across[j + 1]
       break
     case 'ArrowLeft':
       if (open === 'true') head.click()
       else to = across[j - 1] ?? row?.parentElement?.closest('li.dir-row')?.querySelector('.dn')
       break
-    default:
-      return
   }
   event.preventDefault()
   if (to instanceof HTMLElement) to.focus()

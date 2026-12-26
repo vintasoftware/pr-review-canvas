@@ -482,6 +482,8 @@ export function initOneLayer(root, opts) {
         landOn(target)
       } else {
         win.scrollTo({ top: 0 })
+        const top = view === 'all' ? elementForHash(root, '#overview') : null
+        if (top !== null) landOn(top)
       }
     },
     /**
