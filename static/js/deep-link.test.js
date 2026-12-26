@@ -76,6 +76,15 @@ describe('followLink', () => {
     expect(document.querySelector('.file-body')?.hasAttribute('hidden')).toBe(false)
   })
 
+  it('ignores a line link whose sanitized key belongs to another file card', () => {
+    document.body.innerHTML = `
+      <article class="file" id="file-foo_bar" data-path="foo-bar" data-key="foo_bar">
+        <table class="diff" data-key="foo_bar"><tbody><tr id="L-foo_bar-new-1"></tr></tbody></table>
+      </article>`
+    expect(followLink('#line:foo_bar:1')).toBe(false)
+    expect(followLink('#line:foo-bar:1')).toBe(true)
+  })
+
   it('shows a resolved point that something scrolls to, and only that one', () => {
     document.body.innerHTML =
       '<ol class="findings"><li class="finding is-handled is-resolved" data-point="p-1"><span class="p-title">A</span></li>' +

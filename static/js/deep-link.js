@@ -93,6 +93,9 @@ function jumpToTarget(target, root) {
  */
 function jumpToLine(root, link) {
   const key = keyFromPath(link.path, root)
+  if (key === null) {
+    return false
+  }
   drawCardsOf(root, link.path)
   const near = nearestRow(root, key, link.side, link.start)
   if (near === null) {

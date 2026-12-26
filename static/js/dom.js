@@ -114,6 +114,16 @@ export function focusLanding(el) {
     el.tabIndex = -1
   }
   el.focus({ preventScroll: true })
+  landOn(el)
+}
+
+/**
+ * Says the reader is on `el` now: `landed` goes up from it, and the review screen's keys act on it.
+ * The keyboard focus stays where it is.
+ * @param {HTMLElement} el
+ */
+export function landOn(el) {
+  el.dispatchEvent(new CustomEvent('landed', { bubbles: true }))
 }
 
 /**

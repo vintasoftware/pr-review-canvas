@@ -248,11 +248,33 @@ describe('initScrollSpy', () => {
     showRailCurrent(mark)
     expect(list.scrollTop).toBe(100)
     expect(nav.scrollTop).toBe(310)
-    // A row the rail does not draw, as inside a folded folder, has no place: nothing scrolls to it.
+    // A rail that is not drawn has no place for it: nothing scrolls.
     drawn(row, false)
     rowTop = 900
     showRailCurrent(mark)
     expect(list.scrollTop).toBe(100)
+    // A row inside a folded folder shows as the folder's.
+    const folder = document.createElement('li')
+    row.replaceWith(folder)
+    folder.append(row)
+    vi.spyOn(folder, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 240, 240, 20))
+    drawn(folder, true)
+    showRailCurrent(mark)
+    expect(list.scrollTop).toBe(300)
+  })
+
+  it('marks the link of the file whose part is read, for a screen reader', () => {
+    document.body.innerHTML = `<nav class="rail"><ul class="rail-files">
+      <li><a class="fl" href="#file:a.ts"></a><a class="mk" href="#file-a"></a><a class="mk" href="#file-a-other"></a></li>
+      <li><a class="fl" href="#file:b.ts"></a><a class="mk" href="#file-b"></a></li></ul></nav>`
+    const files = () =>
+      [...document.querySelectorAll('.fl[aria-current="true"]')].map(a => a.getAttribute('href'))
+    markRailCurrent(document, 'file-a-other')
+    expect(files()).toEqual(['#file:a.ts'])
+    markRailCurrent(document, 'file-b')
+    expect(files()).toEqual(['#file:b.ts'])
+    markRailCurrent(document, 'overview')
+    expect(files()).toEqual([])
   })
 
   it('handles a screen without review sections', () => {

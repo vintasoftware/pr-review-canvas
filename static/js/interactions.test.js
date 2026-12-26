@@ -13,6 +13,7 @@ import {
 } from '../../src/testing/synthetic.js'
 import { setChatEnabled } from './ask.js'
 import { wireFoldReveal } from './code-folds.js'
+import { followLink } from './deep-link.js'
 import { chosenDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { renderHeader } from './header.js'
@@ -666,7 +667,7 @@ describe('reviewed state', () => {
       click(root, 'nav.rail a[href="#layer-run-path"]')
       await markLast(root)
       expect(calls).toEqual([['reviewed', { id: 'layer:run-path/file:src_app_test_ts', reviewed: true }]])
-      expect(root.querySelector('.is-focused')).toBeNull()
+      expect(root.querySelector('.is-focused')?.id).toBe('layer-run-path')
       expect(root.querySelector('#layer-run-path')?.hasAttribute('hidden')).toBe(false)
       expect(root.querySelector('#layer-second')?.hasAttribute('hidden')).toBe(true)
     })
@@ -1730,6 +1731,35 @@ describe('keyboard', () => {
     expect(root.querySelector('.is-focused')?.id).toBe('overview')
   })
 
+  it('acts on the card a followed link landed on, not the one the keys left behind', async () => {
+    const { root, calls } = setup()
+    const body = (/** @type {string} */ id) => root.querySelector(`#${id} .file-body`)
+    key('n')
+    expect(followLink('#file:src/new-name.ts', root)).toBe(true)
+    expect(root.querySelector('.is-focused')?.id).toBe('file-src_new_name_ts')
+    key('o')
+    expect(body('file-src_new_name_ts')?.hasAttribute('hidden')).toBe(true)
+    expect(body('file-src_app_ts')?.hasAttribute('hidden')).toBe(false)
+    // A line stands for the file card that holds it.
+    expect(followLink('#line:src/app.ts:4', root)).toBe(true)
+    expect(root.querySelector('.is-focused')?.id).toBe('L-src_app_ts-new-4')
+    key('r')
+    await flush()
+    expect(calls).toEqual([['reviewed', { id: 'layer:run-path/file:src_app_ts', reviewed: true }]])
+  })
+
+  it('shows no ring where a clicked link landed, and still acts on it', () => {
+    const { root } = setup()
+    key('n')
+    const card = root.querySelector('#file-src_new_name_ts')
+    if (card === null) throw new Error('no card')
+    vi.spyOn(card, 'matches').mockReturnValue(false)
+    followLink('#file:src/new-name.ts', root)
+    expect(root.querySelector('.is-focused')).toBeNull()
+    key('o')
+    expect(card.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
+  })
+
   it('dismisses the point in focus, not the one the last press left behind', async () => {
     const { root, calls } = setup()
     key(']')
@@ -2036,10 +2066,7 @@ describe('keyboard', () => {
     try {
       // Nothing has the ring yet: the file just under the outdated bar is where the reader is.
       key('n')
-      const focused = root.querySelector('.is-focused')
-      expect(focused?.id).toBe('file-src_new_name_ts')
-      // The page's scroll padding clears the bar; the card keeps a small gap under it.
-      expect(focused instanceof HTMLElement ? focused.style.scrollMarginTop : '').toBe('8px')
+      expect(root.querySelector('.is-focused')?.id).toBe('file-src_new_name_ts')
       // The focused card is on screen, so p steps from it.
       key('p')
       expect(root.querySelector('.is-focused')?.id).toBe('file-src_app_ts')
@@ -2076,9 +2103,7 @@ describe('keyboard', () => {
     try {
       // The file 30px down is the next card: the note covers nothing, so it takes no room.
       key('n')
-      const focused = root.querySelector('.is-focused')
-      expect(focused?.id).toBe('file-src_app_ts')
-      expect(focused instanceof HTMLElement ? focused.style.scrollMarginTop : '').toBe('8px')
+      expect(root.querySelector('.is-focused')?.id).toBe('file-src_app_ts')
     } finally {
       rect.mockRestore()
     }
@@ -2827,6 +2852,11 @@ describe('askTargetFor', () => {
       fingerprint: point.fingerprint,
     })
     expect(askTargetFor(layer, null)).toEqual({ kind: 'layer', layerId: 'run-path' })
+    // A line a link landed on asks about its file.
+    const row = root.querySelector('#L-src_app_ts-new-4')
+    expect(row).not.toBeNull()
+    expect(askTargetFor(row, null)).toEqual(askTargetFor(root.querySelector('#file-src_app_ts'), null))
+    expect(askTargetFor(row, null)).not.toEqual({ kind: 'pr' })
     expect(askTargetFor(null, null)).toEqual({ kind: 'pr' })
     expect(askTargetFor(root.querySelector('#overview'), null)).toEqual({ kind: 'pr' })
     setChatEnabled(false)

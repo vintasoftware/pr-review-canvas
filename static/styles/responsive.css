@@ -98,7 +98,10 @@
   }
   .tree .rail-files .file-row {
     display: flex;
-    padding: 3px 8px;
+    padding: 3px 8px 3px 0;
+  }
+  .tree .rail-files .fl {
+    padding-left: 8px;
   }
   /* A path keeps to one line: its folders give way first, cut at the front, so the file's name
      shows; a name too long for the line alone is cut in its middle, as in the tree. */

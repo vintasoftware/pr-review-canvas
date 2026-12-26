@@ -708,7 +708,7 @@ Append a fragment to `<project>/review/<pr-number>`:
 Use the layer key and file path from the canvas. Links open the target file when needed; if a
 line is unavailable, navigation uses the nearest visible row. Following a link moves the keyboard
 focus to where it lands, as a plain `#` link does, so `Tab` and a screen reader carry on from
-there. Recipients need their own running server and the corresponding canvas to use a localhost
+there, and the keys that act on the card in focus, such as `r` and `o`, act on it. Recipients need their own running server and the corresponding canvas to use a localhost
 link.
 
 ### Background
@@ -943,7 +943,11 @@ Each file and folder keeps to one line, and its tooltip holds the whole path. A 
 in the middle, so its ending, the extension and what tells `upload.test.ts` from `upload.ts`, always
 shows: `tracked-file-up….test.ts`. A long folder name is cut at its end. As you scroll, the file at
 the top of the screen is marked, its row highlighted and the mark of the part you read ringed, and
-the rail scrolls to keep that row in sight.
+the rail scrolls to keep that row, or the folded folder that holds it, in sight.
+
+With the keyboard in the list, `↑` and `↓` move by row, and `Home` and `End` go to the first and the
+last. `→` opens a folder, or goes from a file to the marks of its other parts; `←` goes back, closes a
+folder, or goes up to the folder around. `Tab` still stops at every file and folder.
 
 On a narrow screen, where the rail is a strip of chips, the files are a list of whole paths under
 the strip, one per line, the folders a path shares with the one before it grayed out. A path too

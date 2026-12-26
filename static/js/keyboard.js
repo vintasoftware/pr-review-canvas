@@ -13,6 +13,7 @@ export const KEY_HELP = [
   { keys: 'j / k', what: 'next / previous layer' },
   { keys: 'n / p', what: 'next / previous file, or stop when reading by points' },
   { keys: '] / [', what: 'next / previous open attention point' },
+  { keys: '↑ ↓ ← →', what: 'in the Files list: move by row, open or close a folder; also Home and End' },
   {
     keys: 'o',
     what: "open or collapse the card in focus, the point's file card, or a point drawn as one line",
