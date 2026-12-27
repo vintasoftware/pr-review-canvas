@@ -4,7 +4,7 @@
 // finish files the reader's plan, and the CLI prints what the skills read.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { type CliIo, reportFailure } from '../commands.js'
+import { type CliIo, reportFailure, UsageError } from '../commands.js'
 import { TOUR_CAPS, TourContextSchema, type TourPlan } from '../contract/tour.js'
 import { gitlabHost } from '../host/host.js'
 import { DEFAULT_PROJECT_CONFIG, mergeProjectConfig } from '../project-config.js'
@@ -760,12 +760,31 @@ describe('the tour CLI', () => {
 
   it('names an unknown hunk or landmark as a usage error, and rethrows invalid models', async () => {
     const { tourDir, scenesDir } = await prepared()
-    await expect(runTour(t.ctx, ['hunk', tourDir, 'nope'], capture().io)).rejects.toThrow('no hunk nope')
-    await expect(runTour(t.ctx, ['preview', tourDir], capture().io)).rejects.toThrow()
+    const badHunk = await runTour(t.ctx, ['hunk', tourDir, 'nope'], capture().io).catch((e: unknown) => e)
+    expect(badHunk).toBeInstanceOf(UsageError)
+    const hunkOut = capture()
+    expect(reportFailure(hunkOut.io, badHunk)).toBe(2)
+    expect(JSON.parse(hunkOut.out[0] ?? '')).toMatchObject({
+      error: { code: 'BAD_REQUEST', message: expect.stringContaining('no hunk nope') },
+    })
+
+    await writeFile(path.join(tourDir, 'tour-model.json'), '{ nope')
+    const badModel = await runTour(t.ctx, ['preview', tourDir], capture().io).catch((e: unknown) => e)
+    expect(badModel).toBeInstanceOf(TourInvalidError)
+    const modelOut = capture()
+    expect(reportFailure(modelOut.io, badModel)).toBe(5)
+    expect(JSON.parse(modelOut.out.at(-1) ?? '')).toMatchObject({ error: { code: 'MODEL_INVALID' } })
+
     await writeTourFiles(tourDir, scenesDir)
-    await expect(runTour(t.ctx, ['preview', tourDir, '--landmark', 'nope'], capture().io)).rejects.toThrow(
-      'no landmark "nope"'
+    const badLandmark = await runTour(t.ctx, ['preview', tourDir, '--landmark', 'nope'], capture().io).catch(
+      (e: unknown) => e
     )
+    expect(badLandmark).toBeInstanceOf(UsageError)
+    const landmarkOut = capture()
+    expect(reportFailure(landmarkOut.io, badLandmark)).toBe(2)
+    expect(JSON.parse(landmarkOut.out[0] ?? '')).toMatchObject({
+      error: { code: 'BAD_REQUEST', message: expect.stringContaining('no landmark "nope"') },
+    })
   })
 
   it('reads the tour dir a command line names, so the data dir can follow it', () => {

@@ -385,7 +385,7 @@ export async function runUpgrade(deps: UpgradeDeps, argv: string[], io: CliIo): 
     strict: true,
   })
   const only = parseOnly(values.only)
-  const plan: UpgradePlan = only?.size === 0 ? { steps: [], notes: [] } : await planUpgrade(deps, only)
+  const plan = await planUpgrade(deps, only)
   for (const note of plan.notes) io.stderr(`  ${note}`)
   if (plan.steps.length === 0) {
     const own = await ownTemplates(deps, values.from)

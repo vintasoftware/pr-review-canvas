@@ -105,18 +105,60 @@ test('the steps, the step, and AI Chat each stay in reach, and none covers the w
   if (size.width < 1000) await expect(steps).toBeHidden()
   // Next stands at the end of its bar, away from Back.
   expect((await box('[data-act="next"]')).right).toBeGreaterThan((await box('#nav')).right - 1)
-  // On a phone, the full-screen chat overlay shows a close cross rather than the desktop minimize dash.
+  // Desktop, tablet, and 800px layouts keep the minimize dash on AI Chat.
   const closeIcon = await page
     .locator('[data-act="close-chat"]')
     .evaluate(el => getComputedStyle(el).getPropertyValue('--icon').trim())
-  const expectedIcon = await page.evaluate(
-    isPhone =>
-      getComputedStyle(document.documentElement)
-        .getPropertyValue(isPhone ? '--i-close' : '--i-dash')
-        .trim(),
-    size.width < 600
+  const dashIcon = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--i-dash').trim()
   )
-  expect(closeIcon).toBe(expectedIcon)
+  expect(closeIcon).toBe(dashIcon)
+})
+
+test('on a phone, AI Chat shows a close icon, and long step titles wrap cleanly in the rail', async ({
+  page,
+  openTour,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'resizes its own viewport')
+  const longQuestion =
+    'A teammate opens the tour as a Viewer and answers a decision. What happens to that answer on reload?'
+  await openTour({
+    hash: '#landmark-l1',
+    tour: {
+      quiz: [
+        {
+          id: 'q-long',
+          question: longQuestion,
+          options: ['Nothing is saved', 'Saved for everyone'],
+          answer: 0,
+          why: 'Viewers only read.',
+          landmark: 'l1',
+        },
+      ],
+    },
+  })
+  // Desktop rail wraps multi-sentence titles cleanly instead of line-clamping them into `....`.
+  const railTitle = page.locator('#steps a[href="#question-q-long"] .t')
+  const wrap = await railTitle.evaluate(el => {
+    const s = getComputedStyle(el)
+    return {
+      lineClamp: s.webkitLineClamp,
+      overflows: el.scrollHeight > el.clientHeight,
+    }
+  })
+  expect(wrap.lineClamp).toBe('none')
+  expect(wrap.overflows).toBe(false)
+
+  // At phone width (< 600px), the full-screen chat overlay switches from the minimize dash to a close cross.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openChat(page)
+  const phoneIcon = await page
+    .locator('[data-act="close-chat"]')
+    .evaluate(el => getComputedStyle(el).getPropertyValue('--icon').trim())
+  const crossIcon = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--i-close').trim()
+  )
+  expect(phoneIcon).toBe(crossIcon)
 })
 
 test('typing in the chat beside the tour leaves the page where it is', async ({ page, openTour }) => {
