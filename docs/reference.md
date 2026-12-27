@@ -375,7 +375,7 @@ whose plan is declined or not applied. It also names each copy whose [base line]
 names another version of the bundled template, with a link to what changed and the line to paste
 once you merge it. It never edits a template.
 
-- `--only` limits the run to the named kinds. Skipped kinds are listed in `notes`.
+- `--only` limits the run to the named kinds, skipping checks and upgrades for the rest.
 - `upgrade` does not install a missing acpx or add a missing skill copy. It prints the command
   that does.
 - An unmanaged skill directory is left alone; replace it with `install-skill --force`.

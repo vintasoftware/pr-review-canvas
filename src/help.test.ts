@@ -58,6 +58,13 @@ describe('pr-review <command> --help', () => {
     expect(renderFor('generate')).toContain('pr-review generate [<n>|branch|uncommitted] [flags]')
   })
 
+  it('lists the options tour status and tour plan actually take', () => {
+    const text = renderFor('tour')
+    expect(text).toMatch(/status --pr <n>[\s│]+or --branch, --uncommitted, --base <ref> --head <ref>/)
+    expect(text).toMatch(/plan --pr <n>[\s│]+or --branch, --uncommitted, --base <ref> --head <ref>/)
+    expect(text).not.toMatch(/status[\s│]+--pr <n>[\s│]+[^\n]*--url/)
+  })
+
   it('prints the whole page for a word that names no command', () => {
     expect(renderFor('nope')).toContain('pr-review <command> [flags]')
   })

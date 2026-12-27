@@ -478,20 +478,18 @@ describe('runUpgrade', () => {
     expect(err).toContain(`  - ${message}`)
   })
 
-  it('takes only the kinds of step --only names, and says what it left out', async () => {
+  it('checks and runs only the kinds of step --only names, without querying npm for excluded ones', async () => {
     await installCopies()
     await appendFile(path.join(repo, CODEX_SKILLS_DIR, 'pr-review-canvas', 'SKILL.md'), '\nold\n')
     const { deps, calls } = fake({ latest: { [NAME]: '0.5.0', acpx: '0.19.1' } })
     const { io, out } = capture()
     expect(await runUpgrade(deps, ['--yes', '--only', 'skill'], io)).toBe(0)
-    expect(calls.some(call => call.startsWith('install'))).toBe(false)
+    expect(calls).toEqual([])
     const report = JSON.parse(out[0] ?? '')
     expect(report.steps).toEqual([
       { kind: 'skill', paths: [`${CODEX_SKILLS_DIR}/pr-review-canvas`], status: 'done' },
     ])
-    expect(report.notes).toContain(
-      'left out by --only: upgrade acpx 0.13.2 -> 0.19.1 (npm install -g acpx@0.19.1)'
-    )
+    expect(report.notes).toEqual([])
   })
 
   it('refuses an --only it does not know', async () => {

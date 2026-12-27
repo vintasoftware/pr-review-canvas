@@ -141,6 +141,8 @@ export async function servePage(dir: string): Promise<{ origin: string; close():
   }
 }
 
+export class LandmarkNotFound extends Error {}
+
 /**
  * Screenshots the tour as written. Validation runs first, so an invalid tour throws its problems as
  * `tour build` would.
@@ -158,6 +160,10 @@ export async function previewTour(
   const landmarks = result.output.landmarks
     .map((landmark, i) => ({ landmark, n: String(i + 1).padStart(2, '0') }))
     .filter(({ landmark }) => opts.landmark === undefined || landmark.id === opts.landmark)
+  if (opts.landmark !== undefined && landmarks.length === 0) {
+    const ids = result.output.landmarks.map(l => l.id).join(', ')
+    throw new LandmarkNotFound(`no landmark "${opts.landmark}" in this tour; available: ${ids}`)
+  }
   const base = { headSha: context.headSha, landmarks: landmarks.length }
   const browser = findBrowser(deps.env, deps.platform)
   if (browser === null) return { ...base, status: 'no-browser', screenshots: [], hint: NO_BROWSER_HINT }

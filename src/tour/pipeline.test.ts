@@ -758,9 +758,14 @@ describe('the tour CLI', () => {
     await expect(runTour(t.ctx, argv, capture().io)).rejects.toThrow(message)
   })
 
-  it('names an unknown hunk as a usage error', async () => {
-    const { tourDir } = await prepared()
+  it('names an unknown hunk or landmark as a usage error, and rethrows invalid models', async () => {
+    const { tourDir, scenesDir } = await prepared()
     await expect(runTour(t.ctx, ['hunk', tourDir, 'nope'], capture().io)).rejects.toThrow('no hunk nope')
+    await expect(runTour(t.ctx, ['preview', tourDir], capture().io)).rejects.toThrow()
+    await writeTourFiles(tourDir, scenesDir)
+    await expect(runTour(t.ctx, ['preview', tourDir, '--landmark', 'nope'], capture().io)).rejects.toThrow(
+      'no landmark "nope"'
+    )
   })
 
   it('reads the tour dir a command line names, so the data dir can follow it', () => {
