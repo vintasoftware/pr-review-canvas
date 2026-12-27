@@ -8,7 +8,14 @@ import { ghFor42, gitForLocal } from '../testing/synthetic.js'
 import { syntheticTourModel, writeTourFiles } from '../testing/synthetic-tour.js'
 import { makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
 import { prepareTour } from './prepare.js'
-import { findBrowser, headlessScreenshot, PHONE_VIEWPORT, previewTour, servePage } from './preview.js'
+import {
+  findBrowser,
+  headlessScreenshot,
+  LandmarkNotFound,
+  PHONE_VIEWPORT,
+  previewTour,
+  servePage,
+} from './preview.js'
 import { TourInvalidError } from './build.js'
 
 let t: TestContext | undefined
@@ -197,5 +204,17 @@ describe('previewTour', () => {
     await writeFile(path.join(prepared.tourDir, 'tour-model.json'), '{ not json')
     const err = await previewTour(host, prepared.tourDir, deps).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(TourInvalidError)
+  })
+
+  it('refuses an unknown --landmark id and lists the tour landmarks', async () => {
+    const { host, prepared, deps, shots } = await preparedLocal()
+    await writeTourFiles(prepared.tourDir, prepared.scenesDir)
+    const err = await previewTour(host, prepared.tourDir, deps, { landmark: 'overview' }).catch(
+      (e: unknown) => e
+    )
+    expect(err).toBeInstanceOf(LandmarkNotFound)
+    expect((err as Error).message).toContain('no landmark "overview"')
+    expect((err as Error).message).toContain('before, world, sum')
+    expect(shots).toEqual([])
   })
 })

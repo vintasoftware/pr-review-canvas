@@ -106,10 +106,7 @@ export async function checkSkill(repoRoot: string | null, readSkill?: ReadSkill)
   }
   return {
     ok: true,
-    detail: copies
-      .filter(copy => copy.skill === SKILL_NAME)
-      .map(copy => copy.path)
-      .join(', '),
+    detail: copies.map(copy => copy.path).join(', '),
   }
 }
 

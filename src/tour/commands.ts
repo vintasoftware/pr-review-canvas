@@ -27,7 +27,7 @@ import {
   TOUR_VALIDATE_OPTIONS,
 } from './named-dir.js'
 import { prepareTour } from './prepare.js'
-import { headlessScreenshot, previewTour } from './preview.js'
+import { headlessScreenshot, LandmarkNotFound, previewTour } from './preview.js'
 import { tourReview } from './review.js'
 
 type Step = (ctx: AppContext, argv: string[], io: CliIo) => Promise<number>
@@ -114,15 +114,20 @@ async function runTourPreview(ctx: AppContext, argv: string[], io: CliIo): Promi
     allowPositionals: true,
     strict: true,
   })
-  printJson(
-    io,
-    await previewTour(
-      ctx.config.host,
-      path.resolve(only(positionals, 'preview <dir> [--landmark <id>]')),
-      { env: process.env, platform: process.platform, screenshot: headlessScreenshot },
-      { landmark: values.landmark }
+  try {
+    printJson(
+      io,
+      await previewTour(
+        ctx.config.host,
+        path.resolve(only(positionals, 'preview <dir> [--landmark <id>]')),
+        { env: process.env, platform: process.platform, screenshot: headlessScreenshot },
+        { landmark: values.landmark }
+      )
     )
-  )
+  } catch (err) {
+    if (err instanceof LandmarkNotFound) throw new UsageError(err.message)
+    throw err
+  }
   return EXIT.ok
 }
 

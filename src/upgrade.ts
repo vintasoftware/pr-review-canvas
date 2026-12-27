@@ -130,50 +130,64 @@ async function skillCopies(deps: UpgradeDeps): Promise<SkillCopy[]> {
   return deps.repoRoot === null ? [] : findSkillCopies(deps.repoRoot, deps.readSkill, deps.skillsRoot)
 }
 
-export async function planUpgrade(deps: UpgradeDeps): Promise<UpgradePlan> {
+export async function planUpgrade(
+  deps: UpgradeDeps,
+  only: ReadonlySet<StepKind> | null = null
+): Promise<UpgradePlan> {
   const steps: UpgradeStep[] = []
   const notes: string[] = []
+  const wants = (kind: StepKind): boolean => only === null || only.has(kind)
 
-  const root = await deps.run('npm', ['root', '-g'])
-  const globalRoot = root.ok ? root.stdout.trim() : null
-  const latest = await latestVersion(deps, deps.packageName)
-  if (latest === null) {
-    notes.push(`${deps.packageName}: could not read the latest version from npm`)
-  } else if (!isNewer(latest, deps.version)) {
-    notes.push(`${deps.packageName} ${deps.version} is up to date`)
-  } else if (await ownedByGlobalNpm(globalRoot, deps.packageName, deps.packageRoot)) {
-    steps.push({ kind: 'package', name: deps.packageName, from: deps.version, to: latest })
-  } else {
-    notes.push(notGlobalNote(deps.packageName, latest, deps.packageRoot))
+  let globalRoot: string | null = null
+  if (wants('package') || wants('acpx')) {
+    const root = await deps.run('npm', ['root', '-g'])
+    globalRoot = root.ok ? root.stdout.trim() : null
   }
 
-  const acpx = deps.acpxPath === null ? null : await deps.acpxVersion()
-  const acpxLatest = acpx === null ? null : await latestVersion(deps, ACPX_PACKAGE)
-  if (acpx === null || deps.acpxPath === null) {
-    notes.push('acpx is not installed; AI Chat needs it: npm install -g acpx@latest')
-  } else if (acpxLatest === null) {
-    notes.push('acpx: could not read the latest version from npm')
-  } else if (!isNewer(acpxLatest, acpx)) {
-    notes.push(`acpx ${acpx} is up to date`)
-  } else if (await ownedByGlobalNpm(globalRoot, ACPX_PACKAGE, deps.acpxPath)) {
-    steps.push({ kind: 'acpx', name: ACPX_PACKAGE, from: acpx, to: acpxLatest })
-  } else {
-    notes.push(notGlobalNote(ACPX_PACKAGE, acpxLatest, deps.acpxPath))
-  }
-
-  if (deps.repoRoot === null) {
-    notes.push('not in a repository, so no project skill to refresh')
-  } else {
-    const copies = await skillCopies(deps)
-    // A new pr-review can ship a new skill, so every copy is in question once the package moves.
-    const packageMoves = steps.some(step => step.kind === 'package')
-    const toCheck = copies.filter(copy => packageMoves || copy.state !== 'current')
-    if (copies.length === 0) {
-      notes.push('the project has no copy of the skill; run `pr-review install-skill` to add one')
-    } else if (toCheck.length > 0) {
-      steps.push({ kind: 'skill', paths: toCheck.map(copy => copy.path) })
+  if (wants('package')) {
+    const latest = await latestVersion(deps, deps.packageName)
+    if (latest === null) {
+      notes.push(`${deps.packageName}: could not read the latest version from npm`)
+    } else if (!isNewer(latest, deps.version)) {
+      notes.push(`${deps.packageName} ${deps.version} is up to date`)
+    } else if (await ownedByGlobalNpm(globalRoot, deps.packageName, deps.packageRoot)) {
+      steps.push({ kind: 'package', name: deps.packageName, from: deps.version, to: latest })
     } else {
-      notes.push(`the project skill matches pr-review ${deps.version}`)
+      notes.push(notGlobalNote(deps.packageName, latest, deps.packageRoot))
+    }
+  }
+
+  if (wants('acpx')) {
+    const acpx = deps.acpxPath === null ? null : await deps.acpxVersion()
+    const acpxLatest = acpx === null ? null : await latestVersion(deps, ACPX_PACKAGE)
+    if (acpx === null || deps.acpxPath === null) {
+      notes.push('acpx is not installed; AI Chat needs it: npm install -g acpx@latest')
+    } else if (acpxLatest === null) {
+      notes.push('acpx: could not read the latest version from npm')
+    } else if (!isNewer(acpxLatest, acpx)) {
+      notes.push(`acpx ${acpx} is up to date`)
+    } else if (await ownedByGlobalNpm(globalRoot, ACPX_PACKAGE, deps.acpxPath)) {
+      steps.push({ kind: 'acpx', name: ACPX_PACKAGE, from: acpx, to: acpxLatest })
+    } else {
+      notes.push(notGlobalNote(ACPX_PACKAGE, acpxLatest, deps.acpxPath))
+    }
+  }
+
+  if (wants('skill')) {
+    if (deps.repoRoot === null) {
+      notes.push('not in a repository, so no project skill to refresh')
+    } else {
+      const copies = await skillCopies(deps)
+      // A new pr-review can ship a new skill, so every copy is in question once the package moves.
+      const packageMoves = steps.some(step => step.kind === 'package')
+      const toCheck = copies.filter(copy => packageMoves || copy.state !== 'current')
+      if (copies.length === 0) {
+        notes.push('the project has no copy of the skill; run `pr-review install-skill` to add one')
+      } else if (toCheck.length > 0) {
+        steps.push({ kind: 'skill', paths: toCheck.map(copy => copy.path) })
+      } else {
+        notes.push(`the project skill matches pr-review ${deps.version}`)
+      }
     }
   }
   return { steps, notes }
@@ -371,19 +385,7 @@ export async function runUpgrade(deps: UpgradeDeps, argv: string[], io: CliIo): 
     strict: true,
   })
   const only = parseOnly(values.only)
-  const full: UpgradePlan = only?.size === 0 ? { steps: [], notes: [] } : await planUpgrade(deps)
-  const plan: UpgradePlan =
-    only === null
-      ? full
-      : {
-          steps: full.steps.filter(step => only.has(step.kind)),
-          notes: [
-            ...full.notes,
-            ...full.steps
-              .filter(step => !only.has(step.kind))
-              .map(step => `left out by --only: ${describeStep(step)}`),
-          ],
-        }
+  const plan = await planUpgrade(deps, only)
   for (const note of plan.notes) io.stderr(`  ${note}`)
   if (plan.steps.length === 0) {
     const own = await ownTemplates(deps, values.from)

@@ -8,13 +8,21 @@ import { PROMPTS_DIR } from '../paths.js'
 import { baseLine } from '../prompt-bases.js'
 import { createFakeGh, createFakeGit, createFakeTerminal, makeTempDir } from '../testing/fakes.js'
 import { type DoctorDeps, runDoctorChecks } from './doctor.js'
-import { CLAUDE_SKILLS_DIR, CODEX_SKILLS_DIR, SKILL_NAME, SKILL_SOURCE_DIR } from './install-skill.js'
+import {
+  CLAUDE_SKILLS_DIR,
+  CODEX_SKILLS_DIR,
+  listBundledSkills,
+  SKILL_NAME,
+  SKILL_SOURCE_DIR,
+} from './install-skill.js'
 
 import { stampSkill } from './skill-content.js'
 import { installedSkillReader } from '../testing/skills.js'
 
 const bundled = await readFile(path.join(SKILL_SOURCE_DIR, 'SKILL.md'), 'utf8')
 const installed = stampSkill(bundled)
+const BUNDLED_SKILLS = await listBundledSkills()
+const allIn = (dir: string) => BUNDLED_SKILLS.map(name => path.join(dir, name)).join(', ')
 const REPO = '/repo'
 /** Every bundled skill installed in the Claude directory only. */
 const claudeOnly = await installedSkillReader([path.join(REPO, CLAUDE_SKILLS_DIR)])
@@ -101,7 +109,7 @@ describe('runDoctorChecks', () => {
         gh: { ok: true, detail: 'Logged in to github.com' },
         ghAuth: { ok: true, detail: 'Logged in to github.com' },
         dataDir: { ok: true, detail: dataDir },
-        skill: { ok: true, detail: path.join(CLAUDE_SKILLS_DIR, SKILL_NAME) },
+        skill: { ok: true, detail: allIn(CLAUDE_SKILLS_DIR) },
         prompts: { ok: true, detail: 'bundled templates' },
       },
     })
@@ -204,7 +212,7 @@ describe('runDoctorChecks', () => {
     const report = await runDoctorChecks(deps({ dataDirOverride: dataDir, readSkill: both }))
     expect(report.checks.skill).toEqual({
       ok: true,
-      detail: `${path.join(CLAUDE_SKILLS_DIR, SKILL_NAME)}, ${path.join(CODEX_SKILLS_DIR, SKILL_NAME)}`,
+      detail: `${allIn(CLAUDE_SKILLS_DIR)}, ${allIn(CODEX_SKILLS_DIR)}`,
     })
   })
 
