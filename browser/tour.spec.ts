@@ -105,6 +105,18 @@ test('the steps, the step, and AI Chat each stay in reach, and none covers the w
   if (size.width < 1000) await expect(steps).toBeHidden()
   // Next stands at the end of its bar, away from Back.
   expect((await box('[data-act="next"]')).right).toBeGreaterThan((await box('#nav')).right - 1)
+  // On a phone, the full-screen chat overlay shows a close cross rather than the desktop minimize dash.
+  const closeIcon = await page
+    .locator('[data-act="close-chat"]')
+    .evaluate(el => getComputedStyle(el).getPropertyValue('--icon').trim())
+  const expectedIcon = await page.evaluate(
+    isPhone =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue(isPhone ? '--i-close' : '--i-dash')
+        .trim(),
+    size.width < 600
+  )
+  expect(closeIcon).toBe(expectedIcon)
 })
 
 test('typing in the chat beside the tour leaves the page where it is', async ({ page, openTour }) => {
