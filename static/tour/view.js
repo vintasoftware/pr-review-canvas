@@ -10,6 +10,8 @@
 /** @typedef {import('./model.js').Mode} Mode */
 /** Whether the reader's session is there: woken by each message, or looking every few minutes. @typedef {'wakes' | 'checks' | null} Watching */
 /** @typedef {import('./live.js').SignOff} SignOff */
+import { highlightHunk } from '../js/highlight.js'
+import { langForPath } from '../js/lang.js'
 import { COPY, esc, inline, rich } from './markdown.js'
 import {
   answerOf,
@@ -422,12 +424,19 @@ export function chunkHtml({ path, diff }, blobBase) {
   let old = Number(from?.[1] ?? 1)
   let now = Number(from?.[2] ?? 1)
   const name = fileHtml(path, blobBase, `#L${now}`)
-  const rows = lines.map(line => {
+  const code = lines.map(line => ({
+    type: line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : 'ctx',
+    code: line.slice(1),
+    html: /** @type {string | null} */ (null),
+  }))
+  // "\ No newline at end of file" is a note, not a line of either version.
+  highlightHunk({ entries: code.filter((_, i) => lines[i]?.[0] !== '\\') }, langForPath(path))
+  const rows = lines.map((line, i) => {
     const mark = line[0]
     if (mark === '\\') return `<tr><td></td><td></td><td>${esc(line)}</td></tr>`
     const added = mark === '+'
     const removed = mark === '-'
-    return `<tr${added ? ' class="add"' : removed ? ' class="del"' : ''}><td>${added ? '' : old++}</td><td>${removed ? '' : now++}</td><td>${esc(line)}</td></tr>`
+    return `<tr${added ? ' class="add"' : removed ? ' class="del"' : ''}><td>${added ? '' : old++}</td><td>${removed ? '' : now++}</td><td>${esc(line.slice(0, 1))}${code[i]?.html ?? esc(line.slice(1))}</td></tr>`
   })
   return `<figure class="diff"><figcaption>${name} <span>${esc(header)}</span></figcaption><div class="scroll"><table>${rows.join('')}</table></div></figure>`
 }

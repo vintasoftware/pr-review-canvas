@@ -242,18 +242,26 @@ describe('tour build', () => {
     })
     expect(result.files.map(f => f.as)).toEqual([
       'frame.js',
+      'highlight.js',
       'index.html',
+      'lang.js',
       'live.js',
       'markdown.js',
       'model.js',
+      'prism.js',
       'scene-runtime.js',
       'scene.css',
+      'syntax.css',
       'tour.css',
       'tour.js',
       'tour.json',
       'view.js',
     ])
     expect(result.files.every(f => f.changed)).toBe(true)
+    // Only the grammars of the files the tour shows code of.
+    const prism = await readFile(path.join(result.pageDir, 'prism.js'), 'utf8')
+    expect(prism).toContain('languages.typescript')
+    expect(prism).not.toContain('languages.ruby')
     expect(await readFile(path.join(result.pageDir, 'index.html'), 'utf8')).toContain(
       '<title>Tour of PR 42</title>'
     )

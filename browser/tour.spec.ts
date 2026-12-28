@@ -356,3 +356,15 @@ test('the page opened with no runtime is whole, and says nothing is saved', asyn
   await expect(page.locator('#ask')).toBeHidden()
   await expect(chat(page)).toBeHidden()
 })
+
+test('the code of a landmark is colored as the canvas colors it, in both themes', async ({
+  page,
+  openTour,
+}) => {
+  await openTour({ hash: '#landmark-l2' })
+  await page.locator('#code > summary').click()
+  const keyword = page.locator('.diff .prism-keyword').first()
+  await expect(keyword).toHaveCSS('color', 'rgb(207, 34, 46)')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(keyword).toHaveCSS('color', 'rgb(244, 112, 103)')
+})

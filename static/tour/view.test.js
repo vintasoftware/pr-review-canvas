@@ -214,10 +214,33 @@ describe('the code', () => {
     )
     expect(html).toContain('<tr><td>3</td><td>3</td><td> keep</td></tr>')
     expect(html).toContain('<tr class="del"><td>4</td><td></td><td>-old</td></tr>')
-    expect(html).toContain('<tr class="add"><td></td><td>4</td><td>+new</td></tr>')
+    expect(html).toContain(
+      '<tr class="add"><td></td><td>4</td><td>+<span class="prism-token prism-keyword">new</span></td></tr>'
+    )
     expect(html).toContain('<td>\\ No newline at end of file</td>')
     expect(chunkHtml(chunk, null)).not.toContain('<a ')
     expect(chunkHtml({ path: 'a', diff: 'no header\n x' }, null)).toContain('<td>1</td><td>1</td>')
+  })
+
+  it('colors code by the file type, each version of the code on its own', () => {
+    const diff = '@@ -1,3 +1,3 @@\n /* opened\n-old */\n+new */\n x = 1'
+    const html = chunkHtml({ path: 'a.ts', diff }, null)
+    // A comment opened on a context line runs on into the line that closes it, on both sides.
+    for (const line of [
+      '-<span class="prism-token prism-comment">old */',
+      '+<span class="prism-token prism-comment">new */',
+    ]) {
+      expect(html).toContain(line)
+    }
+    expect(html).toContain('x = <span class="prism-token prism-number">1</span>')
+  })
+
+  it('leaves a file of no known type as plain text, and lets no code become markup', () => {
+    const diff = '@@ -0,0 +1 @@\n+<img src=x onerror=alert(1)>'
+    expect(chunkHtml({ path: 'notes.txt', diff }, null)).toContain(
+      '<td>+&lt;img src=x onerror=alert(1)&gt;</td>'
+    )
+    expect(chunkHtml({ path: 'a.ts', diff }, null)).not.toContain('<img')
   })
 
   it('embeds the same chunks in the prose, and a snippet the raw view lacks', () => {
