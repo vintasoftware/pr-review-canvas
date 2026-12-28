@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
+
+Changes since 0.12.1.
 
 ### Tours
 
@@ -24,7 +26,7 @@
 ### Fixes
 
 - Resolving or reopening a point on a pull request reads your canvas comment again first, so it
-  keeps what you resolved or reopened on the same canvas since, in another clone or in the viewer.
+  keeps what you resolved or reopened on the same canvas since, in another clone.
   Before, it shared this machine's copy over the comment and the other change was lost. A page left
   open while you shared a newer canvas from elsewhere says to refresh, where it used to replace that
   canvas with its own. When the comment cannot be read, nothing is written and the page shows the
@@ -74,6 +76,18 @@
 - After a link in the canvas, the rail or a layer's bar, or back and forward, `r`, `R`, `o` and `a` act
   on the file or layer it opened. Before, they and `d` acted on what the keys last stopped at, even
   when the page no longer showed it.
+
+### Upgrade from 0.12.1
+
+1. Run `pr-review upgrade` in each project. It refreshes the project's copy of the canvas skill and
+   adds `pr-tour`, `pr-tour-apply`, and `pr-tour-setup` beside it. Commit and push the copies.
+2. Restart the running `pr-review serve`, so the review page runs the new version.
+3. Tours are on by default, and a tour's page is stored on claude.ai with excerpts of the diff. A
+   project whose code may not be kept there sets `tour.enabled: false` in
+   `pr-review.config.yml` before anyone runs `/pr-tour`. Teammates on 0.12.1 stop on the `tour` key,
+   which they do not know, so upgrade the whole team before you commit a `tour` block.
+4. Run `/pr-tour-setup` to write the project's tour guide: how to run the app, its synthetic data,
+   and what a tour may run.
 
 ## 0.12.1
 
