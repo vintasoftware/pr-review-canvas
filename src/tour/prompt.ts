@@ -58,7 +58,7 @@ function conversationMarkdown(comments: CommentsPayload | null): string {
     .filter(c => c.internal !== true && c.body.trim() !== '')
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(said)
-  const { byAnchor, outdated } = buildThreads(comments.reviewComments.filter(c => c.internal !== true))
+  const { byAnchor, outdated } = buildThreads(comments.reviewComments)
   const threads = [...byAnchor.values(), ...outdated.values()].flat().map(t => {
     // An outdated thread names a line of the commit it was written on, not of the head.
     const state = `${t.outdated ? ', outdated' : ''}${t.resolved ? ', resolved' : ''}`

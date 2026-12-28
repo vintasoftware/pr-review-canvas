@@ -142,8 +142,7 @@ describe('a GitLab origin', () => {
     const internal = (note: ReturnType<typeof NOTE>) => ({ ...note, internal: true })
     const gh = glabFor42([
       { id: 'd4', notes: [NOTE(3001, 'Secret plan'), NOTE(3002, 'Secret reply')].map(internal) },
-      { id: 'd5', notes: [internal(NOTE(3003, 'Secret line', ON_LINE_4))] },
-      { id: 'd6', notes: [NOTE(3004, 'Old line', { ...ON_LINE_4, head_sha: 'e'.repeat(40) })] },
+      { id: 'd5', notes: [NOTE(3003, 'Old line', { ...ON_LINE_4, head_sha: 'e'.repeat(40) })] },
     ])
     t = await makeTestContext({ host: GL, gh, git: gitForMr42() })
     const { promptPath } = await prepareTour(

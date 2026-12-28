@@ -24,8 +24,6 @@ export const ReviewCommentSchema = z.object({
   resolved: z.boolean(),
   /** GitHub's `author_association` (OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE, ...), when given. */
   authorAssociation: z.string().optional(),
-  /** A GitLab internal note, which GitLab shows only to members whose role allows it. */
-  internal: z.boolean().optional(),
 })
 export type ReviewComment = z.infer<typeof ReviewCommentSchema>
 
@@ -40,7 +38,10 @@ export const IssueCommentSchema = z.object({
   url: z.string(),
   /** GitHub's `author_association` (OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE, ...), when given. */
   authorAssociation: z.string().optional(),
-  /** A GitLab internal note, which GitLab shows only to members whose role allows it. */
+  /**
+   * A GitLab internal note, which GitLab shows only to members whose role allows it. GitLab takes none
+   * on a line of the diff.
+   */
   internal: z.boolean().optional(),
 })
 export type IssueComment = z.infer<typeof IssueCommentSchema>
