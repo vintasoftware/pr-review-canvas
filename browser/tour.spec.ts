@@ -216,6 +216,7 @@ test('an answer leaves the reader where they are reading, and says it came', asy
     await expect(page.locator('#queue')).toContainText(words)
   }
   await ask('First?')
+  await expect(page.locator('#queue .turn')).toHaveCSS('border-left-color', 'rgb(9, 105, 218)')
   await session.answer(`The start.\n\n${long}`)
   // A long answer opens where it begins, and not at its end.
   await expect(page.locator('#said ol')).toBeInViewport()

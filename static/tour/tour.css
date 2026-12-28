@@ -1006,7 +1006,7 @@ button.option::before {
   border-left-color: var(--purple);
 }
 /* Not the gray of a quote's bar. */
-.turn.user {
+.turn.reader {
   border-left-color: var(--accent);
 }
 .turn > b {
