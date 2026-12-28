@@ -179,13 +179,18 @@ export function metaMarkdown(
   ].join('\n')
 }
 
+/** Someone else's Markdown as a quote, so none of its headings or fences read as the prompt's. */
+export function quoteMarkdown(text: string): string {
+  return `> ${text.trim().replace(/\n/g, '\n> ')}`
+}
+
 /** The description, quoted. A change set with no pull request has its commit messages instead. */
 export function bodyMarkdown(pr: Pr): string {
   const body = pr.body.trim()
   if (body === '') {
     return '_No description._'
   }
-  const quoted = `> ${body.replace(/\n/g, '\n> ')}`
+  const quoted = quoteMarkdown(body)
   return pr.number === null
     ? `_No pull request yet. The commit messages stand in for a description, oldest first:_\n\n${quoted}`
     : quoted

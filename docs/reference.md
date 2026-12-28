@@ -1633,7 +1633,8 @@ pr-review tour gallery [<slug>…] [--out <dir>]
 pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
 ```
 
-- `prepare` writes the prompt and the context to `.pr-review/repos/<owner>--<repo>/tours/<headSha>/`. A
+- `prepare` writes the prompt and the context to `.pr-review/repos/<owner>--<repo>/tours/<headSha>/`. The
+  prompt holds the pull request's description and comments, without the comments this tool posts. A
   later version of the change starts from its newest tour, unless `--force`, though its commits were
   amended or rebased. A branch has one tour, whether its last edits are committed or not, and a pull
   request opened from it in this clone takes over that tour's artifact and its answers.

@@ -58,5 +58,4 @@ pnpm test
 pnpm test:browser
 pnpm start --fixture-canvas __fixtures__/pr-278/review.json [--port <port> --data-dir <scratch>]
 git show <sha>:<path>
-gh pr view <n>
 ```

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `pr-review tour prepare` puts the comments of the pull request or merge request in the tour's prompt,
+  without the ones this tool posts. Before, the agent read them with `gh`, and the canvas zip came with
+  them. A project with its own `tour.md` puts `{{CONVERSATION}}` in place of the text that tells the
+  agent to read them; `pr-review upgrade` and `doctor` name the token.
+
 ## 0.13.0
 
 Changes since 0.12.1.

@@ -4,6 +4,7 @@
 // build` reads context.json back.
 import { appendFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { CommentsPayload } from '../contract/comments.js'
 import type { PrepareTargetInput } from '../contract/generation-context.js'
 import type { LocalKey } from '../contract/review-key.js'
 import { isAuthor } from '../../static/js/host.js'
@@ -175,6 +176,15 @@ export async function prepareTour(
     return { ...result, status: 'exists', blastRadius, budget }
   }
 
+  let comments: CommentsPayload | null = null
+  if (target.kind === 'pr') {
+    opts.log('comments')
+    const { host, repo } = ctx.config
+    const fetched = await host.fetchComments(ctx.gh, repo, target.number, pr.headSha, ctx.now)
+    for (const warning of fetched.warnings) opts.log(warning)
+    comments = fetched.payload
+  }
+
   opts.log('prompt')
   const fullPr = countedPr(target, pr, derived)
   // A change with no pull request says what it is for in its commit messages.
@@ -240,6 +250,7 @@ export async function prepareTour(
     renderTourPrompt(context, derived.patches, template, {
       sceneGuidePath: SCENE_GUIDE_PATH,
       guidePath,
+      comments,
       inlineDiffMaxLines: config.generation.inlineDiffMaxLines,
     })
   )

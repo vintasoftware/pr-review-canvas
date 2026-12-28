@@ -25,6 +25,7 @@ export const ADDED_TOKENS: readonly AddedToken[] = [
   { since: '0.10.0', template: 'generation-format.md', token: 'SETTLED_DECISIONS' },
   { since: '0.11.1', template: 'generation-format.md', token: 'WRITING' },
   { since: '0.12.0', template: 'generation-format.md', token: 'MAX_BACKGROUND_TOPICS' },
+  { since: '0.13.1', template: 'tour.md', token: 'CONVERSATION' },
 ]
 
 export const TokenGapSchema = z.object({
