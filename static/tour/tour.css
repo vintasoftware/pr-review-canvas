@@ -996,6 +996,10 @@ button.option::before {
 .turn.claude {
   border-left-color: var(--purple);
 }
+/* Not the gray of a quote's bar. */
+.turn.user {
+  border-left-color: var(--accent);
+}
 .turn > b {
   display: block;
   color: var(--fg-muted);
