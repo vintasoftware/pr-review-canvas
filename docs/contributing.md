@@ -31,8 +31,10 @@ Local data goes in the project's `.pr-review/` directory; keep it out of Git.
 
 ## The tour's page
 
-`static/tour/` is the page of a [tour](reference.md#the-tour), published as it is: plain modules, no
-build step. Keep it small, since an agent reads every file before it publishes one. It wears the canvas's GitHub
+`static/tour/` is the page of a [tour](reference.md#the-tour): plain modules, no bundler. To color code
+as the canvas does, `src/tour/page.ts` adds copies of the canvas's `highlight.js`, `lang.js`, and
+`syntax.css`, and a `prism.js` with the grammars of the files that tour shows. Keep the page small, since
+an agent reads every file before it publishes one. It wears the canvas's GitHub
 theme: a color changed in `skin-github.css` changes in `tour.css` too, which `theme.test.js` checks. The specs run it
 against a stand-in for the artifact runtime (`src/testing/artifact-runtime.ts`), so after a change to
 `live.js` or to the database rules, publish a tour and try on claude.ai, signed in as its owner:

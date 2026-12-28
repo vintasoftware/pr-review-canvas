@@ -1,5 +1,5 @@
-// The tour's page as files: the shell the package ships (static/tour) and tour.json, the one file
-// that differs from tour to tour. The pr-tour skill publishes the folder as an artifact, whose
+// The tour's page as files: the shell the package ships (static/tour), what the page takes from the
+// canvas to color code, and tour.json, the tour itself. The pr-tour skill publishes the folder as an artifact, whose
 // policy lets a page load its own files and nothing of this machine, so the page has no server
 // behind it: its state lives in the artifact's database, under the rules declared here.
 import { createHash } from 'node:crypto'
@@ -18,7 +18,10 @@ export const TOUR_STATIC_DIR = path.join(STATIC_DIR, 'tour')
 /** The canvas's files that the page takes, so a tour colors code as the canvas does. */
 const CANVAS_FILES = ['js/highlight.js', 'js/lang.js', 'styles/syntax.css']
 
-/** Prism with the grammars of the files a tour shows code of, and no more: the page stays small. */
+/**
+ * Prism with the grammars of the files a tour shows code of, and no more: the page stays small. So a
+ * fenced block in Markdown is colored only when the tour also shows a file of its language.
+ */
 function tourPrism({ landmarks }: TourArtifact): string {
   const chunks = landmarks.flatMap(l => [...l.code, ...l.literate])
   const langs = chunks.flatMap(c => (typeof c === 'object' && 'path' in c ? (langForPath(c.path) ?? []) : []))

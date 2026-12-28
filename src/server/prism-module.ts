@@ -33,8 +33,9 @@ function join(langs: string[]): string {
     getLoader(components, names)
       .getIds()
       .filter(id => id in components.languages)
-  const bases = load(langs)
-  const ids = load([...langs, ...bases.flatMap(id => EXTRAS[id] ?? [])])
+  // HTML colors its scripts and styles with these two, where they are loaded.
+  const asked = langs.includes('markup') ? [...langs, 'css', 'javascript'] : langs
+  const ids = load([...asked, ...load(asked).flatMap(id => EXTRAS[id] ?? [])])
   // The loader puts `js-extras` after TypeScript. TypeScript copies JavaScript's grammar when it
   // loads, so it has the add-on only when the add-on comes first.
   if (ids.includes('js-extras')) {

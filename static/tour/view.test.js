@@ -212,7 +212,7 @@ describe('the code', () => {
     expect(html).toContain(
       '<a href="https://github.com/acme/widgets/blob/abc/src/a%20b.ts#L3">src/a b.ts</a>'
     )
-    expect(html).toContain('<tr><td>3</td><td>3</td><td> keep</td></tr>')
+    expect(html).toContain('<tr class="ctx"><td>3</td><td>3</td><td> keep</td></tr>')
     expect(html).toContain('<tr class="del"><td>4</td><td></td><td>-old</td></tr>')
     expect(html).toContain(
       '<tr class="add"><td></td><td>4</td><td>+<span class="prism-token prism-keyword">new</span></td></tr>'
@@ -422,7 +422,7 @@ describe('handing the plan over', () => {
   it('gives a reader who can only view the plan to copy and the way to the pull request', () => {
     const told = handed('reviewer', 'change', { readonly: true })
     expect(told).toContain(
-      'You can only view this tour, so your plan is not saved here. Copy it into your review.'
+      'You can only view this tour, so your plan is not saved here. Copy the suggestion into your review.'
     )
     expect(told).toContain('>Copy suggestion<')
     expect(told).toContain(`<a href="${tour.pr.url}" target="_blank" rel="noopener">Open pull request</a>`)
@@ -442,7 +442,7 @@ describe('handing the plan over', () => {
   it('links no pull request for local work', () => {
     const local = { ...data, tour: { ...tour, pr: { ...tour.pr, number: null, url: '' } } }
     const told = handed('author', 'change', { readonly: true }, local)
-    expect(told).toContain('Copy it into your review.')
+    expect(told).toContain('so your plan is not saved here. Copy the prompt for your agent.')
     expect(told).toContain('>Copy prompt<')
     expect(told).not.toContain('<a ')
   })

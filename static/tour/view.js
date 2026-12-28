@@ -417,6 +417,13 @@ function fileHtml(path, blobBase, line = '') {
   return blobBase === null ? esc(path) : `<a href="${esc(url)}">${esc(path)}</a>`
 }
 
+/**
+ * What a line of a diff is, by its first character; any other is context. The note is
+ * "\ No newline at end of file", a line of neither version.
+ * @type {Record<string, string>}
+ */
+const LINE_TYPES = { '+': 'add', '-': 'del', '\\': 'note' }
+
 /** One chunk of the diff, its lines numbered on both sides. @param {{ path: string, diff: string }} chunk @param {string | null} blobBase */
 export function chunkHtml({ path, diff }, blobBase) {
   const [header = '', ...lines] = diff.split('\n')
@@ -424,21 +431,19 @@ export function chunkHtml({ path, diff }, blobBase) {
   let old = Number(from?.[1] ?? 1)
   let now = Number(from?.[2] ?? 1)
   const name = fileHtml(path, blobBase, `#L${now}`)
-  const code = lines.map(line => ({
-    type: line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : 'ctx',
+  const rows = lines.map(line => ({
+    mark: line.slice(0, 1),
+    type: LINE_TYPES[line.slice(0, 1)] ?? 'ctx',
     code: line.slice(1),
     html: /** @type {string | null} */ (null),
   }))
-  // "\ No newline at end of file" is a note, not a line of either version.
-  highlightHunk({ entries: code.filter((_, i) => lines[i]?.[0] !== '\\') }, langForPath(path))
-  const rows = lines.map((line, i) => {
-    const mark = line[0]
-    if (mark === '\\') return `<tr><td></td><td></td><td>${esc(line)}</td></tr>`
-    const added = mark === '+'
-    const removed = mark === '-'
-    return `<tr${added ? ' class="add"' : removed ? ' class="del"' : ''}><td>${added ? '' : old++}</td><td>${removed ? '' : now++}</td><td>${esc(line.slice(0, 1))}${code[i]?.html ?? esc(line.slice(1))}</td></tr>`
+  highlightHunk({ entries: rows.filter(({ type }) => type !== 'note') }, langForPath(path))
+  const drawn = rows.map(({ mark, type, code, html }) => {
+    const before = type === 'add' || type === 'note' ? '' : old++
+    const after = type === 'del' || type === 'note' ? '' : now++
+    return `<tr class="${type}"><td>${before}</td><td>${after}</td><td>${esc(mark)}${html ?? esc(code)}</td></tr>`
   })
-  return `<figure class="diff"><figcaption>${name} <span>${esc(header)}</span></figcaption><div class="scroll"><table>${rows.join('')}</table></div></figure>`
+  return `<figure class="diff"><figcaption>${name} <span>${esc(header)}</span></figcaption><div class="scroll"><table>${drawn.join('')}</table></div></figure>`
 }
 
 /** @param {import('./model.js').Decision} d @param {TourData} data @param {(id: string) => string} draft */
@@ -609,7 +614,7 @@ export function handoffHtml(data, at) {
       pr.number === null
         ? ''
         : `<a href="${esc(pr.url)}" target="_blank" rel="noopener">Open ${changeWord(pr) === 'MR' ? 'merge' : 'pull'} request</a>`
-    return `<p>You can only view this tour, so your plan is not saved here. Copy it into your review.</p>
+    return `<p>You can only view this tour, so your plan is not saved here. ${settling ? 'Copy the prompt for your agent.' : 'Copy the suggestion into your review.'}</p>
 <p class="row">${copy}${open}</p>
 ${written}`
   }

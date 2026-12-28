@@ -36,6 +36,14 @@ describe('prismModule', () => {
     expect(() => load([])).not.toThrow()
   })
 
+  it('colors the scripts and styles of HTML alone as it does with every grammar', () => {
+    const html =
+      '<style>a { color: red }</style><p style="top: 1px" onclick="go(1)"><script>const a = b.c</script>'
+    const alone = load(['markup'])
+    expect(alone.highlight(html, alone.languages['markup'] ?? {}, 'markup')).toBe(highlight(html, 'markup'))
+    expect(highlight(html, 'markup')).toContain('prism-keyword')
+  })
+
   it('writes classes with a prefix, so none is a class of the page', () => {
     expect(highlight('const a = 1', 'typescript')).toBe(
       '<span class="prism-token prism-keyword">const</span> a = <span class="prism-token prism-number">1</span>'
