@@ -4,6 +4,7 @@
 // finish files the reader's plan, and the CLI prints what the skills read.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { buildCanvasComment } from '../canvas/comment.js'
 import { type CliIo, reportFailure, UsageError } from '../commands.js'
 import { TOUR_CAPS, TourContextSchema, type TourPlan } from '../contract/tour.js'
 import { gitlabHost } from '../host/host.js'
@@ -110,6 +111,61 @@ describe('tour prepare', () => {
     expect(prompt).toContain('The project has no guide')
     expect(prompt).toContain('"landmarks"')
     expect(await readFile(path.join(tourDir, 'tour.log'), 'utf8')).toMatch(/ prepared /)
+  })
+
+  it('quotes what people said on the pull request, without the canvas and tour link comments', async () => {
+    const zip = { name: 'canvas.zip', bytes: new Uint8Array([80, 75, 3, 4]), headSha: HEAD_SHA, prNumber: 42 }
+    const tally = { reviewer: { decide: 1, check: 0, fyi: 0 }, authorOpen: 0, settled: 0 }
+    const own = [buildCanvasComment(zip, tally, 65536), tourComment(syntheticTour(), URL)]
+    const review = { ...GH_ISSUE_COMMENTS[0], id: 3001, submitted_at: '2026-09-09T09:00:00Z' }
+    const { promptPath } = await prepared({
+      gh: ghFor42({
+        routes: {
+          'repos/acme/widgets/issues/42/comments': {
+            kind: 'json',
+            body: [
+              ...GH_ISSUE_COMMENTS,
+              ...own.map((body, i) => ({ ...GH_ISSUE_COMMENTS[0], id: 2100 + i, body })),
+            ],
+          },
+          'repos/acme/widgets/pulls/42/reviews': {
+            kind: 'json',
+            body: [{ ...review, state: 'COMMENTED', body: '## Naming\r\n\rKeep `sum`.' }],
+          },
+        },
+      }),
+    })
+    const prompt = await readFile(promptPath, 'utf8')
+    const said = prompt.slice(prompt.indexOf('### The conversation'), prompt.indexOf('## The guide'))
+    expect(said).toContain(
+      'ci-bot[bot]:\n\n> ## Naming\n> \n> Keep `sum`.\n\nci-bot[bot]:\n\n> Coverage 99%\n\n####'
+    )
+    expect(said).toContain(
+      '#### `src/app.ts:4`, resolved\n\nreviewer:\n\n> Why not `a() * b()`?\n\noctocat:\n\n> Sum is what the spec says.'
+    )
+    expect(said).toContain('#### `src/app.ts:2`, outdated\n')
+    expect(said).not.toContain('PR Review Canvas for commit')
+    expect(said).not.toContain('PR Review Tour for commit')
+  })
+
+  it('says when there is no conversation: no comments yet, or no pull request', async () => {
+    const none = { kind: 'json' as const, body: [] }
+    const { promptPath } = await prepared({
+      gh: ghFor42({
+        routes: {
+          'repos/acme/widgets/issues/42/comments': none,
+          'repos/acme/widgets/pulls/42/comments': none,
+        },
+      }),
+    })
+    expect(await readFile(promptPath, 'utf8')).toContain('_No comments._')
+    t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
+    const local = await prepareTour(
+      t.ctx,
+      { kind: 'local', source: 'uncommitted' },
+      { force: false, log: () => undefined }
+    )
+    expect(await readFile(local.promptPath, 'utf8')).toContain('_No pull request, so no conversation._')
   })
 
   it('leaves the cover on reviewer for a change someone else wrote', async () => {
@@ -815,7 +871,7 @@ describe('the tour prompt', () => {
       context,
       patches,
       '{{META}}|{{GUIDE}}|{{MICRO_WORLD}}|{{TRY_IT}}|{{CATEGORIES}}',
-      { sceneGuidePath: '/g.md', guidePath: 'docs/pr-tour.md' }
+      { sceneGuidePath: '/g.md', guidePath: 'docs/pr-tour.md', comments: null }
     )
     expect(text).toContain('Pull request: #42')
     expect(text).toContain('Try-it recipes are off')
@@ -824,11 +880,13 @@ describe('the tour prompt', () => {
       renderTourPrompt(context, patches, '{{NOPE}}', {
         sceneGuidePath: '/g.md',
         guidePath: 'docs/pr-tour.md',
+        comments: null,
       })
     ).toThrow('unknown token {{NOPE}}')
     const long = renderTourPrompt(context, { ...patches, big: 'x\n'.repeat(2000) }, '{{DIFFS}}', {
       sceneGuidePath: '/g.md',
       guidePath: 'docs/pr-tour.md',
+      comments: null,
     })
     expect(long).toContain('not inlined')
   })

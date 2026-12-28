@@ -29,6 +29,7 @@ export const GlNoteSchema = z.object({
   id: z.number().int(),
   body: z.string().nullable().optional(),
   system: z.boolean().optional(),
+  internal: z.boolean().optional(),
   author: z.object({ username: z.string(), avatar_url: z.string().optional() }).nullable().optional(),
   created_at: z.string(),
   updated_at: z.string().optional(),
@@ -104,6 +105,7 @@ export function mapGitLabIssueComment(
     createdAt: note.created_at,
     updatedAt: note.updated_at ?? note.created_at,
     url: gitlabNoteUrl(ctx.webBase, ctx.repo, ctx.iid, note.id),
+    ...(note.internal ? { internal: true } : {}),
   }
 }
 

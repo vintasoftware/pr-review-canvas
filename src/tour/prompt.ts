@@ -1,6 +1,9 @@
 // Renders a tour's prompt.md from `prompts/tour.md` and the prepared context. The template carries
 // the prose; this module fills the `{{TOKENS}}` with data so a wording change never touches code.
 import { z } from 'zod'
+import { buildThreads } from '../../static/js/threads.js'
+import { CANVAS_COMMENT_MARKER } from '../canvas/comment.js'
+import type { CommentsPayload } from '../contract/comments.js'
 import type { TourContext } from '../contract/tour.js'
 import { type DecisionCategory, TOUR_LIMITS, tourModelSchema } from '../contract/tour.js'
 import { DEFAULT_PROJECT_CONFIG } from '../project-config.js'
@@ -11,7 +14,9 @@ import {
   manifestMarkdown,
   metaMarkdown,
   patchLineCount,
+  quoteMarkdown,
 } from '../review/prompt.js'
+import { TOUR_COMMENT_MARKER } from './link.js'
 
 const CATEGORY_TEXT: Record<DecisionCategory, string> = {
   'trade-off':
@@ -39,6 +44,28 @@ function diffsMarkdown(ctx: TourContext, patches: Record<string, string>, inline
     `The diff has ${lines} lines, above the ${inlineMaxLines}-line inline limit, so it is not inlined. ` +
     'Read one file at a time from `<patches>/<key>.diff`; each file carries the same `### hunk <id>` labels the manifest uses.'
   )
+}
+
+/**
+ * What people said on the pull request, quoted. Left out are a canvas comment, which holds the canvas
+ * zip, the comment that links a tour, and a GitLab internal note, since a tour can have more readers.
+ */
+function conversationMarkdown(comments: CommentsPayload | null): string {
+  if (comments === null) return '_No pull request, so no conversation._'
+  const said = (c: { author: string; body: string }) => `${c.author}:\n\n${quoteMarkdown(c.body)}`
+  const general = [...comments.issueComments, ...(comments.reviews ?? [])]
+    .filter(c => ![CANVAS_COMMENT_MARKER, TOUR_COMMENT_MARKER].some(marker => c.body.includes(marker)))
+    .filter(c => c.internal !== true && c.body.trim() !== '')
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map(said)
+  const { byAnchor, outdated } = buildThreads(comments.reviewComments)
+  const threads = [...byAnchor.values(), ...outdated.values()].flat().map(t => {
+    // An outdated thread names a line of the commit it was written on, not of the head.
+    const state = `${t.outdated ? ', outdated' : ''}${t.resolved ? ', resolved' : ''}`
+    const at = `#### \`${t.path}:${t.line ?? t.root.originalLine ?? '?'}\`${state}`
+    return [at, ...[t.root, ...t.replies].map(said)].join('\n\n')
+  })
+  return [...general, ...threads].join('\n\n') || '_No comments._'
 }
 
 function guideMarkdown(ctx: TourContext, guidePath: string): string {
@@ -127,6 +154,8 @@ export interface TourPromptExtras {
   sceneGuidePath: string
   /** Where the project keeps its tour guide, relative to the repository, whether or not it is there. */
   guidePath: string
+  /** The pull request's comments; null for a change with no pull request. */
+  comments: CommentsPayload | null
   /** The diff is inlined up to this many lines (`generation.inlineDiffMaxLines`), as the canvas prompt does. */
   inlineDiffMaxLines?: number | undefined
 }
@@ -142,6 +171,7 @@ export function renderTourPrompt(
     TARGET_WORD: ctx.target.kind === 'pr' ? 'pull request' : 'change set',
     META: metaMarkdown(ctx),
     BODY: bodyMarkdown(ctx.pr),
+    CONVERSATION: conversationMarkdown(extras.comments),
     HEAD_SHA: ctx.headSha,
     MERGE_BASE_SHA: ctx.mergeBaseSha,
     PATHS: pathsMarkdown(ctx),
