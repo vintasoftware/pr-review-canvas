@@ -47,20 +47,22 @@ function diffsMarkdown(ctx: TourContext, patches: Record<string, string>, inline
 }
 
 /**
- * What people said on the pull request, quoted. The comments this tool posts are left out: a canvas
- * comment holds the canvas zip, and a tour's comment only links it.
+ * What people said on the pull request, quoted. Left out are a canvas comment, which holds the canvas
+ * zip, the comment that links a tour, and a GitLab internal note, since a tour can have more readers.
  */
 function conversationMarkdown(comments: CommentsPayload | null): string {
   if (comments === null) return '_No pull request, so no conversation._'
   const said = (c: { author: string; body: string }) => `${c.author}:\n\n${quoteMarkdown(c.body)}`
   const general = [...comments.issueComments, ...(comments.reviews ?? [])]
     .filter(c => ![CANVAS_COMMENT_MARKER, TOUR_COMMENT_MARKER].some(marker => c.body.includes(marker)))
-    .filter(c => c.body.trim() !== '')
+    .filter(c => c.internal !== true && c.body.trim() !== '')
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(said)
-  const { byAnchor, outdated } = buildThreads(comments.reviewComments)
+  const { byAnchor, outdated } = buildThreads(comments.reviewComments.filter(c => c.internal !== true))
   const threads = [...byAnchor.values(), ...outdated.values()].flat().map(t => {
-    const at = `#### \`${t.path}:${t.line ?? t.root.originalLine ?? '?'}\`${t.resolved ? ', resolved' : ''}`
+    // An outdated thread names a line of the commit it was written on, not of the head.
+    const state = `${t.outdated ? ', outdated' : ''}${t.resolved ? ', resolved' : ''}`
+    const at = `#### \`${t.path}:${t.line ?? t.root.originalLine ?? '?'}\`${state}`
     return [at, ...[t.root, ...t.replies].map(said)].join('\n\n')
   })
   return [...general, ...threads].join('\n\n') || '_No comments._'

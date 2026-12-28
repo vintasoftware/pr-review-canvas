@@ -1634,10 +1634,11 @@ pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
 ```
 
 - `prepare` writes the prompt and the context to `.pr-review/repos/<owner>--<repo>/tours/<headSha>/`. The
-  prompt holds the pull request's description and comments, without the comments this tool posts. A
-  later version of the change starts from its newest tour, unless `--force`, though its commits were
-  amended or rebased. A branch has one tour, whether its last edits are committed or not, and a pull
-  request opened from it in this clone takes over that tour's artifact and its answers.
+  prompt holds the pull request's description and comments, without the canvas comment, the comment that
+  links a tour, and GitLab's internal notes. A later version of the change starts from its newest tour,
+  unless `--force`, though its commits were amended or rebased. A branch has one tour, whether its last
+  edits are committed or not, and a pull request opened from it in this clone takes over that tour's
+  artifact and its answers.
 - `preview` needs Chrome, Chromium, or Edge on this machine, or `PR_REVIEW_BROWSER` naming one.
 - `build` writes the page to `page/` there, with the rules its database needs, and says which files the
   artifact already has. It publishes nothing: that is the agent's, with its own artifact tools.

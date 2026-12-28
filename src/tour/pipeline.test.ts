@@ -113,7 +113,7 @@ describe('tour prepare', () => {
     expect(await readFile(path.join(tourDir, 'tour.log'), 'utf8')).toMatch(/ prepared /)
   })
 
-  it('quotes what people said on the pull request, without the comments this tool posts', async () => {
+  it('quotes what people said on the pull request, without the canvas and tour link comments', async () => {
     const zip = { name: 'canvas.zip', bytes: new Uint8Array([80, 75, 3, 4]), headSha: HEAD_SHA, prNumber: 42 }
     const tally = { reviewer: { decide: 1, check: 0, fyi: 0 }, authorOpen: 0, settled: 0 }
     const own = [buildCanvasComment(zip, tally, 65536), tourComment(syntheticTour(), URL)]
@@ -130,19 +130,20 @@ describe('tour prepare', () => {
           },
           'repos/acme/widgets/pulls/42/reviews': {
             kind: 'json',
-            body: [{ ...review, state: 'COMMENTED', body: '## Naming\n\nKeep `sum`.' }],
+            body: [{ ...review, state: 'COMMENTED', body: '## Naming\r\n\rKeep `sum`.' }],
           },
         },
       }),
     })
     const prompt = await readFile(promptPath, 'utf8')
     const said = prompt.slice(prompt.indexOf('### The conversation'), prompt.indexOf('## The guide'))
-    expect(said).toContain('ci-bot[bot]:\n\n> ## Naming\n> \n> Keep `sum`.\n\nci-bot[bot]:\n\n> Coverage 99%')
+    expect(said).toContain(
+      'ci-bot[bot]:\n\n> ## Naming\n> \n> Keep `sum`.\n\nci-bot[bot]:\n\n> Coverage 99%\n\n####'
+    )
     expect(said).toContain(
       '#### `src/app.ts:4`, resolved\n\nreviewer:\n\n> Why not `a() * b()`?\n\noctocat:\n\n> Sum is what the spec says.'
     )
-    // The outdated thread has no line now, so it names the one it was written on.
-    expect(said).toContain('#### `src/app.ts:2`')
+    expect(said).toContain('#### `src/app.ts:2`, outdated\n')
     expect(said).not.toContain('PR Review Canvas for commit')
     expect(said).not.toContain('PR Review Tour for commit')
   })

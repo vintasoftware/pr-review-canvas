@@ -1,7 +1,7 @@
 // @vitest-environment node
 // A GitLab origin served through the same routes as GitHub: the Host adapter is the only thing
 // that changes, so this is where its GitLab side is exercised end to end.
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { artifactToModelOutput } from '../review/normalize.js'
 import { prepare } from '../review/prepare.js'
@@ -9,6 +9,7 @@ import { publish } from '../review/publish.js'
 import type { PostCommentResponse, PostReviewResponse, PrBundle } from '../contract/api.js'
 import { gitlabHost } from '../host/host.js'
 import { createApp } from '../server/app.js'
+import { prepareTour } from '../tour/prepare.js'
 import {
   createFakeGh,
   createFakeGit,
@@ -64,7 +65,7 @@ const ON_LINE_4 = {
   head_sha: HEAD_SHA,
 }
 
-function glabFor42() {
+function glabFor42(discussions: unknown[] = []) {
   const drafts = new Map<number, { note: string; position?: unknown }>()
   const published: Array<{ id: string; notes: ReturnType<typeof NOTE>[] }> = []
   let nextDraft = 0
@@ -79,6 +80,7 @@ function glabFor42() {
       [`${MR_API}/discussions`]: ghHandler(() => [
         { id: 'd1', notes: [NOTE(1001, 'Look here', ON_LINE_4), NOTE(1002, 'Agreed', ON_LINE_4)] },
         { id: 'd2', notes: [NOTE(2001, 'Overall fine')] },
+        ...discussions,
         ...published,
       ]),
     },
@@ -134,6 +136,25 @@ describe('a GitLab origin', () => {
   let t: TestContext
   afterEach(async () => {
     await t?.cleanup()
+  })
+
+  it("puts the MR's comments in a tour's prompt, without its internal notes", async () => {
+    const internal = (note: ReturnType<typeof NOTE>) => ({ ...note, internal: true })
+    const gh = glabFor42([
+      { id: 'd4', notes: [NOTE(3001, 'Secret plan'), NOTE(3002, 'Secret reply')].map(internal) },
+      { id: 'd5', notes: [internal(NOTE(3003, 'Secret line', ON_LINE_4))] },
+      { id: 'd6', notes: [NOTE(3004, 'Old line', { ...ON_LINE_4, head_sha: 'e'.repeat(40) })] },
+    ])
+    t = await makeTestContext({ host: GL, gh, git: gitForMr42() })
+    const { promptPath } = await prepareTour(
+      t.ctx,
+      { kind: 'pr', number: 42 },
+      { force: false, log: () => undefined }
+    )
+    const prompt = await readFile(promptPath, 'utf8')
+    expect(prompt).toContain('alice:\n\n> Overall fine\n\n#### `src/app.ts:4`\n\nalice:\n\n> Look here')
+    expect(prompt).toContain('#### `src/app.ts:4`, outdated\n\nalice:\n\n> Old line')
+    expect(prompt).not.toContain('Secret')
   })
 
   it('prepares and publishes an MR canvas, and refuses a changed head', async () => {

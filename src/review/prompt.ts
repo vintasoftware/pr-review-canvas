@@ -181,7 +181,7 @@ export function metaMarkdown(
 
 /** Someone else's Markdown as a quote, so none of its headings or fences read as the prompt's. */
 export function quoteMarkdown(text: string): string {
-  return `> ${text.trim().replace(/\n/g, '\n> ')}`
+  return `> ${text.trim().replace(/\r\n?|\n/g, '\n> ')}`
 }
 
 /** The description, quoted. A change set with no pull request has its commit messages instead. */
