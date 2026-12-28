@@ -25,6 +25,15 @@
   --add-ln-bg: light-dark(#e6ffec, #31503d);
   --del-bg: light-dark(#ffebe9, rgb(229 83 75 / 15%));
   --del-ln-bg: light-dark(#ffebe9, rgb(229 83 75 / 30%));
+  --syn-comment: light-dark(#59636e, #9198a1);
+  --syn-keyword: light-dark(#cf222e, #f47067);
+  --syn-string: light-dark(#0a3069, #96d0ff);
+  --syn-number: light-dark(#0550ae, #6cb6ff);
+  --syn-title: light-dark(#8250df, #dcbdfb);
+  --syn-type: light-dark(#953800, #f69d50);
+  --syn-attr: light-dark(#0550ae, #6cb6ff);
+  --syn-tag: light-dark(#116329, #8ddb8c);
+  --syn-meta: light-dark(#0550ae, #6cb6ff);
   --btn-bg: light-dark(#f6f8fa, #2a313c);
   --btn-bg-hover: light-dark(#eff2f5, #3d444d);
   --btn-primary: light-dark(#1f883d, #347d39);
@@ -995,6 +1004,10 @@ button.option::before {
 }
 .turn.claude {
   border-left-color: var(--purple);
+}
+/* Not the gray of a quote's bar. */
+.turn.reader {
+  border-left-color: var(--accent);
 }
 .turn > b {
   display: block;

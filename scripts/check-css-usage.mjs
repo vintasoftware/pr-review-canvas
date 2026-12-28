@@ -27,9 +27,9 @@ const SCOPES = [
   },
   {
     name: 'tour',
-    css: ['static/tour/tour.css'],
+    css: ['static/tour/tour.css', 'static/styles/syntax.css'],
     sources: ['static/tour/*.js', 'static/tour/index.html'],
-    dynamic: [],
+    dynamic: [/^prism-/],
   },
   {
     // A kit class no guide example or kit entry names is one no generator will ever write.

@@ -17,6 +17,33 @@ describe('prismModule', () => {
     expect(missing).toEqual(['prisma'])
   })
 
+  // Evaluated as the tour's page evaluates it: a grammar with a missing base throws on load.
+  const load = (langs: string[]): typeof Prism =>
+    new Function(prismModule(langs).replace('export default', 'return'))() as typeof Prism
+
+  it.each(Object.values(LANG_BY_EXT).map(lang => [lang]))('loads with %s alone', lang => {
+    expect(load([lang]).languages[lang] === undefined).toBe(lang === 'prisma')
+  })
+
+  it('joins only what it is asked for, with the add-ons of those grammars', () => {
+    const python = load(['python'])
+    expect(python.languages['javascript']).toBeUndefined()
+    expect(python.languages['css']).toBeUndefined()
+    expect(load(['tsx']).highlight('row.total', load(['tsx']).languages['tsx'] ?? {}, 'tsx')).toContain(
+      'prism-property-access'
+    )
+    expect(prismModule(['python']).length).toBeLessThan(prismModule().length / 3)
+    expect(() => load([])).not.toThrow()
+  })
+
+  it('colors the scripts and styles of HTML alone as it does with every grammar', () => {
+    const html =
+      '<style>a { color: red }</style><p style="top: 1px" onclick="go(1)"><script>const a = b.c</script>'
+    const alone = load(['markup'])
+    expect(alone.highlight(html, alone.languages['markup'] ?? {}, 'markup')).toBe(highlight(html, 'markup'))
+    expect(highlight(html, 'markup')).toContain('prism-keyword')
+  })
+
   it('writes classes with a prefix, so none is a class of the page', () => {
     expect(highlight('const a = 1', 'typescript')).toBe(
       '<span class="prism-token prism-keyword">const</span> a = <span class="prism-token prism-number">1</span>'

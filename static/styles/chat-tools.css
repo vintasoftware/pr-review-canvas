@@ -67,8 +67,9 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Not the color of a quote's bar. */
 .turn.u {
-  border-left-color: var(--ink);
+  border-left-color: var(--accent);
 }
 .transcript .turn:last-child {
   margin-bottom: 4px;

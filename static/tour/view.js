@@ -10,6 +10,8 @@
 /** @typedef {import('./model.js').Mode} Mode */
 /** Whether the reader's session is there: woken by each message, or looking every few minutes. @typedef {'wakes' | 'checks' | null} Watching */
 /** @typedef {import('./live.js').SignOff} SignOff */
+import { highlightHunk } from '../js/highlight.js'
+import { langForPath } from '../js/lang.js'
 import { COPY, esc, inline, rich } from './markdown.js'
 import {
   answerOf,
@@ -415,6 +417,13 @@ function fileHtml(path, blobBase, line = '') {
   return blobBase === null ? esc(path) : `<a href="${esc(url)}">${esc(path)}</a>`
 }
 
+/**
+ * What a line of a diff is, by its first character; any other is context. The note is
+ * "\ No newline at end of file", a line of neither version.
+ * @type {Record<string, string>}
+ */
+const LINE_TYPES = { '+': 'add', '-': 'del', '\\': 'note' }
+
 /** One chunk of the diff, its lines numbered on both sides. @param {{ path: string, diff: string }} chunk @param {string | null} blobBase */
 export function chunkHtml({ path, diff }, blobBase) {
   const [header = '', ...lines] = diff.split('\n')
@@ -422,14 +431,19 @@ export function chunkHtml({ path, diff }, blobBase) {
   let old = Number(from?.[1] ?? 1)
   let now = Number(from?.[2] ?? 1)
   const name = fileHtml(path, blobBase, `#L${now}`)
-  const rows = lines.map(line => {
-    const mark = line[0]
-    if (mark === '\\') return `<tr><td></td><td></td><td>${esc(line)}</td></tr>`
-    const added = mark === '+'
-    const removed = mark === '-'
-    return `<tr${added ? ' class="add"' : removed ? ' class="del"' : ''}><td>${added ? '' : old++}</td><td>${removed ? '' : now++}</td><td>${esc(line)}</td></tr>`
+  const rows = lines.map(line => ({
+    mark: line.slice(0, 1),
+    type: LINE_TYPES[line.slice(0, 1)] ?? 'ctx',
+    code: line.slice(1),
+    html: /** @type {string | null} */ (null),
+  }))
+  highlightHunk({ entries: rows.filter(({ type }) => type !== 'note') }, langForPath(path))
+  const drawn = rows.map(({ mark, type, code, html }) => {
+    const before = type === 'add' || type === 'note' ? '' : old++
+    const after = type === 'del' || type === 'note' ? '' : now++
+    return `<tr class="${type}"><td>${before}</td><td>${after}</td><td>${esc(mark)}${html ?? esc(code)}</td></tr>`
   })
-  return `<figure class="diff"><figcaption>${name} <span>${esc(header)}</span></figcaption><div class="scroll"><table>${rows.join('')}</table></div></figure>`
+  return `<figure class="diff"><figcaption>${name} <span>${esc(header)}</span></figcaption><div class="scroll"><table>${drawn.join('')}</table></div></figure>`
 }
 
 /** @param {import('./model.js').Decision} d @param {TourData} data @param {(id: string) => string} draft */
@@ -561,10 +575,12 @@ export function planListHtml({ tour }, state, left) {
  * Confirming the plan, and what to do with it once confirmed. With every decision kept and no note there
  * is no plan: the reader only says that they are done.
  * @param {TourData} data
- * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: Watching, command: string, left: Step[], said: Message[], due: Message | undefined }} at
- *   `left` is what the plan still waits for, `said` what came of this very plan, and `due` what of it nobody answered yet
+ * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, readonly: boolean, watching: Watching, command: string, left: Step[], said: Message[], due: Message | undefined }} at
+ *   `left` is what the plan still waits for, `said` what came of this very plan, and `due` what of it nobody answered yet.
+ *   `readonly` is a reader who can only view: nothing they confirm would be saved.
  */
-export function handoffHtml(data, { state, mode, author, live, watching, command, left, said, due }) {
+export function handoffHtml(data, at) {
+  const { state, mode, author, live, readonly, watching, command, left, said, due } = at
   const { finished } = state
   const { kept, changes, notes } = planOf(data.tour, state)
   if (left.length > 0) return '<p>Answer what is left to finish the tour.</p>'
@@ -579,10 +595,28 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
   const lost = live && current && finished.filed !== true
   if (!plan) {
     const nothing = '<p class="watch on">There is nothing to change.</p>'
+    if (readonly) return nothing
     if (lost) return `${nothing}<p>This could not be saved. Try again.</p><p class="row">${go}</p>`
     return current
       ? `${nothing}<p><b>Finished.</b></p>${threadHtml(said, data.blobBase)}${waitingHtml(due, watching)}`
       : `${nothing}<p>When you finish, ${seen}.</p><p class="row">${go}</p>`
+  }
+  const settling = mode === 'author'
+  const text = settling ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
+  const copy = button('copy', settling ? 'Copy prompt' : 'Copy suggestion')
+  const written = fold(
+    settling ? 'The prompt' : 'The suggestion',
+    `<pre id="plan-text" tabindex="0">${esc(text)}</pre>`
+  )
+  if (readonly) {
+    const { pr } = data.tour
+    const open =
+      pr.number === null
+        ? ''
+        : `<a href="${esc(pr.url)}" target="_blank" rel="noopener">Open ${changeWord(pr) === 'MR' ? 'merge' : 'pull'} request</a>`
+    return `<p>You can only view this tour, so your plan is not saved here. ${settling ? 'Copy the prompt for your agent.' : 'Copy the suggestion into your review.'}</p>
+<p class="row">${copy}${open}</p>
+${written}`
   }
   const status = `<p class="watch on">${counted(kept.length + changes.length, 'decision')} settled: ${kept.length} kept, ${changes.length} to change.</p>${live ? watchHtml(watching, command) : ''}`
   if (!current) {
@@ -595,13 +629,6 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
     return `${status}<p>${again ? 'You changed an answer after confirming. Confirm the plan again to update it.' : `When you confirm, ${gets}${seen}.`}</p>
 <p class="row">${go}</p>`
   }
-  const settling = mode === 'author'
-  const text = settling ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
-  const copy = button('copy', settling ? 'Copy prompt' : 'Copy suggestion')
-  const written = fold(
-    settling ? 'The prompt' : 'The suggestion',
-    `<pre id="plan-text" tabindex="0">${esc(text)}</pre>`
-  )
   if (lost) {
     return `${status}<p>The plan could not be saved. Try again, or copy it.</p>
 <p class="row">${go}${copy}</p>

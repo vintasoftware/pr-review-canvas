@@ -216,6 +216,7 @@ test('an answer leaves the reader where they are reading, and says it came', asy
     await expect(page.locator('#queue')).toContainText(words)
   }
   await ask('First?')
+  await expect(page.locator('#queue .turn')).toHaveCSS('border-left-color', 'rgb(9, 105, 218)')
   await session.answer(`The start.\n\n${long}`)
   // A long answer opens where it begins, and not at its end.
   await expect(page.locator('#said ol')).toBeInViewport()
@@ -341,11 +342,14 @@ test('a reviewer who cannot save or ring still takes the tour and leaves with a 
   }
   await expect(page.locator('#notice')).toContainText('make you a Contributor')
   await goTo(page, 'plan')
-  await page.getByRole('button', { name: 'Confirm plan' }).click()
   await page.getByText('The suggestion', { exact: true }).click()
   await expect(page.locator('#plan-text')).toContainText('# Review of PR #67 from its tour')
-  await expect(page.locator('#stage')).toContainText('could not be saved')
-  await expect(page.getByRole('button', { name: 'Confirm plan' })).toBeVisible()
+  await expect(page.locator('#stage')).toContainText('your plan is not saved here')
+  await expect(page.getByRole('button', { name: 'Confirm plan' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Open pull request' })).toHaveAttribute(
+    'href',
+    'https://github.com/vintasoftware/pr-review-canvas/pull/67'
+  )
 })
 
 test('the page opened with no runtime is whole, and says nothing is saved', async ({ page, openTour }) => {
@@ -355,4 +359,16 @@ test('the page opened with no runtime is whole, and says nothing is saved', asyn
   await expect(page.locator('#stage h2')).toHaveText('What a new command must respect')
   await expect(page.locator('#ask')).toBeHidden()
   await expect(chat(page)).toBeHidden()
+})
+
+test('the code of a landmark is colored as the canvas colors it, in both themes', async ({
+  page,
+  openTour,
+}) => {
+  await openTour({ hash: '#landmark-l2' })
+  await page.locator('#code > summary').click()
+  const keyword = page.locator('.diff .prism-keyword').first()
+  await expect(keyword).toHaveCSS('color', 'rgb(207, 34, 46)')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(keyword).toHaveCSS('color', 'rgb(244, 112, 103)')
 })

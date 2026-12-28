@@ -6,6 +6,7 @@
 @import url('./styles/layout.css');
 @import url('./styles/review.css');
 @import url('./styles/diff.css');
+@import url('./styles/syntax.css');
 @import url('./styles/chat.css');
 @import url('./styles/panels.css');
 @import url('./styles/responsive.css');

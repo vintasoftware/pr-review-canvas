@@ -1,17 +1,32 @@
-// The tour's page as files: the shell the package ships (static/tour) and tour.json, the one file
-// that differs from tour to tour. The pr-tour skill publishes the folder as an artifact, whose
+// The tour's page as files: the shell the package ships (static/tour), what the page takes from the
+// canvas to color code, and tour.json, the tour itself. The pr-tour skill publishes the folder as an artifact, whose
 // policy lets a page load its own files and nothing of this machine, so the page has no server
 // behind it: its state lives in the artifact's database, under the rules declared here.
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { langForPath } from '../../static/js/lang.js'
 import type { PrepareTarget } from '../contract/generation-context.js'
 import type { TourArtifact, TourContext } from '../contract/tour.js'
 import type { Host } from '../host/host.js'
 import { STATIC_DIR } from '../paths.js'
+import { prismModule } from '../server/prism-module.js'
 import { inlineIcons } from './scene.js'
 
 export const TOUR_STATIC_DIR = path.join(STATIC_DIR, 'tour')
+
+/** The canvas's files that the page takes, so a tour colors code as the canvas does. */
+const CANVAS_FILES = ['js/highlight.js', 'js/lang.js', 'styles/syntax.css']
+
+/**
+ * Prism with the grammars of the files a tour shows code of, and no more: the page stays small. So a
+ * fenced block in Markdown is colored only when the tour also shows a file of its language.
+ */
+function tourPrism({ landmarks }: TourArtifact): string {
+  const chunks = landmarks.flatMap(l => [...l.code, ...l.literate])
+  const langs = chunks.flatMap(c => (typeof c === 'object' && 'path' in c ? (langForPath(c.path) ?? []) : []))
+  return prismModule([...new Set(langs)].sort())
+}
 
 /** What every scene is drawn with: the kit's styles and the runtime. */
 export async function sceneKit(): Promise<{ kit: string; runtime: string }> {
@@ -130,6 +145,11 @@ export async function writeTourPage(
   await rm(pageDir, { recursive: true, force: true })
   await mkdir(pageDir, { recursive: true })
   await cp(TOUR_STATIC_DIR, pageDir, { recursive: true, filter: file => !/\.test\.js$/.test(file) })
+  // The page is one flat folder: index.html's import map finds these beside the tour's own.
+  await Promise.all(
+    CANVAS_FILES.map(file => cp(path.join(STATIC_DIR, file), path.join(pageDir, path.basename(file))))
+  )
+  await writeFile(path.join(pageDir, 'prism.js'), tourPrism(tour))
   const index = path.join(pageDir, 'index.html')
   const title = tourTitle(host, tour)
   // A function, so a `$&` in a branch name is text and not a replacement pattern.

@@ -6,7 +6,6 @@ import {
   buildRows,
   codeHtml,
   detectMoves,
-  highlightHunk,
   isImport,
   lineRows,
   markNoise,
@@ -16,11 +15,11 @@ import {
   renderDiff,
   rowHtml,
   sameIgnoringWhitespace,
-  splitHighlightedLines,
   splitRows,
   wordDiff,
   wrapRanges,
 } from './diff-renderer.js'
+import { highlightHunk, splitHighlightedLines } from './highlight.js'
 
 const PATCH = [
   '@@ -1,4 +1,5 @@',

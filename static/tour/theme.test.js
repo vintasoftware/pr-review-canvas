@@ -23,6 +23,12 @@ describe("the tour's colors", () => {
     for (const [name, value] of colors) expect([name, value]).toEqual([name, theme.get(name)])
   })
 
+  it('have every color that the shared rules give code', () => {
+    const used = [...read('../styles/syntax.css').matchAll(/var\((--[\w-]+)\)/g)].map(m => m[1])
+    expect(used).toContain('--syn-keyword')
+    expect(used.filter(name => !page.has(name))).toEqual([])
+  })
+
   it('are the ones its pictures are drawn on', () => {
     const same = { '--fg': '--fg', '--muted': '--fg-muted', '--paper': '--panel-2', '--line': '--line' }
     for (const [inScene, onPage] of Object.entries(same)) expect(scene.get(inScene)).toBe(page.get(onPage))

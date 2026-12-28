@@ -6,22 +6,20 @@ import { LANG_BY_EXT } from '../../static/js/lang.js'
 const require = createRequire(import.meta.url)
 
 /**
- * Add-ons to the grammars: the numbers, units and colors of CSS, the tags and types of JSDoc in
- * JavaScript, and in JavaScript and TypeScript the name after a dot and the names of types.
+ * Add-ons, each under the grammar it adds to: the numbers, units and colors of CSS, the tags and
+ * types of JSDoc in JavaScript, and in JavaScript and TypeScript the name after a dot and the names
+ * of types.
  */
-const EXTRAS = ['css-extras', 'jsdoc', 'js-extras']
+const EXTRAS: Record<string, string[]> = { css: ['css-extras'], javascript: ['jsdoc', 'js-extras'] }
 
-let joined: string | undefined
+let whole: string | undefined
 
 /**
- * Prism with the grammars of `LANG_BY_EXT`, as the text of one ES module. Prism 1 ships no ES
- * module: its core and each grammar are scripts that share the name `Prism`. Joined in one
- * function, that name is the `var` the core declares, so no bundler is needed. Joined once.
+ * Prism with the grammars of `langs`, as the text of one ES module. Prism 1 ships no ES module:
+ * its core and each grammar are scripts that share the name `Prism`. Joined in one function, that
+ * name is the `var` the core declares, so no bundler is needed.
  */
-export function prismModule(): string {
-  if (joined !== undefined) {
-    return joined
-  }
+function join(langs: string[]): string {
   const root = path.dirname(require.resolve('prismjs/package.json'))
   const file = (rel: string): string => readFileSync(path.join(root, rel), 'utf8')
   const components = require(path.join(root, 'components.json')) as { languages: Record<string, unknown> }
@@ -31,13 +29,19 @@ export function prismModule(): string {
   ) => { getIds(): string[] }
   // Each grammar after the ones it extends. A name Prism has no grammar for, such as `prisma`,
   // comes back as it went in.
-  const ids = getLoader(components, [...new Set(Object.values(LANG_BY_EXT)), ...EXTRAS])
-    .getIds()
-    .filter(id => id in components.languages)
+  const load = (names: string[]): string[] =>
+    getLoader(components, names)
+      .getIds()
+      .filter(id => id in components.languages)
+  // HTML colors its scripts and styles with these two, where they are loaded.
+  const asked = langs.includes('markup') ? [...langs, 'css', 'javascript'] : langs
+  const ids = load([...asked, ...load(asked).flatMap(id => EXTRAS[id] ?? [])])
   // The loader puts `js-extras` after TypeScript. TypeScript copies JavaScript's grammar when it
   // loads, so it has the add-on only when the add-on comes first.
-  ids.splice(ids.indexOf('javascript') + 1, 0, ...ids.splice(ids.indexOf('js-extras'), 1))
-  joined = [
+  if (ids.includes('js-extras')) {
+    ids.splice(ids.indexOf('javascript') + 1, 0, ...ids.splice(ids.indexOf('js-extras'), 1))
+  }
+  return [
     // The core is a CommonJS module too. Where these two names exist, as in Vitest, it would
     // export itself a second way.
     'export default (function () { var module, global',
@@ -52,7 +56,11 @@ export function prismModule(): string {
     'return Prism })()',
     '',
   ].join(';\n')
-  return joined
+}
+
+/** Prism for the canvas, with every grammar of `LANG_BY_EXT`, joined once; or for `langs` only. */
+export function prismModule(langs?: string[]): string {
+  return langs === undefined ? (whole ??= join([...new Set(Object.values(LANG_BY_EXT))])) : join(langs)
 }
 
 /** For Vite and Vitest: the bare name `prism`, which the local server's import map gives the page. */

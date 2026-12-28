@@ -212,12 +212,35 @@ describe('the code', () => {
     expect(html).toContain(
       '<a href="https://github.com/acme/widgets/blob/abc/src/a%20b.ts#L3">src/a b.ts</a>'
     )
-    expect(html).toContain('<tr><td>3</td><td>3</td><td> keep</td></tr>')
+    expect(html).toContain('<tr class="ctx"><td>3</td><td>3</td><td> keep</td></tr>')
     expect(html).toContain('<tr class="del"><td>4</td><td></td><td>-old</td></tr>')
-    expect(html).toContain('<tr class="add"><td></td><td>4</td><td>+new</td></tr>')
+    expect(html).toContain(
+      '<tr class="add"><td></td><td>4</td><td>+<span class="prism-token prism-keyword">new</span></td></tr>'
+    )
     expect(html).toContain('<td>\\ No newline at end of file</td>')
     expect(chunkHtml(chunk, null)).not.toContain('<a ')
     expect(chunkHtml({ path: 'a', diff: 'no header\n x' }, null)).toContain('<td>1</td><td>1</td>')
+  })
+
+  it('colors code by the file type, each version of the code on its own', () => {
+    const diff = '@@ -1,3 +1,3 @@\n /* opened\n-old */\n+new */\n x = 1'
+    const html = chunkHtml({ path: 'a.ts', diff }, null)
+    // A comment opened on a context line runs on into the line that closes it, on both sides.
+    for (const line of [
+      '-<span class="prism-token prism-comment">old */',
+      '+<span class="prism-token prism-comment">new */',
+    ]) {
+      expect(html).toContain(line)
+    }
+    expect(html).toContain('x = <span class="prism-token prism-number">1</span>')
+  })
+
+  it('leaves a file of no known type as plain text, and lets no code become markup', () => {
+    const diff = '@@ -0,0 +1 @@\n+<img src=x onerror=alert(1)>'
+    expect(chunkHtml({ path: 'notes.txt', diff }, null)).toContain(
+      '<td>+&lt;img src=x onerror=alert(1)&gt;</td>'
+    )
+    expect(chunkHtml({ path: 'a.ts', diff }, null)).not.toContain('<img')
   })
 
   it('embeds the same chunks in the prose, and a snippet the raw view lacks', () => {
@@ -356,6 +379,7 @@ describe('handing the plan over', () => {
   const base = {
     author: null,
     live: true,
+    readonly: false,
     watching: /** @type {const} */ ('wakes'),
     command: '/pr-tour 42',
     left: [],
@@ -393,6 +417,34 @@ describe('handing the plan over', () => {
     expect(waits).toContain('Answer what is left')
     expect(waits).not.toContain('<button')
     expect(planListHtml(data, freshState(), left)).toContain(`href="#decision-${decision.key}"`)
+  })
+
+  it('gives a reader who can only view the plan to copy and the way to the pull request', () => {
+    const told = handed('reviewer', 'change', { readonly: true })
+    expect(told).toContain(
+      'You can only view this tour, so your plan is not saved here. Copy the suggestion into your review.'
+    )
+    expect(told).toContain('>Copy suggestion<')
+    expect(told).toContain(`<a href="${tour.pr.url}" target="_blank" rel="noopener">Open pull request</a>`)
+    expect(told).toContain('<pre id="plan-text"')
+    expect(told).not.toMatch(/data-act="(confirm|apply)"|Try again|Confirmed|watching/)
+    const merge = { ...tour.pr, url: 'https://gitlab.com/acme/widgets/-/merge_requests/42' }
+    const onGitLab = { ...data, tour: { ...tour, pr: merge } }
+    expect(handed('reviewer', 'change', { readonly: true }, onGitLab)).toContain('>Open merge request</a>')
+  })
+
+  it('leaves a reader who can only view nothing to finish when there is nothing to change', () => {
+    expect(handed('reviewer', 'keep', { readonly: true })).toBe(
+      '<p class="watch on">There is nothing to change.</p>'
+    )
+  })
+
+  it('links no pull request for local work', () => {
+    const local = { ...data, tour: { ...tour, pr: { ...tour.pr, number: null, url: '' } } }
+    const told = handed('author', 'change', { readonly: true }, local)
+    expect(told).toContain('so your plan is not saved here. Copy the prompt for your agent.')
+    expect(told).toContain('>Copy prompt<')
+    expect(told).not.toContain('<a ')
   })
 
   it('makes no plan when everything is kept, but for the notes', () => {
