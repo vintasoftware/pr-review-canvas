@@ -29,6 +29,16 @@ keep branch coverage at least 96%, above CI's 95% minimum. Each Verify job uploa
 Run `pr-review --help` for CLI commands, or `pr-review <command> --help` for one command's flags.
 Local data goes in the project's `.pr-review/` directory; keep it out of Git.
 
+## This repository's own skills
+
+`.claude/skills` and `.agents/skills` link to each skill in `skills/`, so `/pr-review-canvas` and the
+`/pr-tour` skills work in every clone and worktree, and an edit in `skills/` takes effect here at once.
+When you add a skill to `skills/`, link it in both.
+
+`pr-review doctor` and `serve` report the links as modified, because only installed copies carry a hash.
+Do not run `pr-review install-skill` or `pr-review upgrade` here for that: they replace the links with
+copies.
+
 ## The tour's page
 
 `static/tour/` is the page of a [tour](reference.md#the-tour): plain modules, no bundler. To color code
