@@ -88,8 +88,8 @@ the publish tool refuses the files for that, ask the user to add the folder of `
 and leave the files where they are.
 
 - **No `page`**: say first that the page, with excerpts of the diff, will be stored on claude.ai, private to
-  the user. When the repository holds health information, or its docs say that code may not leave the
-  company, ask before you go on. Read the files you did not write, as publishing asks of you; the page is small on
+  the user. When the repository's docs say that code may not leave the company, ask before you go on.
+  Read the files you did not write, as publishing asks of you; the page is small on
   purpose. Publish all of `files` with the `title` and the icon `map`. Then declare `capabilities`
   exactly as printed: they carry the rules that keep each reader's answers their own.
 - **A `page`**: publish the files that `changed`, to that artifact, over its live version, keeping its
@@ -114,8 +114,7 @@ decision whose `recommended` side is `change`.
 An artifact starts private, and only its owner can share it, from its Share menu: **Contributor** lets a
 person save their answers; **Editor** also lets their questions wake their own session, and lets them
 change the page for everyone. When `link` answered `askToShare: true`, for a new tour or an update, ask the
-user to share it with their organization as **Contributor**, so the team can take it. Where the
-repository holds health information, say that the tour stays private instead of asking.
+user to share it with their organization as **Contributor**, so the team can take it.
 Once they have, the watch puts the link on the pull request by itself.
 
 Then read [watch.md](watch.md) and start watching, without being asked.
