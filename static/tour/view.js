@@ -570,10 +570,12 @@ export function planListHtml({ tour }, state, left) {
  * Confirming the plan, and what to do with it once confirmed. With every decision kept and no note there
  * is no plan: the reader only says that they are done.
  * @param {TourData} data
- * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, watching: Watching, command: string, left: Step[], said: Message[], due: Message | undefined }} at
- *   `left` is what the plan still waits for, `said` what came of this very plan, and `due` what of it nobody answered yet
+ * @param {{ state: ReaderState, mode: Mode, author: import('./model.js').AuthorAnswers | null, live: boolean, readonly: boolean, watching: Watching, command: string, left: Step[], said: Message[], due: Message | undefined }} at
+ *   `left` is what the plan still waits for, `said` what came of this very plan, and `due` what of it nobody answered yet.
+ *   `readonly` is a reader who can only view: nothing they confirm would be saved.
  */
-export function handoffHtml(data, { state, mode, author, live, watching, command, left, said, due }) {
+export function handoffHtml(data, at) {
+  const { state, mode, author, live, readonly, watching, command, left, said, due } = at
   const { finished } = state
   const { kept, changes, notes } = planOf(data.tour, state)
   if (left.length > 0) return '<p>Answer what is left to finish the tour.</p>'
@@ -588,10 +590,28 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
   const lost = live && current && finished.filed !== true
   if (!plan) {
     const nothing = '<p class="watch on">There is nothing to change.</p>'
+    if (readonly) return nothing
     if (lost) return `${nothing}<p>This could not be saved. Try again.</p><p class="row">${go}</p>`
     return current
       ? `${nothing}<p><b>Finished.</b></p>${threadHtml(said, data.blobBase)}${waitingHtml(due, watching)}`
       : `${nothing}<p>When you finish, ${seen}.</p><p class="row">${go}</p>`
+  }
+  const settling = mode === 'author'
+  const text = settling ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
+  const copy = button('copy', settling ? 'Copy prompt' : 'Copy suggestion')
+  const written = fold(
+    settling ? 'The prompt' : 'The suggestion',
+    `<pre id="plan-text" tabindex="0">${esc(text)}</pre>`
+  )
+  if (readonly) {
+    const { pr } = data.tour
+    const open =
+      pr.number === null
+        ? ''
+        : `<a href="${esc(pr.url)}" target="_blank" rel="noopener">Open ${changeWord(pr) === 'MR' ? 'merge' : 'pull'} request</a>`
+    return `<p>You can only view this tour, so your plan is not saved here. Copy it into your review.</p>
+<p class="row">${copy}${open}</p>
+${written}`
   }
   const status = `<p class="watch on">${counted(kept.length + changes.length, 'decision')} settled: ${kept.length} kept, ${changes.length} to change.</p>${live ? watchHtml(watching, command) : ''}`
   if (!current) {
@@ -604,13 +624,6 @@ export function handoffHtml(data, { state, mode, author, live, watching, command
     return `${status}<p>${again ? 'You changed an answer after confirming. Confirm the plan again to update it.' : `When you confirm, ${gets}${seen}.`}</p>
 <p class="row">${go}</p>`
   }
-  const settling = mode === 'author'
-  const text = settling ? authorPrompt(data, state) : reviewSuggestion(data, state, author)
-  const copy = button('copy', settling ? 'Copy prompt' : 'Copy suggestion')
-  const written = fold(
-    settling ? 'The prompt' : 'The suggestion',
-    `<pre id="plan-text" tabindex="0">${esc(text)}</pre>`
-  )
   if (lost) {
     return `${status}<p>The plan could not be saved. Try again, or copy it.</p>
 <p class="row">${go}${copy}</p>

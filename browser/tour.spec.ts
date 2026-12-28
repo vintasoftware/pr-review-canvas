@@ -341,11 +341,14 @@ test('a reviewer who cannot save or ring still takes the tour and leaves with a 
   }
   await expect(page.locator('#notice')).toContainText('make you a Contributor')
   await goTo(page, 'plan')
-  await page.getByRole('button', { name: 'Confirm plan' }).click()
   await page.getByText('The suggestion', { exact: true }).click()
   await expect(page.locator('#plan-text')).toContainText('# Review of PR #67 from its tour')
-  await expect(page.locator('#stage')).toContainText('could not be saved')
-  await expect(page.getByRole('button', { name: 'Confirm plan' })).toBeVisible()
+  await expect(page.locator('#stage')).toContainText('your plan is not saved here')
+  await expect(page.getByRole('button', { name: 'Confirm plan' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Open pull request' })).toHaveAttribute(
+    'href',
+    'https://github.com/vintasoftware/pr-review-canvas/pull/67'
+  )
 })
 
 test('the page opened with no runtime is whole, and says nothing is saved', async ({ page, openTour }) => {

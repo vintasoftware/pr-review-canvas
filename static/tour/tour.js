@@ -235,6 +235,7 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
           mode: mode(),
           author: author(),
           live: live !== null,
+          readonly: trouble === 'readonly',
           watching: watching(),
           command: command(),
           left,

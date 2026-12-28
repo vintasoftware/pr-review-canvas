@@ -892,6 +892,22 @@ describe('finishing', () => {
     vi.unstubAllGlobals()
   })
 
+  it('gives a reader whose save is refused the plan to copy, and no button to try again', async () => {
+    // The store answers `invalid_argument` to each write of a reader who may only read.
+    const docs = { [`${MINE}/state`]: { picks: kept } }
+    await open({ hash: '#plan', isOwner: false, readOnly: true, docs })
+    // Nothing was written yet, so the page learns it from the first press.
+    await press('confirm')
+    await settle(450)
+    expect(text()).toContain('You can only view this tour, so your plan is not saved here.')
+    expect($('[data-act="confirm"]')).toBeNull()
+    expect(text()).not.toContain('Try again')
+    expect($('[data-part="handoff"] a').href).toContain('/pull/42')
+    expect($('#plan-text').textContent).toContain('Export b?')
+    expect(store().docs.has(`record/${READER}`)).toBe(false)
+    expect(sent()).toEqual([])
+  })
+
   it('lets a Contributor finish: the rules open every path the page writes', async () => {
     await open({ hash: '#plan', isOwner: false, docs: { [`${MINE}/state`]: { picks: kept } } })
     await press('confirm')
@@ -1023,12 +1039,10 @@ describe('when the database does not go along', () => {
     expect($('#message').value).toBe('Why?')
     await key('c')
     await goTo('#plan')
-    await press('confirm')
-    expect($('#notice').textContent).toContain('could not be saved')
     expect(text()).not.toContain('Confirmed.')
-    // They have the text to copy, and may try again; nothing claims it was sent.
+    // They have the text to copy, and nothing to press that would be refused; nothing claims it was sent.
     expect($('#plan-text').textContent).toContain('# Review of PR #42')
-    expect($('[data-act="confirm"]')).not.toBeNull()
+    expect($('[data-act="confirm"]')).toBeNull()
     expect(store().docs.has(`record/${READER}`)).toBe(false)
   })
 

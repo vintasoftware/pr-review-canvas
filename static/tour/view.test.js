@@ -379,6 +379,7 @@ describe('handing the plan over', () => {
   const base = {
     author: null,
     live: true,
+    readonly: false,
     watching: /** @type {const} */ ('wakes'),
     command: '/pr-tour 42',
     left: [],
@@ -416,6 +417,34 @@ describe('handing the plan over', () => {
     expect(waits).toContain('Answer what is left')
     expect(waits).not.toContain('<button')
     expect(planListHtml(data, freshState(), left)).toContain(`href="#decision-${decision.key}"`)
+  })
+
+  it('gives a reader who can only view the plan to copy and the way to the pull request', () => {
+    const told = handed('reviewer', 'change', { readonly: true })
+    expect(told).toContain(
+      'You can only view this tour, so your plan is not saved here. Copy it into your review.'
+    )
+    expect(told).toContain('>Copy suggestion<')
+    expect(told).toContain(`<a href="${tour.pr.url}" target="_blank" rel="noopener">Open pull request</a>`)
+    expect(told).toContain('<pre id="plan-text"')
+    expect(told).not.toMatch(/data-act="(confirm|apply)"|Try again|Confirmed|watching/)
+    const merge = { ...tour.pr, url: 'https://gitlab.com/acme/widgets/-/merge_requests/42' }
+    const onGitLab = { ...data, tour: { ...tour, pr: merge } }
+    expect(handed('reviewer', 'change', { readonly: true }, onGitLab)).toContain('>Open merge request</a>')
+  })
+
+  it('leaves a reader who can only view nothing to finish when there is nothing to change', () => {
+    expect(handed('reviewer', 'keep', { readonly: true })).toBe(
+      '<p class="watch on">There is nothing to change.</p>'
+    )
+  })
+
+  it('links no pull request for local work', () => {
+    const local = { ...data, tour: { ...tour, pr: { ...tour.pr, number: null, url: '' } } }
+    const told = handed('author', 'change', { readonly: true }, local)
+    expect(told).toContain('Copy it into your review.')
+    expect(told).toContain('>Copy prompt<')
+    expect(told).not.toContain('<a ')
   })
 
   it('makes no plan when everything is kept, but for the notes', () => {
