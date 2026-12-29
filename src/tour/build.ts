@@ -80,7 +80,7 @@ export async function readTourModel(
 }
 
 /** Fills `scene` and `micro` from `<scenes>/<id>.scene.html` and `<id>.micro.html` where the model left them out. */
-async function attachScenes(raw: unknown, scenesDir: string): Promise<void> {
+export async function attachScenes(raw: unknown, scenesDir: string): Promise<void> {
   const landmarks = (raw as { landmarks?: unknown })?.landmarks
   if (!Array.isArray(landmarks)) return
   for (const landmark of landmarks) {

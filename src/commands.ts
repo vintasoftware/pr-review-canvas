@@ -133,7 +133,7 @@ export function reportFailure(io: CliIo, err: unknown): number {
       io,
       'MODEL_INVALID',
       err.message,
-      'fix tour-model.json and the scene files, then build again'
+      'fix what each line above names, then run this again'
     )
     return EXIT.invalid
   }

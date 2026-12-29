@@ -127,8 +127,8 @@ const strip = (el, runs, cur) => el.innerHTML = runs.map((r, k) => {
     (r.end ? `<span>✕ Error('fail')</span>` : `<i class="t-gap" style="flex-grow:${r.wait}"><span>${r.wait} ms</span></i>`)
 }).join('')
 function draw(anim = 1) {
-  const s = steps[i], self = s.from === s.to, B = $('.t-stage').getBoundingClientRect(), p = $('#t-p'), say = $('#t-say')
-  const box = n => { const r = $(`[data-a="${n}"]`).getBoundingClientRect(); return [r.left - B.left, r.top - B.top, r.width, r.height] }
+  const s = steps[i], self = s.from === s.to, p = $('#t-p'), say = $('#t-say')
+  const box = n => { const B = $('.t-stage').getBoundingClientRect(), r = $(`[data-a="${n}"]`).getBoundingClientRect(); return [r.left - B.left, r.top - B.top, r.width, r.height] }
   $('#t-s').value = i
   $('#t-w').textContent = s.why
   $('#t-r').textContent = i === steps.length - 1 ? `rejects Error('fail')` : 'pending'

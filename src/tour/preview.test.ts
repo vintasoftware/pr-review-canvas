@@ -4,7 +4,6 @@ import { chmod, readdir, readFile, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { deflateSync } from 'node:zlib'
 import { ghFor42, gitForLocal } from '../testing/synthetic.js'
 import { syntheticTourModel, writeTourFiles } from '../testing/synthetic-tour.js'
 import { makeTempDir, makeTestContext, type TestContext } from '../testing/fakes.js'
@@ -82,35 +81,26 @@ for arg in "$@"; do case "$arg" in --screenshot=*) printf png > "\${arg#--screen
     expect(await profiles()).toEqual(before)
   })
 
-  /** A gray PNG, one pixel wide and 100 high. The crop reads no checksum. */
-  function blankPng(): Buffer {
-    const chunk = (type: string, data: Buffer) => {
-      const out = Buffer.alloc(data.length + 12)
-      out.writeUInt32BE(data.length)
-      out.write(type, 4, 'latin1')
-      out.set(data, 8)
-      return out
-    }
-    const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 100, 8, 2, 0, 0, 0])
-    const rows = Buffer.from(Array.from({ length: 100 }, () => [0, 246, 246, 246]).flat())
-    return Buffer.concat([Buffer.alloc(8), chunk('IHDR', header), chunk('IDAT', deflateSync(rows))])
-  }
-
-  it('draws a phone in a frame of its width, which the browser gives no window, and cuts its blank end', async () => {
+  it.each([
+    ['at the height it reports', '<body data-height="363">', 363],
+    ['at the height of the window when it reports none', '<body>', 1600],
+  ])('draws a picture alone in a frame of the width asked for, %s', async (_name, dom, height) => {
     const dir = await makeTempDir()
-    const opened = path.join(dir, 'opened.html')
-    const shot = path.join(dir, 'shot.png')
-    await writeFile(shot, blankPng())
+    const [log, opened] = [path.join(dir, 'args.txt'), path.join(dir, 'opened.html')]
+    // It answers --dump-dom with the page as the scene left it, and keeps the last page it opened.
     const browser = await executable(
       dir,
       'browser',
-      `for arg in "$@"; do case "$arg" in file://*) cp "\${arg#file://}" '${opened}';; --screenshot=*) cp '${shot}' "\${arg#--screenshot=}";; esac; done`
+      `printf '%s\\n' "$@" > '${log}'
+for arg in "$@"; do case "$arg" in --dump-dom) echo '${dom}';; file://*) cp "\${arg#file://}" '${opened}';; esac; done`
     )
     const file = path.join(dir, 'phone.png')
     await headlessScreenshot(browser, 'file:///picture.html', file, PHONE_VIEWPORT)
-    expect((await readFile(file)).readUInt32BE(20)).toBe(12)
+    const args = (await readFile(log, 'utf8')).trim().split('\n')
+    expect(args).toContain(`--screenshot=${file}`)
+    expect(args).toContain(`--window-size=390,${height}`)
     expect(await readFile(opened, 'utf8')).toContain(
-      '<iframe src="file:///picture.html" style="display:block;border:0;width:390px;height:1600px">'
+      `<iframe src="file:///picture.html" style="display:block;border:0;width:390px;height:${height}px">`
     )
   })
 
@@ -238,7 +228,11 @@ describe('previewTour', () => {
       code: 'SCENE_INVALID',
       where: 'sum.scene.html',
     })
-    await expect(previewPicture(prepared.tourDir, 'nope', deps)).rejects.toThrow(LandmarkNotFound)
+    // `World_1` has a file, but no tour may use the id.
+    await write('World_1.scene.html', '<div class="scene" data-technique="screen">a</div>')
+    for (const id of ['nope', 'World_1', '../scenes/world']) {
+      await expect(previewPicture(prepared.tourDir, id, deps)).rejects.toThrow(LandmarkNotFound)
+    }
     expect(shots).toEqual([])
   })
 
