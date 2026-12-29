@@ -48,7 +48,7 @@
 .se-log>.l{text-indent:-6em}
 .se-log .was{color:var(--bad)}
 .se-chip{position:absolute;left:0;top:0;z-index:3}
-@media (max-width:700px){.controls{order:-2}.se-log{order:-1}.se-m{grid-template-columns:minmax(0,1fr);row-gap:1.4rem}.se-z{padding:2.2rem 2.6rem .8rem}.se-z>.label{left:2.6rem}.se-n[data-s=Open]{margin-top:1.4rem}.se-l:not(.q){display:none}.se-via{display:block}}
+@media (max-width:700px){.controls{order:-2}.se-log{order:-1}.se-log>*{padding-left:1.5em}.se-log>.l{text-indent:-1.5em}.se-m{grid-template-columns:minmax(0,1fr);row-gap:1.4rem}.se-z{padding:2.2rem 2.6rem .8rem}.se-z>.label{left:2.6rem}.se-n[data-s=Open]{margin-top:1.4rem}.se-l:not(.q){display:none}.se-via{display:block}}
 </style>
 <script>
 // The model: query-engine/core/src/interactive_transactions at the PR head.
@@ -139,8 +139,7 @@ function render() {
   wires()
 }
 
-// Wires, drawn from the laid-out boxes so they follow the desktop row and the phone column:
-// curves across the gaps on a desktop, a bus down the side on a phone.
+// Wires between the laid-out boxes: curves on a desktop, a bus down the side on a phone.
 const machine = $('.se-m')
 const EDGES = [['Open', 'Committed', 'commit'], ['Open', 'RolledBack', 'rollback'], ['Open', 'Expired', 'timeout'], ['Committed', 'NotFound'], ['RolledBack', 'NotFound'], ['Expired', 'NotFound']]
 function box(s) {

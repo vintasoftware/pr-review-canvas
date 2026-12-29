@@ -327,7 +327,7 @@ Micro-worlds:
 - `race-lab`: swr#1970, two optimistic updates racing: sliders for the timing, the stale value found.
 - `state-explorer`: prisma-engines#3391, a closed transaction's error: fire events, see refusals.
 - `record-bench`: rails#43945, `normalizes`: edit a record, watch each stage change it.
-- `swipe`: mastodon#35584, the restyled quote post: a bar dragged across the old and the new card.
+- `swipe`: vitepress#2797, code blocks that follow the page: one listing, a bar between its two themes.
 
 ## Micro-worlds
 
@@ -357,9 +357,9 @@ Patterns:
 - **A record bench.** The reader edits one record (two to four fields) and sees each stage of
   the changed pipeline transform it, with the stage that rejects or changes it marked.
 - **A swipe.** Two versions of one screen in the same place, and a bar the reader drags across the
-  picture itself to compare them. For a restyle that two pictures side by side would hide. It opens
-  with the bar in the middle, on a sample that has a picture or a blank there, so that both versions show
-  and no sentence is cut.
+  picture itself to compare them. For a restyle that keeps things in place: colors, weights, icons.
+  Where things move, the two halves do not meet at the bar: draw them side by side. It opens with the
+  bar in the middle, so that both versions show.
 - **A layout switchboard.** Each move of a UI change (a size, a box, a gap, a color) as a switch
   over the same content, beside a fixed picture of before, so the reader sees each move on its own
   and all of them together, and the page reports what changed.

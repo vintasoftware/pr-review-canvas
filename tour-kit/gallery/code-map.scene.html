@@ -1,7 +1,7 @@
 <div class="scene" data-technique="code-map">
   <div class="cm-run">
-    <code>on_commit(f)</code><span class="chip good">charge</span><span class="arrow"></span><span class="chip bad">send_email raises</span><span class="arrow blocked"></span><span class="chip off">sync, lost</span>
-    <code>on_commit(f, robust=True)</code><span class="chip good">charge</span><span class="arrow"></span><span class="chip warn">send_email, logged</span><span class="arrow"></span><span class="chip good">sync</span>
+    <span class="cm-c"><code>on_commit(f)</code></span><span class="chip good">charge</span><span class="arrow"></span><span class="chip bad">send_email raises</span><span class="arrow blocked"></span><span class="chip off">sync, lost</span>
+    <span class="cm-c"><code>on_commit(f, robust=True)</code><b class="good">new</b></span><span class="chip good">charge</span><span class="arrow"></span><span class="chip warn">send_email, logged</span><span class="arrow"></span><span class="chip good">sync</span>
   </div>
   <div class="cm">
     <div class="file" data-title="django/db/backends/base/base.py">
@@ -22,8 +22,9 @@
     </ol>
   </div>
   <style>
-    .cm-run { display: grid; grid-template-columns: max-content repeat(5, max-content); align-items: center; gap: 0.6rem 0.7rem; margin-bottom: 0.5rem; }
-    .cm-run code { margin-right: 0.6rem; padding: 0; background: none; }
+    .cm-run { align-self: flex-start; display: grid; grid-template-columns: max-content repeat(5, max-content); align-items: center; gap: 0.6rem 0.7rem; margin-bottom: 0.5rem; }
+    .cm-c { display: flex; gap: 0.5rem; margin-right: 0.6rem; font-size: 0.87rem; }
+    .cm-c code { padding: 0; background: none; }
     .cm-run .chip { justify-self: start; font-size: 1rem; }
     .cm-run .off { border: 1px dashed var(--edge); background: none; color: var(--muted); }
     .cm { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.4rem; width: 100%; align-items: center; }
@@ -35,7 +36,7 @@
     @media (max-width: 40rem) {
       .cm { grid-template-columns: minmax(0, 1fr); }
       .cm-run { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-      .cm-run code { flex-basis: 100%; margin-top: 0.4rem; }
+      .cm-c { flex-basis: 100%; margin-top: 0.4rem; }
       .cm-run .chip { font-size: 0.87rem; }
       .cm-run .arrow { --len: 1.2rem; }
       .cm-run .blocked { --len: 2rem; }

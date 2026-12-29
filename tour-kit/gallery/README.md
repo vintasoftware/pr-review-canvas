@@ -400,18 +400,19 @@ Copy the craft, never the content: your tour draws its own change.
 
 `swipe.micro.html`
 
-[Change design of quote posts in web UI](https://github.com/mastodon/mastodon/pull/35584) (merged 2025-07-30, +207 −106)
+[feat(theme): improve color system](https://github.com/vuejs/vitepress/pull/2797) (merged 2023-08-19, +467 −395)
 
-**What changed.** The restyled quote post of `screen`, above.
+**What changed.** In VitePress's default theme a code block was dark, `#161618`, on a light page too. Now its fill follows the page. Its code has the colors of `github-light` and `github-dark`, which a commit of the day before (`13343c9`) made the default in place of `material-theme-palenight`.
 
-**Why a swipe.** Side by side, the eye has to remember. In one place, a bar dragged across the card shows every edge that moved.
+**Why a swipe.** The code stays in its place and only its colors change, so the two halves of one listing line up at the bar.
 
 **Craft to copy**
 
-- **The picture is the control.** The bar is dragged on the card itself, anywhere on it. The slider in the controls does the same from the keyboard.
-- **It opens with the bar in the middle**, so both versions show before the reader drags. The sample has a photo and short lines: the bar cuts the photo, whose halves do not meet, and no sentence. A line under the card names what to look for.
-- **Both cards are real markup**, laid over each other and clipped at the bar, so the text stays sharp at any size.
-- **Fade is the second mode.** It finds a small shift that the bar hides.
+- **Swipe what stays in place.** Where a restyle moves things, the halves do not meet at the bar, and that reads as a fault. Draw it side by side, as `screen` does.
+- **The picture is the control.** The bar is dragged on the block itself, anywhere on it. The slider in the controls does the same from the keyboard.
+- **It opens with the bar in the middle**, so both versions show before the reader drags, and a line under the block says what changed.
+- **One listing, drawn twice.** The script clones it, so the two can differ only in the colors of their tokens, which are the themes' own. It is real text, clipped at the bar, and stays sharp at any size.
+- **Fade is the second mode.** It shows a small change of color in place.
 
 ### `trace-player`
 
@@ -441,7 +442,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft to copy**
 
-- **Mirror the two versions around a shared spine.** Old code goes on the left and new code on the right, on two plain cards tagged Before and After, and the variable names run down the middle. Each row is then one comparison: the code, small, and the value it made. A value that differs is amber, and only the first one (the cause) gets the fill, the ring, and the large size, so the eye skips the downstream rows that differ as a result.
+- **Mirror the two versions around a shared spine.** Old code goes on the left and new code on the right, on two plain cards tagged Before and After, and the variable names run down the middle. Each row is then one comparison: the code, small, and the value it made. A value that differs is amber, and only the first one (the cause) gets the ring and the large size, so the eye skips the downstream rows that differ as a result. What a caller gets back, the last row, has the fill too.
 - **Compute the explanation instead of writing it.** The model's `differenceInMonths` logs the branches it takes (the late-February rule, where `dateLeft` lands, the last-day-of-month rule). A prose row renders that log for each side: "dateLeft is Aug 31, 2021, the start date… lands on Oct 1, 2021, after Sep 30, 2021: the last month is not full. 1 − 1 = 0". It stays true for any dates the reader picks.
 - **Help the reader find the inputs that differ.** Both models run on every start date in the year against the next 367 end dates, drawn as a 12 × 31 heat calendar. The 29th–31st columns and Feb 28 light up: "73 of 133,955 intervals differ". A second calendar shows which end dates differ for the chosen start. Clicking a cell sets the input, so the reader can move from the pattern to a single case in one click.
 
@@ -490,5 +491,5 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes to copy.**
 
 - **Make the invisible visible.** Whitespace is drawn as glyph pills (`␣`, `\n`, `\t`). The normalize cell is a character diff of its input: removed characters struck through in red, characters whose case changed in amber, and a count ("2 removed, 23 lowercased").
-- **Draw only the stages that change the value.** The cast and the validations change nothing, so a sentence under the lanes names the validations, and the three stages left have room for a whole value on one line. The eye goes to the ringed green normalize column, the stored row, and the database verdict.
+- **Draw only the stages that change the value.** The cast and the validations change nothing, so a sentence under the lanes names the validations, and the stages left have room for a whole value on one line. The eye goes to the ringed green normalize column, the stored row, and the database verdict.
 - **Add a lookup lane under the record lanes, on the same stage columns.** The keyword finder visibly passes through the same stages, and the SQL-string form hatches the normalizer out and ends in a red `false`. The inputs are Ruby literals (`"…\n"`, `nil`), typed as they would be in a console, which opens the `nil` branch. The defaults are the PR's own CHANGELOG example.

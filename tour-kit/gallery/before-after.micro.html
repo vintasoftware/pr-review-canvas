@@ -7,7 +7,8 @@
 .b-c code{display:block;padding:0;background:none;font:.8rem var(--mono);color:var(--muted)}
 .b-c b{font:600 .93rem var(--mono);color:var(--fg)}
 .b-c.warn>b{color:var(--warn)}
-.b-c.hero{z-index:1;border-radius:.4rem;background:var(--warn-bg);box-shadow:0 0 0 2px var(--c-line),0 0 0 6px var(--c-ring)}
+.b-c:is(.hero,.end){border-radius:.4rem;background:var(--warn-bg)}
+.b-c.hero{z-index:1;box-shadow:0 0 0 2px var(--c-line),0 0 0 6px var(--c-ring)}
 .b-c.hero b{font-size:1.75rem}
 .b-c.why{font:.87rem/1.45 var(--sans);color:var(--fg)}
 .b-throw{align-self:center;font:600 .93rem var(--mono);color:var(--warn)}
@@ -35,10 +36,9 @@
 <div><span class="label">Start dates that differ in <b id="b-y"></b></span><div class="small" id="b-sn"></div><div class="b-cal" id="b-cs"></div></div>
 <div><span class="label">End dates that differ, up to a year on</span><div class="small" id="b-en"></div><div class="b-cal" id="b-ce"></div></div>
 </div>
-<p class="small">Darker: more end dates differ. Ringed: your dates.</p>
+<p class="small">Stronger: more end dates differ. Ringed: your dates.</p>
 <script>
 // The model: intervalToDuration before and after #2616, and its helpers, at the PR's head (83496d6).
-// Dates are whole local days.
 const copy = d => new Date(d.getTime())
 const compareAsc = (a, b) => Math.sign(a - b)
 function addMonths(date, amount) {
@@ -131,13 +131,12 @@ function twin(start, end) {
   let hero = !a.error, html = '<i class="b-f" style="grid-area:1/1/-1"></i><i class="b-f" style="grid-area:1/3/-1"></i><div style="grid-area:1/1"><span class="tag">Before</span></div><div style="grid-area:1/3"><span class="tag now">After</span></div>'
   rows.forEach(([k, bc, bv, ac, av], n) => {
     const why = n == 4, differs = a.error ? !n : n && (why ? b.months !== a.months : `${bv}` !== `${av}`)
-    const tone = differs ? (hero && n > 2 && !why ? ((hero = false), 'warn hero') : 'warn') : ''
+    const tone = !differs ? '' : hero && n > 2 && !why ? ((hero = false), 'warn hero') : n > 6 ? 'warn end' : 'warn'
     const cell = (c, v, col) => `<div class="b-c ${tone}${why ? ' why' : ''}" style="grid-area:${n + 2}/${col}">${why ? c : `<code>${c.replace(/[(,]/g, '$&<wbr>')}</code><b>${v}</b>`}</div>`
     html += cell(bc, bv, 1) + `<div class="b-k" style="grid-area:${n + 2}/2">${k}</div>` + (a.error && n ? '' : cell(ac, av, 3))
   })
   $('#b-t').innerHTML = html + (a.error ? `<div class="b-throw" style="grid-area:3/3/-1">throws ${a.error}<br><span class="small">new</span></div>` : '')
 }
-// Which dates come out different.
 const diffs = s => [...Array(367)].map((_, k) => addDays(s, k)).filter(e => !same(before({ start: s, end: e }), after({ start: s, end: e })))
 let cache = {}
 function cal(el, from, value, w) {

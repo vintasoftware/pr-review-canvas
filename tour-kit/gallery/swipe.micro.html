@@ -2,63 +2,78 @@
   <div class="controls"><fieldset><legend>Compare</legend><div class="sw-c"><label><input type="radio" name="m" value="swipe" checked> Swipe</label><label><input type="radio" name="m" value="fade"> Fade</label><input id="at" type="range" min="0" max="100" value="50" aria-label="From after to before"></div></fieldset></div>
   <div class="sw-w">
     <div class="row spread"><span class="tag">Before</span><span class="tag now">After</span></div>
-    <div class="sw" id="sw">
-      <div class="ui new"><p>Good news!</p><div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina</small></span></div><p>Ferry is back!</p><svg viewBox="0 0 320 180" role="img" aria-label="A ferry in front of an island"><use href="#ferry"/></svg></div></div>
-      <div class="ui old"><p>Good news!</p><div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina</small></span></div><p>Ferry is back!</p><svg viewBox="0 0 320 180" aria-hidden="true"><use href="#ferry"/></svg></div></div>
-      <i class="bar-at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i>
+    <div class="vp">
+      <h4>Find the next boat</h4>
+      <div class="sw" id="sw">
+        <pre class="new"><i class="c">// The next boat to the island</i>
+<i class="k">const</i> <i class="v">boats</i> <i class="o">=</i> <i class="n">[</i><i class="d">7</i>, <i class="d">9</i>, <i class="d">12</i>, <i class="d">18</i>, <i class="d">22</i><i class="n">]</i>
+
+<i class="w">export</i> <i class="k">function</i> <i class="f">nextBoat</i>(<i class="a">now</i>) {
+  <i class="k">const</i> <i class="v">hour</i> <i class="o">=</i> <i class="n">now</i>.<i class="f">getHours</i><i class="m">()</i>
+  <i class="w">return</i> <i class="n">boats</i>.<i class="f">find</i><i class="m">(</i><i class="a">b</i> <i class="k">=&gt;</i> <i class="n">b</i> <i class="o">&gt;</i> <i class="n">hour</i><i class="m">)</i>
+    <i class="o">??</i> <i class="q">'<i class="s">tomorrow</i>'</i>
+}</pre>
+        <span class="bar-at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span>
+      </div>
     </div>
-    <p class="small">Drag the bar: the icon and the indent go, the avatar and the text get smaller, and the corners rounder</p>
+    <p class="small">Drag the bar. A code block was dark on every page; now it follows the page, in GitHub's colors.</p>
   </div>
-  <svg width="0" height="0" aria-hidden="true"><defs><g id="ferry">
-    <path fill="#cfe7f7" d="M0 0h320v180H0z"/><circle cx="262" cy="44" r="20" fill="#ffd98a"/>
-    <path fill="#7fb08a" d="M0 104q60-56 118-12t96 12z"/><path fill="#4f86b8" d="M0 104h320v76H0z"/>
-    <path fill="#fff" d="M118 98V84h22V70h44v14h24v14z"/><path fill="#c2453f" d="M102 98h120l-12 28h-96z"/>
-    <path fill="none" stroke="#a9cbe6" stroke-width="3" d="M20 148q16-10 32 0t32 0 32 0M196 158q16-10 32 0t32 0 32 0"/>
-  </g></defs></svg>
   <style>
     .sw-c { display: flex; align-items: center; gap: 0.9rem; }
     .sw-c input[type='range'] { width: 16rem; }
-    .sw-w { display: grid; gap: 0.6rem; width: 100%; max-width: 30.6rem; }
+    .sw-w { display: grid; gap: 0.6rem; width: 100%; max-width: 28rem; }
+    /* VitePress's own page, sizes, and colors, in its light and its dark theme. */
+    .vp { padding: 16px 24px 24px; border: 1px solid var(--line); border-radius: 0.55rem; background: light-dark(#fff, #1b1b1f); color: light-dark(#3c3c43, #dfdfd6); }
+    .vp h4 { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
     .sw { --at: 50%; position: relative; display: grid; cursor: ew-resize; touch-action: pan-y; user-select: none; }
-    /* The app in its own colors, those of its light and its dark theme. */
-    .ui { grid-area: 1 / 1; padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: light-dark(#fff, #181821); color: light-dark(#1f1b2d, #fff); font-size: 15px; line-height: 22px; }
+    .sw pre { grid-area: 1 / 1; margin: 0; padding: 20px 24px; border-radius: 8px; overflow: hidden; font: 14px/1.7 var(--mono); }
+    .sw i { font-style: normal; }
+    /* material-theme-palenight, on a block that was #161618 in both themes. */
+    .old { background: #161618; color: #89ddff; }
+    .old .c { color: #676e95; }
+    .old .k { color: #c792ea; }
+    .old :is(.n, .v, .a) { color: #a6accd; }
+    .old :is(.c, .w, .a) { font-style: italic; }
+    .old .d { color: #f78c6c; }
+    .old .f { color: #82aaff; }
+    .old .m { color: #f07178; }
+    .old .s { color: #c3e88d; }
+    /* github-light and github-dark, on the page's own fill. */
+    .new { background: light-dark(#f6f6f7, #161618); color: light-dark(#24292e, #e1e4e8); }
+    .new .c { color: #6a737d; }
+    .new :is(.k, .w, .o) { color: light-dark(#d73a49, #f97583); }
+    .new :is(.v, .d) { color: light-dark(#005cc5, #79b8ff); }
+    .new .f { color: light-dark(#6f42c1, #b392f0); }
+    .new .a { color: light-dark(#e36209, #ffab70); }
+    .new .q { color: light-dark(#032f62, #9ecbff); }
     .sw .old { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
     .sw .new { clip-path: inset(0 0 0 var(--at)); }
-    .sw[data-m='fade'] .ui { clip-path: none; }
-    .sw[data-m='fade'] .old { opacity: var(--o); }
+    .sw[data-m='fade'] pre { clip-path: none; }
     .sw[data-m='fade'] .new { opacity: calc(1 - var(--o)); }
     .sw[data-m='fade'] .bar-at { display: none; }
     .bar-at { position: absolute; inset: 0 auto 0 calc(var(--at) - 1px); width: 2px; background: var(--ink); }
-    .bar-at svg { position: absolute; top: calc(50% - 14px); left: -13px; width: 28px; height: 28px; padding: 4px; border-radius: 50%; background: var(--ink); fill: none; stroke: var(--paper); stroke-width: 2.5; }
-    .ui p { margin: 0; }
-    .q { position: relative; margin-top: 16px; }
-    .q > svg { display: block; width: 100%; border-radius: 8px; }
-    .who { display: flex; align-items: center; gap: 10px; }
-    .who span { display: grid; }
-    .who small { color: light-dark(#6a6580, #9c9cc9); font-size: 14px; }
-    .av { border-radius: 8px; background: linear-gradient(135deg, #8c8dff, #563acc); }
-    .old .q { margin-left: 36px; padding: 16px; border: 1px solid rgb(99 100 255 / 15%); border-radius: 8px; background: rgb(99 100 255 / 5%); }
-    .old .av { width: 40px; height: 40px; }
-    .old .who { padding-bottom: 10px; }
-    .old .q > svg { margin-top: 16px; }
-    .qi { position: absolute; left: -34px; top: 16px; font: 700 26px/1 Georgia, serif; color: #6a49ba; }
-    .new .q { padding: 12px; border: 1px solid light-dark(#cac4d0, #3a3a50); border-radius: 12px; font-size: 14px; line-height: 20px; }
-    .new .av { width: 32px; height: 32px; }
-    .new .who { padding-bottom: 8px; line-height: 18px; }
-    .new .who small { font-size: 12px; }
-    .new .q > svg { margin-top: 8px; }
+    .bar-at svg { position: absolute; bottom: 12px; left: -13px; width: 28px; height: 28px; padding: 4px; border-radius: 50%; background: var(--ink); fill: none; stroke: var(--paper); stroke-width: 2.5; }
     @media (max-width: 40rem) {
       .sw-c input[type='range'] { width: 8rem; }
+      /* As in the app, the block runs to the edges of a phone. */
+      .vp { padding: 14px 0 20px; overflow: hidden; }
+      .vp h4 { margin-inline: 24px; }
+      .sw pre { border-radius: 0; }
     }
   </style>
   <script>
     const sw = document.getElementById('sw'), at = document.getElementById('at')
+    // One listing, drawn twice: what differs is the color of each token.
+    const old = sw.firstElementChild.cloneNode(true)
+    old.className = 'old'
+    old.setAttribute('aria-hidden', 'true')
+    sw.prepend(old)
     const draw = () => {
       sw.dataset.m = document.querySelector('[name=m]:checked').value
       sw.style.setProperty('--at', at.value + '%')
       sw.style.setProperty('--o', at.value / 100)
     }
-    // Dragging anywhere on the picture moves the bar; the slider does the same from the keyboard.
+    // Dragging anywhere on the block moves the bar; the slider does the same from the keyboard.
     const drag = e => {
       const box = sw.getBoundingClientRect()
       at.value = Math.round(((e.clientX - box.left) / box.width) * 100)
