@@ -11,10 +11,14 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { sceneDocument } from '../../static/tour/frame.js'
 import { findOnPath } from '../acpx/acpx.js'
+import type { TourValidationError } from '../contract/tour.js'
 import type { Host } from '../host/host.js'
+import { readText } from '../store/atomic-json.js'
 import { checkTour, readTourContext, tourArtifactOf, TourInvalidError } from './build.js'
 import { sceneKit, writeTourPage } from './page.js'
+import { cropBlankEnd } from './png.js'
 import { inlineIcons } from './scene.js'
+import { sceneProblems } from './validate-scene.js'
 
 export interface Viewport {
   width: number
@@ -143,6 +147,59 @@ export async function servePage(dir: string): Promise<{ origin: string; close():
 
 export class LandmarkNotFound extends Error {}
 
+/** Shoots into `dir`, and lists the files. */
+function shooter(deps: PreviewDeps, browser: string, dir: string) {
+  const screenshots: string[] = []
+  const shoot = async (name: string, url: string, viewport: Viewport) => {
+    const file = path.join(dir, `${name}.png`)
+    await deps.screenshot(browser, url, file, viewport)
+    screenshots.push(file)
+  }
+  /** A picture alone, at the width a desktop and a phone give it. */
+  const shootPicture = async (name: string, scene: string) => {
+    const file = path.join(dir, `${name}.html`)
+    const html = sceneDocument({ scene: inlineIcons(scene), theme: 'light', ...(await sceneKit()) })
+    await writeFile(file, html)
+    await shoot(name, pathToFileURL(file).href, FIGURE_VIEWPORT)
+    await shoot(`${name}-phone`, pathToFileURL(file).href, FIGURE_PHONE_VIEWPORT)
+  }
+  return { screenshots, shoot, shootPicture }
+}
+
+/**
+ * Screenshots one landmark's scene and micro-world alone, from the files written so far, so a picture
+ * can be looked at while the rest of the tour is not there yet.
+ */
+export async function previewPicture(
+  tourDir: string,
+  id: string,
+  deps: PreviewDeps
+): Promise<Pick<PreviewTourResult, 'status' | 'screenshots' | 'hint'>> {
+  const { scenesDir } = await readTourContext(tourDir)
+  const pictures: Array<{ name: string; html: string }> = []
+  const errors: TourValidationError[] = []
+  for (const kind of ['scene', 'micro'] as const) {
+    const where = `${id}.${kind}.html`
+    const html = await readText(path.join(scenesDir, where))
+    if (html === null) continue
+    pictures.push({ name: `${id}-${kind}`, html })
+    for (const problem of sceneProblems(html, { interactive: kind === 'micro' })) {
+      errors.push({ code: 'SCENE_INVALID', where, message: `${where}: ${problem}` })
+    }
+  }
+  if (pictures.length === 0) {
+    throw new LandmarkNotFound(`no ${id}.scene.html or ${id}.micro.html in ${scenesDir}`)
+  }
+  if (errors.length > 0) throw new TourInvalidError({ ok: false, errors }, 0)
+  const browser = findBrowser(deps.env, deps.platform)
+  if (browser === null) return { status: 'no-browser', screenshots: [], hint: NO_BROWSER_HINT }
+  const dir = path.join(tourDir, 'preview')
+  await mkdir(dir, { recursive: true })
+  const { screenshots, shootPicture } = shooter(deps, browser, dir)
+  for (const { name, html } of pictures) await shootPicture(name, html)
+  return { status: 'previewed', screenshots }
+}
+
 /**
  * Screenshots the tour as written. Validation runs first, so an invalid tour throws its problems as
  * `tour build` would.
@@ -176,14 +233,8 @@ export async function previewTour(
     generator: { agent: 'preview', harness: 'other', attempts: 0 },
   })
   const { pageDir } = await writeTourPage(host, tourDir, context, tour, {})
-  const kit = await sceneKit()
   const server = await servePage(pageDir)
-  const screenshots: string[] = []
-  const shoot = async (name: string, url: string, viewport: Viewport) => {
-    const file = path.join(dir, `${name}.png`)
-    await deps.screenshot(browser, url, file, viewport)
-    screenshots.push(file)
-  }
+  const { screenshots, shoot, shootPicture } = shooter(deps, browser, dir)
   const step = (id: string, width = '') => `${server.origin}/?preview${width}#${id}`
   try {
     for (const { n, landmark } of landmarks) {
@@ -196,11 +247,7 @@ export async function previewTour(
       )
       for (const kind of ['scene', 'micro'] as const) {
         const scene = landmark[kind]
-        if (scene === undefined) continue
-        const file = path.join(dir, `${name}-${kind}.html`)
-        await writeFile(file, sceneDocument({ scene: inlineIcons(scene), theme: 'light', ...kit }))
-        await shoot(`${name}-${kind}`, pathToFileURL(file).href, FIGURE_VIEWPORT)
-        await shoot(`${name}-${kind}-phone`, pathToFileURL(file).href, FIGURE_PHONE_VIEWPORT)
+        if (scene !== undefined) await shootPicture(`${name}-${kind}`, scene)
       }
     }
     // The whole tour also shows each decision and question once, so their texts are seen too.
@@ -224,7 +271,8 @@ const MIN_LAYOUT_WIDTH = 500
 /**
  * One headless run of the browser per page, in a profile of its own that is removed after. Reduced
  * motion shows each scene at rest, the state that has to read on its own, and the virtual time
- * budget lets the frames load and size themselves before the picture is taken.
+ * budget lets the frames load and size themselves before the picture is taken. A picture alone, which is
+ * a file, loses the blank end of its window.
  */
 export async function headlessScreenshot(
   browser: string,
@@ -271,6 +319,7 @@ export async function headlessScreenshot(
       ],
       { timeout: 60_000 }
     )
+    if (url.startsWith('file:')) await writeFile(file, cropBlankEnd(await readFile(file)))
   } finally {
     await rm(profile, { recursive: true, force: true })
   }

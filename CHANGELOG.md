@@ -12,6 +12,8 @@
   writer learns from is drawn again, with ten more kinds of picture: a restyled screen, a swipe between
   two versions of one, annotated code, a component tree, a waterfall, a marble diagram, a rollout, a
   benchmark with its losses, a byte layout, and a railroad diagram.
+- `pr-review tour preview <dir> --picture <landmark id>` draws one landmark's picture before the rest of
+  the tour is written. A picture shot alone, there and in `tour gallery`, no longer has a blank end.
 
 ## 0.13.0
 

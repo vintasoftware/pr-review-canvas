@@ -11,7 +11,7 @@ export const TOUR_BUILD_OPTIONS = {
   'allow-stale': { type: 'boolean' },
 } as const
 export const TOUR_LINK_OPTIONS = { url: { type: 'string' }, shared: { type: 'boolean' } } as const
-export const TOUR_PREVIEW_OPTIONS = { landmark: { type: 'string' } } as const
+export const TOUR_PREVIEW_OPTIONS = { landmark: { type: 'string' }, picture: { type: 'string' } } as const
 
 /** The tour dir of `tour validate --tour <dir>`, `tour preview <dir>`, `tour build <dir>`, or `tour link <dir>`; undefined otherwise. Never throws. */
 export function namedTourDir(argv: string[]): string | undefined {

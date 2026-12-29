@@ -49,9 +49,10 @@ A picture that tries to show every branch, every caller, and every gap shows non
    one hero, readable sizes, room to breathe.
 4. **Draw the end state first.** The picture at rest says the whole thing. Motion, if any, shows
    how the end state comes about, and builds a busy picture up a few parts at a time.
-5. **Preview and look.** `pr-review tour preview` screenshots each scene alone at its desktop
-   width, and each landmark page on a desktop and a phone. Look at every one and fix what reads
-   badly.
+5. **Preview and look.** `pr-review tour preview <tourDir> --picture <landmark id>` draws the picture you
+   just wrote, on a desktop and on a phone, before the rest of the tour is there. Look at it and fix what
+   reads badly before you draw the next one. Without `--picture` it draws the whole tour, once that is
+   valid: look at each landmark page too.
 
 ## The change grammar
 

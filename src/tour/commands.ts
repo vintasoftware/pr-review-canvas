@@ -27,7 +27,7 @@ import {
   TOUR_VALIDATE_OPTIONS,
 } from './named-dir.js'
 import { prepareTour } from './prepare.js'
-import { headlessScreenshot, LandmarkNotFound, previewTour } from './preview.js'
+import { headlessScreenshot, LandmarkNotFound, previewPicture, previewTour } from './preview.js'
 import { tourReview } from './review.js'
 
 type Step = (ctx: AppContext, argv: string[], io: CliIo) => Promise<number>
@@ -106,7 +106,10 @@ async function runTourValidate(_ctx: AppContext, argv: string[], io: CliIo): Pro
   return report.ok ? EXIT.ok : EXIT.invalid
 }
 
-/** `tour preview <dir> [--landmark <id>]`: screenshots of the tour as written, before it is built. */
+/**
+ * `tour preview <dir> [--landmark <id> | --picture <id>]`: screenshots of the tour as written, before it
+ * is built, or of one landmark's picture alone, before the rest is written.
+ */
 async function runTourPreview(ctx: AppContext, argv: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -114,15 +117,17 @@ async function runTourPreview(ctx: AppContext, argv: string[], io: CliIo): Promi
     allowPositionals: true,
     strict: true,
   })
+  const usage = 'preview <dir> [--landmark <id> | --picture <id>]'
+  const tourDir = path.resolve(only(positionals, usage))
+  const { landmark, picture } = values
+  if (landmark !== undefined && picture !== undefined) throw new UsageError(`usage: pr-review tour ${usage}`)
+  const deps = { env: process.env, platform: process.platform, screenshot: headlessScreenshot }
   try {
     printJson(
       io,
-      await previewTour(
-        ctx.config.host,
-        path.resolve(only(positionals, 'preview <dir> [--landmark <id>]')),
-        { env: process.env, platform: process.platform, screenshot: headlessScreenshot },
-        { landmark: values.landmark }
-      )
+      picture === undefined
+        ? await previewTour(ctx.config.host, tourDir, deps, { landmark })
+        : await previewPicture(tourDir, picture, deps)
     )
   } catch (err) {
     if (err instanceof LandmarkNotFound) throw new UsageError(err.message)
