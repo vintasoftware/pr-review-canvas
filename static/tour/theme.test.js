@@ -29,8 +29,37 @@ describe("the tour's colors", () => {
     expect(used.filter(name => !page.has(name))).toEqual([])
   })
 
+  // Gray words and lines are the page's in the light only: in the dark, pictures draw them on lighter cards.
   it('are the ones its pictures are drawn on', () => {
-    const same = { '--fg': '--fg', '--muted': '--fg-muted', '--paper': '--panel-2', '--line': '--line' }
+    const same = { '--fg': '--fg', '--paper': '--panel-2' }
     for (const [inScene, onPage] of Object.entries(same)) expect(scene.get(inScene)).toBe(page.get(onPage))
+  })
+
+  it('keep the words of a picture readable on every fill, in both themes', () => {
+    const tones = ['--good', '--bad', '--warn', '--blue', '--purple']
+    const grounds = ['--paper', '--card']
+    const fills = tones.map(tone => `${tone}-bg`)
+    const pairs = [
+      ...['--fg', '--muted'].flatMap(gray => [...grounds, '--quiet', ...fills].map(on => [gray, on])),
+      ...tones.flatMap(tone => [...grounds, `${tone}-bg`].map(on => [tone, on])),
+    ]
+    /** @param {string | undefined} name @param {number} dark */
+    const luminance = (name, dark) => {
+      const [light = '', other = light] = (scene.get(name) ?? '').match(/(?<=#)[\da-f]+/g) ?? []
+      const hex = dark ? other : light
+      const [r, g, b] = (hex.length === 3 ? [...hex].map(c => c + c) : (hex.match(/../g) ?? [])).map(c => {
+        const v = parseInt(c, 16) / 255
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * Number(r) + 0.7152 * Number(g) + 0.0722 * Number(b)
+    }
+    const weak = [0, 1].flatMap(dark =>
+      pairs.flatMap(([words, on]) => {
+        const [a, b] = [luminance(words, dark), luminance(on, dark)]
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+        return ratio >= 4.5 ? [] : [`${words} on ${on}, ${dark ? 'dark' : 'light'}: ${ratio.toFixed(2)}`]
+      })
+    )
+    expect(weak).toEqual([])
   })
 })
