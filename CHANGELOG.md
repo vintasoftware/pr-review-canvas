@@ -7,6 +7,10 @@
   agent read them itself, and the canvas zip came with them. A project with its own `tour.md` puts
   `{{CONVERSATION}}` in place of the text that tells the agent to read them; `pr-review upgrade` and
   `doctor` name the token.
+- `pr-review doctor` and `serve` accept a project skill that matches the shipped one however it was
+  installed, such as with `npx skills add`. Before, they called any copy that `install-skill` did not
+  make outdated. When such a copy really differs, the hint is `pr-review install-skill --force`, since
+  `pr-review upgrade` leaves it alone.
 
 ## 0.13.0
 

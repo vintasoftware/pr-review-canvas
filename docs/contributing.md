@@ -35,9 +35,9 @@ Local data goes in the project's `.pr-review/` directory; keep it out of Git.
 `/pr-tour` skills work in every clone and worktree, and an edit in `skills/` takes effect here at once.
 When you add a skill to `skills/`, link it in both.
 
-`pr-review doctor` and `serve` report the links as modified, because only installed copies carry a hash.
-Do not run `pr-review install-skill` or `pr-review upgrade` here for that: they replace the links with
-copies.
+Do not run `pr-review install-skill` here: it replaces the links with copies. An installed pr-review
+whose skills differ from this clone's reports the links as outdated or modified; leave them, since its
+`pr-review upgrade` replaces them with copies too.
 
 ## The tour's page
 

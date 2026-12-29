@@ -94,6 +94,14 @@ async function inspect(target: string): Promise<{ kind: 'none' } | { kind: 'link
 /** A copy carries a marker file, so a later run can tell it from a hand-made directory. */
 export const COPY_MARKER = '.pr-review-install'
 
+/** True when `target` is there and the installer did not make it, so only `--force` replaces it. */
+export async function needsForce(target: string): Promise<boolean> {
+  return (
+    (await inspect(target)).kind === 'other' &&
+    (await inspect(path.join(target, COPY_MARKER))).kind === 'none'
+  )
+}
+
 async function installOne(
   name: string,
   source: string,
@@ -104,11 +112,8 @@ async function installOne(
   await mkdir(dir, { recursive: true })
   const realDir = await realpath(dir)
   const target = path.join(realDir, name)
-  const current = await inspect(target)
-  if (current.kind === 'other' && !force && (await inspect(path.join(target, COPY_MARKER))).kind === 'none') {
-    throw new SkillDirExistsError(target)
-  }
-  if (current.kind === 'other') {
+  if (!force && (await needsForce(target))) throw new SkillDirExistsError(target)
+  if ((await inspect(target)).kind === 'other') {
     const realTarget = await realpath(target)
     if (source === realTarget || source.startsWith(`${realTarget}${path.sep}`)) {
       throw new Error('Cannot install a skill over its source directory')

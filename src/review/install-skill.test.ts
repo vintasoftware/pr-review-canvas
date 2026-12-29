@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { lstat, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, cp, lstat, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { makeTempDir } from '../testing/fakes.js'
 import { checkSkill } from './doctor.js'
@@ -10,6 +10,7 @@ import {
   installSkill,
   listBundledSkills,
   SKILL_SOURCE_DIR,
+  SKILLS_ROOT,
   SkillDirExistsError,
 } from './install-skill.js'
 import { findSkillCopies } from './install-skill.js'
@@ -129,6 +130,57 @@ describe('installSkill', () => {
     expect((await checkSkill(dir)).ok).toBe(false)
     await installBundledSkills({ targets })
     expect((await checkSkill(dir)).ok).toBe(true)
+  })
+
+  describe('beside copies another tool made', () => {
+    const FORCE_HINT = 'run `pr-review install-skill --force` to replace the project skills'
+    let claude: string
+    let codex: string
+    beforeEach(async () => {
+      claude = path.join(dir, '.claude', 'skills')
+      codex = path.join(dir, '.agents', 'skills')
+      // As `npx skills add --copy` leaves them: the shipped files, with no stamp and no marker.
+      await cp(SKILLS_ROOT, claude, { recursive: true })
+    })
+
+    it('passes the check when they match, copied or linked', async () => {
+      expect((await checkSkill(dir)).ok).toBe(true)
+      await mkdir(codex, { recursive: true })
+      for (const name of await listBundledSkills()) {
+        await symlink(path.join(claude, name), path.join(codex, name))
+      }
+      expect((await checkSkill(dir)).ok).toBe(true)
+    })
+
+    it('points to --force when one differs, which fixes it where a plain install refuses', async () => {
+      const targets = [{ kind: 'claude' as const, dir: claude }]
+      for (const file of ['pr-review-canvas/SKILL.md', 'pr-tour/watch.md']) {
+        await appendFile(path.join(claude, file), '\nold instructions\n')
+        expect(await checkSkill(dir)).toMatchObject({ ok: false, hint: FORCE_HINT })
+        await expect(installBundledSkills({ targets })).rejects.toBeInstanceOf(SkillDirExistsError)
+        await installBundledSkills({ targets, force: true })
+        expect((await checkSkill(dir)).ok).toBe(true)
+        await rm(claude, { recursive: true })
+        await cp(SKILLS_ROOT, claude, { recursive: true })
+      }
+    })
+
+    it('points to upgrade when only managed copies differ, or a companion is missing', async () => {
+      await installBundledSkills({ targets: [{ kind: 'codex', dir: codex }] })
+      await appendFile(path.join(codex, 'pr-review-canvas', 'SKILL.md'), '\nold instructions\n')
+      expect(await checkSkill(dir)).toMatchObject({ ok: false, hint: 'run `pr-review upgrade`' })
+      await rm(codex, { recursive: true })
+      await rm(path.join(claude, 'pr-tour'), { recursive: true })
+      expect(await checkSkill(dir)).toMatchObject({ ok: false, hint: 'run `pr-review upgrade`' })
+    })
+
+    it('points to --force when a file sits where a skill directory should', async () => {
+      await rm(path.join(claude, 'pr-tour'), { recursive: true })
+      await writeFile(path.join(claude, 'pr-tour'), 'not a directory')
+      expect(await checkSkill(dir)).toMatchObject({ ok: false, hint: FORCE_HINT })
+      await installBundledSkills({ targets: [{ kind: 'claude', dir: claude }], force: true })
+      expect((await checkSkill(dir)).ok).toBe(true)
+    })
   })
 
   it('installs every bundled skill, the canvas skill first, with the files each ships', async () => {

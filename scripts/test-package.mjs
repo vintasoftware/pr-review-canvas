@@ -122,7 +122,7 @@ try {
     server.once('exit', onExit)
   })
   assert.match(logs, /pr-review doctor: outdated, modified, or missing skill/)
-  assert.match(logs, /pr-review install-skill/)
+  assert.match(logs, /run `pr-review upgrade`/)
   for (const route of [
     '/',
     '/r/acme/widgets/',
