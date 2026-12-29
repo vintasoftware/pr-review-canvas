@@ -94,7 +94,7 @@ async function inspect(target: string): Promise<{ kind: 'none' } | { kind: 'link
 /** A copy carries a marker file, so a later run can tell it from a hand-made directory. */
 export const COPY_MARKER = '.pr-review-install'
 
-/** True for a directory or file the installer did not make. Only `--force` replaces one; a symlink needs none. */
+/** True for a directory the installer did not make. Only `--force` replaces one; a symlink needs none. */
 export async function needsForce(target: string): Promise<boolean> {
   return (
     (await inspect(target)).kind === 'other' &&
