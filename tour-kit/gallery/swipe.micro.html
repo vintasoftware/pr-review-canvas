@@ -1,0 +1,54 @@
+<div class="scene" data-technique="swipe">
+  <div class="controls"><fieldset><legend>Compare</legend><div class="sw-c"><label><input type="radio" name="m" value="swipe" checked> Swipe</label><label><input type="radio" name="m" value="fade"> Fade</label><input id="at" type="range" min="0" max="100" value="52" aria-label="Before to after"></div></fieldset></div>
+  <div class="sw" id="sw" title="Drag to compare">
+    <div class="ui new"><p>Good news for the island:</p><div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div><p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
+    <div class="ui old"><p>Good news for the island:</p><div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div><p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
+    <i class="bar-at"></i><span class="tag l">Before</span><span class="tag now r">After</span>
+  </div>
+  <style>
+    .sw-c { display: flex; align-items: center; gap: 0.9rem; }
+    .sw-c input[type='range'] { width: 16rem; }
+    .sw { cursor: ew-resize; touch-action: pan-y; user-select: none; --at: 52%; position: relative; width: 100%; max-width: 34rem; padding-top: 2.1rem; }
+    .sw .ui { min-height: 236px; padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
+    .sw .old { position: absolute; inset: 2.1rem 0 0; clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+    .sw[data-m='fade'] .old { clip-path: none; opacity: var(--o); }
+    .sw .tag { position: absolute; top: 0; } .sw .l { left: 0; } .sw .r { right: 0; }
+    .bar-at { position: absolute; top: 2.1rem; bottom: 0; left: var(--at); width: 2px; background: #8250df; }
+    .bar-at::after { content: '↔'; position: absolute; top: 50%; left: -13px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #8250df; color: #fff; font: 700 14px var(--sans); }
+    .sw[data-m='fade'] .bar-at { display: none; }
+    .ui p { margin: 0; }
+    .q { position: relative; margin-top: 16px; }
+    .who { display: flex; align-items: center; gap: 10px; }
+    .who span { display: grid; }
+    .who small { color: #6a6580; font-size: 14px; }
+    .av { border-radius: 8px; background: linear-gradient(135deg, #8c8dff, #563acc); }
+    .old .q { margin-left: 36px; padding: 16px; border: 1px solid #e8e8ff; border-radius: 8px; background: #f7f7ff; }
+    .old .av { width: 40px; height: 40px; } .old .who { padding-bottom: 10px; }
+    .qi { position: absolute; left: -34px; top: 16px; font: 700 26px/1 Georgia, serif; color: #6a49ba; }
+    .new .q { padding: 12px; border: 1px solid #cac4d0; border-radius: 12px; font-size: 14px; line-height: 20px; }
+    .new .av { width: 32px; height: 32px; } .new .who { padding-bottom: 8px; line-height: 18px; } .new .who small { font-size: 12px; }
+    @media (max-width: 40rem) {
+      .sw-c input[type='range'] { width: 8rem; }
+      .sw .ui { min-height: 292px; }
+    }
+  </style>
+  <script>
+    const sw = document.getElementById('sw'), at = document.getElementById('at')
+    const draw = () => {
+      const mode = document.querySelector('[name=m]:checked').value, v = Number(at.value)
+      sw.dataset.m = mode
+      sw.style.setProperty('--at', v + '%')
+      sw.style.setProperty('--o', 1 - v / 100)
+    }
+    // Dragging anywhere on the picture moves the bar; the slider does the same from the keyboard.
+    const drag = e => {
+      const box = sw.getBoundingClientRect()
+      at.value = Math.round(((e.clientX - box.left) / box.width) * 100)
+      draw()
+    }
+    sw.addEventListener('pointerdown', e => { sw.setPointerCapture(e.pointerId); drag(e) })
+    sw.addEventListener('pointermove', e => { if (sw.hasPointerCapture(e.pointerId)) drag(e) })
+    for (const el of document.querySelectorAll('input')) el.addEventListener('input', draw)
+    draw()
+  </script>
+</div>

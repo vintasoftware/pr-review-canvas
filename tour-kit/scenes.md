@@ -188,6 +188,8 @@ diagram of it whenever it can show the idea.
   each part does, or a band beside each region saying what happens when the event the change is about
   lands there (an interrupt, an exception, a timeout, a second click): before on one side, after on
   the other. The reader sees the code and its behavior at once, line by line.
+- `tree`: components, files, or keys as an indented tree, before and after, with the ones the change
+  reaches lit: which components render, which files moved, which keys a config gained.
 
 ### Behavior over time
 
@@ -202,6 +204,13 @@ diagram of it whenever it can show the idea.
   held, a token expiring mid-request, a deprecation window. Mark the moment the behavior differs.
 - `race`: two or three lanes on one clock, who arrives first, and what the user sees when the
   order flips. Animate the lanes, hold on the outcome.
+- `waterfall`: spans on one clock, a row each, before and after: what waits for what, and how long.
+  For requests, builds, or queries that ran in a row and now run side by side.
+- `marble`: events as dots on a time line, a line for what comes in and one for what comes out, before
+  and after. For a debounce, a throttle, a retry, a batch.
+- `rollout`: the phases of a deploy as columns, and what runs or exists in each as bars: the old code,
+  the new code, the table. The overlap that breaks is the picture. For migrations, and for anything
+  released in steps.
 - `trace`: an execution trace or flame graph under the same workload, before and after: 101
   queries collapsing into 2, a hot path that disappears, time per stage as stacked bars.
 - `live-state`: the actors as cards with their real fields (a status pill, a small key-value
@@ -220,6 +229,8 @@ diagram of it whenever it can show the idea.
 - `test-flips`: the existing tests whose expectations the change rewrote, each assertion before
   and after (`status` 500 → 401, `calls` 1 → 3). A behavior change in the project's own
   numbers, and the best evidence of what a caller will notice.
+- `railroad`: the syntax a parser, a command, or a query accepts, as a track the reader follows from
+  left to right, with the new branch as the hero and one line of real input under it.
 - `boundary`: where the new behavior stops. Two or three paths side by side under the same input:
   one the change covers, one it charges but does not stop, one it leaves alone, each ending in what
   the reader sees. The edge of a behavior is where readers form the wrong theory, so draw it when
@@ -233,6 +244,8 @@ diagram of it whenever it can show the idea.
 - `schema`: the tables or types before and after, the field that appears, the one that goes, the
   relation that splits, and what an existing row holds after the migration.
 - `rows`: a `table` of rows in and rows out: kept, dropped, changed, flagged, one tone each.
+- `byte-layout`: an id, a packet, or a header as one bar, each field as wide as its bits, under a real
+  value. For formats and wire protocols.
 - `unit-chart`: 120 dots, 3 red: how many users, tenants, or records the change touches.
 
 ### Where a person meets it
@@ -251,6 +264,8 @@ diagram of it whenever it can show the idea.
 ### Quantities and risk
 
 - `bars`: one scale, before and after (latency, bundle size, queries per request, minutes).
+- `dumbbell`: many measurements on one scale, a row each: a hollow dot before, a filled one after, and
+  the ratio at the end of the row, green where it improved and red where it got worse.
 - `meter`: a bar against a limit: a quota, a budget, a timeout; let the bar cross it.
 - `chart`: a small line chart or sparkline (SVG `polyline`, points computed by a script): a cache
   warming, memory climbing, error rate after a deploy.
@@ -289,6 +304,15 @@ Scenes:
 - `schema`: wagtail#8441, page revisions becoming generic revisions: three tables, one row traced.
 - `scenario-matrix`: express#4212, invalid status codes now throw: three inputs, before and after.
 - `ui-journey`: excalidraw#7647, a new Share button: three clicks to a link before, two after.
+- `screen`: mastodon#35584, a restyled quote post: the card before and after, four pins with pixels.
+- `code-map`: django#15766, commit callbacks that may fail: nine lines, three notes, two runs.
+- `tree`: excalidraw#6560, fewer renders while scrolling: one component tree, lit before, dark after.
+- `waterfall`: uv#9280, registry requests side by side: six spans on one clock, before and after.
+- `marble`: rxjs#5755, a trailing value that was lost: one source, two outputs.
+- `rollout`: mastodon#31963, a table drop moved after the restart: three phases, old code and new.
+- `dumbbell`: polars#30569, quantiles without a sort: seven timings, five no slower and two slower.
+- `byte-layout`: uuid#681, version 7 ids: 128 bits of v4 above 128 bits of v7.
+- `railroad`: cpython#111468, a type comment after `with (…):`: one track, one new branch.
 
 Micro-worlds:
 
@@ -297,6 +321,7 @@ Micro-worlds:
 - `race-lab`: swr#1970, two optimistic updates racing: sliders for the timing, the stale value found.
 - `state-explorer`: prisma-engines#3391, a closed transaction's error: fire events, see refusals.
 - `record-bench`: rails#43945, `normalizes`: edit a record, watch each stage change it.
+- `swipe`: mastodon#35584, the restyled quote post: a bar dragged across the old and the new card.
 
 ## Micro-worlds
 
@@ -324,6 +349,8 @@ Patterns:
   refuses is refused inside the world, with the code's own error where it happens.
 - **A record bench.** The reader edits one record (two to four fields) and sees each stage of
   the changed pipeline transform it, with the stage that rejects or changes it marked.
+- **A swipe.** Two versions of one screen in the same place, and a bar the reader drags across the
+  picture itself to compare them. For a restyle that two pictures side by side would hide.
 - **A layout switchboard.** Each move of a UI change (a size, a box, a gap, a color) as a switch
   over the same content, so the reader sees each move on its own and all of them together, and
   the page reports what changed.

@@ -249,7 +249,167 @@ Copy the craft, never the content: your tour draws its own change.
 - Each screen is a small sketch of the real UI with its real labels, two or three items, and a numbered badge on the clicked item. The after row keeps the before row's columns, and one long arrow crosses the empty third column, so the saved step shows as a gap.
 - One hero: the new Share button, in the app's own purple with a green ring, since it is the real button and it is new. Everything else is gray, and the tags carry the count: "Before, 3 clicks", "After, 2 clicks".
 
+### `screen`
+
+`screen.scene.html`
+
+[Change design of quote posts in web UI](https://github.com/mastodon/mastodon/pull/35584) (merged 2025-07-30, +207 −106)
+
+**What it does.** A post quoted inside another loses its quote icon and its indent. Its avatar, text, and padding get smaller, its corners rounder, and its body stops at four lines.
+
+**Why this technique.** A restyle is seen, not described. The same card in the app's own colors, before and after, shows it in one look, and the diff's numbers say by how much.
+
+**Craft notes**
+
+- Draw at the real size: a 40 px avatar is 40 px, 15 px text is 15 px. The numbers under the picture are then things the reader can see.
+- Numbered pins on the after card, and one short line per pin with the old value struck and the new one beside it. No leader lines cross the picture.
+- The colors are the app's own, from its stylesheet, and stay the same in both themes of the tour. The words on the card are made up, and so is the person.
+
+### `code-map`
+
+`code-map.scene.html`
+
+[Fixed #33616 -- Allowed registering callbacks that can fail in transaction.on_commit()](https://github.com/django/django/pull/15766) (merged 2022-09-06)
+
+**What it does.** `on_commit(f, robust=True)` marks a callback that may fail: its error is logged and the next callback still runs. The default still raises, and the callbacks left in the list are lost.
+
+**Why this technique.** The whole rule is nine lines of one loop. Three notes on the listing explain it faster than a flowchart of a `try` would.
+
+**Craft notes**
+
+- Three numbers, each on the line it explains and again on its note. The two words that matter, `robust` and `logger.error`, have a stronger green.
+- Trim the listing to the loop, and cut the arguments the notes do not need (`logger.error(…)`).
+- One example run under the code, once per mode: `charge`, then a `send_email` that raises, then `sync`. The last chip is the lesson: it runs, or it never does.
+
+### `tree`
+
+`tree.scene.html`
+
+[perf: use `UIAppState` where possible to reduce UI rerenders](https://github.com/excalidraw/excalidraw/pull/6560) (merged 2023-05-08, 33 files)
+
+**What it does.** `LayerUI` is memoized on the app state without the keys the UI does not use. The list grows from three keys to five, with `scrollX` and `scrollY`, so scrolling the canvas no longer renders the whole UI.
+
+**Why this technique.** 30 of the 33 files only switch to the new type and its hook. What changed is which components run, and a component tree is where a reader already looks for that.
+
+**Craft notes**
+
+- One event over both trees, in words, so the two trees answer the same question.
+- Blue is "renders", and nothing else has it. The hero is the one component that now stops the work, with the two new keys beside it.
+- Four children stand for the rest of the UI. An indented list is enough: no boxes joined by crossing wires.
+
+### `waterfall`
+
+`waterfall.scene.html`
+
+[Parallelize network requests in `uv tree --outdated`](https://github.com/astral-sh/uv/pull/9280) (merged 2024-11-20)
+
+**What it does.** The latest version of each locked package was looked up one request at a time. The lookups now go through `buffer_unordered(concurrency.downloads)`.
+
+**Why this technique.** The change is about waiting, and spans on a clock show waiting: a staircase becomes a stack.
+
+**Craft notes**
+
+- The same six rows and one clock for both runs, so the empty right half is the time saved.
+- The total sits at the end of its run. It needs no legend and no bar of its own.
+- The durations are made up, and the caption says so with "e.g.". The model at the top of the script adds them up, so the totals cannot disagree with the bars.
+
+### `marble`
+
+`marble.scene.html`
+
+[Fix throttle, refactor throttle and debounce](https://github.com/ReactiveX/rxjs/pull/5755) (merged 2020-09-25)
+
+**What it does.** With `trailing: true`, `throttle` now waits for its window to end before it completes. Before, a source that completed inside the window took the last value with it.
+
+**Why this technique.** The bug is a value that never comes out. Dots on a time line show which one, and when it should have come.
+
+**Craft notes**
+
+- The timing is the pull request's own test, frame by frame: `x` at 3, `y` at 12, the source ends at 22, the window at 27.
+- Four lines on one scale: the source, the window, and the output before and after. Thin guides drop from each event to the lines under it.
+- The lost `y` is drawn where it belongs, dashed and red, so before and after differ in one place.
+
+### `rollout`
+
+`rollout.scene.html`
+
+[Fix rolling updates by moving DropEndToEndMessageTables to post-deployment migrations](https://github.com/mastodon/mastodon/pull/31963) (merged 2024-09-19)
+
+**What it does.** Two files move from `db/migrate` to `db/post_migrate`, with no line changed. Four tables are now dropped after the last old process has stopped.
+
+**Why this technique.** The diff is empty, and the change is all about when. Phases as columns, with a bar for each thing that is alive, show the overlap that broke.
+
+**Craft notes**
+
+- A row for the old code, one for the new code, one for the data. Old and new overlap while processes restart one by one, and that overlap is the reason for the change.
+- The drop is a diamond on the tables' row. Moving it is the change, so nothing else moves between the two halves.
+- The red bar says what goes wrong in words: "old code runs, the tables are gone".
+
+### `dumbbell`
+
+`dumbbell.scene.html`
+
+[perf: Compute quantiles and quantile/rank bins by selection instead of sorting](https://github.com/pola-rs/polars/pull/30569) (merged 2026-11-11)
+
+**What it does.** Quantiles are found by selecting the values they need instead of sorting the column. Most cases get faster. Asking for 100 quantiles of a column with nulls or several chunks gets slower with 18 threads.
+
+**Why this technique.** A benchmark table of 28 rows hides its losses. Two dots a row show the size and the direction of each move.
+
+**Craft notes**
+
+- Show the losses, in red, at the same size as the wins, with the ratio in words at the end of each row.
+- Seven rows of the table, one machine, sorted from the largest win to the largest loss. One row did not move, and it is gray.
+- A log scale, because the values run from 122 to 1,943 ms, and the caption says so.
+
+### `byte-layout`
+
+`byte-layout.scene.html`
+
+[uuid v7](https://github.com/uuidjs/uuid/pull/681) (merged 2024-06-03)
+
+**What it does.** It adds version 7 ids, which begin with the time, so they sort by when they were made.
+
+**Why this technique.** Two ids look alike as text. A bar as wide as their 128 bits shows that the first 48 now hold a clock.
+
+**Craft notes**
+
+- Each field is as wide as its bits, and the characters of a real id sit above the bits that make them.
+- Version 4 above version 7 on one scale, so the reader sees which random bits became the clock and the counter.
+- The caption decodes the hero: `017f22e279b0` is a time in milliseconds, from the pull request's test.
+
+### `railroad`
+
+`railroad.scene.html`
+
+[gh-111420: Allow type comments in parenthesized `with` statements](https://github.com/python/cpython/pull/111468) (merged 2023-10-31)
+
+**What it does.** The grammar rule for `with (…):` now accepts a type comment before its block, as the rule without parentheses already did.
+
+**Why this technique.** The change is one optional token in a grammar rule. A reader follows a track faster than PEG notation.
+
+**Craft notes**
+
+- Round shapes are typed as they are, and square ones stand for a rule or a token. A loop above the track repeats, and a branch below it may be skipped.
+- One new branch, in green with the ring. The rest of the rule is gray.
+- A line of real code under the track shows what the branch lets through.
+
 ## Micro-worlds
+
+### `swipe`
+
+`swipe.micro.html`
+
+[Change design of quote posts in web UI](https://github.com/mastodon/mastodon/pull/35584) (merged 2025-07-30, +207 −106)
+
+**What changed.** The restyled quote post of `screen`, above.
+
+**Why a swipe.** Side by side, the eye has to remember. In one place, a bar dragged across the card shows every edge that moved.
+
+**Craft to copy**
+
+- **The picture is the control.** The bar is dragged on the card itself, anywhere on it. The slider in the controls does the same from the keyboard.
+- **Both cards are real markup**, laid over each other and clipped at the bar, so the text stays sharp at any size.
+- **Fade is the second mode.** It finds a small shift that the bar hides.
 
 ### `trace-player`
 

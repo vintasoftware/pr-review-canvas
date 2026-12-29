@@ -7,6 +7,11 @@
   agent read them itself, and the canvas zip came with them. A project with its own `tour.md` puts
   `{{CONVERSATION}}` in place of the text that tells the agent to read them; `pr-review upgrade` and
   `doctor` name the token.
+- The pictures of a new tour are easier to read, on a desktop and on a phone: larger words, stronger
+  contrast in both themes, and a ring around the one thing that matters. The gallery that a tour's
+  writer learns from is drawn again, with ten more kinds of picture: a restyled screen, a swipe between
+  two versions of one, annotated code, a component tree, a waterfall, a marble diagram, a rollout, a
+  benchmark with its losses, a byte layout, and a railroad diagram.
 
 ## 0.13.0
 

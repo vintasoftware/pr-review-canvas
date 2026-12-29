@@ -1,0 +1,29 @@
+<div class="scene" data-technique="byte-layout">
+  <div class="by">
+    <span class="tag">v4</span>
+    <div class="hex"><b style="flex: 12">9b1deb4d-3b7d-</b><b class="v" style="flex: 1">4</b><b style="flex: 19">bad-9bdd-2b0d7b3dcb6d</b></div>
+    <div class="bits"><i style="flex: 48">random</i><i class="v" style="flex: 4"></i><i style="flex: 12"></i><i class="v" style="flex: 2"></i><i style="flex: 62"></i></div>
+    <span class="tag now">v7</span>
+    <div class="hex"><b class="blue" style="flex: 12">017f22e2-79b0-</b><b class="v" style="flex: 1">7</b><b class="purple" style="flex: 3">cc3-</b><b class="mix" style="flex: 16">98c4-dc0c0c07398f</b></div>
+    <div class="bits"><i class="blue hero" style="flex: 48">clock, 48 bits</i><i class="v" style="flex: 4"></i><i class="purple" style="flex: 12"><span>counter</span></i><i class="v" style="flex: 2"></i><i class="purple" style="flex: 19">counter</i><i style="flex: 43">random, 43 bits</i></div>
+  </div>
+  <p class="small"><code>017f22e279b0</code> is 1645557742000 ms, so a later id sorts after an earlier one. <b class="by-k"></b> version and variant bits.</p>
+  <style>
+    .by { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 0.35rem 0.6rem; width: 100%; align-items: center; }
+    .by .tag { grid-row: span 2; align-self: center; }
+    .hex, .bits { display: flex; gap: 2px; }
+    .hex b { flex-basis: 0 !important; min-width: 0; font: 600 1.13rem/1.6 var(--mono); letter-spacing: 0.02em; white-space: nowrap; color: var(--c, var(--muted)); text-align: center; }
+    .hex .v { color: var(--fg); }
+    .bits { margin-bottom: 0.8rem; }
+    .bits i { flex-basis: 0 !important; min-width: 0; height: 2.5rem; display: grid; place-items: center; border-radius: 0.3rem; background: var(--c-bg, var(--quiet)); box-shadow: inset 0 0 0 1.5px var(--c-line, transparent); color: var(--c, var(--muted)); font-style: normal; font-size: 0.87rem; font-weight: 600; white-space: nowrap; }
+    .bits .v, .by-k { background: var(--fg); }
+    .bits .hero { box-shadow: inset 0 0 0 2px var(--c-line), 0 0 0 4px var(--c-ring); }
+    .by-k { display: inline-block; width: 0.7rem; height: 0.8rem; border-radius: 0.15rem; vertical-align: -0.08rem; }
+    @media (max-width: 40rem) {
+      .by { grid-template-columns: minmax(0, 1fr); }
+      .by .tag { grid-row: auto; }
+      .hex b { font-size: 0.93rem; letter-spacing: 0; }
+      .bits span { display: none; }
+    }
+  </style>
+</div>

@@ -1,0 +1,49 @@
+<div class="scene" data-technique="screen">
+  <div class="sc">
+    <figure><span class="tag">Before</span>
+      <div class="ui old"><p>Good news for the island:</p>
+        <div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
+          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
+    </figure>
+    <figure><span class="tag now">After</span>
+      <div class="ui new"><p>Good news for the island:</p>
+        <div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
+          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p>
+          <em class="pin" style="left: -11px; top: 50%">1</em><em class="pin" style="left: 32px; top: 1px">2</em><em class="pin" style="right: 34px; bottom: -9px">3</em><em class="pin" style="right: -9px; top: -9px">4</em></div></div>
+    </figure>
+  </div>
+  <ol class="spec">
+    <li>Indent <s>36</s> <b>0</b> px, icon gone</li><li>Avatar <s>40</s> <b>32</b> px</li><li>Text <s>15</s> <b>14</b> px, 4 lines at most</li><li>Corner <s>8</s> <b>12</b> px</li>
+  </ol>
+  <style>
+    .sc { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; width: 100%; }
+    .sc figure { display: grid; gap: 0.6rem; align-content: start; margin: 0; }
+    /* The app in its own colors, whatever the reader's theme. */
+    .ui { padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
+    .ui p { margin: 0; }
+    .q { position: relative; margin-top: 16px; }
+    .who { display: flex; align-items: center; gap: 10px; }
+    .who span { display: grid; }
+    .who small { color: #6a6580; font-size: 14px; }
+    .av { border-radius: 8px; background: linear-gradient(135deg, #8c8dff, #563acc); }
+    .old .q { margin-left: 36px; padding: 16px; border: 1px solid #e8e8ff; border-radius: 8px; background: #f7f7ff; }
+    .old .av { width: 40px; height: 40px; }
+    .old .who { padding-bottom: 10px; }
+    .qi { position: absolute; left: -34px; top: 16px; font: 700 26px/1 Georgia, serif; color: #6a49ba; }
+    .new .q { padding: 12px; border: 1px solid #cac4d0; border-radius: 12px; font-size: 14px; line-height: 20px; }
+    .new .av { width: 32px; height: 32px; }
+    .new .who { padding-bottom: 8px; line-height: 18px; }
+    .new .who small { font-size: 12px; }
+    .pin, .spec li::before { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #9a6700; color: #fff; font: 700 12px/1 var(--sans); }
+    .pin { position: absolute; box-shadow: 0 0 0 2px #fff; }
+    .spec { counter-reset: p; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.4rem; width: 100%; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.93rem; }
+    .spec li { counter-increment: p; display: flex; align-items: center; gap: 0.35rem; }
+    .spec li::before { content: counter(p); }
+    .spec s { color: var(--bad); text-decoration-thickness: 1px; }
+    .spec b { color: var(--good); }
+    @media (max-width: 40rem) {
+      .sc { grid-template-columns: 1fr; }
+      .spec { flex-direction: column; }
+    }
+  </style>
+</div>
