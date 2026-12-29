@@ -55,7 +55,7 @@ describe('printDoctorReport', () => {
       skill: {
         ok: false,
         detail: 'outdated or modified skill: .agents/skills/pr-review-canvas',
-        hint: 'run `pr-review upgrade` or `pr-review install-skill`',
+        hint: 'run `pr-review install-skill --force` to replace the project skills',
       },
     })
     failed.ok = false

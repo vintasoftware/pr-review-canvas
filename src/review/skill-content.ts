@@ -16,8 +16,8 @@ export function skillContent(text: string) {
 
 /** How a project copy compares with the shipped skill; see `SkillState`. */
 export function skillState(copy: ReturnType<typeof skillContent>, shippedHash: string): SkillState {
+  if (copy.hash === shippedHash) return 'current'
   const stamp = copy.frontmatter.getIn(['metadata', 'body-sha256'])
-  if (copy.hash === shippedHash && stamp === shippedHash) return 'current'
   return copy.hash === stamp ? 'other-version' : 'edited'
 }
 

@@ -330,11 +330,17 @@ marker files can be committed to Git. Re-running the command refreshes managed c
 legacy symlinks. An unmanaged directory requires `--force` to replace it.
 
 Each installed `SKILL.md` records `metadata.body-sha256` in its YAML frontmatter. The SHA-256 hash
-covers the body after the closing frontmatter delimiter, with CRLF normalized to LF. `doctor`
-compares the recorded hash and actual body against the skill bundled with the running CLI. Any
-outdated, modified, or missing copy in `.claude/skills` or `.agents/skills` fails the skill check, even if the
-other copy is current. Refresh copies with `pr-review upgrade` or `pr-review install-skill` (repeat
-any custom directory flags used during installation). Automatic discovery checks the two default directories.
+covers the body after the closing frontmatter delimiter, with CRLF normalized to LF. It tells a copy
+from another pr-review version apart from an edited one.
+
+`doctor` compares each copy's body, and the other files the skill ships, against the skill bundled
+with the running CLI. A copy that matches passes however it was installed, `npx skills add` or a
+symlink included. Any outdated, modified, or missing copy in `.claude/skills` or `.agents/skills` fails
+the skill check, even if the other copy is current. The hint is `pr-review upgrade`, or
+`pr-review install-skill --force` when a failing copy is one `upgrade` leaves alone because
+`install-skill` did not make it. Both replace any changes the project made to the copies they
+refresh; `--force` replaces every copy. `doctor` checks the two default directories only: refresh a
+copy in a custom one with `install-skill` and the same directory flags.
 
 `doctor`'s `config` check (`prompts` in `--json`) fails when `pr-review.config.yml` is invalid, or
 when one of the project's own prompt templates lacks a token any release up to the running one

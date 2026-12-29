@@ -18,6 +18,7 @@ import {
   CLAUDE_SKILLS_DIR,
   CODEX_SKILLS_DIR,
   findSkillCopies,
+  needsForce,
   SKILL_NAME,
   type ReadSkill,
   type SkillCopy,
@@ -86,15 +87,20 @@ export async function checkSkill(repoRoot: string | null, readSkill?: ReadSkill)
   } catch (err) {
     return { ok: false, detail: message(err), hint: 'reinstall the pr-review package' }
   }
-  const stale = copies.flatMap(copy => {
-    if (copy.state === 'current') return []
-    return [copy.state === 'unreadable' ? `${copy.path}: ${copy.error}` : copy.path]
-  })
+  const stale = copies.filter(copy => copy.state !== 'current')
   if (stale.length > 0) {
+    // `upgrade` leaves these alone. One that cannot be inspected stops it too.
+    const forced = await Promise.all(
+      stale.map(copy => needsForce(path.join(copy.dir, copy.skill)).catch(() => true))
+    )
+    const named = stale.map(copy => (copy.state === 'unreadable' ? `${copy.path}: ${copy.error}` : copy.path))
     return {
       ok: false,
-      detail: `outdated, modified, or missing skill: ${stale.join(', ')}`,
-      hint: 'run `pr-review upgrade` or `pr-review install-skill`',
+      detail: `outdated, modified, or missing skill: ${named.join(', ')}`,
+      // Not a plain `install-skill`: it refuses a current copy that it did not make.
+      hint: forced.includes(true)
+        ? 'run `pr-review install-skill --force` to replace the project skills'
+        : 'run `pr-review upgrade`',
     }
   }
   if (copies.every(copy => copy.skill !== SKILL_NAME)) {
