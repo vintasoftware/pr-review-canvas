@@ -2,7 +2,7 @@
   <div class="sx">
     <span></span><span class="tag">Before</span><span class="tag now">After</span>
     <code>res.status(201)</code><div><b>201</b>sent</div><div><b>201</b>sent</div>
-    <code>res.status("410")</code><div><b>410</b>sent, with a warning</div><div class="warn hero"><b>500</b><span><strong>TypeError</strong> thrown by <code>res.status()</code></span></div>
+    <code>res.status("410")</code><div><b>410</b>sent, with a warning</div><div class="warn"><b>500</b><span><strong>TypeError</strong> thrown by <code>res.status()</code></span></div>
     <code>res.status(99)</code><div><b>500</b><span><strong>RangeError</strong> thrown later by Node, at <code>.end()</code></span></div><div class="warn"><b>500</b><span><strong>RangeError</strong> thrown by <code>res.status()</code></span></div>
   </div>
   <style>

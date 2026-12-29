@@ -1,7 +1,7 @@
 <div class="scene" data-technique="trace">
   <div class="tk">
     <p class="small">Example: a page of 50 commits by 3 authors. One tick is one database query.</p>
-    <header><span class="tag">Before</span><code>GetUserByEmail</code><span class="small">53 calls × 2 queries</span></header>
+    <header><span class="tag">Before</span><code>GetUserByEmail</code><span class="small">53 calls (50 commits + 3 authors) × 2 queries</span></header>
     <div class="tk-t"><i style="--n: 56"></i><i style="--n: 50"></i><b>106</b></div>
     <header><span class="tag now">After</span><code>GetUsersByEmails</code><span class="small">2 calls × 3 queries</span></header>
     <div class="tk-t now"><i style="--n: 6"></i><b>6</b></div>
@@ -10,7 +10,7 @@
     .tk { display: grid; gap: 0.7rem; width: 100%; }
     .tk header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; }
     .tk header:nth-of-type(2) { margin-top: 0.9rem; }
-    .tk header .tag { align-self: center; }
+    .tk header .tag { align-self: center; min-width: 4.2rem; text-align: center; }
     .tk header code { padding: 0; background: none; font-weight: 600; font-size: 0.93rem; }
     /* One query is --u wide, a whole number of pixels, so every tick is drawn alike. The queries of one
        call sit close together, and a wider gap ends the call. */

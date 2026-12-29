@@ -1,7 +1,7 @@
 <div class="scene" data-technique="data-flow">
   <span class="tag">Before</span>
   <svg class="draw wide" viewBox="0 0 824 98" role="img" aria-label="Before: a forged X-Forwarded-For passes through Caddy and reaches the upstream app">
-    <g class="node"><rect x="1" y="1" width="270" height="96" rx="8"/><text class="name df-h" x="16" y="27">client</text><text class="code" x="66" y="27">203.0.113.9</text></g>
+    <g class="node"><rect x="1" y="1" width="270" height="96" rx="8"/><text class="name df-h" x="16" y="27">client</text><text class="code" x="66" y="27">203.0.113.9</text><text class="note bad end" x="257" y="27">forged</text></g>
     <g class="node bad"><rect x="14" y="43" width="244" height="38" rx="6"/><text class="code bad" x="23" y="67">X-Forwarded-For: 198.51.100.7</text></g>
     <path class="edge bad" d="M273 49H349"/>
     <g class="node"><rect x="352" y="1" width="144" height="96" rx="8"/><text class="name df-h mid" x="424" y="43">Caddy</text><text class="code mid" x="424" y="65">reverse_proxy</text></g>
@@ -9,7 +9,7 @@
     <g class="node"><rect x="577" y="1" width="246" height="96" rx="8"/><text class="name df-h" x="592" y="27">upstream app</text><text class="code" x="592" y="51">X-Forwarded-For</text><text class="name" x="592" y="77"><tspan class="df-bad">198.51.100.7</tspan>, 203.0.113.9</text></g>
   </svg>
   <svg class="draw tall" viewBox="0 0 366 274" role="img" aria-label="Before: a forged X-Forwarded-For passes through Caddy and reaches the upstream app">
-    <g class="node"><rect x="1" y="1" width="364" height="82" rx="8"/><text class="name df-h" x="16" y="25">client</text><text class="code" x="66" y="25">203.0.113.9</text></g>
+    <g class="node"><rect x="1" y="1" width="364" height="82" rx="8"/><text class="name df-h" x="16" y="25">client</text><text class="code" x="66" y="25">203.0.113.9</text><text class="note bad end" x="351" y="25">forged</text></g>
     <g class="node bad"><rect x="14" y="35" width="338" height="36" rx="6"/><text class="code bad" x="24" y="58">X-Forwarded-For: 198.51.100.7</text></g>
     <path class="edge bad" d="M183 84V112"/>
     <g class="node"><rect x="98" y="115" width="170" height="52" rx="8"/><text class="name df-h mid" x="183" y="137">Caddy</text><text class="code mid" x="183" y="156">reverse_proxy</text></g>
@@ -18,20 +18,20 @@
   </svg>
   <span class="tag now" style="margin-top: 0.8rem">After</span>
   <svg class="draw wide" viewBox="0 0 824 98" role="img" aria-label="After: a trusted_proxies check stops the forged header, and the upstream app gets the real address">
-    <g class="node"><rect x="1" y="1" width="270" height="96" rx="8"/><text class="name df-h" x="16" y="27">client</text><text class="code" x="66" y="27">203.0.113.9</text></g>
+    <g class="node"><rect x="1" y="1" width="270" height="96" rx="8"/><text class="name df-h" x="16" y="27">client</text><text class="code" x="66" y="27">203.0.113.9</text><text class="note bad end" x="257" y="27">forged</text></g>
     <g class="node bad"><rect x="14" y="43" width="244" height="38" rx="6"/><text class="code bad" x="23" y="67">X-Forwarded-For: 198.51.100.7</text></g>
-    <path class="edge bad open" d="M273 49H328"/><path class="df-x" d="M330 43l12 12m0-12l-12 12"/><text class="note bad mid" x="311" y="33">not in list</text>
+    <path class="edge bad open" d="M273 49H328"/><path class="df-x" d="M330 43l12 12m0-12l-12 12"/><text class="note bad mid" x="311" y="33">not trusted</text>
     <g class="node good hero"><rect x="352" y="1" width="144" height="96" rx="8"/><text class="name df-h mid" x="424" y="43">Caddy</text><text class="name good mid" x="424" y="65">trusted_proxies</text></g>
     <path class="edge good" d="M500 49H574"/><text class="note good mid" x="536" y="33">real IP</text>
     <g class="node"><rect x="577" y="1" width="246" height="96" rx="8"/><text class="name df-h" x="592" y="27">upstream app</text><text class="code" x="592" y="51">X-Forwarded-For</text><text class="name good" x="592" y="77">203.0.113.9</text></g>
   </svg>
-  <svg class="draw tall" viewBox="0 0 366 274" role="img" aria-label="After: a trusted_proxies check stops the forged header, and the upstream app gets the real address">
-    <g class="node"><rect x="1" y="1" width="364" height="82" rx="8"/><text class="name df-h" x="16" y="25">client</text><text class="code" x="66" y="25">203.0.113.9</text></g>
+  <svg class="draw tall" viewBox="0 0 366 298" role="img" aria-label="After: a trusted_proxies check stops the forged header, and the upstream app gets the real address">
+    <g class="node"><rect x="1" y="1" width="364" height="82" rx="8"/><text class="name df-h" x="16" y="25">client</text><text class="code" x="66" y="25">203.0.113.9</text><text class="note bad end" x="351" y="25">forged</text></g>
     <g class="node bad"><rect x="14" y="35" width="338" height="36" rx="6"/><text class="code bad" x="24" y="58">X-Forwarded-For: 198.51.100.7</text></g>
-    <path class="edge bad open" d="M183 84V93"/><path class="df-x" d="M177 95l12 12m0-12l-12 12"/><text class="note bad" x="200" y="105">not in list</text>
-    <g class="node good hero"><rect x="98" y="115" width="170" height="52" rx="8"/><text class="name df-h mid" x="183" y="137">Caddy</text><text class="name good mid" x="183" y="156">trusted_proxies</text></g>
-    <path class="edge good" d="M183 173V196"/><text class="note good" x="196" y="188">real IP</text>
-    <g class="node"><rect x="1" y="199" width="364" height="74" rx="8"/><text class="name df-h" x="16" y="223">upstream app</text><text class="code" x="130" y="223">X-Forwarded-For</text><text class="name good" x="16" y="255">203.0.113.9</text></g>
+    <path class="edge bad open" d="M183 84V106"/><path class="df-x" d="M177 109l12 12m0-12l-12 12"/><text class="note bad" x="200" y="113">not trusted</text>
+    <g class="node good hero"><rect x="98" y="134" width="170" height="52" rx="8"/><text class="name df-h mid" x="183" y="156">Caddy</text><text class="name good mid" x="183" y="175">trusted_proxies</text></g>
+    <path class="edge good" d="M183 192V220"/><text class="note good" x="196" y="210">real IP</text>
+    <g class="node"><rect x="1" y="223" width="364" height="74" rx="8"/><text class="name df-h" x="16" y="247">upstream app</text><text class="code" x="130" y="247">X-Forwarded-For</text><text class="name good" x="16" y="279">203.0.113.9</text></g>
   </svg>
   <style>
     .draw .df-h { font: 600 15px var(--sans); }

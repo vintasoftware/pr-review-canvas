@@ -15,22 +15,22 @@
     <text class="note mid" x="617" y="74">no comment</text>
     <g class="node"><rect x="722" y="66" width="68" height="36" rx="5"/><text class="name mid" x="756" y="89">block</text></g>
   </svg>
-  <svg class="draw tall" viewBox="0 0 366 282" role="img" aria-label="The parenthesized with statement now accepts a type comment before its block">
-    <path class="rr" d="M4 74V94M4 84H336A23 23 0 0 1 336 130H30A21 21 0 0 0 30 204H362M352 194V214M362 194V214"/>
-    <path class="rr" d="M132 84C144 84 144 38 156 38H244C256 38 256 84 268 84"/><path class="rr" d="M270 84C281 84 281 38 292 38H314C325 38 325 84 336 84"/>
-    <path class="rr good" d="M116 204C128 204 128 250 140 250H262C274 250 274 204 286 204"/>
+  <svg class="draw tall" viewBox="0 0 366 314" role="img" aria-label="The parenthesized with statement now accepts a type comment before its block">
+    <path class="rr" d="M4 74V94M4 84H322A40 40 0 0 1 322 164H46A36 36 0 0 0 46 236H362M352 226V246M362 226V246"/>
+    <path class="rr" d="M130 84C142 84 142 38 154 38H238C250 38 250 84 262 84"/><path class="rr" d="M266 84C278 84 278 124 288 124H296C306 124 306 84 318 84"/>
+    <path class="rr good" d="M112 236C124 236 124 282 136 282H248C260 282 260 236 272 236"/>
     <g class="node muted"><rect x="16" y="66" width="60" height="36" rx="18"/><text class="name mid" x="46" y="89">with</text></g>
     <g class="node muted"><rect x="88" y="66" width="36" height="36" rx="18"/><text class="name mid" x="106" y="89">(</text></g>
-    <g class="node"><rect x="148" y="66" width="104" height="36" rx="5"/><text class="name mid" x="200" y="89">with_item</text></g>
-    <g class="node muted"><rect x="183" y="22" width="34" height="32" rx="16"/><text class="name mid" x="200" y="43">,</text></g><text class="note mid" x="200" y="13">again</text>
-    <g class="node muted"><rect x="286" y="22" width="34" height="32" rx="16"/><text class="name mid" x="303" y="43">,</text></g><text class="note mid" x="303" y="13">optional</text>
-    <g class="node muted"><rect x="26" y="186" width="36" height="36" rx="18"/><text class="name mid" x="44" y="209">)</text></g>
-    <g class="node muted"><rect x="72" y="186" width="34" height="36" rx="17"/><text class="name mid" x="89" y="209">:</text></g>
-    <text class="note mid" x="201" y="195">no comment</text>
-    <g class="node good hero"><rect x="138" y="232" width="126" height="36" rx="5"/><text class="name mid" x="201" y="255">TYPE_COMMENT</text></g><text class="note good" x="278" y="260">new</text>
-    <g class="node"><rect x="292" y="186" width="50" height="36" rx="5"/><text class="name mid" x="317" y="209">block</text></g>
+    <g class="node"><rect x="146" y="66" width="100" height="36" rx="5"/><text class="name mid" x="196" y="89">with_item</text></g>
+    <g class="node muted"><rect x="179" y="22" width="34" height="32" rx="16"/><text class="name mid" x="196" y="43">,</text></g><text class="note" x="226" y="30">again</text>
+    <g class="node muted"><rect x="275" y="108" width="34" height="32" rx="16"/><text class="name mid" x="292" y="129">,</text></g><text class="note end" x="264" y="129">optional</text>
+    <g class="node muted"><rect x="26" y="218" width="36" height="36" rx="18"/><text class="name mid" x="44" y="241">)</text></g>
+    <g class="node muted"><rect x="70" y="218" width="34" height="36" rx="17"/><text class="name mid" x="87" y="241">:</text></g>
+    <text class="note mid" x="192" y="227">no comment</text>
+    <g class="node good hero"><rect x="134" y="264" width="116" height="36" rx="5"/><text class="name mid" x="192" y="287">TYPE_COMMENT</text></g><text class="note good" x="264" y="291">new</text>
+    <g class="node"><rect x="280" y="218" width="62" height="36" rx="5"/><text class="name mid" x="311" y="241">block</text></g>
   </svg>
-  <div class="file" style="max-width: 32rem"><span>with (a as b):  <b class="good"># type: int</b></span><span>    pass</span></div>
+  <div class="file"><span>with (a as b):  <b class="good"># type: int</b></span><span>    pass</span></div>
   <p class="small">The comment was already allowed without the parentheses</p>
   <style>
     .rr { fill: none; stroke: var(--edge); stroke-width: 2; }

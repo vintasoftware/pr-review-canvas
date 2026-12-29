@@ -4,13 +4,13 @@
     <span class="dm-h"><code>server/<wbr>app-render/<wbr>types</code></span>
     <span class="dm-h"><code>shared/lib/<wbr>app-router-types</code><span class="small good">new</span></span>
     <span class="dm-r">client<small>in browser chunks</small></span>
-    <span class="dm-c good hero"><s>40</s><i>→</i>0</span><span class="dm-c">56</span>
+    <span class="dm-c good hero"><span>40</span><i>→</i>0</span><span class="dm-c">56</span>
     <span class="dm-r">shared<small>in browser chunks</small></span>
-    <span class="dm-c good"><s>4</s><i>→</i>0</span><span class="dm-c">4</span>
+    <span class="dm-c good"><span>4</span><i>→</i>0</span><span class="dm-c">4</span>
     <span class="dm-r">server</span>
-    <span class="dm-c"><s>19</s><i>→</i>13</span><span class="dm-c">9</span>
+    <span class="dm-c"><span>19</span><i>→</i>13</span><span class="dm-c">9</span>
   </div>
-  <p class="small"><code>FlightRouterState</code> and 20 more types moved to the new file, from this one and <code>app-router-context</code></p>
+  <p class="small">The new file holds <code>FlightRouterState</code> and 20 more types, from <code>app-render/types</code> and <code>app-router-context</code></p>
   <style>
     .dm { display: grid; grid-template-columns: 9rem repeat(2, minmax(0, 1fr)); gap: 0.5rem; width: 100%; max-width: 46rem; }
     .dm-h { display: flex; flex-wrap: wrap; align-items: baseline; align-self: end; gap: 0.1rem 0.45rem; padding-bottom: 0.25rem; }
@@ -18,8 +18,7 @@
     .dm-r { align-self: center; font-weight: 600; }
     .dm-r small { display: block; font-size: 0.87rem; font-weight: 400; color: var(--muted); }
     .dm-c { display: flex; align-items: center; justify-content: center; gap: 0.6rem; height: 3.9rem; border: 1.5px solid var(--c-line, var(--line)); border-radius: 0.45rem; background: var(--c-bg, var(--card)); color: var(--c, var(--fg)); font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-    .dm-c :is(s, i) { font-size: 1.15rem; font-style: normal; font-weight: 500; color: var(--muted); }
-    .dm-c s { color: var(--bad); text-decoration-thickness: 1.5px; }
+    .dm-c :is(span, i) { font-size: 1.3rem; font-style: normal; font-weight: 500; color: var(--muted); }
     @media (max-width: 40rem) {
       .dm { grid-template-columns: 4.6rem repeat(2, minmax(0, 1fr)); }
       .dm-h code { width: auto; }

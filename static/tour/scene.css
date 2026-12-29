@@ -379,20 +379,22 @@ p.small {
   bottom: auto;
   transform: translateY(-50%);
 }
+/* It ends in a cross, short of what it would have reached. */
 .arrow.blocked {
   --c-line: var(--bad-line);
+  background: linear-gradient(var(--c-line), var(--c-line)) no-repeat;
+  background-size: calc(100% - 0.9rem) 100%;
 }
-.arrow.blocked::before {
-  content: '✕';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -52%);
-  font-weight: 900;
-  font-size: 1rem;
-  color: var(--bad-line);
-  background: var(--paper);
-  padding: 0 0.15rem;
+.arrow.down.blocked {
+  background-size: 100% calc(100% - 0.9rem);
+}
+.arrow.blocked::after {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  background:
+    linear-gradient(45deg, transparent 42%, var(--c-line) 0 58%, transparent 0),
+    linear-gradient(-45deg, transparent 42%, var(--c-line) 0 58%, transparent 0);
 }
 /* Things moving along the arrow. */
 .arrow.flow {

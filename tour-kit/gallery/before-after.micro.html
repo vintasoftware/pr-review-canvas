@@ -3,7 +3,7 @@
 .b-twin{display:grid;grid-template-columns:minmax(0,1fr) 9.6rem minmax(0,1fr);grid-template-rows:repeat(9,auto);column-gap:.9rem;width:100%}
 .b-f{border:1px solid var(--line);border-radius:.6rem;background:var(--card)}
 .b-twin>div{position:relative;padding:.4rem .9rem}
-.b-k{display:grid;place-items:center;font:600 .87rem var(--mono);color:var(--muted);text-align:center}
+.b-twin>.b-k{display:grid;place-items:center;padding-inline:0;font:600 .87rem var(--mono);color:var(--muted);text-align:center}
 .b-c code{display:block;padding:0;background:none;font:.8rem var(--mono);color:var(--muted)}
 .b-c b{font:600 .93rem var(--mono);color:var(--fg)}
 .b-c.warn>b{color:var(--warn)}
@@ -18,7 +18,7 @@
 .b-cal button{aspect-ratio:1;padding:0;border:0;border-radius:2px;background:var(--line)}
 .b-cal .warn{background:color-mix(in srgb,var(--warn-line) calc(45% + var(--k) * 55%),var(--paper))}
 .b-cal .on{outline:2px solid var(--fg);outline-offset:1px}
-@media (max-width:640px){.b-c code{display:none}.b-twin{grid-template-columns:1fr 5.5rem 1fr;column-gap:.3rem}.b-twin>div{padding:.25rem .4rem}.b-cals{grid-template-columns:1fr}}
+@media (max-width:640px){.b-c code{display:none}.b-twin{grid-template-columns:1fr 5.5rem 1fr;column-gap:.3rem}.b-twin>div{padding:.25rem .4rem}.b-twin>.b-k{font-size:.8rem}.b-cals{grid-template-columns:1fr}}
 </style>
 <div class="controls">
 <fieldset><legend>Interval</legend><div class="row"><label>start <input type="date" id="b-s"></label><label>end <input type="date" id="b-e"></label></div></fieldset>
@@ -35,6 +35,7 @@
 <div><span class="label">Start dates that differ in <b id="b-y"></b></span><div class="small" id="b-sn"></div><div class="b-cal" id="b-cs"></div></div>
 <div><span class="label">End dates that differ, up to a year on</span><div class="small" id="b-en"></div><div class="b-cal" id="b-ce"></div></div>
 </div>
+<p class="small">Darker: more end dates differ. Ringed: your dates.</p>
 <script>
 // The model: intervalToDuration before and after #2616, and its helpers, at the PR's head (83496d6).
 // Dates are whole local days.
@@ -113,7 +114,7 @@ const res = r => r.error ?? `{ years: ${r.years}, months: ${r.months}, days: ${r
 function inside(l, side) {
   if (!l.difference) return 'Same calendar month: 0.'
   const full = !l.notFull || l.lastDay, fwd = l.sign < 0
-  return `dateLeft is ${fmt(l.dateLeft)}, the ${side} date.${l.feb ? ' Late Feb: its day becomes 30 first.' : ''} Moved ${fwd ? '+' : '−'}${l.difference} month${l.difference > 1 ? 's' : ''}, it lands on ${fmt(l.moved)}, ${l.notFull ? '' : 'not '}${fwd ? 'after' : 'before'} ${fmt(l.dateRight)}${l.notFull ? ': the last month is not full' : ''}${l.lastDay ? `, but ${fmt(l.dateLeft)} is a month's last day, so it is full` : ''}. ${l.difference} − ${+!full} = ${l.difference - !full}.`
+  return `dateLeft is ${fmt(l.dateLeft)}, the ${side} date.${l.feb ? ' Late Feb: its day becomes 30 first.' : ''} Moved ${fwd ? '+' : '−'}${l.difference} month${l.difference > 1 ? 's' : ''}, it lands on ${fmt(l.moved)}, ${l.notFull ? '' : 'not '}${fwd ? 'after' : 'before'} ${fmt(l.dateRight)}${l.notFull ? ': the last month is not full' : ''}${l.lastDay ? `, but ${fmt(l.dateLeft)} is a month's last day, so it counts as full` : ''}. ${l.difference} − ${+!full} = ${l.difference - !full}.`
 }
 function twin(start, end) {
   const lb = {}, la = {}, b = before({ start, end }, lb), a = after({ start, end }, la)
@@ -122,7 +123,7 @@ function twin(start, end) {
     ['years', 'Math.abs(differenceInYears(dateLeft, dateRight))', b.years, 'differenceInYears(end, start)', a.years],
     ['remaining<wbr>Months', 'sub(dateLeft, { years: sign * years })', fmt(b.remainingMonths), 'add(start, { years })', fmt(a.remainingMonths)],
     ['months', 'Math.abs(differenceInMonths(remainingMonths, dateRight))', b.months, 'differenceInMonths(end, remainingMonths)', a.months],
-    ['inside <wbr>difference<wbr>In<wbr>Months', inside(lb, 'start'), , la.dateLeft && inside(la, 'end')],
+    ['inside<br>difference<wbr>In<wbr>Months', inside(lb, 'start'), , la.dateLeft && inside(la, 'end')],
     ['remaining<wbr>Days', 'sub(remainingMonths, { months: sign * months })', fmt(b.remainingDays), 'add(remainingMonths, { months })', fmt(a.remainingDays)],
     ['days', 'Math.abs(differenceInDays(remainingDays, dateRight))', b.days, 'differenceInDays(end, remainingDays)', a.days],
     ['returns', 'duration', res(b), 'duration', res(a)],

@@ -9,10 +9,10 @@
 .r-axis{height:2.5rem;border-top:1px solid var(--edge)}
 .r-axis span{position:absolute;top:.2rem;translate:-50%;font:.8rem var(--sans);color:var(--muted)}
 .r-bar,.r-seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 .5rem;border-radius:.4rem;font:600 .87rem var(--mono);white-space:nowrap;overflow:hidden}
-.r-bar{border:1.5px solid var(--blue-line);background:var(--blue-bg);color:var(--blue)}
-.r-bar.muted{border-color:var(--edge);background:var(--quiet);color:var(--fg)}
-.r-bar.dis{border-style:dashed;background:none;color:var(--muted);border-color:var(--edge)}
-.r-x{position:absolute;top:50%;translate:-50% -50%;font:700 1.07rem var(--sans);color:var(--bad-line);z-index:1}
+.r-bar{border:1.5px solid var(--blue-line);background:var(--blue-bg)}
+.r-bar.muted{border-color:var(--edge);background:var(--quiet)}
+.r-bar.dis{border-style:dashed;background:none;border-color:var(--edge)}
+.r-x{position:absolute;top:50%;translate:-50% -50%;font:700 1.07rem var(--sans);color:var(--bad-line)}
 .r-seg{justify-content:center;border-right:2px solid var(--paper);background:var(--quiet)}
 .r-seg.opt{background:var(--line)}
 .r-seg.bad{background:var(--bad-bg);box-shadow:inset 0 0 0 1.5px var(--bad-line);color:var(--bad)}
@@ -101,8 +101,8 @@ let over = ''
 const lane = (name, sub, html, tone = '') => `<div><b>${name}</b><span class="small ${tone}">${sub}</span></div><div class="r-lane">${over}${html}<i class="r-head"></i></div>`
 function mut(n, run, other) {
   const m = run.lanes[n], b = other.lanes[n].originalData, a = m.originalData
-  const sub = m.discarded ? `fails at ${m.end} ms, discarded: #2 is newer` : `fails at ${m.end} ms: rolls back to ${b === a ? a : `${b} before, ${a} after`}`
-  return lane(`mutate #${n[1]} shows ${m.optimisticData}`, sub, `<div class="r-bar${m.discarded ? ' dis' : ''}" style="left:${X(m.t)};width:${X(m.end - m.t)}">POST</div><span class="r-x" style="left:${X(m.end)}">✕</span>`, b === a || m.discarded ? '' : 'warn')
+  const sub = m.discarded ? `POST fails at ${m.end} ms, discarded: #2 is newer` : `POST fails at ${m.end} ms: rolls back to ${b === a ? a : `${b} before, ${a} after`}`
+  return lane(`mutate #${n[1]} shows ${m.optimisticData}`, sub, `<div class="r-bar${m.discarded ? ' dis' : ''}" style="left:${X(m.t)};width:${X(m.end - m.t)}"></div><span class="r-x" style="left:calc(${X(m.end)} + .65rem)">✕</span>`, b === a || m.discarded ? '' : 'warn')
 }
 function render(sweep) {
   const o = { d1: +$('#r-d1').value, t2: +$('#r-t2').value, d2: +$('#r-d2').value, revalidate: $('#r-rv').checked }
@@ -110,12 +110,12 @@ function render(sweep) {
   runs = [simulate(o, false), simulate(o, true)]
   const [B, A] = runs, race = o.t2 < o.d1, sB = segments(B), sA = segments(A), [tb, vb] = verdict(sB), [ta, va] = verdict(sA)
   const seg = s => s.map(g => `<div class="r-seg${g.phantom ? ' bad' : g.v ? ' opt' : ''}" style="left:${X(g.t)};width:${X(g.end - g.t)}">${g.v}</div>`).join('')
-  const refs = A.lanes.r.map(r => `<div class="r-bar muted${r.discarded ? ' dis' : ''}" style="left:${X(r.t)};width:${X(FETCH_MS)}">GET</div>`).join('')
+  const refs = A.lanes.r.map(r => `<div class="r-bar muted${r.discarded ? ' dis' : ''}" style="left:${X(r.t)};width:${X(FETCH_MS)}"></div>`).join('')
   over = race ? `<div class="r-race" style="left:${X(o.t2)};width:${X(Math.min(o.d1, o.t2 + o.d2) - o.t2)}"></div>` : ''
   $('#r-tl').innerHTML = `<span class="small">${race ? '<b class="warn"><i class="r-k"></i>both POSTs in flight</b>' : 'no overlap'}</span><div class="r-lane r-axis">` + [0, 25, 50, 75, 100, 125].map(t => `<span style="left:${X(t)}">${t} ms</span>`).join('') + '<span id="r-now"></span></div>' +
     mut('m1', A, B) + mut('m2', A, B) +
     ((over = ''), '') +
-    (o.revalidate ? lane('refetch, after the newest mutate', A.lanes.r.map(r => (r.discarded ? `${r.t + FETCH_MS} ms: discarded` : `${r.t + FETCH_MS} ms: data 0`)).join(' · '), refs) : '') +
+    (o.revalidate ? lane('refetch', A.lanes.r.map(r => `GET ends at ${r.t + FETCH_MS} ms${r.discarded ? ', discarded' : ': data 0'}`).join(' · '), refs) : '') +
     lane('the page, before', vb, seg(sB), tb) + lane('the page, after', va, seg(sA), ta)
   $('#r-why').textContent = race
     ? `mutate #2 starts at ${o.t2} ms, while #1 still shows 1. Before, it saves that 1 and rolls back to it. After, it saves _o, the data from before both: 0.`

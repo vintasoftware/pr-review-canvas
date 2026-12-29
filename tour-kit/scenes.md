@@ -128,9 +128,9 @@ write there, and four words on why. The second teaches the same rule in a glance
   whose meaning is in its wires loses it when its columns stack and the wires go. Draw the phone
   version on purpose under `@media (max-width: 40rem)`: stack each source above its destination
   with a labeled arrow down, turn a matrix into a compact table, keep before and after as two
-  stacked copies of the same small picture, and drop the nodes the picture's question does not
-  need. Then check its `-phone` preview: every relationship the desktop picture shows must still be
-  readable there.
+  stacked copies of the same small picture, cut to the part that changed so that one screen holds
+  both, and drop the nodes the picture's question does not need. Then check its `-phone` preview:
+  every relationship the desktop picture shows must still be readable there.
 - **A stage that persists**, when the tour returns to the same system: the background landmark
   may draw a map of the part of the system the change touches (its components and how they talk,
   all `muted`, the way it was), and a later landmark, often the respect landmark, draws the same
@@ -143,7 +143,8 @@ write there, and four words on why. The second teaches the same rule in a glance
 
 - **Background**: the world before the change, for a reader who does not know it. A map of the
   part of the system the change touches, the old behavior a user meets, or the cost of leaving it:
-  the bug, the slow path, the complaint. It stays true outside this pull request.
+  the bug, the slow path, the complaint. It stays true outside this pull request. What the change does
+  away with carries the `Before` tag, or a reader takes it for how things work now.
 - **World**: what a user or a caller notices, before and after, drawn where they meet it: the
   screen, the terminal, the response, the config file, the email.
 - **Why**: the part the landmark explains, and why it is shaped that way: the sequence it orders,
@@ -172,10 +173,10 @@ diagram of it whenever it can show the idea.
   changed, and removed in the change grammar, unchanged neighbours kept as context, one hero
   edge. Three or four lanes that match the reader's mental model (browser, server, worker, store),
   not the folder tree.
-- `dependency-matrix`: modules on both axes, and in each cell the count of imports, the old one struck
-  beside the new; green where the change made it better, red where worse, the rest plain; the layering
-  rule the change keeps (or breaks) as a diagonal band. Better than a graph once there are more than
-  about eight modules.
+- `dependency-matrix`: modules on both axes, and in each cell the count of imports, old and new
+  (`40 → 0`); green where the change made it better, red where worse, the rest plain; the layering rule
+  the change keeps (or breaks) as a diagonal band. Better than a graph once there are more than about
+  eight modules.
 - `impact-map`: a call graph around the changed function: its callers on the left, what it calls
   on the right, unchanged code that could be affected in gray, and a count of call
   sites. For "what does this change touch".
@@ -254,9 +255,10 @@ diagram of it whenever it can show the idea.
 
 - `screen`: the UI state before and after (a `window` with `skel` lines around what matters): the
   message, the disabled button, the empty state, the toast. A restyle is drawn in the app's own colors
-  and sizes, on the app's own page color, with a `pin` on each change and the old and new value beside
-  the same number (`avatar 40 → 32 px`). A wide screen takes the app's narrow layout, so that two fit
-  side by side, and a word the app sets under 12 px is drawn at 12.
+  and sizes, on the app's own page color, dark where the app has a dark theme (`light-dark()`), with a
+  `pin` on each change and the old and new value beside the same number (`avatar 40 → 32 px`). A wide
+  screen takes the app's narrow layout, so that two fit side by side, and a word the app sets under
+  12 px is drawn at 12.
 - `ui-journey`: screens as small frames connected by the actions between them, before and after:
   five steps becoming three, a new branch for an error.
 - `terminal`: the command and what it prints (`term`): a warning against an error, the exit code,
@@ -339,7 +341,8 @@ Patterns:
 - **A simulator.** The inputs of the changed behavior as controls (a command, a terminal or a
   pipe, a flag; a request, a header, a role), and the code's real branches, transcribed as a small
   script, printing what the code prints: to stdout and stderr, to a response body and a status,
-  to a table. A line under it says which branch fired and why.
+  to a table. A line under it says which branch fired and why. When the rule has few cases, make its
+  table the control: the whole rule shows at rest, and a click runs one case.
 - **A before/after twin.** The same inputs through the old code and the new code side by side,
   both transcribed from the diff, so the reader finds the input where they differ. Add a "this
   pull request: before | after" switch, the rule itself as a control.
@@ -354,8 +357,9 @@ Patterns:
 - **A record bench.** The reader edits one record (two to four fields) and sees each stage of
   the changed pipeline transform it, with the stage that rejects or changes it marked.
 - **A swipe.** Two versions of one screen in the same place, and a bar the reader drags across the
-  picture itself to compare them. For a restyle that two pictures side by side would hide. It opens on
-  the whole new screen, since a bar at rest in the middle cuts both, and a line above names what changed.
+  picture itself to compare them. For a restyle that two pictures side by side would hide. It opens
+  with the bar in the middle, on a sample that has a picture or a blank there, so that both versions show
+  and no sentence is cut.
 - **A layout switchboard.** Each move of a UI change (a size, a box, a gap, a color) as a switch
   over the same content, beside a fixed picture of before, so the reader sees each move on its own
   and all of them together, and the page reports what changed.
@@ -535,8 +539,8 @@ Rules:
   script cannot make one: write each icon a script needs once in the markup, hidden, and clone it.
 - **Arrows** between HTML things: `<span class="arrow"></span>` points right, `arrow down` points down,
   `style="--len: 4rem"` sets its length, `data-say="retry"` writes a word on it (beside it, for
-  `arrow down`), `arrow flow` animates things moving along it, either way, `arrow blocked` crosses
-  it out.
+  `arrow down`), `arrow flow` animates things moving along it, either way, `arrow blocked` ends
+  in a cross.
 - **Motion**: `pulse`, `bob`, `shake` (a failure), `blink`, `spin` loop; `enter` on a parent deals
   its children in one by one. For reduced motion the kit stops all CSS motion, and the frame jumps
   SVG animations to their end; a script's own animation checks `scene.reducedMotion`.

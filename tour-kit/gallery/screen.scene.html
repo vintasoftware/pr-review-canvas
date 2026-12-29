@@ -3,40 +3,39 @@
     <div class="col"><span class="tag">Before</span>
       <div class="ui old"><p>Good news for the island:</p>
         <div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
-          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays. Tickets are sold on board, by card or in cash. The night boat comes back in June, and so does the bar on the upper deck.</p></div></div>
+          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays. Tickets are sold on board, by card or in cash. The night boat comes back in June.</p></div></div>
     </div>
     <div class="col"><span class="tag now">After</span>
       <div class="ui new"><p>Good news for the island:</p>
         <div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
-          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays. Tickets are sold on board, by card or in cash. The night boat comes back in June, and so does the bar on the upper deck.</p>
-          <span class="pin" style="left: -16px; top: 50%">1</span><span class="pin" style="left: 18px; top: -11px">2</span><span class="pin" style="right: -14px; top: 58%">3</span><span class="pin" style="right: 18px; top: -11px">4</span></div></div>
+          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays. Tickets are sold on board, by card or in cash. The night boat comes back in June.</p>
+          <span class="pin" style="left: -16px; top: 50%">1</span><span class="pin" style="left: 18px; top: -11px">2</span><span class="pin" style="right: -14px; bottom: 9px">3</span><span class="pin" style="right: 18px; top: -11px">4</span></div></div>
     </div>
   </div>
   <ol class="spec">
-    <li><span class="pin">1</span> Indent <s>36</s> <b>0</b> px, icon gone</li><li><span class="pin">2</span> Avatar <s>40</s> <b>32</b> px</li><li><span class="pin">3</span> Text <s>15</s> <b>14</b> px, cut at 4 lines</li><li><span class="pin">4</span> Corner <s>8</s> <b>12</b> px, a line, no fill</li>
+    <li><span class="pin">1</span><span>Indent 36 → <b>0</b> px, no icon</span></li><li><span class="pin">2</span><span>Avatar 40 → <b>32</b> px</span></li><li><span class="pin">3</span><span>Text 15 → <b>14</b> px, max 4 lines</span></li><li><span class="pin">4</span><span>Corner 8 → <b>12</b> px, no fill</span></li>
   </ol>
   <style>
-    /* The app in its own colors, whatever the reader's theme. */
-    .ui { width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
+    /* The app in its own colors, those of its light and its dark theme. */
+    .ui { width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: light-dark(#fff, #181821); color: light-dark(#1f1b2d, #fff); font-size: 15px; line-height: 22px; }
     .ui p { margin: 0; }
     .q { position: relative; margin-top: 16px; }
     .who { display: flex; align-items: center; gap: 10px; }
     .who span { display: grid; }
-    .who small { color: #6a6580; font-size: 14px; }
+    .who small { color: light-dark(#6a6580, #9c9cc9); font-size: 14px; }
     .av { border-radius: 8px; background: linear-gradient(135deg, #8c8dff, #563acc); }
-    .old .q { margin-left: 36px; padding: 16px; border: 1px solid #e8e8ff; border-radius: 8px; background: #f7f7ff; }
+    .old .q { margin-left: 36px; padding: 16px; border: 1px solid rgb(99 100 255 / 15%); border-radius: 8px; background: rgb(99 100 255 / 5%); }
     .old .av { width: 40px; height: 40px; }
     .old .who { padding-bottom: 10px; }
     .qi { position: absolute; left: -34px; top: 16px; font: 700 26px/1 Georgia, serif; color: #6a49ba; }
-    .new .q { padding: 12px; border: 1px solid #cac4d0; border-radius: 12px; font-size: 14px; line-height: 20px; }
+    .new .q { padding: 12px; border: 1px solid light-dark(#cac4d0, #3a3a50); border-radius: 12px; font-size: 14px; line-height: 20px; }
     .new .av { width: 32px; height: 32px; }
     .new .q > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
     .new .who { padding-bottom: 8px; line-height: 18px; }
     .new .who small { font-size: 12px; }
     .q > .pin { position: absolute; box-shadow: 0 0 0 2px var(--card); }
-    .spec { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.4rem; width: 100%; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.93rem; }
+    .spec { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; width: 100%; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.93rem; }
     .spec li { display: flex; align-items: center; gap: 0.35rem; }
-    .spec s { color: var(--bad); text-decoration-thickness: 1px; }
     .spec b { color: var(--good); }
     @media (max-width: 40rem) {
       .spec { flex-direction: column; }

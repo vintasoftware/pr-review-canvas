@@ -1,39 +1,54 @@
 <div class="scene" data-technique="swipe">
-  <div class="controls"><fieldset><legend>Compare</legend><div class="sw-c"><label><input type="radio" name="m" value="swipe" checked> Swipe</label><label><input type="radio" name="m" value="fade"> Fade</label><input id="at" type="range" min="0" max="100" value="0" aria-label="From after to before"></div></fieldset></div>
-  <p class="small">Drag the bar across the card to see it before: a quote icon, an indent, a larger avatar and text</p>
-  <div class="sw" id="sw">
-    <div class="ui new"><p>Good news for the island:</p><div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div><p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
-    <div class="ui old"><p>Good news for the island:</p><div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div><p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
-    <i class="bar-at"></i><span class="tag l">Before</span><span class="tag now r">After</span>
+  <div class="controls"><fieldset><legend>Compare</legend><div class="sw-c"><label><input type="radio" name="m" value="swipe" checked> Swipe</label><label><input type="radio" name="m" value="fade"> Fade</label><input id="at" type="range" min="0" max="100" value="50" aria-label="From after to before"></div></fieldset></div>
+  <div class="sw-w">
+    <div class="row spread"><span class="tag">Before</span><span class="tag now">After</span></div>
+    <div class="sw" id="sw">
+      <div class="ui new"><p>Good news!</p><div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina</small></span></div><p>Ferry is back!</p><svg viewBox="0 0 320 180" role="img" aria-label="A ferry in front of an island"><use href="#ferry"/></svg></div></div>
+      <div class="ui old"><p>Good news!</p><div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina</small></span></div><p>Ferry is back!</p><svg viewBox="0 0 320 180" aria-hidden="true"><use href="#ferry"/></svg></div></div>
+      <i class="bar-at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i>
+    </div>
+    <p class="small">Drag the bar: the icon and the indent go, the avatar and the text get smaller, and the corners rounder</p>
   </div>
+  <svg width="0" height="0" aria-hidden="true"><defs><g id="ferry">
+    <path fill="#cfe7f7" d="M0 0h320v180H0z"/><circle cx="262" cy="44" r="20" fill="#ffd98a"/>
+    <path fill="#7fb08a" d="M0 104q60-56 118-12t96 12z"/><path fill="#4f86b8" d="M0 104h320v76H0z"/>
+    <path fill="#fff" d="M118 98V84h22V70h44v14h24v14z"/><path fill="#c2453f" d="M102 98h120l-12 28h-96z"/>
+    <path fill="none" stroke="#a9cbe6" stroke-width="3" d="M20 148q16-10 32 0t32 0 32 0M196 158q16-10 32 0t32 0 32 0"/>
+  </g></defs></svg>
   <style>
     .sw-c { display: flex; align-items: center; gap: 0.9rem; }
     .sw-c input[type='range'] { width: 16rem; }
-    .sw { cursor: ew-resize; touch-action: pan-y; user-select: none; --at: 0%; position: relative; width: 100%; max-width: 34rem; padding-top: 2.1rem; min-height: 268px; }
-    .ui { padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
-    .sw .old { position: absolute; inset: 2.1rem 0 auto; clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+    .sw-w { display: grid; gap: 0.6rem; width: 100%; max-width: 30.6rem; }
+    .sw { --at: 50%; position: relative; display: grid; cursor: ew-resize; touch-action: pan-y; user-select: none; }
+    /* The app in its own colors, those of its light and its dark theme. */
+    .ui { grid-area: 1 / 1; padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: light-dark(#fff, #181821); color: light-dark(#1f1b2d, #fff); font-size: 15px; line-height: 22px; }
+    .sw .old { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
     .sw .new { clip-path: inset(0 0 0 var(--at)); }
     .sw[data-m='fade'] .ui { clip-path: none; }
     .sw[data-m='fade'] .old { opacity: var(--o); }
     .sw[data-m='fade'] .new { opacity: calc(1 - var(--o)); }
-    .sw .tag { position: absolute; top: 0; } .sw .l { left: 0; } .sw .r { right: 0; }
-    .bar-at { position: absolute; top: 2.1rem; bottom: 0; left: var(--at); width: 2px; background: #8250df; }
-    .bar-at::after { content: '↔'; position: absolute; top: 45%; left: -11px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #8250df; color: #fff; font: 700 13px var(--sans); }
     .sw[data-m='fade'] .bar-at { display: none; }
+    .bar-at { position: absolute; inset: 0 auto 0 calc(var(--at) - 1px); width: 2px; background: var(--ink); }
+    .bar-at svg { position: absolute; top: calc(50% - 14px); left: -13px; width: 28px; height: 28px; padding: 4px; border-radius: 50%; background: var(--ink); fill: none; stroke: var(--paper); stroke-width: 2.5; }
     .ui p { margin: 0; }
     .q { position: relative; margin-top: 16px; }
+    .q > svg { display: block; width: 100%; border-radius: 8px; }
     .who { display: flex; align-items: center; gap: 10px; }
     .who span { display: grid; }
-    .who small { color: #6a6580; font-size: 14px; }
+    .who small { color: light-dark(#6a6580, #9c9cc9); font-size: 14px; }
     .av { border-radius: 8px; background: linear-gradient(135deg, #8c8dff, #563acc); }
-    .old .q { margin-left: 36px; padding: 16px; border: 1px solid #e8e8ff; border-radius: 8px; background: #f7f7ff; }
-    .old .av { width: 40px; height: 40px; } .old .who { padding-bottom: 10px; }
+    .old .q { margin-left: 36px; padding: 16px; border: 1px solid rgb(99 100 255 / 15%); border-radius: 8px; background: rgb(99 100 255 / 5%); }
+    .old .av { width: 40px; height: 40px; }
+    .old .who { padding-bottom: 10px; }
+    .old .q > svg { margin-top: 16px; }
     .qi { position: absolute; left: -34px; top: 16px; font: 700 26px/1 Georgia, serif; color: #6a49ba; }
-    .new .q { padding: 12px; border: 1px solid #cac4d0; border-radius: 12px; font-size: 14px; line-height: 20px; }
-    .new .av { width: 32px; height: 32px; } .new .who { padding-bottom: 8px; line-height: 18px; } .new .who small { font-size: 12px; }
+    .new .q { padding: 12px; border: 1px solid light-dark(#cac4d0, #3a3a50); border-radius: 12px; font-size: 14px; line-height: 20px; }
+    .new .av { width: 32px; height: 32px; }
+    .new .who { padding-bottom: 8px; line-height: 18px; }
+    .new .who small { font-size: 12px; }
+    .new .q > svg { margin-top: 8px; }
     @media (max-width: 40rem) {
       .sw-c input[type='range'] { width: 8rem; }
-      .sw { min-height: 326px; }
     }
   </style>
   <script>

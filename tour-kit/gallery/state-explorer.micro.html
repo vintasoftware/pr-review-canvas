@@ -11,7 +11,7 @@
     <div class="se-n se-gone"><b>Aborted</b><span class="small">variant never set, removed</span></div>
   </section>
   <section class="se-z"><span class="label">The last 100 closed</span>
-    <code class="code hero">LruCache&lt;TxId, <span class="bad strike">()</span> <span class="warn">Option&lt;ClosedTx&gt;</span>&gt;</code>
+    <code class="code hero">LruCache&lt;TxId, <span class="warn">Option&lt;ClosedTx&gt;</span>&gt;</code><span class="small">before: LruCache&lt;TxId, ()&gt;</span>
     <div class="se-n" data-s="Committed"><b>Committed</b><span class="se-via small">after commit</span><code class="good">Some(ClosedTx::Committed)</code></div>
     <div class="se-n" data-s="RolledBack"><b>Rolled back</b><span class="se-via small">after rollback</span><code class="good">Some(ClosedTx::RolledBack)</code></div>
     <div class="se-n" data-s="Expired"><b>Expired</b><span class="se-via small">after the timeout</span><code class="good">Some(ClosedTx::Expired { start_time, timeout })</code></div>
@@ -27,6 +27,7 @@
 .se-z{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.8rem;padding:2.2rem .8rem .8rem;border-radius:.8rem;background:color-mix(in srgb,var(--muted) 9%,transparent)}
 .se-z>.label{position:absolute;top:.6rem;left:.8rem;color:var(--muted)}
 .se-z>.code{--c-ring:var(--warn-ring);align-self:flex-start;background:var(--card)}
+.se-z>.small{margin:-.5rem 0 0;font-family:var(--mono)}
 .se-n{position:relative;z-index:1;display:flex;flex-direction:column;gap:.25rem;padding:.55rem .8rem;border:1.5px solid var(--line);border-radius:.55rem;background:var(--card);text-align:left}
 .se-n code{padding:0;background:none;font:.8rem var(--mono);color:var(--c);white-space:normal}
 .se-n .bar{--v:0%;height:.5rem}
@@ -34,7 +35,8 @@
 .se-gone{border-style:dashed;border-color:var(--bad-line);background:var(--bad-bg)}
 .se-gone b{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
 .se-via{display:none}
-.se-x{position:absolute;right:-.5rem;top:-.95rem;z-index:2}
+.se-x{position:absolute;right:.5rem;top:.45rem}
+[data-s=NotFound] .se-x{position:static;align-self:start}
 .se-w{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .se-w g path{fill:none;stroke:var(--edge);stroke-width:1.75}
 .se-w g path.hot{stroke:var(--fg);stroke-width:3}
@@ -46,7 +48,7 @@
 .se-log>.l{text-indent:-6em}
 .se-log .was{color:var(--bad)}
 .se-chip{position:absolute;left:0;top:0;z-index:3}
-@media (max-width:700px){.se-m{grid-template-columns:minmax(0,1fr);row-gap:1.4rem}.se-z{padding:2.2rem 2.6rem .8rem}.se-z>.label{left:2.6rem}.se-n[data-s=Open]{margin-top:1.4rem}.se-l:not(.q){display:none}.se-via{display:block}}
+@media (max-width:700px){.controls{order:-2}.se-log{order:-1}.se-m{grid-template-columns:minmax(0,1fr);row-gap:1.4rem}.se-z{padding:2.2rem 2.6rem .8rem}.se-z>.label{left:2.6rem}.se-n[data-s=Open]{margin-top:1.4rem}.se-l:not(.q){display:none}.se-via{display:block}}
 </style>
 <script>
 // The model: query-engine/core/src/interactive_transactions at the PR head.
@@ -109,8 +111,8 @@ function fire(op) {
   say(call, 'ok')
 }
 
-// Drawing. A refusal shows on the state that refused it and, in full, in the log: the part
-// this PR changed in amber, the message before it in red.
+// Drawing. A refusal shows on the state that refused it and, in full, in the log: the old
+// message in red, then the new one with its change in amber.
 function line(e) {
   const t = `<span class="muted">${String(e.t).padStart(5)} ms</span>  `
   if (!e.err) return `<span class="l">${t}${e.call}${e.out ? `  <span class="muted">→ ${e.out}</span>` : ''}</span>`
@@ -120,8 +122,8 @@ function line(e) {
   if (i < was.length) i = now.lastIndexOf(' ', i) + 1
   const where = e.at === 'NotFound' ? 'in neither map' : `closed_txs.peek(tx_id) → Some(ClosedTx::${e.at})`
   return `<span class="l">${t}${e.call}  <span class="bad">✕ P2028</span>  <span class="muted">${where}</span></span>` +
-    `<span>Transaction API error: ${now.slice(0, i)}<b class="warn">${now.slice(i)}</b></span>` +
-    `<span class="was">before: Transaction API error: ${was}</span>`
+    `<span class="was">before: Transaction API error: ${was}</span>` +
+    `<span>now: Transaction API error: ${now.slice(0, i)}<b class="warn">${now.slice(i)}</b></span>`
 }
 function render() {
   document.querySelectorAll('.se-n').forEach(n => n.classList.toggle('on', n.dataset.s === tx.state))
