@@ -9,11 +9,11 @@
       <div class="ui new"><p>Good news for the island:</p>
         <div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
           <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays. Tickets are sold on board, by card or in cash. The night boat comes back in June, and so does the bar on the upper deck.</p>
-          <em class="pin" style="left: -16px; top: 50%">1</em><em class="pin" style="left: 18px; top: -11px">2</em><em class="pin" style="right: -14px; top: 58%">3</em><em class="pin" style="right: 18px; top: -11px">4</em></div></div>
+          <span class="pin" style="left: -16px; top: 50%">1</span><span class="pin" style="left: 18px; top: -11px">2</span><span class="pin" style="right: -14px; top: 58%">3</span><span class="pin" style="right: 18px; top: -11px">4</span></div></div>
     </div>
   </div>
   <ol class="spec">
-    <li>Indent <s>36</s> <b>0</b> px, icon gone</li><li>Avatar <s>40</s> <b>32</b> px</li><li>Text <s>15</s> <b>14</b> px, cut at 4 lines</li><li>Corner <s>8</s> <b>12</b> px, a line, no fill</li>
+    <li><span class="pin">1</span> Indent <s>36</s> <b>0</b> px, icon gone</li><li><span class="pin">2</span> Avatar <s>40</s> <b>32</b> px</li><li><span class="pin">3</span> Text <s>15</s> <b>14</b> px, cut at 4 lines</li><li><span class="pin">4</span> Corner <s>8</s> <b>12</b> px, a line, no fill</li>
   </ol>
   <style>
     /* The app in its own colors, whatever the reader's theme. */
@@ -33,11 +33,9 @@
     .new .q > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
     .new .who { padding-bottom: 8px; line-height: 18px; }
     .new .who small { font-size: 12px; }
-    .pin, .spec li::before { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #9a6700; color: #fff; font: 700 12px/1 var(--sans); }
-    .pin { position: absolute; box-shadow: 0 0 0 2px #fff; }
-    .spec { counter-reset: p; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.4rem; width: 100%; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.93rem; }
-    .spec li { counter-increment: p; display: flex; align-items: center; gap: 0.35rem; }
-    .spec li::before { content: counter(p); }
+    .q > .pin { position: absolute; box-shadow: 0 0 0 2px var(--card); }
+    .spec { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.4rem; width: 100%; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.93rem; }
+    .spec li { display: flex; align-items: center; gap: 0.35rem; }
     .spec s { color: var(--bad); text-decoration-thickness: 1px; }
     .spec b { color: var(--good); }
     @media (max-width: 40rem) {

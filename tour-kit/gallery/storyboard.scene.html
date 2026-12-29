@@ -1,15 +1,15 @@
 <div class="scene" data-technique="storyboard">
   <ol class="sb">
-    <li><h4>Add the column</h4><span class="sb-n">0</span><div><span class="sb-o">order_1</span></div><code>default=0</code></li>
-    <li><h4>Backfill after migrate</h4><span class="sb-n">1</span><div><span class="sb-o">order_1</span></div><code>Celery task</code></li>
-    <li class="warn hero"><h4>Count new orders</h4><span class="sb-n">2 <em>+1, on every order</em></span><div><span class="sb-o">order_1</span><span class="sb-o good">order_2</span></div><code>order_created()</code></li>
-    <li><h4>Uncount expired</h4><span class="sb-n">1 <em class="warn">−1</em></span><div><span class="sb-o">order_1</span><span class="sb-o bad">order_2</span></div><code>delete_expired_<wbr>orders_task</code></li>
+    <li><span class="pin">1</span><h4>Add the column</h4><span class="sb-n">0</span><div><span class="sb-o">order_1</span></div><code>default=0</code></li>
+    <li><span class="pin">2</span><h4>Backfill after migrate</h4><span class="sb-n">1</span><div><span class="sb-o">order_1</span></div><code>Celery task</code></li>
+    <li class="hero warn"><span class="pin">3</span><h4>Count new orders</h4><span class="sb-n">2 <em>+1, on every order</em></span><div><span class="sb-o">order_1</span><span class="sb-o good">order_2</span></div><code>order_created()</code></li>
+    <li><span class="pin">4</span><h4>Uncount expired</h4><span class="sb-n">1 <em class="warn">−1</em></span><div><span class="sb-o">order_1</span><span class="sb-o bad">order_2</span></div><code>delete_expired_<wbr>orders_task</code></li>
   </ol>
   <p class="small">Example: <code>number_of_orders</code> of one user, who had <code>order_1</code> before the upgrade</p>
   <style>
-    .sb { counter-reset: s; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.1rem; width: 100%; margin: 0; padding: 1.1rem 0 0; list-style: none; }
-    .sb li { counter-increment: s; position: relative; display: grid; grid-template-rows: 2rem auto 2.1rem auto; align-content: start; gap: 0.45rem; padding: 1.3rem 0.9rem 0.9rem; border: 1.5px solid var(--c-line, var(--line)); border-radius: 0.6rem; background: var(--card); }
-    .sb li::before { content: counter(s); position: absolute; top: -0.85rem; left: 0.9rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--fg); color: var(--paper); font-weight: 700; font-size: 0.93rem; }
+    .sb { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.1rem; width: 100%; margin: 0; padding: 1.1rem 0 0; list-style: none; }
+    .sb li { position: relative; display: grid; grid-template-rows: 2rem auto 2.1rem auto; align-content: start; gap: 0.45rem; padding: 1.3rem 0.9rem 0.9rem; border: 1.5px solid var(--c-line, var(--line)); border-radius: 0.6rem; background: var(--card); }
+    .sb .pin { position: absolute; top: -0.7rem; left: 0.9rem; }
     .sb h4 { margin: 0; color: var(--fg); font-size: 1rem; font-weight: 600; line-height: 1.3; }
     .sb-n { font-size: 2.3rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg); white-space: nowrap; }
     .sb-n em { font-style: normal; font-size: 0.87rem; font-weight: 600; letter-spacing: 0; color: var(--c); }

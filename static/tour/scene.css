@@ -229,6 +229,18 @@ body {
   background: var(--fg);
   color: var(--paper);
 }
+/* A number on a part of the picture, and again beside its note. Neutral, whatever tone surrounds it. */
+.pin {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--paper);
+  font: 700 0.8rem/1 var(--sans);
+}
 /* The one thing the picture is about wears a ring: crisp at any size, and it works on an arrow too. */
 .hero {
   box-shadow: 0 0 0 4px var(--c-ring, var(--line));
@@ -664,20 +676,24 @@ button {
   cursor: pointer;
 }
 
-/* A terminal, a log, or CI output: always dark, one line per child, `cmd` lines prompted. */
+/* A terminal, a log, or CI output: always dark, one line per child, `cmd` lines prompted. The dark theme
+   starts at its lines, so its own ring takes the colors of the page around it. */
 .term {
-  color-scheme: dark;
   width: 100%;
   max-width: 28rem;
   padding: 0.55rem 0.75rem;
   border: 1px solid #3d444d;
   border-radius: 0.55rem;
   background: #0d1117;
-  color: var(--fg);
+  color: #d1d7e0;
   font-family: var(--mono);
   font-size: 0.87rem;
   line-height: 1.45;
   text-align: left;
+}
+.term::before,
+.term > * {
+  color-scheme: dark;
 }
 .term[data-title]::before {
   content: attr(data-title);

@@ -254,7 +254,9 @@ diagram of it whenever it can show the idea.
 
 - `screen`: the UI state before and after (a `window` with `skel` lines around what matters): the
   message, the disabled button, the empty state, the toast. A restyle is drawn in the app's own colors
-  and sizes, with numbered pins on what changed and the old and new value of each (`avatar 40 → 32 px`).
+  and sizes, on the app's own page color, with a `pin` on each change and the old and new value beside
+  the same number (`avatar 40 → 32 px`). A wide screen takes the app's narrow layout, so that two fit
+  side by side, and a word the app sets under 12 px is drawn at 12.
 - `ui-journey`: screens as small frames connected by the actions between them, before and after:
   five steps becoming three, a new branch for an error.
 - `terminal`: the command and what it prints (`term`): a warning against an error, the exit code,
@@ -355,8 +357,8 @@ Patterns:
   picture itself to compare them. For a restyle that two pictures side by side would hide. It opens on
   the whole new screen, since a bar at rest in the middle cuts both, and a line above names what changed.
 - **A layout switchboard.** Each move of a UI change (a size, a box, a gap, a color) as a switch
-  over the same content, so the reader sees each move on its own and all of them together, and
-  the page reports what changed.
+  over the same content, beside a fixed picture of before, so the reader sees each move on its own
+  and all of them together, and the page reports what changed.
 
 Rules:
 
@@ -375,7 +377,8 @@ Rules:
 - **Errors happen inside the world.** Do not disable an input the code rejects; let the reader
   pick it and show the code's real refusal: the status, the error code, the stderr line.
 - **The outcome in words, not only in shapes.** A `term`, a `file`, a `table`, or a `window` shows
-  what happens; a `small` line under it says why, quoting the live values.
+  what happens; a `small` line under it says why, quoting the live values. A
+  `min-height` on output that grows and shrinks keeps the prose under the picture from jumping.
 - **Scales that follow the inputs.** A time axis or a bar scale fits the values the current inputs
   produce, and is recomputed when they change; a label that does not fit its bar goes beside it,
   never clipped inside it.
@@ -442,7 +445,8 @@ Rules:
 - **Narrow by default.** A `window`, a `term`, a `file`, `bars`, a `timeline`, and a `thread` are
   at most 26 to 28 rem wide and centered, about half of a desktop frame, so two sit side by side.
   One that should fill the frame, or a long line of code or output, takes
-  `style="max-width: none"`; check it in the preview.
+  `style="max-width: none"`; check it in the preview. A line of code holds about 48 characters in half
+  the frame, 100 in all of it, and 42 on a phone.
 - **What scripts get.** `window.scene` has `reducedMotion` and `color(name)` (a kit token resolved
   for the current theme, such as `scene.color('good')` → `rgb(17, 99, 41)`).
 - **What the frame lacks.** It has no origin, network, storage, eval, or workers; it loads nothing,
@@ -472,7 +476,8 @@ Rules:
   `box solid` filled; it stacks and centers its children, so wrap a sentence that mixes text and
   `code` in one `<span>`, or its pieces stack as separate lines, and give a list or a paragraph in a
   box `style="text-align: left; align-items: stretch"`), `chip` (a small pill that never wraps:
-  keep it to a few words), `tag` and `tag now` (the names of before and after), `hero` (the ring, on
+  keep it to a few words), `tag` and `tag now` (the names of before and after), `pin` (a number on the
+  edge of a part of the picture, never over it, and again beside its note), `hero` (the ring, on
   anything), `banner` (a full-width bar), `big` (a large number or word), `label` (a name over or
   beside something), `small`, `code` (inline code), `strike`, `hatch` (a hatched
   fill for what cannot happen: a cell, a slot, a box), `stamp` (a rotated verdict on the scene's
@@ -491,7 +496,8 @@ Rules:
   elements inside a `<fieldset>` with a `<legend>`, each `<input>` wrapped in a `<label>`; the kit
   styles them, and they take the accent.
 - **A terminal or log**: `term` (`data-title` optional), one child per line; `cmd` lines get a
-  prompt; toned spans and lines color themselves. Always dark.
+  prompt; toned spans and lines color themselves, as your mark on them, not as a claim that the
+  program prints in color. Always dark.
 - **A file**: `file` (`data-title` is its name), one child per line; `add`, `del`, and `hl` mark
   lines.
 - **A table**: a plain `<table>` with `<th>` and `<td>`; a toned `<tr>` or `<td>` is tinted; `num`

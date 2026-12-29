@@ -6,19 +6,19 @@
   <div class="cm">
     <div class="file" data-title="django/db/backends/base/base.py">
       <span>while current_run_on_commit:</span>
-      <span class="add">    _, func, <mark>robust</mark> = ….pop(0)<i>1</i></span>
+      <span class="add">    _, func, <mark>robust</mark> = ….pop(0)<span class="pin">1</span></span>
       <span class="add">    if robust:</span>
       <span class="add">        try:</span>
       <span class="add">            func()</span>
       <span class="add">        except Exception as e:</span>
-      <span class="add">            <mark>logger.error</mark>(…)<i>2</i></span>
+      <span class="add">            <mark>logger.error</mark>(…)<span class="pin">2</span></span>
       <span class="add">    else:</span>
-      <span class="add">        func()<i>3</i></span>
+      <span class="add">        func()<span class="pin">3</span></span>
     </div>
     <ol class="cm-notes">
-      <li>Each callback carries its own flag</li>
-      <li>A failure is logged and the loop goes on</li>
-      <li>The default still raises, and the callbacks left in the list are lost</li>
+      <li><span class="pin">1</span>Each callback carries its own flag</li>
+      <li><span class="pin">2</span>A failure is logged and the loop goes on</li>
+      <li><span class="pin">3</span>The default still raises, and the callbacks left in the list are lost</li>
     </ol>
   </div>
   <style>
@@ -29,17 +29,16 @@
     .cm { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.4rem; width: 100%; align-items: center; }
     .cm .file { max-width: none; }
     .cm mark { background: none; color: var(--good); font-weight: 700; }
-    .cm i, .cm li::before { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--fg); color: var(--card); font: 700 0.8rem/1 var(--sans); }
-    .cm i { position: absolute; right: 0.5rem; top: 0; }
-    .cm-notes { counter-reset: n; display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; line-height: 1.4; }
-    .cm li { counter-increment: n; position: relative; padding-left: 2.1rem; }
-    .cm li::before { content: counter(n); position: absolute; left: 0; top: 0; }
+    .cm .file .pin { position: absolute; right: 0.5rem; top: 0; }
+    .cm-notes { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; line-height: 1.4; }
+    .cm li { display: flex; gap: 0.7rem; }
     @media (max-width: 40rem) {
       .cm { grid-template-columns: minmax(0, 1fr); }
       .cm-run { display: flex; flex-wrap: wrap; gap: 0.5rem; }
       .cm-run code { flex-basis: 100%; margin-top: 0.4rem; }
       .cm-run .chip { font-size: 0.87rem; }
       .cm-run .arrow { --len: 1.2rem; }
+      .cm-run .blocked { --len: 2rem; }
     }
   </style>
 </div>

@@ -2,15 +2,15 @@
   <div class="uj">
     <span class="tag">Before, 3 clicks</span>
     <div class="uj-r">
-      <div class="uj-s bar3"><span class="on"><b>1</b>☰</span><i></i><i></i><i></i><span class="ico"><i data-icon="users"></i></span></div><span class="arrow"></span>
-      <div class="uj-s"><small>Main menu</small><span>Open</span><span class="on"><b>2</b>Save to...</span><span>Export image...</span></div><span class="arrow"></span>
-      <div class="uj-s"><small>Export dialog</small><span>Save to disk</span><span class="on"><b>3</b>Export to Link</span></div><span class="arrow"></span>
+      <div class="uj-s bar3"><span class="on"><b class="pin">1</b>☰</span><i></i><i></i><i></i><span class="ico"><i data-icon="users"></i></span></div><span class="arrow"></span>
+      <div class="uj-s"><small>Main menu</small><span>Open</span><span class="on"><b class="pin">2</b>Save to...</span><span>Export image...</span></div><span class="arrow"></span>
+      <div class="uj-s"><small>Export dialog</small><span>Save to disk</span><span class="on"><b class="pin">3</b>Export to Link</span></div><span class="arrow"></span>
       <span class="uj-o"><i data-icon="link"></i>read-only link</span>
     </div>
     <span class="tag now">After, 2 clicks</span>
     <div class="uj-r two">
-      <div class="uj-s bar3"><span>☰</span><i></i><i></i><i></i><span class="share good hero"><b>1</b>Share</span></div><span class="arrow"></span>
-      <div class="uj-s"><small class="good">Share dialog, new</small><span>Live collaboration</span><span class="on"><b>2</b>Export to Link</span></div><span class="arrow"></span>
+      <div class="uj-s bar3"><span>☰</span><i></i><i></i><i></i><span class="share good hero"><b class="pin">1</b>Share</span></div><span class="arrow"></span>
+      <div class="uj-s"><small class="good">Share dialog, new</small><span>Live collaboration</span><span class="on"><b class="pin">2</b>Export to Link</span></div><span class="arrow"></span>
       <span class="uj-o"><i data-icon="link"></i>read-only link</span>
     </div>
   </div>
@@ -26,11 +26,11 @@
     .uj-s > .on { background: var(--quiet); color: var(--fg); font-weight: 600; }
     .bar3 { grid-template-columns: auto 1fr 1fr 1fr auto; align-items: center; }
     .bar3 > i { height: 1.3rem; margin: 0 0.12rem; border-radius: 0.25rem; background: var(--quiet); }
-    .uj-s b { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.4rem; border-radius: 50%; background: var(--fg); color: var(--card); font-size: 0.8rem; }
+    .uj-s .pin { margin-right: 0.4rem; }
     .bar3 .ico { display: grid; padding: 0.3rem; background: var(--quiet); color: var(--fg); }
     /* The button in the app's own purple. */
     .bar3 .share { margin-left: 0.3rem; background: #6965db; color: #fff; font-weight: 600; }
-    .bar3 .share b { background: #fff; color: #4a47b1; }
+    .bar3 .share .pin { background: #fff; color: #4a47b1; }
     .uj-o { display: flex; align-items: center; gap: 0.35rem; font-weight: 600; white-space: nowrap; }
     @media (max-width: 40rem) {
       .uj-r { grid-template-columns: 1fr; justify-items: center; gap: 0.7rem; }
