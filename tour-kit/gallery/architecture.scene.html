@@ -14,8 +14,7 @@
 
     <g class="node good"><rect x="536" y="160" width="276" height="62" rx="8"/><text class="name" x="550" y="186">plugins/forwardConsole.ts</text><text class="note" x="550" y="208">new, source-maps the stack</text></g>
     <path class="edge good" d="M674 160V133"/>
-    <rect class="ar-term" x="536" y="42" width="276" height="88" rx="8"/>
-    <text class="ar-t red" x="550" y="66">[vite] (client) [Unhandled error]</text><text class="ar-t red" x="550" y="88">Error: this is test error</text><text class="ar-t" x="550" y="110">&gt; testError src/main.ts:20:8</text>
+    <g class="ar-term"><rect x="536" y="42" width="276" height="88" rx="8"/><text class="code bad" x="546" y="66">[vite] (client) [Unhandled error]</text><text class="code bad" x="546" y="88">Error: this is test error</text><text class="code" x="546" y="110">&gt; testError src/main.ts:20:8</text></g>
   </svg>
   <svg class="draw tall" viewBox="0 0 366 550" role="img" aria-label="A browser error travels over the HMR WebSocket to the dev server's terminal">
     <rect class="zone" width="366" height="206" rx="12"/><text class="label" x="16" y="25">Browser tab</text>
@@ -28,12 +27,12 @@
     <rect class="zone" y="310" width="366" height="240" rx="12"/><text class="label" x="16" y="335">Vite dev server, Node</text>
     <g class="node good"><rect x="12" y="352" width="342" height="58" rx="8"/><text class="name" x="26" y="376">plugins/forwardConsole.ts</text><text class="note" x="26" y="397">new, source-maps the stack</text></g>
     <path class="edge good" d="M90 410V445"/>
-    <rect class="ar-term" x="12" y="448" width="342" height="88" rx="8"/><text class="ar-t red" x="26" y="472">[vite] (client) [Unhandled error]</text><text class="ar-t red" x="26" y="494">Error: this is test error</text><text class="ar-t" x="26" y="516">&gt; testError src/main.ts:20:8</text>
+    <g class="ar-term"><rect x="12" y="448" width="342" height="88" rx="8"/><text class="code bad" x="26" y="472">[vite] (client) [Unhandled error]</text><text class="code bad" x="26" y="494">Error: this is test error</text><text class="code" x="26" y="516">&gt; testError src/main.ts:20:8</text></g>
   </svg>
   <style>
     .ar-pipe { fill: var(--quiet); }
-    .ar-term { fill: #0d1117; }
-    .draw .ar-t { font: 400 12.5px var(--mono); fill: #d1d7e0; }
-    .draw .ar-t.red { fill: #ff938a; }
+    /* A terminal is dark in both themes, so its words take their dark colors. */
+    .ar-term { color-scheme: dark; }
+    .ar-term rect { fill: #0d1117; }
   </style>
 </div>

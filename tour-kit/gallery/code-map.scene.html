@@ -1,16 +1,15 @@
 <div class="scene" data-technique="code-map">
   <div class="cm">
-    <div class="cm-code">
-      <header>django/db/backends/base/base.py</header>
-      <div>while current_run_on_commit:</div>
-      <div class="add">    _, func, <mark>robust</mark> = current_run_on_commit.pop(0)<i>1</i></div>
-      <div class="add">    if robust:</div>
-      <div class="add">        try:</div>
-      <div class="add">            func()</div>
-      <div class="add">        except Exception as e:</div>
-      <div class="add">            <mark>logger.error</mark>(…)<i>2</i></div>
-      <div class="add">    else:</div>
-      <div class="add">        func()<i>3</i></div>
+    <div class="file" data-title="django/db/backends/base/base.py">
+      <span>while current_run_on_commit:</span>
+      <span class="add">    _, func, <mark>robust</mark> = current_run_on_commit.pop(0)<i>1</i></span>
+      <span class="add">    if robust:</span>
+      <span class="add">        try:</span>
+      <span class="add">            func()</span>
+      <span class="add">        except Exception as e:</span>
+      <span class="add">            <mark>logger.error</mark>(…)<i>2</i></span>
+      <span class="add">    else:</span>
+      <span class="add">        func()<i>3</i></span>
     </div>
     <ol class="cm-notes">
       <li>Each callback carries its own flag, set by <code>on_commit(f, robust=True)</code></li>
@@ -24,25 +23,20 @@
   </div>
   <style>
     .cm { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.4rem; width: 100%; align-items: center; }
-    .cm-code { border: 1px solid var(--line); border-radius: 0.55rem; background: var(--card); overflow: hidden; font: 0.87rem/1.75 var(--mono); padding-bottom: 0.4rem; }
-    .cm-code header { padding: 0.4rem 0.8rem; margin-bottom: 0.4rem; border-bottom: 1px solid var(--line); background: var(--quiet); font-weight: 600; }
-    .cm-code div { position: relative; padding: 0 0.8rem 0 1.7rem; white-space: pre; }
-    .cm-code .add { background: light-dark(#e6ffec, #243d31); }
-    .cm-code .add::before { content: '+'; position: absolute; left: 0.7rem; color: var(--good); }
-    .cm-code mark { background: light-dark(#aceebb, #2a593a); color: inherit; border-radius: 3px; }
-    .cm-code i, .cm-notes li::before { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--fg); color: var(--card); font: 700 0.8rem/1 var(--sans); }
-    .cm-code i { position: absolute; right: 0.6rem; top: 0.06rem; }
+    .cm .file { max-width: none; }
+    .cm mark { background: none; color: var(--good); font-weight: 700; }
+    .cm i, .cm li::before { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--fg); color: var(--card); font: 700 0.8rem/1 var(--sans); }
+    .cm i { position: absolute; right: 0.5rem; top: 0; }
     .cm-notes { counter-reset: n; display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; line-height: 1.4; }
-    .cm-notes li { counter-increment: n; position: relative; padding-left: 2.1rem; }
-    .cm-notes li::before { content: counter(n); position: absolute; left: 0; top: 0; }
+    .cm li { counter-increment: n; position: relative; padding-left: 2.1rem; }
+    .cm li::before { content: counter(n); position: absolute; left: 0; top: 0; }
     .cm-run { display: grid; grid-template-columns: max-content repeat(5, max-content); align-items: center; gap: 0.6rem 0.7rem; margin-top: 0.6rem; }
     .cm-run .chip { justify-self: start; }
     .cm-run .off { border-style: dashed; background: none; color: var(--muted); }
     .cm-run .label { padding-right: 0.6rem; }
     @media (max-width: 40rem) {
       .cm { grid-template-columns: minmax(0, 1fr); }
-      .cm-code { font-size: 0.8rem; }
-      .cm-code div { padding-right: 2.2rem; white-space: pre-wrap; }
+      .cm .file > * { padding-right: 2.2rem; }
       .cm-run { display: flex; flex-wrap: wrap; gap: 0.5rem; }
       .cm-run .label { flex-basis: 100%; margin-top: 0.4rem; }
       .cm-run .arrow { --len: 0.9rem; }

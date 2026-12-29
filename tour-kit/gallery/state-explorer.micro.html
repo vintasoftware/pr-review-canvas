@@ -30,7 +30,7 @@
 .se-n{position:relative;z-index:1;display:flex;flex-direction:column;gap:.25rem;padding:.55rem .8rem;border:1.5px solid var(--line);border-radius:.55rem;background:var(--card);text-align:left}
 .se-n code{padding:0;background:none;font:.8rem var(--mono);color:var(--c);white-space:normal}
 .se-n .bar{--v:0%;height:.5rem}
-.se-n.on{border-color:var(--fg);box-shadow:0 0 0 4px light-dark(#c8d1da,#5b6673)}
+.se-n.on{border-color:var(--fg);box-shadow:0 0 0 4px var(--line)}
 .se-gone{border-style:dashed;border-color:var(--bad-line);background:var(--bad-bg)}
 .se-gone b{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
 .se-via{display:none}
@@ -42,7 +42,7 @@
 .se-l{position:absolute;z-index:1;translate:-50% -50%;padding:0 .3rem;border-radius:.3rem;background:var(--paper);font-size:.87rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .se-l.hot{color:var(--fg)}
 .se-log{max-width:none;min-height:9.5rem;margin-top:.4rem}
-.se-log .was{color:#ffaba3;text-decoration:line-through;text-decoration-thickness:1px}
+.se-log .was{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
 .se-chip{position:absolute;left:0;top:0;z-index:3}
 @media (max-width:700px){.se-m{grid-template-columns:minmax(0,1fr);row-gap:1.4rem}.se-z{padding:2.2rem 2.6rem .8rem}.se-z>.label{left:2.6rem}.se-n[data-s=Open]{margin-top:1.4rem}.se-l:not(.q){display:none}.se-via{display:block}}
 </style>

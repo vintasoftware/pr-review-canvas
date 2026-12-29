@@ -277,7 +277,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft notes**
 
-- Three numbers, each on the line it explains and again on its note. The two words that matter, `robust` and `logger.error`, have a stronger green.
+- Three numbers, each on the line it explains and again on its note. The two words that matter, `robust` and `logger.error`, are bold and green.
 - Trim the listing to the loop, and cut the arguments the notes do not need (`logger.error(…)`).
 - One example run under the code, once per mode: `charge`, then a `send_email` that raises, then `sync`. The last chip is the lesson: it runs, or it never does.
 
