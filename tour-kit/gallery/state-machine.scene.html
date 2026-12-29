@@ -1,39 +1,24 @@
 <div class="scene" data-technique="state-machine">
-  <svg class="sm" viewBox="0 0 440 330" role="img" aria-label="circuit breaker states: a filtered error in half-open now goes to closed instead of staying stuck">
-    <defs>
-      <marker id="sm-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--muted)"/></marker>
-      <marker id="sm-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--good)"/></marker>
-      <marker id="sm-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--bad)"/></marker>
-    </defs>
-
-    <path class="sm-e" d="M142,53 H296" marker-end="url(#sm-m)"/>
-    <text class="sm-l" x="220" y="42">failure</text>
-    <path class="sm-e" d="M345,79 L264,226" marker-end="url(#sm-m)"/>
-    <text class="sm-l" x="294" y="206" text-anchor="start">resetTimeout</text>
-    <path class="sm-e" d="M153,253 Q40,253 40,82" marker-end="url(#sm-m)"/>
-    <text class="sm-l" x="72" y="204" text-anchor="start">success</text>
-    <path class="sm-e gone" d="M200,278 C182,328 258,328 240,282" marker-end="url(#sm-b)"/>
-    <text class="sm-l gone" x="264" y="314" text-anchor="start">stuck here</text>
-    <path class="sm-e hero" d="M186,227 L111,82" marker-end="url(#sm-g)"/>
-    <text class="sm-l hero" x="168" y="142" text-anchor="start">fire(400)</text>
-    <text class="sm-l hero" x="168" y="162" text-anchor="start">filtered</text>
-
-    <rect class="sm-s" x="20" y="30" width="120" height="46" rx="23"/><text x="80" y="58">closed</text>
-    <rect class="sm-s" x="300" y="30" width="120" height="46" rx="23"/><text x="360" y="58">open</text>
-    <rect class="sm-s" x="155" y="230" width="130" height="46" rx="23"/><text x="220" y="258">half-open</text>
+  <svg class="draw wide" viewBox="0 0 824 316" role="img" aria-label="Circuit breaker states: a filtered error in half-open now goes to closed instead of staying stuck">
+    <path class="edge" d="M312 41H509"/><text class="code mid" x="412" y="31">failure</text>
+    <path class="edge" d="M560 67L464 207"/><text class="code" x="528" y="150">resetTimeout</text>
+    <path class="edge" d="M341 235C250 235 212 170 212 70"/><text class="code end" x="216" y="190">success</text>
+    <path class="edge good hero" d="M381 198L284 82"/>
+    <text class="name good" x="352" y="126">fire(400)</text><text class="name good" x="352" y="146">filtered</text>
+    <path class="edge bad" d="M448 262C456 302 376 302 384 265"/><text class="code strike" x="466" y="290">stuck here</text>
+    <g class="node"><rect x="172" y="16" width="138" height="50" rx="25"/><text class="name mid" x="241" y="46">closed</text></g>
+    <g class="node"><rect x="512" y="16" width="138" height="50" rx="25"/><text class="name mid" x="581" y="46">open</text></g>
+    <g class="node"><rect x="344" y="210" width="142" height="50" rx="25"/><text class="name mid" x="415" y="240">half-open</text></g>
   </svg>
-  <style>
-    .sm { width: 100%; max-width: 38rem; height: auto; overflow: visible; }
-    .sm text { font: 700 16px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--fg); text-anchor: middle; }
-    .sm text[text-anchor="start"] { text-anchor: start; }
-    .sm .sm-l { font-weight: 500; font-size: 14.5px; fill: var(--muted); }
-    .sm .sm-l.hero { font-weight: 700; fill: var(--good); }
-    .sm .sm-l.gone { fill: var(--bad); text-decoration: line-through; }
-    .sm-s { fill: var(--paper); stroke: var(--fg); stroke-width: 1.8; }
-    .sm-e { fill: none; stroke: var(--muted); stroke-width: 1.6; }
-    .sm-e.gone { stroke: var(--bad); stroke-dasharray: 6 5; opacity: 0.75; }
-    .sm-e.hero { stroke: var(--good); stroke-width: 4; filter: drop-shadow(0 0 4px var(--good)); animation: sm-glow 2s ease-in-out infinite; }
-    @media (max-width: 40rem) { .sm .sm-l { font-size: 16.5px; } .sm text { font-size: 17px; } }
-    @keyframes sm-glow { 50% { filter: drop-shadow(0 0 9px var(--good)); } }
-  </style>
+  <svg class="draw tall" viewBox="0 0 366 326" role="img" aria-label="Circuit breaker states: a filtered error in half-open now goes to closed instead of staying stuck">
+    <path class="edge" d="M130 39H235"/><text class="code mid" x="183" y="29">failure</text>
+    <path class="edge" d="M286 63L222 223"/><text class="code" x="260" y="164">resetTimeout</text>
+    <path class="edge" d="M115 249C60 249 34 180 34 66"/><text class="code end" x="98" y="276">success</text>
+    <path class="edge good hero" d="M152 214L98 79"/><text class="name good" x="140" y="128">fire(400)</text><text class="name good" x="140" y="146">filtered</text>
+    <path class="edge bad" d="M210 274C218 314 150 314 158 277"/><text class="code strike" x="228" y="304">stuck here</text>
+    <g class="node"><rect x="8" y="16" width="120" height="46" rx="23"/><text class="name mid" x="68" y="44">closed</text></g>
+    <g class="node"><rect x="238" y="16" width="120" height="46" rx="23"/><text class="name mid" x="298" y="44">open</text></g>
+    <g class="node"><rect x="118" y="226" width="130" height="46" rx="23"/><text class="name mid" x="183" y="254">half-open</text></g>
+  </svg>
+  <style>.draw .node > .name { font-size: 16px; } .draw .code { font-size: 14px; }</style>
 </div>

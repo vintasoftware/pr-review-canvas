@@ -21,8 +21,8 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes to copy:**
 
 1. **Draw only the parts on the error's path.** Two zones (browser tab, dev server), the socket between them, and four boxes: `src/main.ts`, the new client half, the new server plugin, and the terminal. The config option, the injected define, the agent detection, and the source-map helpers are real, but they are not the idea, so they go in the prose.
-2. **One hero: the new lane.** The socket is two gray rails with its old lane (`update · full-reload`, thin, pointing to the browser). The new `vite:forward-console` lane is the one thick green arrow, with a glow, running the other way from sender to receiver.
-3. **One error flows through.** The same `throw new Error('this is test error')` starts in `main.ts` and ends as the terminal's real output from the PR's docs. The figure is a static inline SVG with a second, portrait copy for phones (`@media (max-width: 40rem)`), where the socket runs top to bottom.
+2. **One hero: the new lane.** The socket is a pale band with its old lane (`update, full-reload`, thin, pointing to the browser). The new `vite:forward-console` lane is the one thick green arrow, with the ring, running the other way from sender to receiver. It stops short of both boxes, so the head stays clear of the border.
+3. **One error flows through.** The same `throw new Error('this is test error')` starts in `main.ts` and ends as the terminal's real output from the PR's docs. The figure is a static `draw wide` SVG with a second, portrait `draw tall` for phones, where the socket runs top to bottom.
 
 ### `lineage`
 
@@ -37,7 +37,7 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes**
 
 - **Draw the idea, not the whole file.** The PR moves about fifteen symbols. The figure keeps the three sources and the one target and leaves out the rest (`MultipartStream`, the `encode_*` functions that were classes, the test rename). Those moves are real, but they are other ideas, and the prose can name them.
-- **Let repetition show the duplication.** Each old box carries the same short label, `bytes → Content-Length`. The reader sees the same words three times and knows they were copies. The old boxes are dashed and red because the file is deleted. The green arrows and the glowing `encode_content` are the one hero.
+- **Let repetition show the duplication.** Each old box carries the same short label, `bytes → Content-Length`. The reader sees the same words three times and knows they were copies. The old boxes are dashed and red because the file is deleted, and the words "deleted" and "new" sit beside the two file names. The ringed `encode_content` is the one hero.
 - **One concrete example.** The new box shows `"hello" → Content-Length: 5`, which is what `encode_content("hello")` returns. On a phone the three sources stack and join a single spine that points down at `encode_content`.
 
 ### `sankey`
@@ -54,7 +54,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 - **Group the destinations.** Eight new files would make eight ribbons that say the same thing. The figure groups them by what they hold: `compare_* · 5 files` (421 lines) and `helpers · 3 files` (68 lines). With `util.py` (188 kept) and the 11 dropped imports, that makes five ribbons. 188 + 14 + 421 + 68 + 11 = 702, so every number still adds up.
 - **Sort so the ribbons never cross.** The source bar is in destination order, not file order, so each ribbon runs straight across. Crossings would show how the old file was laid out, and that is not the idea.
-- **Gray for moves, amber for the rewrite.** Code that only changed homes is unchanged code, so it is muted, and the big ribbon says just "moved as is". The 14-line amber ribbon is thin, so it gets a glow and the only colored label, `SET_COMPARISON_FUNCTIONS · was 5 elif`. On a phone the same figure is drawn narrower, with the labels to the right of the bars.
+- **Gray for moves, amber for the rewrite.** Code that only changed homes is unchanged code, so it is gray, and its label says "moved as they were". The 14-line amber ribbon is thin, so it gets the ring and the only amber label, `SET_COMPARISON_FUNCTIONS`, "was 5 elif". On a phone the same figure is drawn narrower, with the labels to the right of the bars.
 
 ### `heatmap`
 
@@ -68,7 +68,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft notes**
 
-- One hero: the 24 amber squares glow and pulse, and everything else is pale. The squares keep diff order, so the regular amber pairs in `httpx/` are the nine `_api.py` signatures, one after another. The squares were classified from the diff and add up to the PR's 378 (160 + 84 + 134).
+- One hero: the 24 amber squares are ringed, and everything else is flat. The squares keep diff order, so the regular amber pairs in `httpx/` are the nine `_api.py` signatures, one after another. The squares were classified from the diff and add up to the PR's 378 (160 + 84 + 134).
 - Label each strip directly, at its right, in its own tone ("24 change behavior", "74 opt back in", "27 old default, removed"). Then no legend table is needed. Gray is explained once ("136 rename only") and reads as context everywhere else.
 - The only code is two tokens: `True` → `False`, plus the one argument the tests add. The old file list with +/− counts and per-file captions is gone, because the directory and its line count say enough. On a phone each label drops under its strip.
 
@@ -84,9 +84,9 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft notes to copy:**
 
-1. **Keep only the two columns that changed.** Three rows (client, shared, server) and two columns (the old server module and the new shared one) make six cells. The real matrix has 8 × 8 groups, but the other cells did not change and do not carry the idea. A bracket marks the two rows that ship in browser chunks, because that is why the client cell matters.
-2. **Write the change in the cell.** A removed count reads `40 → 0` with the old number struck, in a dashed red cell. A new count is a plain green number, and a count that only dropped (`19 → 13`, server code) is amber. The glowing `client` cell is the hero: it is the import the browser test forbids. The cells come from counting import statements at the PR's base and merge commits, with tests left out.
-3. **Put the example with its column.** Under the new column's header, a `FlightRouterState` chip and "+ 20 types moved here" tell the reader what the new imports point at. The two value imports of a `const enum` are left out. They matter in review, but they are a second idea for the prose. On a phone the grid keeps its shape with narrower columns, and the file names wrap at `/`.
+1. **Keep only the two columns that changed.** Three rows (client, shared, server) and two columns (the old server module and the new shared one) make six cells. The real matrix has 8 × 8 groups, but the other cells did not change and do not carry the idea. A line under two of the row names says "in browser chunks", because that is why the client cell matters.
+2. **Write the change in the cell.** A removed count is a red `0` with the old `40` struck beside it. A new count is a plain green number, and a count that only dropped (`19` to `13`, server code) is amber. The ringed `client` cell is the hero: it is the import the browser test forbids. The cells come from counting import statements at the PR's base and merge commits, with tests left out.
+3. **One example names the rest.** A line under the grid, "`FlightRouterState` and 20 more types moved to the new file", tells the reader what the new imports point at. The two value imports of a `const enum` are left out. They matter in review, but they are a second idea for the prose. On a phone the grid keeps its shape with narrower columns, and the file names wrap at `/`.
 
 ### `impact-map`
 
@@ -101,8 +101,8 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes to copy:**
 
 1. **A few callers stand for the fan.** Four matchers (`toEqual`, `toStrictEqual`, `toHaveBeenCalledWith`, `toThrowError`) and a gray "+ 14 more calls" show how wide the reach is without listing 18 call sites. Unchanged callers and their wires are gray. `toThrowError` is amber, and its wire is the one green "new call".
-2. **One hero inside the changed function.** `equals(a, b)` is a plain box. The new `isErrorEqual` inside it glows green, with what it compares in four words (`name · message · cause · props`). The removed rule, `a.message === b.message`, sits struck out below the box, not mixed in.
-3. **One example, one verdict.** A small card takes the PR's own test case (`MyError('hi', 'a')` vs `MyError('hi', 'b')` under `toEqual`) and shows `before ✓ now ✕`. The diff it prints, the one-way `cause` rule, and Vitest's own changed assertions go in the prose. On a phone the callers stack and their wires join two trunks (gray and green) down to the function.
+2. **One hero inside the changed function.** `equals(a, b)` is a plain box. The new `isErrorEqual` inside it is green, with the ring, the word "new", and what it compares in four words (`name, message, cause, props`). The removed rule, `a.message === b.message`, sits struck out below the box, not mixed in.
+3. **One example, one verdict.** A small card takes the PR's own test case (`MyError('hi', 'a')` vs `MyError('hi', 'b')` under `toEqual`) and gives the verdict in words: before "equal, passes", after "differ, fails". The diff it prints, the one-way `cause` rule, and Vitest's own changed assertions go in the prose. On a phone the callers stack and their wires join two trunks (gray and green) down to the function.
 
 ### `storyboard`
 
@@ -116,9 +116,9 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft notes**
 
-- One toy example runs through every panel: `customer_user` and their orders, with the count going 0 → 1 → 2 → 1. The last step is the PR's own test (2 → 1 when `order_2` expired and was deleted). Each panel is the same tiny picture: a 2–4 word title, the orders as chips, the count in a circle, and the one function name under it. Files, +/− counts, code, and checklists are left to the prose.
-- The change grammar sits on the chips: the new column and the new order are green, the deleted order is red, dashed, and struck. The top edge says what the step is: green for new code, amber for a path that changed.
-- One hero: the count after `order_created()`, the hot path every new order takes, with a thicker ring and a glow. The other counts keep a thin ring.
+- One toy example runs through every panel: `customer_user` and their orders, with the count going 0 → 1 → 2 → 1. The last step is the PR's own test (2 → 1 when `order_2` expired and was deleted). Each panel is the same tiny picture, on the same rows: a 2–4 word title, the count, the orders as chips, and the one function name under them. Files, +/− counts, code, and checklists are left to the prose.
+- The change grammar sits on the chips: the new column and the new order are green, the deleted order is red, dashed, and struck. The step's number says what the step is: green for new code, amber for a path that changed.
+- One hero: the panel of `order_created()`, the hot path every new order takes, with the ring.
 
 ### `sequence`
 
@@ -133,8 +133,8 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes to copy.**
 
 - Keep only the actors the reorder needs: t_a, t_b, and the `Mutex` with its queue beside it. t0 is a three-word note, "held by t0", not a lifeline, and the PR test's six steps become three messages. The budget, the permit count, and the test's assertion go in the prose.
-- One hero: t_a's `lock()` with its budget spent. Before, it is a dashed red arrow that ends in ✕ short of the `Mutex`, and the queue stays `[ ]`. After, it is a thick green arrow that lands, and the queue reads `[t_a]`. The last arrow, `wake t_b` against `wake t_a`, follows from it without a verdict banner.
-- The queue state is the toy data: `[ ]`, `[t_b]` against `[t_a]`, `[t_a, t_b]`. Every label is a call or a value, at most four words.
+- One hero: t_a's `lock()` with its budget spent. Before, it is a dashed red arrow that ends in ✕ short of the `Mutex`, and the queue stays an empty dashed cell. After, it is a thick green arrow that lands, and `t_a` sits in the queue. The last arrow, `wake t_b` against `wake t_a`, follows from it without a verdict banner.
+- The queue is the toy data, drawn as cells right beside the `Mutex` that owns it: empty, then `t_b`, against `t_a`, then `t_a` `t_b`. Every label is a call or a value, at most four words.
 
 ### `control-flow`
 
@@ -166,7 +166,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 - Three states and five arrows, as a textbook draws a circuit breaker: `closed`, `open`, `half-open`, with `failure`, `resetTimeout`, and `success` in gray. The `pendingClose` flag, the half-open → open failure edge, and the event names stay in the prose.
 - One hero: the green arrow from half-open to closed, labeled with the PR test's own call, `fire(400)` and `filtered`. The old behavior is a dashed red self-loop under half-open, labeled `stuck here` and struck through, so new and removed sit next to each other.
-- A static SVG with a `viewBox` and fixed label positions is enough for three nodes. On a phone the labels get a larger font size so they stay readable after the picture scales down.
+- A triangle is the layout every reader knows from textbooks, so nothing wider is needed. The phone gets its own drawing of the same triangle at 366 units, with its words at full size.
 
 ### `trace`
 
@@ -176,14 +176,14 @@ Copy the craft, never the content: your tour draws its own change.
 
 **The change.** Rendering a page of commits looked users up one email at a time: `GetUserByEmail` ran once per author and again for every commit's committer, at 2 queries each. Now `ValidateCommitsWithEmails` and `ParseCommitsWithSignature` each collect the page's emails and make one `GetUsersByEmails` call: 3 `IN (…)` queries, however many commits there are.
 
-**Why a trace.** The PR is an N+1 fix, and its claim is a count under a workload. Two runs drawn as tick strips on one query axis show that claim and nothing else: 106 faded red ticks, then 6 glowing green ones.
+**Why a trace.** The PR is an N+1 fix, and its claim is a count under a workload. Two runs drawn as tick strips on one query axis show that claim and nothing else: 106 gray ticks, then 6 green ones.
 
 **Craft notes to copy.**
 
 - One scale for both runs, counted in real units: queries, from reading the code, not invented milliseconds. The workload is the toy example, named once above the strips: one page of 50 commits (`CommitsRangeSize`), e.g. by 3 authors. That gives 3 + 50 calls at 2 queries each, or 106.
 - Leave out what the idea doesn't need. The call frames, the zoom lens, and the unchanged `GetLatestCommitStatus` per commit all belong in the prose. Each strip has only its function name, a label that multiplies out to its total (`53 calls × 2 queries`, `2 calls × 3 queries`), and the total at the end of the strip.
 - Let the ticks show the multiplication. The queries of one call sit close together, and a wider gap ends the call: pairs before, triples after. A reader counting ticks against the label never finds ticks the label doesn't explain.
-- The hero is the short strip. It glows, and its number is the biggest thing in the figure. The long strip is the removed path: faded, with its function name struck through. The empty width after the 6 shows the saving, so it needs no box or label.
+- The hero is the short strip: the only color in the figure, with its number as big as the long one's. The empty width after the 6 shows the saving, so it needs no box or label.
 
 ### `data-flow`
 
@@ -198,8 +198,8 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes to copy.**
 
 - **One header is enough.** Proto and Host follow the same rule, so drawing all three only repeats it three times. The figure follows `X-Forwarded-For: 198.51.100.7` from a client at `203.0.113.9`, and the prose names the other two headers.
-- **The same small picture twice.** Before and after are the same three boxes (client, Caddy, upstream app) at the same positions. Before: the forged value flows through in red dashes and lands struck out in the upstream's value. After: its wire ends in ✕ at a green `trusted_proxies` bar, the one hero, and an amber `RemoteAddr` wire carries the value that now wins.
-- **Mark untrusted input by its border.** The client's header sits in a dashed chip, so "anyone can write this" needs no caption. The figure is a static inline SVG, with a stacked portrait copy for phones.
+- **The same small picture twice.** Before and after are the same three boxes (client, Caddy, upstream app) at the same positions. Before: the forged value flows through in red dashes and lands in red in the upstream's header. After: its wire ends in ✕ at a green Caddy with `trusted_proxies`, the one hero, and a green wire carries the real IP on.
+- **Mark untrusted input by its border.** The client's header sits in a dashed red box, so "anyone can write this" needs no caption. The figure is a static inline SVG, with a stacked portrait copy for phones.
 
 ### `schema`
 
@@ -214,7 +214,7 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes**
 
 - Draw only the columns the migration moves. The revision table has three rows: `object_id` (amber, with `page_id` struck before it) and the two new content type columns (green). The other six columns, the indexes, and the four foreign keys that only follow the rename are left out.
-- The changed relationship is drawn twice between the same two columns: the dropped FK as a faded red dashed arc, and the new pointer as the glowing amber dotted hero. Each has a two-word label on the wire ("FK dropped", "matched as text").
+- The changed relationship is drawn twice between the same two columns: the dropped foreign key as a red dashed arc, and the new pointer as the amber hero. Each has a label of three words beside its wire ("foreign key dropped", "matched as text").
 - Toy data instead of types: the revision of page 7 "About us" from the test fixture. `"7"` sits in `object_id` and `7` in `page.id`, so the text match is visible. The content type rows are named (`tests.simplepage`, `wagtailcore.page`) rather than given made-up ids. The phone draws its own stacked SVG, with the wires in the side gutters.
 
 ### `scenario-matrix`
@@ -247,7 +247,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 - Draw one journey only: canvas → ☰ main menu → Save to... → link, against canvas → Share dialog → link. The other entry points (welcome screen, menu item), the session dialog, and the removed padlock do not change the click count, so they go in the prose.
 - Each screen is a small sketch of the real UI with its real labels, two or three items, and a numbered badge on the clicked item. The after row keeps the before row's columns, and one long arrow crosses the empty third column, so the saved step shows as a gap.
-- One hero: the new Share button, amber (it replaces the users icon) with a glow. The Share dialog is green because it is new; everything else is gray.
+- One hero: the new Share button, in the app's own purple with a green ring, since it is the real button and it is new. Everything else is gray, and the tags carry the count: "Before, 3 clicks", "After, 2 clicks".
 
 ## Micro-worlds
 
@@ -264,8 +264,8 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft to copy**
 
 - **Record first, then play it back.** The model runs once and calls `emit(line, from, to, label, why, changedState)` on each line that matters. The step buttons and the scrubber only pick an index into that array, so the code highlight, the state cards, the arrow, and the run strip always agree. Cards whose value changed on this step are tinted.
-- **The outcome is on screen at rest.** Below the trace sits the whole run as a strip of attempts, with each gap scaled to its wait. Under it is the same run on the old code, dashed. Before any stepping, the reader sees "5 attempts, #1 free, waits 100/200/400" against "4 attempts". The current attempt gets a ring, and the page opens on the step where the new hook returns `false`.
-- **Messages are arrows between the real boxes.** Each arrow is measured with `getBoundingClientRect`, so it survives the phone layout, where it runs vertically and its label sits on the lower box's corner. It is labeled with what the call returns (`→ false`, `100 ms`). The hero actor, the new hook, has the thicker border and the thicker arrow. Code lines show the change grammar as gutter bars (green added, amber changed) and struck dashed lines for what was removed, so "the line that runs" and "the line the PR added" read together.
+- **The outcome is on screen at rest.** Beside the code sits the whole run on the old code, dashed, as a strip of attempts with each gap scaled to its wait, and under it the same run on the new code. Before any stepping, the reader sees "4 attempts" against "5 attempts, #1 free, waits 100/200/400". The current attempt gets a ring, and the page opens on the step where the new hook returns `false`.
+- **Messages are arrows between the real boxes.** Each arrow is measured with `getBoundingClientRect`, so it survives the phone layout, where it runs vertically and its label sits on the lower box's corner. It is labeled with what the call returns (`→ false`, `100 ms`). The hero actor, the new hook, is green, with the ring and the thicker arrow. Code lines show the change grammar as fills (green added, amber changed, red removed), and a dark bar marks the line that runs, so "the line that runs" and "the line the PR added" read together.
 
 ### `before-after`
 
@@ -279,7 +279,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft to copy**
 
-- **Mirror the two versions around a shared spine.** Old code goes on the left in a dashed red frame, new code on the right in a solid green frame, and the variable names run down the middle. Each row is then one comparison: the code expression is small and gray, the value is large. Every row that differs is tinted amber, and only the first one (the cause) gets the ring and the large value, so the eye skips the downstream rows that differ as a result.
+- **Mirror the two versions around a shared spine.** Old code goes on the left and new code on the right, on two plain cards tagged Before and After, and the variable names run down the middle. Each row is then one comparison: the value, and the code that made it only where the two differ. Every row that differs is tinted amber, and only the first one (the cause) gets the ring and the large value, so the eye skips the downstream rows that differ as a result.
 - **Compute the explanation instead of writing it.** The model's `differenceInMonths` logs the branches it takes (the late-February rule, where `dateLeft` lands, the last-day-of-month rule). A prose row renders that log for each side: "dateLeft is Aug 31, 2021, the start date… lands on Oct 1, 2021, after Sep 30, 2021: the last month is not full. 1 − 1 = 0". It stays true for any dates the reader picks.
 - **Help the reader find the inputs that differ.** Both models run on every start date in the year against the next 367 end dates, drawn as a 12 × 31 heat calendar. The 29th–31st columns and Feb 28 light up: "73 of 133,955 intervals differ". A second calendar shows which end dates differ for the chosen start. Clicking a cell sets the input, so the reader can move from the pattern to a single case in one click.
 
@@ -296,7 +296,7 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft to copy**
 
 - **Simulate the race; don't hand-draw it.** A small discrete-event loop runs the transcribed old and new `internalMutate`, plus the hook's revalidation discard rules, on the same inputs. Timers are ordered by time, then by when they were set, as `setTimeout` orders them, and a `getTimestamp` counter works like SWR's. The lanes are drawn from the loop's log, so every slider position shows what the code would do, including cases the author never thought of.
-- **Mark the hazards in the lanes themselves.** The overlap window is shaded amber. A discarded request is dashed and faded. A value on the page that no in-flight request explains is hatched red. Each lane's caption states its outcome with numbers ("fails at 30 ms: rolls back to 1 before, 0 after"; "1 for 20 ms after both POSTs failed"), so the picture reads at rest without a closing banner.
+- **Mark the hazards in the lanes themselves.** The overlap window is shaded amber. A discarded request is dashed and faded. A value on the page that no in-flight request explains is red. Each lane's caption states its outcome with numbers ("fails at 30 ms: rolls back to 1 before, 0 after"; "1 for 20 ms after both POSTs failed"), so the picture reads at rest without a closing banner.
 - **Rest on the moment that matters.** The playhead stops where the phantom first appears (30 ms by default), and the two page windows show what the user sees at that moment: `data: 1` in red against `data: 0`. The sweep plays once on load and then holds. Clicking the timeline moves the playhead, so the reader can inspect any instant.
 
 ### `state-explorer`
@@ -311,8 +311,8 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft notes to copy.**
 
-- **Show each refusal in two places.** A `✕ commit refused · P2028` badge goes on the node that refused (the where). The full error goes in the log (the what). In the log, the part of the message the PR changed is in amber, found by taking the common prefix with the old message, and the old message is struck through under it. Every refusal is a before/after comparison without a toggle.
-- **Draw the states inside the structure that holds them.** Zones for the `clients` map, the `closed_txs` LRU, and "neither map" make `get_client`'s lookup order the layout itself. The changed type sits in the hero zone's header: `LruCache<TxId, ~~()~~ Option<ClosedTx>>`. The removed `Aborted` variant stays visible, drawn dashed, faded, and struck through.
+- **Show each refusal in two places.** A `✕ commit refused` badge goes on the node that refused (the where). The full error goes in the log (the what). In the log, the part of the message the PR changed is in amber, found by taking the common prefix with the old message, and the old message is struck through under it. Every refusal is a before/after comparison without a toggle.
+- **Draw the states inside the structure that holds them.** Zones for the `clients` map, the `closed_txs` LRU, and "neither map" make `get_client`'s lookup order the layout itself. The changed type sits in its zone's header: `LruCache<TxId, ~~()~~ Option<ClosedTx>>`. The removed `Aborted` variant stays visible, dashed and struck through.
 - **Model what the message depends on, and start from the PR's test.** The default state replays `tx_expiration_cycle` (timeout 1000 ms, commit at 1500 ms), so the refusal is already drawn. A simulated clock plus "wait 500 ms" shows that the elapsed time is measured at the refused call. The wires are computed from the laid-out boxes with a ResizeObserver: curves on a desktop, a side bus on a phone.
 
 ### `record-bench`
@@ -328,5 +328,5 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes to copy.**
 
 - **Make the invisible visible.** Whitespace is drawn as glyph pills (`␣`, `\n`, `\t`). The normalize cell is a character diff of its input: removed characters struck through in red, characters whose case changed in amber, and a count ("2 removed, 23 lowercased").
-- **Repeat a value only where it changes.** The context stages (cast, validations) are narrow, muted, and in words ("a String stays a String", "the normalized value"). The eye goes to the glowing green normalize column, the stored row, and the database verdict.
-- **Add a lookup lane under the record lanes, on the same stage columns.** A bracket header, `NormalizedValueType#cast: normalize(super(value))`, spans cast and normalize. The keyword finder visibly passes through the same type, and the SQL-string form hatches those stages out and ends in a red `false`. The inputs are Ruby literals (`"…\n"`, `nil`), typed as they would be in a console, which opens the `nil` branch. The defaults are the PR's own CHANGELOG example.
+- **Repeat a value only where it changes.** The context stages (cast, validations) are a gray word each, with no box ("unchanged", "normalized"). The eye goes to the ringed green normalize column, the stored row, and the database verdict.
+- **Add a lookup lane under the record lanes, on the same stage columns.** The keyword finder visibly passes through the same stages, and the SQL-string form hatches those stages out and ends in a red `false`. The inputs are Ruby literals (`"…\n"`, `nil`), typed as they would be in a console, which opens the `nil` branch. The defaults are the PR's own CHANGELOG example.

@@ -1,59 +1,50 @@
 <div class="scene" data-technique="state-explorer">
 <div class="controls">
-  <fieldset><legend>send to the transaction</legend><div class="row"><button type="button" data-op="query">query</button><button type="button" data-op="commit">commit</button><button type="button" data-op="rollback">rollback</button></div></fieldset>
-  <fieldset><legend>time</legend><div class="row"><button type="button" data-op="wait">wait 500 ms</button><span class="small se-clock"></span></div></fieldset>
-  <fieldset><legend>elsewhere</legend><div class="row"><button type="button" data-op="evict">100 newer transactions close</button><button type="button" data-op="start">start over</button></div></fieldset>
+  <fieldset><legend>Send to the transaction</legend><div class="row"><button type="button" data-op="query">query</button><button type="button" data-op="commit">commit</button><button type="button" data-op="rollback">rollback</button></div></fieldset>
+  <fieldset><legend>Time</legend><div class="row"><button type="button" data-op="wait">wait 500 ms</button><span class="small se-clock"></span></div></fieldset>
+  <fieldset><legend>Elsewhere</legend><div class="row"><button type="button" data-op="evict">100 newer transactions close</button><button type="button" data-op="start">start over</button></div></fieldset>
 </div>
 <div class="se-m">
   <svg class="se-w" aria-hidden="true"><defs><marker id="se-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker><marker id="se-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs><g></g></svg>
-  <section class="se-z"><span class="label">clients · open actors</span>
+  <section class="se-z"><span class="label">Open</span>
     <div class="se-n" data-s="Open"><b>Open</b><span class="bar muted se-t"></span><span class="small">timeout 1000 ms</span></div>
-    <div class="se-n se-gone"><b>Aborted</b><span class="small">CachedTx::Aborted · never set, removed</span></div>
+    <div class="se-n se-gone"><b>Aborted</b><span class="small">never set, removed</span></div>
   </section>
-  <section class="se-z se-hero"><span class="label">closed_txs · the last 100 closed</span>
+  <section class="se-z se-hero"><span class="label">The last 100 closed</span>
     <code class="code">LruCache&lt;TxId, <span class="bad strike">()</span> <span class="warn">Option&lt;ClosedTx&gt;</span>&gt;</code>
     <div class="se-n" data-s="Committed"><b>Committed</b><span class="se-via small">after commit</span><code class="good">Some(ClosedTx::Committed)</code></div>
     <div class="se-n" data-s="RolledBack"><b>Rolled back</b><span class="se-via small">after rollback</span><code class="good">Some(ClosedTx::RolledBack)</code></div>
     <div class="se-n" data-s="Expired"><b>Expired</b><span class="se-via small">after the timeout</span><code class="good">Some(ClosedTx::Expired { start_time, timeout })</code></div>
   </section>
-  <section class="se-z"><span class="label">neither map</span>
-    <div class="se-n" data-s="NotFound"><b>not found</b><span class="small">evicted: 100 newer transactions closed after it</span></div>
+  <section class="se-z"><span class="label">Forgotten</span>
+    <div class="se-n" data-s="NotFound"><b>not found</b><span class="small">100 newer ones closed after it</span></div>
   </section>
 </div>
-<div class="term se-log" data-title="query engine · one interactive transaction · clock simulated"></div>
-<p class="small">Timeout and queries from the PR's test tx_expiration_cycle; every message is the code's.</p>
+<div class="term se-log" data-title="Query engine, simulated clock"></div>
+<p class="small">The run of the pull request's own test, tx_expiration_cycle</p>
 <style>
-.se-m{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,.9fr);column-gap:7rem;width:100%;margin-top:.6rem}
-.se-z{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.8rem;padding:1.9rem .8rem .8rem;border:.12rem dashed var(--line);border-radius:.8rem}
-.se-z>.label{position:absolute;top:.5rem;left:.8rem}
-.se-z>.code{align-self:flex-start;font-size:.85rem}
-.se-hero{border:.2rem solid var(--warn);box-shadow:0 0 0 .35rem color-mix(in srgb,var(--warn) 16%,transparent)}
-.se-n{position:relative;z-index:1;display:flex;flex-direction:column;gap:.25rem;padding:.5rem .75rem;border:.14rem solid var(--line);border-radius:.6rem;background:var(--paper);text-align:left}
-.se-n code{font:.78rem monospace;color:var(--c);white-space:normal}
+.se-m{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr) minmax(0,.85fr);column-gap:6.2rem;width:100%;margin-top:.4rem}
+.se-z{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.8rem;padding:2.2rem .8rem .8rem;border-radius:.8rem;background:color-mix(in srgb,var(--muted) 9%,transparent)}
+.se-z>.label{position:absolute;top:.6rem;left:.8rem;color:var(--muted)}
+.se-z>.code{align-self:flex-start;padding:0;background:none}
+.se-n{position:relative;z-index:1;display:flex;flex-direction:column;gap:.25rem;padding:.55rem .8rem;border:1.5px solid var(--line);border-radius:.55rem;background:var(--card);text-align:left}
+.se-n code{padding:0;background:none;font:.8rem var(--mono);color:var(--c);white-space:normal}
 .se-n .bar{--v:0%;height:.5rem}
-.se-n.on{border:.26rem solid var(--fg);box-shadow:0 .3rem 1rem color-mix(in srgb,var(--fg) 22%,transparent)}
-.se-n.on b::after{content:' ● here';font-size:.72rem}
-.se-gone{border-style:dashed;border-color:var(--bad);opacity:.5}
-.se-gone b{color:var(--bad);text-decoration:line-through}
+.se-n.on{border-color:var(--fg);box-shadow:0 0 0 4px light-dark(#c8d1da,#5b6673)}
+.se-gone{border-style:dashed;border-color:var(--bad-line);background:var(--bad-bg)}
+.se-gone b{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
 .se-via{display:none}
-.se-x{position:absolute;right:-.7rem;top:-.95rem;z-index:2}
+.se-x{position:absolute;right:-.5rem;top:-.95rem;z-index:2}
 .se-w{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.se-w g path{fill:none;stroke:var(--muted);stroke-width:1.6}
-.se-w g path.hot{stroke:var(--fg);stroke-width:3.2}
-#se-a path{fill:var(--muted)} #se-b path{fill:var(--fg)}
-.se-l{position:absolute;z-index:1;translate:-50% -50%;padding:0 .25rem;background:var(--paper);font-size:.78rem;font-weight:650;color:var(--muted);white-space:nowrap}
+.se-w g path{fill:none;stroke:var(--edge);stroke-width:1.75}
+.se-w g path.hot{stroke:var(--fg);stroke-width:3}
+#se-a path{fill:var(--edge)} #se-b path{fill:var(--fg)}
+.se-l{position:absolute;z-index:1;translate:-50% -50%;padding:0 .3rem;border-radius:.3rem;background:var(--paper);font-size:.87rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .se-l.hot{color:var(--fg)}
 .se-log{max-width:none;min-height:9.5rem;margin-top:.4rem}
-.se-log .was{color:var(--bad);text-decoration:line-through;opacity:.75}
+.se-log .was{color:#ffaba3;text-decoration:line-through;text-decoration-thickness:1px}
 .se-chip{position:absolute;left:0;top:0;z-index:3}
-@media (max-width:700px){
-  .se-m{grid-template-columns:1fr;row-gap:1.4rem}
-  .se-z{padding:1.9rem 2.6rem .8rem}
-  .se-z>.label{left:2.6rem}
-  .se-n[data-s=Open]{margin-top:1.4rem}
-  .se-l:not(.q){display:none}
-  .se-via{display:block}
-}
+@media (max-width:700px){.se-m{grid-template-columns:minmax(0,1fr);row-gap:1.4rem}.se-z{padding:2.2rem 2.6rem .8rem}.se-z>.label{left:2.6rem}.se-n[data-s=Open]{margin-top:1.4rem}.se-l:not(.q){display:none}.se-via{display:block}}
 </style>
 <script>
 // The model: query-engine/core/src/interactive_transactions at the PR head.
@@ -135,7 +126,7 @@ function render() {
   document.querySelectorAll('.se-x').forEach(x => x.remove())
   if (tx.refused) {
     const here = node(tx.state)
-    here.insertAdjacentHTML('beforeend', `<span class="chip bad se-x">✕ ${tx.refused} refused · P2028</span>`)
+    here.insertAdjacentHTML('beforeend', `<span class="chip bad se-x">✕ ${tx.refused} refused</span>`)
     if (!scene.reducedMotion) here.animate([{ translate: '-.3rem' }, { translate: '.3rem' }, { translate: '0' }], 300)
   }
   $('.se-t').style.setProperty('--v', `${Math.min(tx.now / TIMEOUT, 1) * 100}%`)
@@ -147,7 +138,7 @@ function render() {
 // Wires, drawn from the laid-out boxes so they follow the desktop row and the phone column:
 // curves across the gaps on a desktop, a bus down the side on a phone.
 const machine = $('.se-m')
-const EDGES = [['Open', 'Committed', 'commit'], ['Open', 'RolledBack', 'rollback'], ['Open', 'Expired', 'timeout · 1000 ms'], ['Committed', 'NotFound'], ['RolledBack', 'NotFound'], ['Expired', 'NotFound']]
+const EDGES = [['Open', 'Committed', 'commit'], ['Open', 'RolledBack', 'rollback'], ['Open', 'Expired', '1000 ms'], ['Committed', 'NotFound'], ['RolledBack', 'NotFound'], ['Expired', 'NotFound']]
 function box(s) {
   const m = machine.getBoundingClientRect(), r = node(s).getBoundingClientRect()
   return { l: r.left - m.left, r: r.right - m.left, t: r.top - m.top, y: (r.top + r.bottom) / 2 - m.top }
