@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.13.1
 
+Changes since 0.13.0.
+
+- The code in a tour is colored as on the canvas, in light and dark. Before, it was plain text.
+- A reader who can only view a tour ends with the plan to copy and a link to the pull request. Before,
+  the last step offered **Confirm plan**, which could not save for them.
+- In AI Chat, on the canvas and in a tour, your messages have a bar in the accent color, apart from the
+  bar of a quote.
 - `pr-review tour prepare` puts the comments of the pull request or merge request in the tour's prompt,
   without the canvas comment, the comment that links a tour, and GitLab's internal notes. Before, the
   agent read them itself, and the canvas zip came with them. A project with its own `tour.md` puts
@@ -18,6 +25,14 @@
   installed, such as with `npx skills add`. Before, they called any copy that `install-skill` did not
   make outdated. When a directory that `install-skill` did not make really differs, the hint is
   `pr-review install-skill --force`, since `pr-review upgrade` leaves it alone.
+
+### Upgrade from 0.13.0
+
+1. Run `pr-review upgrade` in each project. The `pr-tour` skill changed, so `doctor` calls the 0.13.0
+   copy outdated until then. Commit and push the refreshed copy. The other three skills are the same.
+2. Restart the running `pr-review serve`, so the review page runs the new version.
+3. If the project has its own `tour.md`, add `{{CONVERSATION}}` to it, as described above. Without it,
+   the template keeps working as before.
 
 ## 0.13.0
 
