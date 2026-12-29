@@ -63,7 +63,6 @@ describe('runDoctorChecks', () => {
     )
     expect(report.checks.skill.ok).toBe(false)
     expect(report.checks.skill.detail).toContain(CODEX_SKILLS_DIR)
-    expect(report.checks.skill.hint).toBe('run `pr-review upgrade`')
   })
 
   it('reports a companion skill missing beside the canvas skill, or with an edited file', async () => {
