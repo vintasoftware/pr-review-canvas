@@ -1,25 +1,23 @@
 <div class="scene" data-technique="screen">
-  <div class="sc">
-    <figure><span class="tag">Before</span>
+  <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.6rem">
+    <div class="col"><span class="tag">Before</span>
       <div class="ui old"><p>Good news for the island:</p>
         <div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
           <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
-    </figure>
-    <figure><span class="tag now">After</span>
+    </div>
+    <div class="col"><span class="tag now">After</span>
       <div class="ui new"><p>Good news for the island:</p>
         <div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
           <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p>
           <em class="pin" style="left: -11px; top: 50%">1</em><em class="pin" style="left: 32px; top: 1px">2</em><em class="pin" style="right: 34px; bottom: -9px">3</em><em class="pin" style="right: -9px; top: -9px">4</em></div></div>
-    </figure>
+    </div>
   </div>
   <ol class="spec">
     <li>Indent <s>36</s> <b>0</b> px, icon gone</li><li>Avatar <s>40</s> <b>32</b> px</li><li>Text <s>15</s> <b>14</b> px, 4 lines at most</li><li>Corner <s>8</s> <b>12</b> px</li>
   </ol>
   <style>
-    .sc { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; width: 100%; }
-    .sc figure { display: grid; gap: 0.6rem; align-content: start; margin: 0; }
     /* The app in its own colors, whatever the reader's theme. */
-    .ui { padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
+    .ui { width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
     .ui p { margin: 0; }
     .q { position: relative; margin-top: 16px; }
     .who { display: flex; align-items: center; gap: 10px; }
@@ -42,7 +40,6 @@
     .spec s { color: var(--bad); text-decoration-thickness: 1px; }
     .spec b { color: var(--good); }
     @media (max-width: 40rem) {
-      .sc { grid-template-columns: 1fr; }
       .spec { flex-direction: column; }
     }
   </style>

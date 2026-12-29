@@ -1,6 +1,6 @@
 <div class="scene" data-technique="sequence">
-  <div class="sq">
-    <figure><span class="tag">Before</span>
+  <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.5rem 3rem">
+    <div class="col"><span class="tag">Before</span>
       <svg class="draw" viewBox="0 0 390 236" role="img" aria-label="Before: t_a never joins the queue, so t_b is woken first">
         <path class="life" d="M36 38V232M144 38V232M256 38V232"/>
         <g class="node"><rect x="4" y="2" width="64" height="36" rx="8"/><text class="name mid" x="36" y="25">t_a</text></g>
@@ -12,8 +12,8 @@
         <path class="edge" d="M144 156H254"/><text class="code mid" x="200" y="146">lock()</text><g class="node "><rect x="270" y="142" width="40" height="28" rx="6"/><text class="code mid" x="290" y="161">t_b</text></g>
         <path class="edge" d="M256 212H146"/><text class="name mid" x="200" y="202">wake t_b</text>
       </svg>
-    </figure>
-    <figure><span class="tag now">After</span>
+    </div>
+    <div class="col"><span class="tag now">After</span>
       <svg class="draw" viewBox="0 0 390 236" role="img" aria-label="After: t_a joins the queue first and is woken first">
         <path class="life" d="M36 38V232M144 38V232M256 38V232"/>
         <g class="node"><rect x="4" y="2" width="64" height="36" rx="8"/><text class="name mid" x="36" y="25">t_a</text></g>
@@ -25,17 +25,12 @@
         <path class="edge" d="M144 156H254"/><text class="code mid" x="200" y="146">lock()</text><g class="node "><rect x="270" y="142" width="40" height="28" rx="6"/><text class="code mid" x="290" y="161">t_a</text></g><g class="node "><rect x="314" y="142" width="40" height="28" rx="6"/><text class="code mid" x="334" y="161">t_b</text></g>
         <path class="edge" d="M256 212H38"/><text class="name mid" x="200" y="202">wake t_a</text>
       </svg>
-    </figure>
+    </div>
   </div>
   <p class="small">t0 holds the lock while both ask for it</p>
   <style>
-    .sq { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 3rem; width: 100%; }
-    .sq figure { display: grid; gap: 0.8rem; margin: 0; }
     .sq-x { stroke: var(--bad-line); stroke-width: 3; stroke-linecap: round; }
     .sq-none { fill: none; stroke: var(--edge); stroke-dasharray: 4 4; }
     .life { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 4; }
-    @media (max-width: 40rem) {
-      .sq { grid-template-columns: 1fr; }
-    }
   </style>
 </div>

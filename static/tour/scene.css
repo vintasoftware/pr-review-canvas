@@ -304,9 +304,6 @@ p.small {
   text-decoration-thickness: 1px;
   text-decoration-color: var(--bad-line);
 }
-.fade {
-  opacity: 0.6;
-}
 .icon {
   width: 1.3em;
   height: 1.3em;
@@ -449,8 +446,8 @@ p.small {
 .zone {
   fill: color-mix(in srgb, var(--muted) 9%, transparent);
 }
-/* A node is a group whose first shape is its outline. Its name and code keep their gray on the tone's
-   fill, and its notes take the tone. */
+/* A node is a group whose first shape is its outline. Its notes take its tone; its name and code keep
+   their gray on the tone's fill, unless they have a tone of their own. */
 .node > :first-child {
   fill: var(--c-bg, var(--card));
   stroke: var(--c-line, var(--line));
@@ -459,11 +456,11 @@ p.small {
 .node.bad > :first-child {
   stroke-dasharray: 5 4;
 }
-.node > .name {
-  fill: var(--fg);
+:where(.node > .name) {
+  --c: var(--fg);
 }
-.node > .code {
-  fill: var(--muted);
+:where(.node > .code) {
+  --c: var(--muted);
 }
 .node.solid > :first-child {
   fill: var(--c, var(--fg));
@@ -488,8 +485,10 @@ p.small {
 .edge.open {
   marker-end: none;
 }
-/* The ring again, for a shape: a box shadow draws nothing in an SVG. */
-.draw .hero {
+/* The ring again, for a shape: a box shadow draws nothing in an SVG. A node wears it on its outline, since
+   a filter softens the words it covers. */
+.draw .hero:not(.node),
+.node.hero > :first-child {
   --ring: var(--c-ring, var(--line));
   filter: drop-shadow(2.4px 0 0 var(--ring)) drop-shadow(-2.4px 0 0 var(--ring))
     drop-shadow(0 2.4px 0 var(--ring)) drop-shadow(0 -2.4px 0 var(--ring));

@@ -18,14 +18,16 @@ const ARROWHEADS = ['edge', 'good-line', 'bad-line', 'warn-line', 'blue-line', '
   .join('')
 
 /**
- * The document a scene is drawn in: the kit's styles, arrowheads, and runtime, inline, then the scene.
+ * The document a scene is drawn in: the kit's styles and the runtime, inline, then the scene. The kit's
+ * arrowheads come last, so a scene that asks for its `svg` finds its own.
  * @param {{ scene: string, kit: string, runtime: string, theme: string }} parts
  */
 export function sceneDocument({ scene, kit, runtime, theme }) {
   return `<!doctype html><html lang="en" data-theme="${theme}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${POLICY}"><title>scene</title>
 <style>${kit}</style><script>${runtime}</script></head>
-<body><svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>${ARROWHEADS}</defs></svg><main class="scene-root"><div class="scene-fit">${scene}</div></main></body></html>`
+<body><main class="scene-root"><div class="scene-fit">${scene}</div></main>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>${ARROWHEADS}</defs></svg></body></html>`
 }
 
 /**

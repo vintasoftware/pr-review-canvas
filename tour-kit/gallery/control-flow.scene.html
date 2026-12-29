@@ -1,6 +1,6 @@
 <div class="scene" data-technique="control-flow">
-  <div class="cf">
-    <figure><span class="tag">Before</span>
+  <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.5rem 3rem">
+    <div class="col"><span class="tag">Before</span>
       <svg class="draw" viewBox="0 0 390 262" role="img" aria-label="Before: the block's return reaches completed? as no and rolls back">
         <path class="edge" d="M195 42V127"/>
         <path class="edge bad hero" d="M120 160H68V203"/><path class="edge" d="M257 160H322V211"/>
@@ -8,10 +8,10 @@
         <g class="node"><rect x="125" y="4" width="140" height="38" rx="19"/><text class="name mid" x="195" y="28">save; return</text></g>
         <g class="node"><path d="M195 128l66 32-66 32-66-32z"/><text class="name mid" x="195" y="165">completed?</text></g>
         <g class="node bad"><rect x="8" y="214" width="120" height="40" rx="8"/><text class="name mid" x="68" y="239">ROLLBACK</text></g>
-        <g class="node"><rect x="262" y="214" width="120" height="40" rx="8"/><text class="name mid cf-off" x="322" y="239">COMMIT</text></g>
+        <g class="node"><rect x="262" y="214" width="120" height="40" rx="8"/><text class="code mid" x="322" y="239">COMMIT</text></g>
       </svg>
-    </figure>
-    <figure><span class="tag now">After</span>
+    </div>
+    <div class="col"><span class="tag now">After</span>
       <svg class="draw" viewBox="0 0 390 262" role="img" aria-label="After: a new step sets completed = true, so the return commits">
         <path class="edge" d="M195 42V59"/><path class="edge good" d="M195 108V126"/>
         <path class="edge" d="M133 160H68V211"/><path class="edge good hero" d="M270 160H322V203"/>
@@ -19,17 +19,9 @@
         <g class="node"><rect x="125" y="4" width="140" height="38" rx="19"/><text class="name mid" x="195" y="28">save; return</text></g>
         <g class="node good"><rect x="95" y="62" width="200" height="46" rx="8"/><text class="name mid" x="195" y="81">completed = true</text><text class="note mid" x="195" y="99">load_defaults 7.1</text></g>
         <g class="node"><path d="M195 128l66 32-66 32-66-32z"/><text class="name mid" x="195" y="165">completed?</text></g>
-        <g class="node"><rect x="8" y="214" width="120" height="40" rx="8"/><text class="name mid cf-off" x="68" y="239">ROLLBACK</text></g>
+        <g class="node"><rect x="8" y="214" width="120" height="40" rx="8"/><text class="code mid" x="68" y="239">ROLLBACK</text></g>
         <g class="node good solid"><rect x="262" y="214" width="120" height="40" rx="8"/><text class="name mid" x="322" y="239">COMMIT</text></g>
       </svg>
-    </figure>
+    </div>
   </div>
-  <style>
-    .cf { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 3rem; width: 100%; }
-    .cf figure { display: grid; gap: 0.7rem; margin: 0; }
-    .draw .node > .cf-off { fill: var(--muted); font-weight: 400; }
-    @media (max-width: 40rem) {
-      .cf { grid-template-columns: 1fr; }
-    }
-  </style>
 </div>

@@ -1,5 +1,5 @@
 // The gallery teaches a tour's writer how a picture looks, so its own words stay readable: none under
-// 12 px, and none past the edge, in the room a desktop and a phone give a picture.
+// 12 px, and none past the edge, in the room a desktop and a phone give a picture. Measured at rest.
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { galleryEntries } from '../src/tour/gallery.js'
@@ -15,9 +15,15 @@ for (const [device, viewport] of [
   test(`the gallery's words are readable on ${device}`, async ({ page }, { project }) => {
     test.skip(project.name !== 'desktop', 'a picture has the width of its frame, whatever the window')
     await page.setViewportSize(viewport)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    page.on('pageerror', error => {
+      throw error
+    })
     const kit = await sceneKit()
     for (const { slug, file } of await galleryEntries()) {
       const scene = inlineIcons(await readFile(file, 'utf8'))
+      // A page of its own, as in the tour: the script of one picture would stop the next one's.
+      await page.goto('about:blank')
       await page.setContent(sceneDocument({ scene, theme: 'light', ...kit }))
       const unreadable = await page.evaluate(() => {
         const found: string[] = []

@@ -37,10 +37,10 @@ describe("the tour's colors", () => {
 
   it('keep the words of a picture readable on every fill, in both themes', () => {
     const tones = ['--good', '--bad', '--warn', '--blue', '--purple']
-    const grounds = ['--paper', '--card']
+    const grounds = ['--paper', '--card', '--quiet']
     const fills = tones.map(tone => `${tone}-bg`)
     const pairs = [
-      ...['--fg', '--muted'].flatMap(gray => [...grounds, '--quiet', ...fills].map(on => [gray, on])),
+      ...['--fg', '--muted'].flatMap(gray => [...grounds, ...fills].map(on => [gray, on])),
       ...tones.flatMap(tone => [...grounds, `${tone}-bg`].map(on => [tone, on])),
     ]
     /** @param {string | undefined} name @param {number} dark */

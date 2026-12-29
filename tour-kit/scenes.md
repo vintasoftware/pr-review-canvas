@@ -175,7 +175,7 @@ diagram of it whenever it can show the idea.
   removed red; the layering rule the change keeps (or breaks) as a diagonal band. Better than a
   graph once there are more than about eight modules.
 - `impact-map`: a call graph around the changed function: its callers on the left, what it calls
-  on the right, unchanged code that could be affected in gray with a ring, and a count of call
+  on the right, unchanged code that could be affected in gray, and a count of call
   sites. For "what does this change touch".
 - `heatmap`: a treemap of the files the change touches, area by lines changed, color by kind of
   change (mechanical rename, real logic, tests, docs). Shows at a glance where the substance is.
@@ -286,7 +286,7 @@ Scenes:
 - `architecture`: vite#20916, browser errors forwarded to the dev server: two zones, four boxes, and
   a new lane on the HMR socket beside the unchanged one.
 - `lineage`: httpx#1296, three copies of the content handling merged into one `encode_content`.
-- `sankey`: pytest#14520, a 702-line `util.py` split into new modules: four ribbons by lines, one
+- `sankey`: pytest#14520, a 702-line `util.py` split into new modules: five ribbons by lines, one
   rewritten.
 - `heatmap`: httpx#1808, a renamed and flipped default: one square per changed line, three strips.
 - `dependency-matrix`: next.js#82844, shared types moved out of the server: a 3 × 2 grid of import
@@ -400,7 +400,9 @@ Rules:
   wide**: that is the room a desktop frame has, so 1 unit is 1 px, and a wider one shrinks every word
   in it. Never let that drawing shrink onto a phone: draw a second one, 366 wide, and the kit shows
   `<svg class="draw wide" viewBox="0 0 824 …">` on a desktop and
-  `<svg class="draw tall" viewBox="0 0 366 …">` on a phone. Colors in SVG go
+  `<svg class="draw tall" viewBox="0 0 366 …">` on a phone. A before and after pair needs no second
+  drawing: one plain `<svg class="draw" viewBox="0 0 390 …">` for each side, in a `grid` of two columns
+  that stacks on a phone. Colors in SVG go
   through CSS: a tone's class, or `style="fill: var(--good-bg)"`, because a presentation attribute such
   as `fill="var(--good)"` ignores `var()`. A gradient is `url(#id)`; motion without a script is
   `<animate>` and `<animateMotion>`.
@@ -424,8 +426,8 @@ Rules:
 - **The root.** The frame wraps your fragment; start it with
   `<div class="scene" data-technique="…">`, the column the kit lays things out in. A `<style>` and
   a `<script>` may sit inside it. Each scene is its own document in its own frame, so
-  `document.querySelector` finds only its own elements, and two landmarks may reuse the same ids
-  and class names.
+  `document.querySelector` never reaches another landmark's picture, and two landmarks may reuse the
+  same ids and class names.
 - **Its size.** The frame is 848 px wide on a desktop, with room for 824 inside its padding, and as
   wide as the screen on a phone, 390 px with room for 366. 1 rem is 15 px on both, so 824 px is about
   55 rem and 366 px about 24. It is as tall as the scene: nothing is shrunk or
@@ -469,7 +471,7 @@ Rules:
   box `style="text-align: left; align-items: stretch"`), `chip` (a small pill that never wraps:
   keep it to a few words), `tag` and `tag now` (the names of before and after), `hero` (the ring, on
   anything), `banner` (a full-width bar), `big` (a large number or word), `label` (a name over or
-  beside something), `small`, `code` (inline code), `strike`, `fade`, `hatch` (a hatched
+  beside something), `small`, `code` (inline code), `strike`, `hatch` (a hatched
   fill for what cannot happen: a cell, a slot, a box), `stamp` (a rotated verdict on the scene's
   corner).
 - **A diagram in SVG**, inside `<svg class="draw wide">` or `<svg class="draw tall">`: `node`, a `<g>`

@@ -132,7 +132,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft notes to copy.**
 
-- Keep only the actors the reorder needs: t_a, t_b, and the `Mutex` with its queue beside it. t0 is a three-word note, "held by t0", not a lifeline, and the PR test's six steps become three messages. The budget, the permit count, and the test's assertion go in the prose.
+- Keep only the actors the reorder needs: t_a, t_b, and the `Mutex` with its queue beside it. t0, which holds the lock, is one line under the picture, not a lifeline, and the PR test's six steps become three messages. The budget, the permit count, and the test's assertion go in the prose.
 - One hero: t_a's `lock()` with its budget spent. Before, it is a dashed red arrow that ends in ✕ short of the `Mutex`, and the queue stays an empty dashed cell. After, it is a thick green arrow that lands, and `t_a` sits in the queue. The last arrow, `wake t_b` against `wake t_a`, follows from it without a verdict banner.
 - The queue is the toy data, drawn as cells right beside the `Mutex` that owns it: empty, then `t_b`, against `t_a`, then `t_a` `t_b`. Every label is a call or a value, at most four words.
 
@@ -150,7 +150,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 - Draw the textbook shapes: a rounded start, one rectangle for the new step, one diamond, two outcome boxes. The real `ensure` chain has five checks (exception, aborting thread, two `written_indirectly` cases); only `completed?` decides this route, so the others go in the prose.
 - The toy input is the start node itself, `save; return`, so the reader follows one block. The before chart leaves an empty gap where the new step lands in the after chart, and the layout does not move.
-- One hero per panel: the dashed red `no` route to ROLLBACK before, the thick green route from `completed = true` to a filled COMMIT after. The setting shows as two small words in the new box, `load_defaults 7.1`, not as a table.
+- One hero per panel: the dashed red `no` route to ROLLBACK before, the green `yes` route to a filled COMMIT after. The setting shows as two small words in the new box, `load_defaults 7.1`, not as a table.
 
 ### `state-machine`
 
@@ -180,8 +180,8 @@ Copy the craft, never the content: your tour draws its own change.
 
 **Craft notes to copy.**
 
-- One scale for both runs, counted in real units: queries, from reading the code, not invented milliseconds. The workload is the toy example, named once above the strips: one page of 50 commits (`CommitsRangeSize`), e.g. by 3 authors. That gives 3 + 50 calls at 2 queries each, or 106.
-- Leave out what the idea doesn't need. The call frames, the zoom lens, and the unchanged `GetLatestCommitStatus` per commit all belong in the prose. Each strip has only its function name, a label that multiplies out to its total (`53 calls × 2 queries`, `2 calls × 3 queries`), and the total at the end of the strip.
+- One scale for both runs, counted in real units: queries, from reading the code, not invented milliseconds. The workload is the toy example, named once under the strips: one page of 50 commits (`CommitsRangeSize`), e.g. by 3 authors. That gives 3 + 50 calls at 2 queries each, or 106.
+- Leave out what the idea doesn't need. The call frames, the zoom lens, and the unchanged `GetLatestCommitStatus` per commit all belong in the prose. Each strip has only its function name, a label that multiplies out to its total (`53 calls, 2 queries each`, `2 calls, 3 queries each`), and the total at the end of the strip.
 - Let the ticks show the multiplication. The queries of one call sit close together, and a wider gap ends the call: pairs before, triples after. A reader counting ticks against the label never finds ticks the label doesn't explain.
 - The hero is the short strip: the only color in the figure, with its number as big as the long one's. The empty width after the 6 shows the saving, so it needs no box or label.
 
@@ -451,12 +451,12 @@ Copy the craft, never the content: your tour draws its own change.
 
 **What changed.** A second optimistic `mutate` can start while the first is still in flight. When that happens, the second now remembers the data from before any optimistic write (the new `_o` field) as its rollback target. Before, it remembered whatever was on screen, which was the first mutation's optimistic value. So when both requests failed, the page kept showing data that never saved.
 
-**Why a race lab.** The bug exists only when the two requests overlap. Drag "mutate #2 starts at" past "mutate #1 fails after" and the phantom value disappears. Shorten #2 so it fails first, and the new code drops #1's optimistic value while #1 is still in flight. Turn off `revalidate` and the phantom stays for good. The timing is the lesson, so the timing is the controls. Defaults come from the PR's test: data 0, optimistic 1 and 2, #2 starts at 10 ms, each request fails after 20 ms, and the refetch returns 0 after 20 ms.
+**Why a race lab.** The bug exists only when the two requests overlap. Drag "#2 starts at" past "#1 fails after" and the phantom value disappears. Shorten #2 so it fails first, and the new code drops #1's optimistic value while #1 is still in flight. Turn off `revalidate` and the phantom stays for good. The timing is the lesson, so the timing is the controls. Defaults come from the PR's test: data 0, optimistic 1 and 2, #2 starts at 10 ms, each request fails after 20 ms, and the refetch returns 0 after 20 ms.
 
 **Craft to copy**
 
 - **Simulate the race; don't hand-draw it.** A small discrete-event loop runs the transcribed old and new `internalMutate`, plus the hook's revalidation discard rules, on the same inputs. Timers are ordered by time, then by when they were set, as `setTimeout` orders them, and a `getTimestamp` counter works like SWR's. The lanes are drawn from the loop's log, so every slider position shows what the code would do, including cases the author never thought of.
-- **Mark the hazards in the lanes themselves.** The overlap window is shaded amber. A discarded request is dashed and faded. A value on the page that no in-flight request explains is red. Each lane's caption states its outcome with numbers ("fails at 30 ms: rolls back to 1 before, 0 after"; "1 for 20 ms after both POSTs failed"), so the picture reads at rest without a closing banner.
+- **Mark the hazards in the lanes themselves.** The overlap window is shaded amber. A discarded request is dashed and gray. A value on the page that no in-flight request explains is red. Each lane's caption states its outcome with numbers ("fails at 30 ms: rolls back to 1 before, 0 after"; "1 for 20 ms after both POSTs failed"), so the picture reads at rest without a closing banner.
 - **Rest on the moment that matters.** The playhead stops where the phantom first appears (30 ms by default), and the two page windows show what the user sees at that moment: `data: 1` in red against `data: 0`. The sweep plays once on load and then holds. Clicking the timeline moves the playhead, so the reader can inspect any instant.
 
 ### `state-explorer`

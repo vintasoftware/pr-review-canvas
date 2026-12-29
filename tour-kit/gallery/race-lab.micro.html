@@ -126,7 +126,7 @@ function render(sweep) {
 // The two pages at time t: what the user sees then.
 function show(t) {
   document.querySelectorAll('.r-head').forEach(h => (h.style.left = X(t)))
-  $('#r-now').style.cssText = `left:${X(t)};translate:${t > 120 ? -100 : -50}%`
+  $('#r-now').style.cssText = `left:${X(t)};translate:${t < 12 ? 0 : t > 120 ? -100 : -50}%`
   $('#r-now').textContent = `▼ ${Math.round(t)} ms`
   runs.forEach((run, k) => {
     const now = segments(run).filter(g => g.t <= t).at(-1)
