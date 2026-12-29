@@ -172,9 +172,10 @@ diagram of it whenever it can show the idea.
   changed, and removed in the change grammar, unchanged neighbours kept as context, one hero
   edge. Three or four lanes that match the reader's mental model (browser, server, worker, store),
   not the folder tree.
-- `dependency-matrix`: modules on both axes; a cell for each import; cells introduced green,
-  removed red; the layering rule the change keeps (or breaks) as a diagonal band. Better than a
-  graph once there are more than about eight modules.
+- `dependency-matrix`: modules on both axes, and in each cell the count of imports, the old one struck
+  beside the new; green where the change made it better, red where worse, the rest plain; the layering
+  rule the change keeps (or breaks) as a diagonal band. Better than a graph once there are more than
+  about eight modules.
 - `impact-map`: a call graph around the changed function: its callers on the left, what it calls
   on the right, unchanged code that could be affected in gray, and a count of call
   sites. For "what does this change touch".
@@ -351,7 +352,8 @@ Patterns:
 - **A record bench.** The reader edits one record (two to four fields) and sees each stage of
   the changed pipeline transform it, with the stage that rejects or changes it marked.
 - **A swipe.** Two versions of one screen in the same place, and a bar the reader drags across the
-  picture itself to compare them. For a restyle that two pictures side by side would hide.
+  picture itself to compare them. For a restyle that two pictures side by side would hide. It opens on
+  the whole new screen, since a bar at rest in the middle cuts both, and a line above names what changed.
 - **A layout switchboard.** Each move of a UI change (a size, a box, a gap, a color) as a switch
   over the same content, so the reader sees each move on its own and all of them together, and
   the page reports what changed.

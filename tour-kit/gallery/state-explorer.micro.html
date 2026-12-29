@@ -110,7 +110,7 @@ function fire(op) {
 }
 
 // Drawing. A refusal shows on the state that refused it and, in full, in the log: the part
-// this PR changed in amber, the message before it struck through.
+// this PR changed in amber, the message before it in red.
 function line(e) {
   const t = `<span class="muted">${String(e.t).padStart(5)} ms</span>  `
   if (!e.err) return `<span class="l">${t}${e.call}${e.out ? `  <span class="muted">→ ${e.out}</span>` : ''}</span>`

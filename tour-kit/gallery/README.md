@@ -37,8 +37,8 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes**
 
 - **Draw the idea, not the whole file.** The PR moves about fifteen symbols. The figure keeps the three sources and the one target and leaves out the rest (`MultipartStream`, the `encode_*` functions that were classes, the test rename). Those moves are real, but they are other ideas, and the prose can name them.
-- **Let repetition show the duplication.** Each old box carries the same toy input and what it gives, `"hello" → Content-Length: 5`. The reader sees the same line three times and knows they were copies. The old boxes are dashed and red because the file is deleted, and the words "deleted" and "new" sit beside the two file names. The ringed `encode_content` is the one hero.
-- **One concrete example.** The new box shows the same line, since `encode_content("hello")` still returns it. On a phone the three sources stack and join a single spine that points down at `encode_content`.
+- **Let repetition show the duplication.** Each old box carries the same toy input and what it gives, `b"hello" → Content-Length: 5`. The reader sees the same line three times and knows they were copies. The old boxes are dashed and red because the file is deleted, and the words "deleted" and "new" sit beside the two file names. The ringed `encode_content` is the one hero.
+- **One concrete example.** The new box shows the same line, since `encode_content(b"hello")` still returns it. On a phone the three sources stack and join a single spine that points down at `encode_content`.
 
 ### `sankey`
 
