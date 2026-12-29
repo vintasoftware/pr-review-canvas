@@ -402,7 +402,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 [feat(theme): improve color system](https://github.com/vuejs/vitepress/pull/2797) (merged 2023-08-19, +467 −395)
 
-**What changed.** In VitePress's default theme a code block was dark, `#161618`, on a light page too. Now its fill follows the page. Its code has the colors of `github-light` and `github-dark`, which a commit of the day before (`13343c9`) made the default in place of `material-theme-palenight`.
+**What changed.** Two changes, a day apart. The commit `13343c9` made the pair `github-light` and `github-dark` the default in place of `material-theme-palenight`, so on a light page the code block, `#161618` until then, turned light. This pull request then took its fill from the page's own colors (`--vp-c-bg-alt`). The picture shows the block before both and after both.
 
 **Why a swipe.** The code stays in its place and only its colors change, so the two halves of one listing line up at the bar.
 
@@ -410,7 +410,7 @@ Copy the craft, never the content: your tour draws its own change.
 
 - **Swipe what stays in place.** Where a restyle moves things, the halves do not meet at the bar, and that reads as a fault. Draw it side by side, as `screen` does.
 - **The picture is the control.** The bar is dragged on the block itself, anywhere on it. The slider in the controls does the same from the keyboard.
-- **It opens with the bar in the middle**, so both versions show before the reader drags, and a line under the block says what changed.
+- **It opens with the bar in the middle**, so both versions show before the reader drags, and a line under the block says what changed. The page stays light in the reader's dark theme, since the block changed on light pages.
 - **One listing, drawn twice.** The script clones it, so the two can differ only in the colors of their tokens, which are the themes' own. It is real text, clipped at the bar, and stays sharp at any size.
 - **Fade is the second mode.** It shows a small change of color in place.
 
