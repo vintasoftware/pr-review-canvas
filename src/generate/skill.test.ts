@@ -70,9 +70,9 @@ describe('loadGenerationSkill', () => {
     expect(changed.body).not.toContain('body-sha256')
   })
 
-  it('counts any unstamped copy as edited, as doctor does, the shipped body included', async () => {
+  it('reads an unstamped copy as current when its body is the shipped one, and as edited otherwise', async () => {
     await writeCopy(CLAUDE, shippedText)
-    expect((await loadGenerationSkill(repoRoot, 'claude', '1')).info).toMatchObject({ state: 'edited' })
+    expect((await loadGenerationSkill(repoRoot, 'claude', '1')).info).toMatchObject({ state: 'current' })
     await writeCopy(CLAUDE, '---\nname: pr-review-canvas\n---\nOur own skill.\n')
     const own = await loadGenerationSkill(repoRoot, 'claude', '1')
     expect(own.info).toMatchObject({ state: 'edited' })

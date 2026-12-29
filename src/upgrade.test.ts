@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { appendFile, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { appendFile, cp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type CliIo, outputMode, splitCommonFlags } from './commands.js'
@@ -11,6 +11,7 @@ import {
   findSkillCopies,
   installBundledSkills,
   listBundledSkills,
+  SKILLS_ROOT,
 } from './review/install-skill.js'
 import { makeTempDir } from './testing/fakes.js'
 import { type CommandResult, planUpgrade, runUpgrade, type UpgradeDeps } from './upgrade.js'
@@ -330,6 +331,23 @@ describe('runUpgrade', () => {
       },
     ])
     expect(err.some(line => line.startsWith('The project skill changed.'))).toBe(true)
+  })
+
+  it('refreshes a stale copy beside one another tool made, which it leaves as it is', async () => {
+    const claude = path.join(repo, CLAUDE_SKILLS_DIR)
+    await installCopies()
+    await rm(claude, { recursive: true })
+    await cp(SKILLS_ROOT, claude, { recursive: true })
+    await appendFile(path.join(repo, CODEX_SKILLS_DIR, 'pr-review-canvas', 'SKILL.md'), '\nold\n')
+    const { deps } = fake({ latest: { [NAME]: '0.5.0', acpx: '0.13.2' } })
+    const { io, out } = capture()
+    expect(await runUpgrade(deps, ['--yes'], io)).toBe(0)
+    expect(JSON.parse(out[0] ?? '').steps).toEqual([
+      { kind: 'skill', paths: [`${CODEX_SKILLS_DIR}/pr-review-canvas`], status: 'done' },
+    ])
+    expect(await readFile(path.join(claude, 'pr-review-canvas', 'SKILL.md'), 'utf8')).toBe(
+      await readFile(path.join(SKILLS_ROOT, 'pr-review-canvas', 'SKILL.md'), 'utf8')
+    )
   })
 
   it('hands off without --repo outside a repository', async () => {

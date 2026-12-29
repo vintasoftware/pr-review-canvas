@@ -50,7 +50,7 @@ function deps(over: Partial<DoctorDeps> = {}): DoctorDeps {
 
 describe('runDoctorChecks', () => {
   it.each([
-    ['unstamped', bundled],
+    ['unstamped older release', bundled + '\nold instructions'],
     ['edited body with unchanged hash', installed + '\nlocal edit'],
     ['older release', stampSkill(bundled + '\nold instructions')],
     ['invalid frontmatter', 'broken'],
@@ -63,7 +63,6 @@ describe('runDoctorChecks', () => {
     )
     expect(report.checks.skill.ok).toBe(false)
     expect(report.checks.skill.detail).toContain(CODEX_SKILLS_DIR)
-    expect(report.checks.skill.hint).toBe('run `pr-review upgrade` or `pr-review install-skill`')
   })
 
   it('reports a companion skill missing beside the canvas skill, or with an edited file', async () => {

@@ -52,9 +52,9 @@ export interface AgentPulse {
 }
 
 /**
- * How a project copy of the skill compares with the shipped one: `current` when its body and stamp
- * are the shipped ones, `other-version` when its body is still the one another pr-review version stamped, and
- * `edited` otherwise (a changed body, or no stamp).
+ * How a project copy of the skill compares with the shipped one: `current` when its body is the
+ * shipped one, however it was installed, `other-version` when its body is still the one another
+ * pr-review version stamped, and `edited` otherwise (a changed body, or another body with no stamp).
  */
 export type SkillState = 'current' | 'other-version' | 'edited'
 
