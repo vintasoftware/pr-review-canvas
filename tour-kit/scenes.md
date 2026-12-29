@@ -46,29 +46,36 @@ A picture that tries to show every branch, every caller, and every gap shows non
    has used least. A technique not in the catalog is welcome: name it with a slug of your own.
 3. **Look at the gallery.** Open the [gallery](#the-gallery) entries closest to your technique and
    look at their PNGs before you write a line. They show the bar: real names, the change grammar,
-   one hero, room to breathe.
+   one hero, readable sizes, room to breathe.
 4. **Draw the end state first.** The picture at rest says the whole thing. Motion, if any, shows
    how the end state comes about, and builds a busy picture up a few parts at a time.
-5. **Preview and look.** `pr-review tour preview` screenshots each scene alone at its desktop
-   width, and each landmark page on a desktop and a phone. Look at every one and fix what reads
-   badly.
+5. **Preview and look.** `pr-review tour preview <tourDir> --picture <landmark id>` draws the picture you
+   just wrote, on a desktop and on a phone, before the rest of the tour is there. Look at it and fix what
+   reads badly before you draw the next one. Without `--picture` it draws the whole tour, once that is
+   valid: look at each landmark page too.
 
 ## The change grammar
 
 Every tour draws change the same way, so a reader learns it once:
 
-- **Added** is `good` (green). **Changed** is `warn` (amber). **Removed** is `bad` (red), and drawn
-  dashed, faded, and struck through, so it reads as gone at a glance; put removed parts to one side
-  or below what lives, never mixed among them.
+- **Added** is `good` (green). **Changed** is `warn` (amber). **Removed** is `bad` (red), dashed and
+  struck through, so it reads as gone at a glance, and never faded, which only makes it hard to read;
+  put removed parts to one side or below what lives, never mixed among them. Where the color alone
+  leaves a doubt, a word says it: "new", "deleted". No `+` or `−` marks outside a listing of code.
+- **Better and worse** are green and red too: a number that improved is `good`, one that got worse is
+  `bad`, and a picture that shows the first shows the second.
+- **What runs or moves** is `blue`: the components that render, a request in flight.
 - **Unchanged context** is `muted` (gray), and it stays in the picture: the callers that did not
   change, the service next door, the table nobody migrated. A picture of only the changed parts
   says nothing about what they touch.
 - **One hero**, at most two: the element the change is really about (the edge it adds, the state
-  it removes, the line that moved) gets the emphasis, a thicker stroke, a glow, a gentle pulse.
-  If everything is emphasized, nothing is. Emphasize with weight and light, never with `ink`: the
+  it removes, the line that moved) gets the class `hero`, a crisp ring around a box or
+  along an arrow. If everything is emphasized, nothing is. Never emphasize with `ink`: the
   accent is the tour's purple, the color of what the reader picks, so an `ink` hero reads as a choice.
 - **Before and after** are the same picture twice, with the same layout, actors, labels, and
   scale, so the eye goes straight to what differs. Side by side on a desktop; stacked on a phone.
+  Name them with `<span class="tag">Before</span>` and `<span class="tag now">After</span>`: the two
+  tags are neutral, since red and green say removed and added.
 
 ## Diagrams like a textbook
 
@@ -82,6 +89,11 @@ labels, one thing that stands out, and the explanation in the prose beside it.
   verdict banner is prose in the wrong place: move it to the body, where it reads better.
 - **Toy data.** Show one concrete example flowing through: three file cards, one request, the row
   `id 7`. An example makes the rule obvious where an abstract label does not.
+- **What belongs together sits together.** A queue is drawn beside the lock that owns it, and a label
+  beside its line, so the reader never looks for the other half.
+- **Arrows meet their boxes without crossing them.** An arrow ends two or three pixels before the box
+  it reaches, and a `hero` arrow about five at both ends: its ring stays clear of the borders, and it
+  still looks attached.
 - **Reuse a family.** When two landmarks are about the same system, draw them with the same kind of
   picture and the same positions, so the second one costs the reader nothing to read.
 
@@ -110,16 +122,16 @@ write there, and four words on why. The second teaches the same rule in a glance
   thing be big. Start a tour with a light picture: the first scene is met before the reader holds
   any of the change, so it shows the few parts the change touches, not every wire.
 - **A budget for busy pictures.** At most three columns, about five boxes, and about five wires in
-  one picture, labels of a few words, and no label under 0.75 rem. A picture that needs more is two
+  one picture, labels of a few words, and no word under 0.8 rem, which is 12 px. A picture that needs more is two
   landmarks, or the extra parts go in the prose. A moved function, its callers, and its cache are
   three ideas: draw the one the landmark is about.
 - **A phone composition of its own.** On a phone the frame is about 390 px wide, and a diagram
   whose meaning is in its wires loses it when its columns stack and the wires go. Draw the phone
   version on purpose under `@media (max-width: 40rem)`: stack each source above its destination
   with a labeled arrow down, turn a matrix into a compact table, keep before and after as two
-  stacked copies of the same small picture, and drop the nodes the picture's question does not
-  need. Then check its `-phone` preview: every relationship the desktop picture shows must still be
-  readable there.
+  stacked copies of the same small picture, cut to the part that changed so that one screen holds
+  both, and drop the nodes the picture's question does not need. Then check its `-phone` preview:
+  every relationship the desktop picture shows must still be readable there.
 - **A stage that persists**, when the tour returns to the same system: the background landmark
   may draw a map of the part of the system the change touches (its components and how they talk,
   all `muted`, the way it was), and a later landmark, often the respect landmark, draws the same
@@ -132,7 +144,8 @@ write there, and four words on why. The second teaches the same rule in a glance
 
 - **Background**: the world before the change, for a reader who does not know it. A map of the
   part of the system the change touches, the old behavior a user meets, or the cost of leaving it:
-  the bug, the slow path, the complaint. It stays true outside this pull request.
+  the bug, the slow path, the complaint. It stays true outside this pull request. What the change does
+  away with carries the `Before` tag, or a reader takes it for how things work now.
 - **World**: what a user or a caller notices, before and after, drawn where they meet it: the
   screen, the terminal, the response, the config file, the email.
 - **Why**: the part the landmark explains, and why it is shaped that way: the sequence it orders,
@@ -153,7 +166,7 @@ diagram of it whenever it can show the idea.
 
 - `lineage`: a movement map. Functions, classes, or blocks before (left) and after (right),
   connected by arrows labeled **moved**, **renamed**, **extracted**, **merged**, **inlined**; what
-  was deleted fades out at the bottom. For refactors, extractions, renames.
+  was deleted is struck through. For refactors, extractions, renames.
 - `sankey`: an alluvial diagram of code redistributed between modules, ribbon width by symbols or
   lines; one big `utils.py` splitting into three, or three helpers merging into one. Draw the
   ribbons in SVG with cubic curves; label both ends.
@@ -161,11 +174,12 @@ diagram of it whenever it can show the idea.
   changed, and removed in the change grammar, unchanged neighbours kept as context, one hero
   edge. Three or four lanes that match the reader's mental model (browser, server, worker, store),
   not the folder tree.
-- `dependency-matrix`: modules on both axes; a cell for each import; cells introduced green,
-  removed red; the layering rule the change keeps (or breaks) as a diagonal band. Better than a
-  graph once there are more than about eight modules.
+- `dependency-matrix`: modules on both axes, and in each cell the count of imports, old and new
+  (`40 → 0`); green where the change made it better, red where worse, the rest plain; the layering rule
+  the change keeps (or breaks) as a diagonal band. Better than a graph once there are more than about
+  eight modules.
 - `impact-map`: a call graph around the changed function: its callers on the left, what it calls
-  on the right, unchanged code that could be affected in gray with a ring, and a count of call
+  on the right, unchanged code that could be affected in gray, and a count of call
   sites. For "what does this change touch".
 - `heatmap`: a treemap of the files the change touches, area by lines changed, color by kind of
   change (mechanical rename, real logic, tests, docs). Shows at a glance where the substance is.
@@ -174,10 +188,12 @@ diagram of it whenever it can show the idea.
   to right.
 - `file`: the caller's code before and after: the call site that must change (`file` with `del`
   and `add` lines), and how many call sites there are.
-- `code-map`: the changed function's own listing, a dozen lines, with a band beside each region
-  saying what happens when the event the change is about lands there (an interrupt, an exception,
-  a timeout, a second click): before on one side, after on the other. The reader sees the code and
-  its behavior at once, line by line.
+- `code-map`: the changed function's own listing, a dozen lines, with numbered notes beside it on what
+  each part does, or a band beside each region saying what happens when the event the change is about
+  lands there (an interrupt, an exception, a timeout, a second click): before on one side, after on
+  the other. The reader sees the code and its behavior at once, line by line.
+- `tree`: components, files, or keys as an indented tree, before and after, with the ones the change
+  reaches lit: which components render, which files moved, which keys a config gained.
 
 ### Behavior over time
 
@@ -187,11 +203,18 @@ diagram of it whenever it can show the idea.
   flowchart, before and after: authorization moved ahead of the write, a retry branch added, a
   `finally` that now always runs.
 - `state-machine`: states as nodes, transitions as labeled arrows; the state or transition the
-  change adds glows, the one it removes is dashed red; a state nothing leaves is ringed.
+  change adds is the hero, the one it removes is dashed red.
 - `timeline`: events on a time axis (the kit's `timeline`, or SVG): retries with backoff, a lock
   held, a token expiring mid-request, a deprecation window. Mark the moment the behavior differs.
 - `race`: two or three lanes on one clock, who arrives first, and what the user sees when the
   order flips. Animate the lanes, hold on the outcome.
+- `waterfall`: spans on one clock, a row each, before and after: what waits for what, and how long.
+  For requests, builds, or queries that ran in a row and now run side by side.
+- `marble`: events as dots on a time line, a line for what comes in and one for what comes out, before
+  and after. For a debounce, a throttle, a retry, a batch.
+- `rollout`: the phases of a deploy as columns, and what runs or exists in each as bars: the old code,
+  the new code, the table. The overlap that breaks is the picture. For migrations, and for anything
+  released in steps.
 - `trace`: an execution trace or flame graph under the same workload, before and after: 101
   queries collapsing into 2, a hot path that disappears, time per stage as stacked bars.
 - `live-state`: the actors as cards with their real fields (a status pill, a small key-value
@@ -210,6 +233,8 @@ diagram of it whenever it can show the idea.
 - `test-flips`: the existing tests whose expectations the change rewrote, each assertion before
   and after (`status` 500 → 401, `calls` 1 → 3). A behavior change in the project's own
   numbers, and the best evidence of what a caller will notice.
+- `railroad`: the syntax a parser, a command, or a query accepts, as a track the reader follows from
+  left to right, with the new branch as the hero and one line of real input under it.
 - `boundary`: where the new behavior stops. Two or three paths side by side under the same input:
   one the change covers, one it charges but does not stop, one it leaves alone, each ending in what
   the reader sees. The edge of a behavior is where readers form the wrong theory, so draw it when
@@ -223,12 +248,18 @@ diagram of it whenever it can show the idea.
 - `schema`: the tables or types before and after, the field that appears, the one that goes, the
   relation that splits, and what an existing row holds after the migration.
 - `rows`: a `table` of rows in and rows out: kept, dropped, changed, flagged, one tone each.
+- `byte-layout`: an id, a packet, or a header as one bar, each field as wide as its bits, under a real
+  value. For formats and wire protocols.
 - `unit-chart`: 120 dots, 3 red: how many users, tenants, or records the change touches.
 
 ### Where a person meets it
 
 - `screen`: the UI state before and after (a `window` with `skel` lines around what matters): the
-  message, the disabled button, the empty state, the toast.
+  message, the disabled button, the empty state, the toast. A restyle is drawn in the app's own colors
+  and sizes, on the app's own page color, dark where the app has a dark theme (`light-dark()`), with a
+  `pin` on each change and the old and new value beside the same number (`avatar 40 → 32 px`). A wide
+  screen takes the app's narrow layout, so that two fit side by side, and a word the app sets under
+  12 px is drawn at 12.
 - `ui-journey`: screens as small frames connected by the actions between them, before and after:
   five steps becoming three, a new branch for an error.
 - `terminal`: the command and what it prints (`term`): a warning against an error, the exit code,
@@ -240,6 +271,8 @@ diagram of it whenever it can show the idea.
 ### Quantities and risk
 
 - `bars`: one scale, before and after (latency, bundle size, queries per request, minutes).
+- `dumbbell`: many measurements on one scale, a row each: a hollow dot before, a filled one after, and
+  the ratio at the end of the row, green where it improved and red where it got worse.
 - `meter`: a bar against a limit: a quota, a budget, a timeout; let the bar cross it.
 - `chart`: a small line chart or sparkline (SVG `polyline`, points computed by a script): a cache
   warming, memory climbing, error rate after a deploy.
@@ -260,14 +293,15 @@ Scenes:
 - `architecture`: vite#20916, browser errors forwarded to the dev server: two zones, four boxes, and
   a new lane on the HMR socket beside the unchanged one.
 - `lineage`: httpx#1296, three copies of the content handling merged into one `encode_content`.
-- `sankey`: pytest#14520, a 702-line `util.py` split into new modules: four ribbons by lines, one
+- `sankey`: pytest#14520, a 702-line `util.py` split into new modules: five ribbons by lines, one
   rewritten.
 - `heatmap`: httpx#1808, a renamed and flipped default: one square per changed line, three strips.
 - `dependency-matrix`: next.js#82844, shared types moved out of the server: a 3 × 2 grid of import
   counts.
 - `impact-map`: vitest#5876, stricter error equality: four callers fanning into the changed function.
 - `storyboard`: saleor#17859, a denormalized order count: four panels, one user's count.
-- `sequence`: tokio#8371, lock order under an exhausted budget: three lifelines, before and after.
+- `sequence`: tokio#8371, lock order under an exhausted budget: three lifelines and the queue beside its
+  lock, before and after.
 - `control-flow`: rails#48600, a non-local return now commits: one decision, before and after.
 - `state-machine`: opossum#389, a circuit breaker stuck half-open: three states, the transition that
   frees it.
@@ -277,6 +311,15 @@ Scenes:
 - `schema`: wagtail#8441, page revisions becoming generic revisions: three tables, one row traced.
 - `scenario-matrix`: express#4212, invalid status codes now throw: three inputs, before and after.
 - `ui-journey`: excalidraw#7647, a new Share button: three clicks to a link before, two after.
+- `screen`: mastodon#35584, a restyled quote post: the card before and after, four pins with pixels.
+- `code-map`: django#15766, commit callbacks that may fail: nine lines, three notes, two runs.
+- `tree`: excalidraw#6560, fewer renders while scrolling: one component tree, lit before, dark after.
+- `waterfall`: uv#9280, registry requests side by side: six spans on one clock, before and after.
+- `marble`: rxjs#5755, a trailing value that was lost: one source, two outputs.
+- `rollout`: mastodon#31963, a table drop moved after the restart: three phases, old code and new.
+- `dumbbell`: polars#30569, quantiles without a sort: seven timings, five no slower and two slower.
+- `byte-layout`: uuid#681, version 7 ids: 128 bits of v4 above 128 bits of v7.
+- `railroad`: cpython#111468, a type comment after `with (…):`: one track, one new branch.
 
 Micro-worlds:
 
@@ -285,6 +328,7 @@ Micro-worlds:
 - `race-lab`: swr#1970, two optimistic updates racing: sliders for the timing, the stale value found.
 - `state-explorer`: prisma-engines#3391, a closed transaction's error: fire events, see refusals.
 - `record-bench`: rails#43945, `normalizes`: edit a record, watch each stage change it.
+- `swipe`: vitepress#2797, code blocks that follow the page: one listing, a bar between its two themes.
 
 ## Micro-worlds
 
@@ -298,7 +342,8 @@ Patterns:
 - **A simulator.** The inputs of the changed behavior as controls (a command, a terminal or a
   pipe, a flag; a request, a header, a role), and the code's real branches, transcribed as a small
   script, printing what the code prints: to stdout and stderr, to a response body and a status,
-  to a table. A line under it says which branch fired and why.
+  to a table. A line under it says which branch fired and why. When the rule has few cases, make its
+  table the control: the whole rule shows at rest, and a click runs one case.
 - **A before/after twin.** The same inputs through the old code and the new code side by side,
   both transcribed from the diff, so the reader finds the input where they differ. Add a "this
   pull request: before | after" switch, the rule itself as a control.
@@ -312,9 +357,13 @@ Patterns:
   refuses is refused inside the world, with the code's own error where it happens.
 - **A record bench.** The reader edits one record (two to four fields) and sees each stage of
   the changed pipeline transform it, with the stage that rejects or changes it marked.
+- **A swipe.** Two versions of one screen in the same place, and a bar the reader drags across the
+  picture itself to compare them. For a restyle that keeps things in place: colors, weights, icons.
+  Where things move, the two halves do not meet at the bar: draw them side by side. It opens with the
+  bar in the middle, so that both versions show.
 - **A layout switchboard.** Each move of a UI change (a size, a box, a gap, a color) as a switch
-  over the same content, so the reader sees each move on its own and all of them together, and
-  the page reports what changed.
+  over the same content, beside a fixed picture of before, so the reader sees each move on its own
+  and all of them together, and the page reports what changed.
 
 Rules:
 
@@ -333,7 +382,8 @@ Rules:
 - **Errors happen inside the world.** Do not disable an input the code rejects; let the reader
   pick it and show the code's real refusal: the status, the error code, the stderr line.
 - **The outcome in words, not only in shapes.** A `term`, a `file`, a `table`, or a `window` shows
-  what happens; a `small` line under it says why, quoting the live values.
+  what happens; a `small` line under it says why, quoting the live values. A
+  `min-height` on output that grows and shrinks keeps the prose under the picture from jumping.
 - **Scales that follow the inputs.** A time axis or a bar scale fits the values the current inputs
   produce, and is recomputed when they change; a label that does not fit its bar goes beside it,
   never clipped inside it.
@@ -354,18 +404,19 @@ Rules:
   Scope your classes with a prefix of your own so they cannot clash with the kit, and take every
   color from the kit's tokens (`var(--good)`, `var(--ink)`, …) so the scene fits both themes.
   Scope element rules too: a rule on every `svg` or `path` also restyles the kit's
-  icons, so give your own SVG a class and write the rules under it. Text below about 0.75 rem is
-  under 9 px on a phone: size small labels in `em` of a readable base, or raise them under a
-  `@media (max-width: 40rem)` rule.
-- **Inline SVG** for shapes the kit lacks: nodes and edges, curves, ribbons, zones, charts. Give it
-  a `viewBox` and `width="100%"` so it scales; a `viewBox` about 1100 units wide makes 1 unit about
-  1 px on a desktop, so SVG text of `font-size="14"` reads like the kit's small text, and stays
-  legible on a phone only when the drawing is simple. For a phone, prefer a second, narrower SVG
-  shown under a `@media (max-width: 40rem)` rule over one that shrinks to nothing. Colors in SVG go
-  through CSS: `style="fill: var(--good)"` or a class, because a presentation attribute such as
-  `fill="var(--good)"` ignores `var()`. Arrowheads with
-  `<marker>` and `marker-end="url(#id)"` (a marker does not take its path's color: define one per
-  tone); gradients by `url(#id)`; motion without a script with `<animate>` and `<animateMotion>`.
+  icons, so give your own SVG a class and write the rules under it. Take the kit's sizes: 0.87 rem
+  for notes, labels, and code, 1 rem for text, and nothing under 0.8 rem, on a phone too.
+- **Inline SVG** for diagrams, ribbons, and charts. Draw it with the kit's
+  [parts of a diagram](#the-kit), so it looks like every other tour's. Give it a `viewBox` **824 units
+  wide**: that is the room a desktop frame has, so 1 unit is 1 px, and a wider one shrinks every word
+  in it. Never let that drawing shrink onto a phone: draw a second one, 366 wide, and the kit shows
+  `<svg class="draw wide" viewBox="0 0 824 …">` on a desktop and
+  `<svg class="draw tall" viewBox="0 0 366 …">` on a phone. A before and after pair needs no second
+  drawing: one plain `<svg class="draw" viewBox="0 0 390 …">` for each side, in a `grid` of two columns
+  that stacks on a phone. Colors in SVG go
+  through CSS: a tone's class, or `style="fill: var(--good-bg)"`, because a presentation attribute such
+  as `fill="var(--good)"` ignores `var()`. A gradient is `url(#id)`; motion without a script is
+  `<animate>` and `<animateMotion>`.
 - **A script** to build what would be tedious to write: 120 dots, a grid of cells, rows from a
   small data array (put the data at the top, so it reads), chart points computed from numbers,
   ribbons computed from counts.
@@ -376,7 +427,7 @@ Rules:
   `requestAnimationFrame` for a simulation. Play once and hold the end state, or loop gently: a
   message travelling an edge, a queue draining, a diagram building up two parts at a time. With
   `scene.reducedMotion`, draw the end state and stop.
-- **Emphasis**: make the hero pulse or glow, and `fade` the rest.
+- **Emphasis**: `hero` on the one thing the picture is about, and gray for the rest.
 
 ## The frame
 
@@ -386,10 +437,11 @@ Rules:
 - **The root.** The frame wraps your fragment; start it with
   `<div class="scene" data-technique="…">`, the column the kit lays things out in. A `<style>` and
   a `<script>` may sit inside it. Each scene is its own document in its own frame, so
-  `document.querySelector` finds only its own elements, and two landmarks may reuse the same ids
-  and class names.
-- **Its size.** The frame is up to 850 px wide on a desktop (about 56 rem; 1 rem is 15 px) and as
-  wide as the screen on a phone (about 32 rem at 12 px), and as tall as the scene: nothing is shrunk or
+  `document.querySelector` never reaches another landmark's picture, and two landmarks may reuse the
+  same ids and class names.
+- **Its size.** The frame is 848 px wide on a desktop, with room for 824 inside its padding, and as
+  wide as the screen on a phone, 390 px with room for 366. 1 rem is 15 px on both, so 824 px is about
+  55 rem and 366 px about 24. It is as tall as the scene: nothing is shrunk or
   cut off, and a tall scene pushes the prose after it down. Lay out with flex and grid, size
   canvases and SVG by width and `aspect-ratio` or `viewBox`, and let rows wrap. A scene taller than
   about 700 px on a desktop pushes the prose out of sight: prefer wide to tall. A `grid` keeps its
@@ -398,9 +450,10 @@ Rules:
 - **Narrow by default.** A `window`, a `term`, a `file`, `bars`, a `timeline`, and a `thread` are
   at most 26 to 28 rem wide and centered, about half of a desktop frame, so two sit side by side.
   One that should fill the frame, or a long line of code or output, takes
-  `style="max-width: none"`; check it in the preview.
+  `style="max-width: none"`; check it in the preview. A line of code holds about 48 characters in half
+  the frame, 100 in all of it, and 42 on a phone.
 - **What scripts get.** `window.scene` has `reducedMotion` and `color(name)` (a kit token resolved
-  for the current theme, such as `scene.color('good')` → `rgb(20, 107, 60)`).
+  for the current theme, such as `scene.color('good')` → `rgb(17, 99, 41)`).
 - **What the frame lacks.** It has no origin, network, storage, eval, or workers; it loads nothing,
   so icons, styles, and scripts are all inline (images as SVG, canvas, or `data:`). A scene takes no
   input: the tour owns clicks, drags, and keys, so a scene is watched, never used. A micro-world
@@ -428,10 +481,18 @@ Rules:
   `box solid` filled; it stacks and centers its children, so wrap a sentence that mixes text and
   `code` in one `<span>`, or its pieces stack as separate lines, and give a list or a paragraph in a
   box `style="text-align: left; align-items: stretch"`), `chip` (a small pill that never wraps:
-  keep it to a few words), `banner` (a full-width bar), `big` (a large number or
-  word), `label` (small caps), `small`, `code` (inline code), `strike`, `fade`, `hatch` (a hatched
+  keep it to a few words), `tag` and `tag now` (the names of before and after), `pin` (a number on the
+  edge of a part of the picture, never over it, and again beside its note), `hero` (the ring, on
+  anything), `banner` (a full-width bar), `big` (a large number or word), `label` (a name over or
+  beside something), `small`, `code` (inline code), `strike`, `hatch` (a hatched
   fill for what cannot happen: a cell, a slot, a box), `stamp` (a rotated verdict on the scene's
   corner).
+- **A diagram in SVG**, inside `<svg class="draw wide">` or `<svg class="draw tall">`: `node`, a `<g>`
+  whose first child is its outline and whose `<text>`s are a `name`, a `code`, or a `note`; `zone`, a
+  `<rect>` behind the nodes of one place, with a `label`; `edge`, a `<path>` with an arrowhead, or
+  `edge open` without one. Each takes a tone: `node good`, `edge bad` (dashed), and `node good solid`
+  for a filled one. `hero` puts the ring on a `node` or an `edge`, and `mid` and `end` align a `<text>`
+  on its `x`.
 - **A screen**: `window` (`data-title="…"` titles it) holding `btn` (`btn solid`, `btn off` for
   disabled, `btn sm` for a row of several), `field` (an input as it looks, toned when it errs; it
   keeps line breaks, so with `style="min-height: 4rem"` it is a text area), `toast`, `skel` (a
@@ -440,7 +501,8 @@ Rules:
   elements inside a `<fieldset>` with a `<legend>`, each `<input>` wrapped in a `<label>`; the kit
   styles them, and they take the accent.
 - **A terminal or log**: `term` (`data-title` optional), one child per line; `cmd` lines get a
-  prompt; toned spans and lines color themselves. Always dark.
+  prompt; toned spans and lines color themselves, as your mark on them, not as a claim that the
+  program prints in color. Always dark.
 - **A file**: `file` (`data-title` is its name), one child per line; `add`, `del`, and `hl` mark
   lines.
 - **A table**: a plain `<table>` with `<th>` and `<td>`; a toned `<tr>` or `<td>` is tinted; `num`
@@ -453,17 +515,19 @@ Rules:
   names the speaker.
 - **Coverage**: `checks`, a `<ul>` whose items are marked by tone: `good` ✓, `bad` ✕, `warn` !,
   none open.
-- **Tones**, on any element: `ink` (the tour's purple accent), `good`, `bad`,
-  `warn`, `muted`, and `blue` and `purple` for a real screen that has them (a link, an open or a
-  merged state). A tone sets `--c` on its element, and each thing uses it its own way: `chip`,
-  `banner`, `box solid`, `btn solid`, `toast`, `msg me`, and a `bar`'s fill are filled with it, and
-  the text and icons in them turn to the paper color; `box`, `field`, `btn`, and a toned `tr` or
-  `td` take it as their border or a pale wash; `big`, `label`, `small`, a toned span, `strong`,
-  `em`, list item, or cell color their text with it.
-- **Tokens** for your own CSS: `--c` (the element's tone, where one is set), `--ink`, `--good`,
-  `--bad`, `--warn`, `--blue`, `--purple`, `--muted`, `--fg` (text), `--paper` (background),
-  `--line` (borders), and `--tint` (a pale wash of the element's tone; gray for an element with no
-  tone).
+- **Tones**, on any element: `good`, `bad`, `warn`, `muted`, `blue` (what runs, a link, an open
+  state), `purple` (a second group, a merged state), and `ink`, the tour's own purple. Each thing uses
+  its tone its own way: `box`, `chip`, `node`, `field`, `btn`, and a toned `tr` or `td` take a pale fill
+  or a border; `banner`, `box solid`, `btn solid`, `toast`, `msg me`, and a `bar` are filled with it,
+  and what is written on them turns light or dark to match; `big`, `label`, `small`, a toned span,
+  `strong`, `em`, list item, or cell color their text with it.
+- **Tokens** for your own CSS. A tone is four colors, and each has its use: `--good` for words,
+  `--good-line` for lines and solid shapes, `--good-bg` for fills, `--good-ring` for the ring; the same
+  for `bad`, `warn`, `blue`, and `purple`. On an element with a tone, `--c`, `--c-line`, `--c-bg`, and
+  `--c-ring` are its four, and `--tint` is its fill, or gray with no tone. Never mix a pale color of
+  your own: these are the ones whose words stay readable in both themes. The rest: `--fg` (text),
+  `--muted` (gray text), `--paper` (the background), `--card` (a thing lying on it), `--quiet` (a gray
+  fill), `--line` (borders), `--edge` (wires), `--ink`, `--sans`, and `--mono`.
 - **Icons**: `<i data-icon="database" class="lg"></i>`, by [Lucide](https://lucide.dev/icons) name, from
   the set in `icons.json` beside this guide:
   `user`, `users`, `message-square`, `git-pull-request`, `git-commit-horizontal`, `file-code`,
@@ -474,10 +538,10 @@ Rules:
   `git-merge`, `layers`, `link`, and some two hundred more. Sizes: none (text size), `lg`, `xl`; leave
   the size off inside a `chip`. Icons are drawn into the markup when the page is built, so a
   script cannot make one: write each icon a script needs once in the markup, hidden, and clone it.
-- **Arrows**: `<span class="arrow"></span>` points right, `arrow down` points down,
+- **Arrows** between HTML things: `<span class="arrow"></span>` points right, `arrow down` points down,
   `style="--len: 4rem"` sets its length, `data-say="retry"` writes a word on it (beside it, for
-  `arrow down`), `arrow flow` animates things moving along it, either way, `arrow blocked` crosses
-  it out.
+  `arrow down`), `arrow flow` animates things moving along it, either way, `arrow blocked` ends
+  in a cross.
 - **Motion**: `pulse`, `bob`, `shake` (a failure), `blink`, `spin` loop; `enter` on a parent deals
   its children in one by one. For reduced motion the kit stops all CSS motion, and the frame jumps
   SVG animations to their end; a script's own animation checks `scene.reducedMotion`.
@@ -491,17 +555,40 @@ A terminal, for a world landmark on what a typo now prints:
 ```html
 <div class="scene" data-technique="terminal">
   <div class="grid" style="--cols: 2">
-    <div class="term" data-title="before">
+    <div class="term" data-title="Before">
       <span class="cmd">acme deploy --region us-est-1</span>
       <span class="muted">Deploying web@4.2.0 to us-east-1…</span>
       <span class="good">Deployed in 41 s</span>
     </div>
-    <div class="term" data-title="after">
+    <div class="term" data-title="After">
       <span class="cmd">acme deploy --region us-est-1</span>
       <span class="bad">error: unknown region us-est-1 (did you mean us-east-1?)</span>
     </div>
   </div>
   <p class="small">A mistyped region used to fall back to the default; now nothing ships.</p>
+</div>
+```
+
+A diagram, for a why landmark on a webhook that now queues its mail. The phone gets a drawing of its own:
+
+```html
+<div class="scene" data-technique="architecture">
+  <svg class="draw wide" viewBox="0 0 824 98" role="img" aria-label="The webhook now puts the mail in a queue, and the worker sends it">
+    <rect class="zone" width="536" height="98" rx="12"/><text class="label" x="16" y="24">web process</text>
+    <g class="node"><rect x="12" y="36" width="170" height="50" rx="8"/><text class="name" x="26" y="66">POST /webhook</text></g>
+    <path class="edge good hero" d="M187 61H337"/><text class="note good mid" x="264" y="48">enqueue</text>
+    <g class="node good"><rect x="344" y="36" width="180" height="50" rx="8"/><text class="name" x="358" y="58">email_queue</text><text class="note" x="358" y="76">new</text></g>
+    <path class="edge" d="M525 61H645"/>
+    <g class="node"><rect x="648" y="36" width="175" height="50" rx="8"/><text class="name" x="662" y="66">mail_worker</text></g>
+  </svg>
+  <svg class="draw tall" viewBox="0 0 366 274" role="img" aria-label="The webhook now puts the mail in a queue, and the worker sends it">
+    <rect class="zone" width="366" height="194" rx="12"/><text class="label" x="16" y="24">web process</text>
+    <g class="node"><rect x="12" y="36" width="342" height="50" rx="8"/><text class="name" x="26" y="66">POST /webhook</text></g>
+    <path class="edge good hero" d="M60 91V125"/><text class="note good" x="78" y="114">enqueue</text>
+    <g class="node good"><rect x="12" y="132" width="342" height="50" rx="8"/><text class="name" x="26" y="154">email_queue</text><text class="note" x="26" y="172">new</text></g>
+    <path class="edge" d="M60 183V220"/>
+    <g class="node"><rect x="12" y="223" width="342" height="50" rx="8"/><text class="name" x="26" y="253">mail_worker</text></g>
+  </svg>
 </div>
 ```
 
@@ -556,10 +643,10 @@ axis one by one, and the resting state shows them all.
   <div class="rt-axis"></div>
   <div class="row spread"><span class="label bad">upstream down for 20 s</span><span class="label">5 attempts, the user waits 30 s</span></div>
   <style>
-    .rt-axis { position: relative; width: 100%; height: 4.5rem; border-bottom: 0.12rem solid var(--line); }
-    .rt-down { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--bad) 10%, transparent); border-right: 0.12rem dashed var(--bad); }
-    .rt-try { position: absolute; bottom: 0.3rem; translate: -50% 0; display: grid; justify-items: center; gap: 0.2rem; font-size: 0.7rem; color: var(--muted); }
-    .rt-try::before { content: ''; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--c); }
+    .rt-axis { position: relative; width: 100%; height: 4.5rem; border-bottom: 2px solid var(--edge); }
+    .rt-down { position: absolute; inset: 0 auto 0 0; background: var(--bad-bg); border-right: 2px dashed var(--bad-line); }
+    .rt-try { position: absolute; bottom: 0.3rem; translate: -50% 0; display: grid; justify-items: center; gap: 0.2rem; white-space: nowrap; font-size: 0.87rem; color: var(--muted); }
+    .rt-try::before { content: ''; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--c-line); }
   </style>
   <script>
     const tries = [0, 2, 6, 14, 30]
@@ -598,7 +685,7 @@ A unit chart built by a script, for a state landmark on how many tenants a clean
   <style>
     .uc-dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 0.25rem; width: 100%; max-width: 22rem; }
     .uc-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--line); }
-    .uc-dots i.bad { background: var(--bad); }
+    .uc-dots i.bad { background: var(--bad-line); }
   </style>
   <script>
     const dots = document.querySelector('.uc-dots')

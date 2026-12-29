@@ -1,0 +1,87 @@
+<div class="scene" data-technique="swipe">
+  <div class="controls"><fieldset><legend>Compare</legend><div class="sw-c"><label><input type="radio" name="m" value="swipe" checked> Swipe</label><label><input type="radio" name="m" value="fade"> Fade</label><input id="at" type="range" min="0" max="100" value="50" aria-label="From after to before"></div></fieldset></div>
+  <div class="sw-w">
+    <div class="row spread"><span class="tag">Before</span><span class="tag now">After</span></div>
+    <div class="vp">
+      <h4>Find the next boat</h4>
+      <div class="sw" id="sw">
+        <pre class="new"><i class="c">// The next boat to the island</i>
+<i class="k">const</i> <i class="v">boats</i> <i class="o">=</i> <i class="n">[</i><i class="d">7</i>, <i class="d">9</i>, <i class="d">12</i>, <i class="d">18</i>, <i class="d">22</i><i class="n">]</i>
+
+<i class="w">export</i> <i class="k">function</i> <i class="f">nextBoat</i>(<i class="a">now</i>) {
+  <i class="k">const</i> <i class="v">hour</i> <i class="o">=</i> <i class="n">now</i>.<i class="f">getHours</i><i class="m">()</i>
+  <i class="w">return</i> <i class="n">boats</i>.<i class="f">find</i><i class="m">(</i><i class="a">b</i> <i class="k">=&gt;</i> <i class="n">b</i> <i class="o">&gt;</i> <i class="n">hour</i><i class="m">)</i>
+    <i class="o">??</i> <i class="q">'<i class="s">tomorrow</i>'</i>
+}</pre>
+        <span class="bar-at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span>
+      </div>
+    </div>
+    <p class="small">Drag the bar. A code block was dark on a light page too; now it is light there, in GitHub's colors.</p>
+  </div>
+  <style>
+    .sw-c { display: flex; align-items: center; gap: 0.9rem; }
+    .sw-c input[type='range'] { width: 16rem; }
+    .sw-w { display: grid; gap: 0.6rem; width: 100%; max-width: 28rem; }
+    /* VitePress's own page, sizes, and colors. Its light page in both themes: that is where the block changed. */
+    .vp { padding: 16px 24px 24px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #3c3c43; }
+    .vp h4 { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
+    .sw { --at: 50%; position: relative; display: grid; cursor: ew-resize; touch-action: pan-y; user-select: none; }
+    .sw pre { grid-area: 1 / 1; margin: 0; padding: 20px 24px; border-radius: 8px; overflow: hidden; font: 14px/1.7 var(--mono); }
+    .sw i { font-style: normal; }
+    /* material-theme-palenight, on #161618. */
+    .old { background: #161618; color: #89ddff; }
+    .old .c { color: #676e95; }
+    .old .k { color: #c792ea; }
+    .old :is(.n, .v, .a) { color: #a6accd; }
+    .old :is(.c, .w, .a) { font-style: italic; }
+    .old .d { color: #f78c6c; }
+    .old .f { color: #82aaff; }
+    .old .m { color: #f07178; }
+    .old .s { color: #c3e88d; }
+    /* github-light, on the page's own fill. */
+    .new { background: #f6f6f7; color: #24292e; }
+    .new .c { color: #6a737d; }
+    .new :is(.k, .w, .o) { color: #d73a49; }
+    .new :is(.v, .d) { color: #005cc5; }
+    .new .f { color: #6f42c1; }
+    .new .a { color: #e36209; }
+    .new .q { color: #032f62; }
+    .sw .old { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+    .sw .new { clip-path: inset(0 0 0 var(--at)); }
+    .sw[data-m='fade'] pre { clip-path: none; }
+    .sw[data-m='fade'] .new { opacity: calc(1 - var(--o)); }
+    .sw[data-m='fade'] .bar-at { display: none; }
+    .bar-at { position: absolute; inset: 0 auto 0 calc(var(--at) - 1px); width: 2px; background: var(--ink); }
+    .bar-at svg { position: absolute; bottom: 12px; left: -13px; width: 28px; height: 28px; padding: 4px; border-radius: 50%; background: var(--ink); fill: none; stroke: var(--paper); stroke-width: 2.5; }
+    @media (max-width: 40rem) {
+      .sw-c input[type='range'] { width: 8rem; }
+      /* As in the app, the block runs to the edges of a phone. */
+      .vp { padding: 14px 0 20px; overflow: hidden; }
+      .vp h4 { margin-inline: 24px; }
+      .sw pre { border-radius: 0; }
+    }
+  </style>
+  <script>
+    const sw = document.getElementById('sw'), at = document.getElementById('at')
+    // One listing, drawn twice: what differs is the color of each token.
+    const old = sw.firstElementChild.cloneNode(true)
+    old.className = 'old'
+    old.setAttribute('aria-hidden', 'true')
+    sw.prepend(old)
+    const draw = () => {
+      sw.dataset.m = document.querySelector('[name=m]:checked').value
+      sw.style.setProperty('--at', at.value + '%')
+      sw.style.setProperty('--o', at.value / 100)
+    }
+    // Dragging anywhere on the block moves the bar; the slider does the same from the keyboard.
+    const drag = e => {
+      const box = sw.getBoundingClientRect()
+      at.value = Math.round(((e.clientX - box.left) / box.width) * 100)
+      draw()
+    }
+    sw.addEventListener('pointerdown', e => { sw.setPointerCapture(e.pointerId); drag(e) })
+    sw.addEventListener('pointermove', e => { if (sw.hasPointerCapture(e.pointerId)) drag(e) })
+    for (const el of document.querySelectorAll('input')) el.addEventListener('input', draw)
+    draw()
+  </script>
+</div>

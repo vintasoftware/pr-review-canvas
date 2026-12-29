@@ -1,0 +1,38 @@
+<div class="scene" data-technique="dumbbell">
+  <svg class="draw" id="db" role="img" aria-label="Three quantiles went from 1,943 ms to 226 ms, while 100 quantiles over 8 chunks went from 231 ms to 659 ms"></svg>
+  <p class="small">ms for 100 million values on an M5 Pro with 18 threads, log scale, further left is better</p>
+  <style>
+    .db-g { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+    .db-a { fill: var(--paper); stroke: var(--edge); stroke-width: 2.5; }
+    .db-b { fill: var(--c-line, var(--edge)); stroke: var(--paper); stroke-width: 2; }
+    .db-l { fill: none; stroke: var(--c-line, var(--edge)); stroke-width: 6; stroke-linecap: round; opacity: 0.4; }
+    .draw .db-x { font-weight: 700; font-size: 15px; fill: var(--c, var(--muted)); }
+  </style>
+  <script>
+    // pola-rs/polars#30569's table: operation, main, this pull request.
+    const data = [['3 quantiles', 1943, 226], ['100 quantiles', 1940, 660], ['median, nulls', 327, 151], ['median', 236, 149], ['median, Int64', 122, 123], ['100 quantiles, nulls', 326, 624], ['100 quantiles, 8 chunks', 231, 659]]
+    const phone = matchMedia('(max-width: 40rem)')
+    const t = (cls, at, y, s) => `<text class="${cls}" x="${at}" y="${y}">${s}</text>`
+    function draw() {
+      // On a phone the name and the verdict go above their line.
+      const small = phone.matches, [left, span, row] = small ? [44, 262, 56] : [196, 456, 41], end = (small ? 52 : 40) + data.length * row
+      const x = ms => left + (Math.log10(ms / 100) / Math.log10(20)) * span
+      let out = `<path class="db-g" d="M${x(100)} ${end - 16}H${x(2000)}"/>`
+      out += [100, 200, 500, 1000, 2000].map(v => `<path class="db-g" d="M${x(v)} ${end - 16}v5"/>` + t('note mid', x(v), end + 4, v.toLocaleString('en-US'))).join('')
+      const at = small ? 0 : left, dot = (cls, x) => `<circle class="${cls}" cx="${at + x}" cy="10" r="7"/>`
+      out += dot('db-a', 8) + t('note', at + 21, 15, 'main') + dot('db-b good', 78) + t('note', at + 91, 15, 'faster now') + dot('db-b bad', 178) + t('note', at + 191, 15, 'slower now')
+      data.forEach(([name, a, b], i) => {
+        const y = (small ? 72 : 50) + i * row, ratio = a / b, tone = ratio > 1.05 ? 'good' : ratio < 0.95 ? 'bad' : ''
+        const say = tone ? `${(tone === 'good' ? ratio : 1 / ratio).toFixed(1)}× ${tone === 'good' ? 'faster' : 'slower'}` : 'same'
+        const [lo, hi] = [Math.min(a, b), Math.max(a, b)], words = small ? y - 18 : y + 5
+        out += t('', 0, words, name) + `<g class="${tone}"><path class="db-l" d="M${x(a)} ${y}H${x(b)}"/><circle class="db-a" cx="${x(a)}" cy="${y}" r="7"/><circle class="db-b" cx="${x(b)}" cy="${y}" r="8"/>${t(small ? 'db-x end' : 'db-x', small ? 366 : 706, words, say)}</g>`
+        out += tone ? t('note end', x(lo) - 13, y + 5, lo.toLocaleString('en-US')) + t('note', x(hi) + 13, y + 5, hi.toLocaleString('en-US')) : t('note', x(hi) + 13, y + 5, `${a}, ${b}`)
+      })
+      const svg = document.getElementById('db')
+      svg.setAttribute('viewBox', `0 0 ${small ? 366 : 824} ${end + 8}`)
+      svg.innerHTML = out
+    }
+    phone.addEventListener('change', draw)
+    draw()
+  </script>
+</div>

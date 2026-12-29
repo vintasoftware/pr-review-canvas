@@ -116,6 +116,10 @@ const COMMANDS: CommandHelp[] = [
       { form: 'validate <model> --tour <dir>', detail: '[--human]' },
       { form: 'preview <dir> [--landmark <id>]', detail: 'screenshots of every step' },
       {
+        form: 'preview <dir> --picture <id>',
+        detail: "a landmark's picture alone, before the rest is written",
+      },
+      {
         form: 'build <dir> --agent <id>',
         detail: '--harness claude-code|codex|other [--model <id>] [--allow-stale]',
       },

@@ -810,6 +810,7 @@ describe('the tour CLI', () => {
     [['validate', 'x'], 'usage: pr-review tour validate'],
     [['validate', '--tour', 'x'], 'usage: pr-review tour validate'],
     [['preview'], 'usage: pr-review tour preview'],
+    [['preview', 'x', '--landmark', 'a', '--picture', 'a'], 'usage: pr-review tour preview'],
     [['build', 'x', '--agent', 'claude', '--harness', 'vim'], 'usage: pr-review tour build'],
     [['build', 'x', '--harness', 'other'], 'usage: pr-review tour build'],
     [['link', 'x'], 'usage: pr-review tour link'],
@@ -855,6 +856,7 @@ describe('the tour CLI', () => {
     expect(namedTourDir(['build', '/d', '--agent', 'claude'])).toBe('/d')
     expect(namedTourDir(['link', '/d', '--url', 'u'])).toBe('/d')
     expect(namedTourDir(['preview', '/d', '--landmark', 'x'])).toBe('/d')
+    expect(namedTourDir(['preview', '--picture', 'x', '/d'])).toBe('/d')
     expect(namedTourDir(['validate', 'm.json', '--tour', '/d'])).toBe('/d')
     expect(namedTourDir(['validate', 'm.json'])).toBeUndefined()
     expect(namedTourDir(['prepare', '--pr', '1'])).toBeUndefined()

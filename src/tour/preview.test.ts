@@ -13,6 +13,7 @@ import {
   headlessScreenshot,
   LandmarkNotFound,
   PHONE_VIEWPORT,
+  previewPicture,
   previewTour,
   servePage,
 } from './preview.js'
@@ -80,17 +81,26 @@ for arg in "$@"; do case "$arg" in --screenshot=*) printf png > "\${arg#--screen
     expect(await profiles()).toEqual(before)
   })
 
-  it('draws a phone in a frame of its width, which the browser gives no window', async () => {
+  it.each([
+    ['at the height it reports', '<body data-height="363">', 363],
+    ['at the height of the window when it reports none', '<body>', 1600],
+  ])('draws a picture alone in a frame of the width asked for, %s', async (_name, dom, height) => {
     const dir = await makeTempDir()
-    const opened = path.join(dir, 'opened.html')
+    const [log, opened] = [path.join(dir, 'args.txt'), path.join(dir, 'opened.html')]
+    // It answers --dump-dom with the page as the scene left it, and keeps the last page it opened.
     const browser = await executable(
       dir,
       'browser',
-      `for arg in "$@"; do case "$arg" in file://*) cp "\${arg#file://}" '${opened}';; esac; done`
+      `printf '%s\\n' "$@" > '${log}'
+for arg in "$@"; do case "$arg" in --dump-dom) echo '${dom}';; file://*) cp "\${arg#file://}" '${opened}';; esac; done`
     )
-    await headlessScreenshot(browser, 'file:///picture.html', path.join(dir, 'phone.png'), PHONE_VIEWPORT)
+    const file = path.join(dir, 'phone.png')
+    await headlessScreenshot(browser, 'file:///picture.html', file, PHONE_VIEWPORT)
+    const args = (await readFile(log, 'utf8')).trim().split('\n')
+    expect(args).toContain(`--screenshot=${file}`)
+    expect(args).toContain(`--window-size=390,${height}`)
     expect(await readFile(opened, 'utf8')).toContain(
-      '<iframe src="file:///picture.html" style="display:block;border:0;width:390px;height:1600px">'
+      `<iframe src="file:///picture.html" style="display:block;border:0;width:390px;height:${height}px">`
     )
   })
 
@@ -187,6 +197,43 @@ describe('previewTour', () => {
       '03-sum-scene-phone.png',
     ])
     expect(await readdir(path.join(prepared.tourDir, 'preview'))).toContain('kept.png')
+  })
+
+  it('draws one picture alone while the rest of the tour is not written', async () => {
+    const { prepared, deps, shots } = await preparedLocal()
+    const write = (name: string, html: string) => writeFile(path.join(prepared.scenesDir, name), html)
+    await write('world.scene.html', '<div class="scene" data-technique="screen">drawn first</div>')
+    await write('world.micro.html', '<div class="scene"><button type="button">add</button> try it</div>')
+    const result = await previewPicture(prepared.tourDir, 'world', deps)
+    expect(shots.map(s => [s.name, s.width])).toEqual([
+      ['world-scene.png', 848],
+      ['world-scene-phone.png', 390],
+      ['world-micro.png', 848],
+      ['world-micro-phone.png', 390],
+    ])
+    const dir = path.join(prepared.tourDir, 'preview')
+    expect(result).toEqual({ status: 'previewed', screenshots: shots.map(s => path.join(dir, s.name)) })
+    expect(await readFile(path.join(dir, 'world-scene.html'), 'utf8')).toContain('drawn first')
+    expect(await previewPicture(prepared.tourDir, 'world', { ...deps, env: { PATH: '' } })).toMatchObject({
+      status: 'no-browser',
+      screenshots: [],
+    })
+
+    // A picture the tour would refuse is refused here, and so is a landmark with none.
+    shots.length = 0
+    await write('sum.scene.html', '<div class="scene"><img src="x.png">a</div>')
+    const invalid = await previewPicture(prepared.tourDir, 'sum', deps).catch((e: unknown) => e)
+    expect(invalid).toBeInstanceOf(TourInvalidError)
+    expect((invalid as TourInvalidError).report.errors[0]).toMatchObject({
+      code: 'SCENE_INVALID',
+      where: 'sum.scene.html',
+    })
+    // `World_1` has a file, but no tour may use the id.
+    await write('World_1.scene.html', '<div class="scene" data-technique="screen">a</div>')
+    for (const id of ['nope', 'World_1', '../scenes/world']) {
+      await expect(previewPicture(prepared.tourDir, id, deps)).rejects.toThrow(LandmarkNotFound)
+    }
+    expect(shots).toEqual([])
   })
 
   it('says what to install when the machine has no browser', async () => {

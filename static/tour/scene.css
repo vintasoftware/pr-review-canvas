@@ -2,25 +2,53 @@
    fragment the tour generator writes; these classes lay it out (the browser does the aligning),
    color it, and move it, and its own styles and scripts may go further. The page writes this
    sheet into the scene's frame, which is as wide as the tour's stage and as tall as the scene.
-   Everything is sized in rem, and the root size follows the frame's width, so a scene scales
-   between a phone and a desktop. */
+   Everything is sized in rem, and 1 rem is 15 px on a phone and a desktop alike: a narrow frame gets
+   another layout, never smaller words. */
 
 :root {
   color-scheme: light dark;
-  /* The page's palette (tour.css), GitHub's. `ink` is the purple of what the reader picks: apart
-     from added green, so an accent never reads as "new". `paper` is the box the frame sits in. */
-  --ink: light-dark(#8250df, #b083f0);
+  /* The page's own colors (tour.css), GitHub's. `paper` is the box the frame sits in, and a thing
+     lies on it as a lighter `card`; `quiet` is a plain fill and `edge` a wire. In the dark, `muted` and
+     `line` are lighter than the page's, since pictures draw them on cards. */
   --fg: light-dark(#1f2328, #d1d7e0);
-  --muted: light-dark(#59636e, #9198a1);
+  --muted: light-dark(#59636e, #b1bac4);
   --paper: light-dark(#f6f8fa, #262c36);
-  --line: light-dark(#d1d9e0, #3d444d);
-  --good: light-dark(#1a7f37, #57ab5a);
-  --bad: light-dark(#d1242f, #f47067);
-  --warn: light-dark(#9a6700, #c69026);
-  /* Two more hues for drawing a real screen: a link, an open state, a merged state. */
-  --blue: light-dark(#0969da, #539bf5);
-  --purple: light-dark(#8250df, #b083f0);
-  font-size: clamp(12px, 2vw, 15px);
+  --card: light-dark(#fff, #313a46);
+  --quiet: light-dark(#eaeef2, #3e4855);
+  --edge: light-dark(#818b98, #8b949e);
+  --line: light-dark(#d1d9e0, #48525e);
+  /* A tone is four colors: its words, its line, its fill, and the ring around a hero. Words on a fill
+     keep a 4.5:1 contrast in both themes. */
+  --good: light-dark(#116329, #7ee08a);
+  --good-line: light-dark(#2da44e, #57ab5a);
+  --good-bg: light-dark(#dafbe1, #23402f);
+  --good-ring: light-dark(#aceebb, #2f6b43);
+  --warn: light-dark(#7d4e00, #eac55f);
+  --warn-line: light-dark(#bf8700, #c69026);
+  --warn-bg: light-dark(#fff8c5, #42391d);
+  --warn-ring: light-dark(#fae17d, #6b5718);
+  --bad: light-dark(#a40e26, #ffaba3);
+  --bad-line: #e5534b;
+  --bad-bg: light-dark(#ffebe9, #462c31);
+  --bad-ring: light-dark(#ffcecb, #7a3a3c);
+  /* What runs or moves, a link, an open state. */
+  --blue: light-dark(#0550ae, #96d0ff);
+  --blue-line: light-dark(#0969da, #539bf5);
+  --blue-bg: light-dark(#ddf4ff, #21374f);
+  --blue-ring: light-dark(#b6e3ff, #2c5586);
+  /* A second group, a merged state. */
+  --purple: light-dark(#6639ba, #dcbdfb);
+  --purple-line: light-dark(#8250df, #b083f0);
+  --purple-bg: light-dark(#fbefff, #3a3050);
+  --purple-ring: light-dark(#ecd8ff, #59457d);
+  /* The purple of what the reader picks. */
+  --ink: var(--purple-line);
+  --sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif,
+    'Apple Color Emoji', 'Segoe UI Emoji';
+  /* Without the Liberation Mono of the page: its thin strokes fade at the size of a label. */
+  --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 15px;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -30,17 +58,17 @@
 }
 * {
   box-sizing: border-box;
-  /* A pale wash of the element's tone, gray when it has none. Declared on every element, so it
-     follows the tone there. */
-  --tint: color-mix(in srgb, var(--c, var(--muted)) 14%, var(--paper));
+  /* The fill of the element's tone, gray when it has none. Declared on every element, so it follows
+     the tone there. */
+  --tint: var(--c-bg, var(--quiet));
 }
 html,
 body {
   margin: 0;
   overflow: hidden;
-  background: transparent;
+  background: var(--paper);
   color: var(--fg);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--sans);
   line-height: 1.25;
 }
 /* The server's wrapper around the scene: what the runtime measures for the frame's height. */
@@ -94,27 +122,52 @@ body {
   gap: 0.2rem;
 }
 
-/* Tones: any element takes one, and boxes, chips, and banners color themselves by it. */
-.ink {
-  --c: var(--ink);
-}
+/* Tones: any element takes one, and boxes, chips, and banners color themselves by it. `--c` colors
+   words, `--c-line` lines, `--c-bg` fills, and `--c-ring` a hero's ring; `--c-head` is the arrowhead of
+   its line. */
 .good {
   --c: var(--good);
+  --c-line: var(--good-line);
+  --c-bg: var(--good-bg);
+  --c-ring: var(--good-ring);
+  --c-head: url('#kit-good-line');
 }
 .bad {
   --c: var(--bad);
+  --c-line: var(--bad-line);
+  --c-bg: var(--bad-bg);
+  --c-ring: var(--bad-ring);
+  --c-head: url('#kit-bad-line');
 }
 .warn {
   --c: var(--warn);
+  --c-line: var(--warn-line);
+  --c-bg: var(--warn-bg);
+  --c-ring: var(--warn-ring);
+  --c-head: url('#kit-warn-line');
 }
 .blue {
   --c: var(--blue);
+  --c-line: var(--blue-line);
+  --c-bg: var(--blue-bg);
+  --c-ring: var(--blue-ring);
+  --c-head: url('#kit-blue-line');
 }
-.purple {
+.purple,
+.ink {
   --c: var(--purple);
+  --c-line: var(--purple-line);
+  --c-bg: var(--purple-bg);
+  --c-ring: var(--purple-ring);
+  --c-head: url('#kit-purple-line');
 }
+/* Gray has the line and the ring that a thing has with no tone, also inside a toned one. */
 .muted {
   --c: var(--muted);
+  --c-line: initial;
+  --c-bg: var(--quiet);
+  --c-ring: initial;
+  --c-head: initial;
   color: var(--muted);
 }
 /* Toned words: a toned span, strong, em, list item, or cell takes its tone's color. Zero
@@ -130,15 +183,17 @@ body {
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem 0.75rem;
-  border: 0.14rem solid var(--c, var(--fg));
-  border-radius: 0.6rem;
-  background: var(--tint);
-  font-weight: 650;
+  border: 1.5px solid var(--c-line, var(--line));
+  border-radius: 0.55rem;
+  background: var(--c-bg, var(--card));
+  font-weight: 600;
   text-align: center;
   min-width: 4.5rem;
 }
-.box.ghost {
+.box:is(.ghost, .bad) {
   border-style: dashed;
+}
+.box.ghost {
   background: transparent;
   color: var(--muted);
 }
@@ -151,12 +206,44 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.1rem 0.5rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--c-ring, var(--line));
   border-radius: 999px;
-  background: var(--c, var(--muted));
+  background: var(--tint);
+  color: var(--c, var(--fg));
+  font-size: 0.87rem;
+  font-weight: 600;
+}
+/* Which side of the change a picture shows. Neutral: red and green say removed and added. */
+.tag {
+  place-self: start;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.87rem;
+  font-weight: 600;
+}
+.tag.now {
+  border-color: var(--fg);
+  background: var(--fg);
   color: var(--paper);
-  font-size: 0.8rem;
-  font-weight: 700;
+}
+/* A number on a part of the picture, and again beside its note. Neutral, whatever tone surrounds it. */
+.pin {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--paper);
+  font: 700 0.8rem/1 var(--sans);
+}
+/* The one thing the picture is about wears a ring: crisp at any size, and it works on an arrow too. */
+.hero {
+  box-shadow: 0 0 0 4px var(--c-ring, var(--line));
 }
 .banner {
   display: flex;
@@ -173,42 +260,39 @@ body {
   text-align: center;
 }
 /* On a filled thing, what sits inside takes the paper color, whatever tone it carries. */
-.chip .icon,
 .banner .icon,
 .box.solid .icon {
   color: var(--paper);
 }
 .banner .big,
-.box.solid .big,
-.chip .big {
+.box.solid .big {
   color: inherit;
 }
-.chip .icon {
-  width: 1em;
-  height: 1em;
-}
 .big {
-  font-size: 2.2rem;
-  font-weight: 800;
-  line-height: 1;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--c, var(--fg));
 }
-.label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--c, var(--muted));
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
+/* Notes and labels are 13 px on a desktop, names and code 13 to 14, text 15: nothing goes under 12. */
+.label,
 .small {
-  font-size: 0.8rem;
+  font-size: 0.87rem;
   color: var(--c, var(--muted));
+}
+.label {
+  font-weight: 600;
+}
+p.small {
+  margin: 0;
 }
 /* Inline code, as the class or as a bare <code> outside a terminal or a file, which have their own. */
 .code,
 :where(code):not(.term *, .file *) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.8rem;
+  font-family: var(--mono);
+  font-size: 0.87rem;
   /* As a flex item (a column's child) it keeps its own width instead of stretching across. */
   width: max-content;
   max-width: 100%;
@@ -217,7 +301,7 @@ body {
   overflow-wrap: break-word;
   padding: 0.15rem 0.4rem;
   border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--fg) 8%, var(--paper));
+  background: var(--quiet);
   color: var(--c, var(--fg));
 }
 /* What cannot happen: a hatched fill, for a cell, a box, or a slot. */
@@ -230,12 +314,8 @@ body {
 }
 .strike {
   text-decoration: line-through;
-  text-decoration-thickness: 0.14rem;
-  text-decoration-color: var(--bad);
-  opacity: 0.7;
-}
-.fade {
-  opacity: 0.4;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--bad-line);
 }
 .icon {
   width: 1.3em;
@@ -258,28 +338,27 @@ body {
   position: relative;
   flex: none;
   width: var(--len, 2.4rem);
-  height: 0.16rem;
-  background: var(--c, var(--muted));
-  border-radius: 1rem;
+  height: 2px;
+  background: var(--c-line, var(--edge));
 }
 .arrow::after {
   content: '';
   position: absolute;
-  right: -0.1rem;
+  right: -2px;
   top: 50%;
-  border: 0.32rem solid transparent;
-  border-left: 0.5rem solid var(--c, var(--muted));
+  border: 5px solid transparent;
+  border-left: 8px solid var(--c-line, var(--edge));
   border-right: 0;
   transform: translateY(-50%);
 }
 .arrow.down {
-  width: 0.16rem;
+  width: 2px;
   height: var(--len, 1.4rem);
 }
 .arrow.down::after {
-  inset: auto auto -0.1rem 50%;
-  border: 0.32rem solid transparent;
-  border-top: 0.5rem solid var(--c, var(--muted));
+  inset: auto auto -2px 50%;
+  border: 5px solid transparent;
+  border-top: 8px solid var(--c-line, var(--edge));
   border-bottom: 0;
   transform: translateX(-50%);
 }
@@ -290,8 +369,8 @@ body {
   bottom: 0.4rem;
   transform: translateX(-50%);
   white-space: nowrap;
-  font-size: 0.75rem;
-  font-weight: 650;
+  font-size: 0.87rem;
+  font-weight: 600;
   color: var(--c, var(--muted));
 }
 .arrow.down[data-say]::before {
@@ -300,31 +379,134 @@ body {
   bottom: auto;
   transform: translateY(-50%);
 }
+/* It ends in a cross, short of what it would have reached. */
 .arrow.blocked {
-  --c: var(--bad);
+  --c-line: var(--bad-line);
+  background: linear-gradient(var(--c-line), var(--c-line)) no-repeat;
+  background-size: calc(100% - 0.9rem) 100%;
 }
-.arrow.blocked::before {
-  content: '✕';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -52%);
-  font-weight: 900;
-  font-size: 1rem;
-  color: var(--bad);
-  background: var(--paper);
-  padding: 0 0.15rem;
+.arrow.down.blocked {
+  background-size: 100% calc(100% - 0.9rem);
+}
+.arrow.blocked::after {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  background:
+    linear-gradient(45deg, transparent 42%, var(--c-line) 0 58%, transparent 0),
+    linear-gradient(-45deg, transparent 42%, var(--c-line) 0 58%, transparent 0);
 }
 /* Things moving along the arrow. */
 .arrow.flow {
-  background: repeating-linear-gradient(90deg, var(--c, var(--ink)) 0 0.4rem, transparent 0.4rem 0.7rem);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--c-line, var(--edge)) 0 0.4rem,
+    transparent 0.4rem 0.7rem
+  );
   background-size: 0.7rem 100%;
   animation: flow 0.6s linear infinite;
 }
 .arrow.down.flow {
-  background: repeating-linear-gradient(180deg, var(--c, var(--ink)) 0 0.4rem, transparent 0.4rem 0.7rem);
+  background: repeating-linear-gradient(
+    180deg,
+    var(--c-line, var(--edge)) 0 0.4rem,
+    transparent 0.4rem 0.7rem
+  );
   background-size: 100% 0.7rem;
   animation-name: flow-down;
+}
+
+/* The parts of a diagram drawn in SVG. A `draw` on a desktop has a viewBox 824 wide, the room the
+   frame has, so one unit is one pixel; on a phone it is 366. The frame holds the arrowheads
+   (frame.js), one for each tone. */
+.draw {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.draw.tall {
+  display: none;
+}
+@media (width <= 40rem) {
+  .draw.wide {
+    display: none;
+  }
+  .draw.tall {
+    display: block;
+  }
+}
+.draw text {
+  fill: var(--c, var(--fg));
+  font-size: 14px;
+}
+.draw .name {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.draw :is(.code, .note, .label) {
+  fill: var(--c, var(--muted));
+  font-size: 13px;
+}
+.draw .strike {
+  fill: var(--bad);
+}
+.draw .mid {
+  text-anchor: middle;
+}
+.draw .end {
+  text-anchor: end;
+}
+/* A place that holds nodes: a process, a file, a machine. */
+.zone {
+  fill: color-mix(in srgb, var(--muted) 9%, transparent);
+}
+/* A node is a group whose first shape is its outline. Its notes take its tone; its name and code keep
+   their gray on the tone's fill, unless they have a tone of their own. */
+.node > :first-child {
+  fill: var(--c-bg, var(--card));
+  stroke: var(--c-line, var(--edge));
+  stroke-width: 1.25;
+}
+.node.bad > :first-child {
+  stroke-dasharray: 5 4;
+}
+:where(.node > .name) {
+  --c: var(--fg);
+}
+:where(.node > .code) {
+  --c: var(--muted);
+}
+.node.solid > :first-child {
+  fill: var(--c, var(--fg));
+  stroke: none;
+}
+.node.solid > text {
+  fill: var(--paper);
+}
+.edge {
+  fill: none;
+  stroke: var(--c-line, var(--edge));
+  stroke-width: 1.75;
+  marker-end: var(--c-head, url('#kit-edge'));
+}
+.edge.bad {
+  stroke-dasharray: 5 4;
+}
+.edge.hero {
+  stroke-width: 3;
+}
+/* A line that points nowhere: a wire that joins another, or one drawn before its arrow. */
+.edge.open {
+  marker-end: none;
+}
+/* The ring again, for a shape: a box shadow draws nothing in an SVG. A node wears it on its outline, since
+   a filter softens the words it covers. */
+.draw .hero:not(.node),
+.node.hero > :first-child {
+  --ring: var(--c-ring, var(--line));
+  filter: drop-shadow(2.4px 0 0 var(--ring)) drop-shadow(-2.4px 0 0 var(--ring))
+    drop-shadow(0 2.4px 0 var(--ring)) drop-shadow(0 -2.4px 0 var(--ring));
 }
 
 /* Artifacts: the things a change shows up in, each drawn so the reader knows it at a glance (a
@@ -339,29 +521,32 @@ body {
   width: 100%;
   max-width: 26rem;
   padding: 0 0.7rem 0.7rem;
-  border: 0.1rem solid var(--line);
-  border-radius: 0.6rem;
-  background: var(--paper);
-  box-shadow: 0 0.3rem 1rem color-mix(in srgb, var(--fg) 12%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--card);
+  box-shadow:
+    0 1px 3px rgb(31 35 40 / 8%),
+    0 6px 18px rgb(31 35 40 / 7%);
   overflow: hidden;
   text-align: left;
 }
 .window::before {
   content: attr(data-title);
-  min-height: 1.5rem;
+  display: block;
   margin: 0 -0.7rem;
-  padding: 0.3rem 0.6rem 0.3rem 3rem;
-  border-bottom: 0.1rem solid var(--line);
+  padding: 0 0.8rem 0 3.6rem;
+  border-bottom: 1px solid var(--line);
   background:
-    radial-gradient(circle at 0.8rem 50%, #ff5f57 0.22rem, transparent 0.26rem),
-    radial-gradient(circle at 1.45rem 50%, #febc2e 0.22rem, transparent 0.26rem),
-    radial-gradient(circle at 2.1rem 50%, #28c840 0.22rem, transparent 0.26rem),
-    color-mix(in srgb, var(--fg) 6%, var(--paper));
-  font-size: 0.7rem;
-  color: var(--muted);
-  white-space: nowrap;
+    radial-gradient(circle at 0.95rem 50%, #ff5f57 0.3rem, transparent 0.34rem),
+    radial-gradient(circle at 1.9rem 50%, #febc2e 0.3rem, transparent 0.34rem),
+    radial-gradient(circle at 2.85rem 50%, #28c840 0.3rem, transparent 0.34rem), var(--quiet);
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 0.87rem;
+  line-height: 2.1rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
 }
 /* What sits on a screen: buttons, fields, a toast, placeholder lines, links, and keys. */
 .btn {
@@ -370,35 +555,36 @@ body {
   justify-content: center;
   gap: 0.3rem;
   padding: 0.3rem 0.75rem;
-  border: 0.1rem solid var(--c, var(--line));
+  border: 1px solid var(--c-line, var(--edge));
   border-radius: 0.4rem;
-  background: var(--paper);
+  background: var(--card);
   color: var(--c, var(--fg));
-  font-size: 0.85rem;
-  font-weight: 650;
+  font-size: 0.93rem;
+  font-weight: 600;
 }
 .btn.solid {
-  border-color: var(--c, var(--ink));
+  border-color: transparent;
   background: var(--c, var(--ink));
   color: var(--paper);
 }
 .btn.off {
-  opacity: 0.45;
-  filter: grayscale(1);
+  border-color: var(--line);
+  background: var(--quiet);
+  color: var(--muted);
 }
 .btn.sm {
-  padding: 0.15rem 0.45rem;
-  font-size: 0.72rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.87rem;
 }
 .field {
   display: block;
   min-height: 1.7rem;
   padding: 0.3rem 0.5rem;
-  border: 0.1rem solid var(--c, var(--line));
+  border: 1px solid var(--c-line, var(--edge));
   border-radius: 0.35rem;
-  background: var(--paper);
+  background: var(--card);
   color: var(--fg);
-  font-size: 0.85rem;
+  font-size: 0.93rem;
   text-align: left;
   white-space: pre-wrap;
 }
@@ -410,35 +596,37 @@ body {
   border-radius: 0.5rem;
   background: var(--c, var(--fg));
   color: var(--paper);
-  font-size: 0.85rem;
+  font-size: 0.87rem;
   font-weight: 600;
   box-shadow: 0 0.25rem 0.8rem color-mix(in srgb, var(--fg) 25%, transparent);
 }
 .toast .icon,
-.btn.solid .icon,
 .msg.me .icon {
   color: var(--paper);
+}
+.btn.solid .icon {
+  color: inherit;
 }
 .skel {
   display: block;
   width: var(--w, 100%);
   height: 0.55rem;
   border-radius: 1rem;
-  background: color-mix(in srgb, var(--fg) 10%, var(--paper));
+  background: var(--quiet);
 }
 .link {
-  color: var(--c, var(--ink));
+  color: var(--c, var(--blue));
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
 kbd {
   padding: 0.05rem 0.35rem;
-  border: 0.1rem solid var(--line);
-  border-bottom-width: 0.2rem;
+  border: 1px solid var(--edge);
+  border-bottom-width: 2px;
   border-radius: 0.3rem;
-  background: var(--paper);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.75rem;
+  background: var(--card);
+  font-family: var(--mono);
+  font-size: 0.87rem;
 }
 
 /* A micro-world's controls: real inputs the reader works, grouped in fieldsets with a legend.
@@ -453,24 +641,22 @@ kbd {
 fieldset {
   margin: 0;
   padding: 0.3rem 0.6rem 0.45rem;
-  border: 0.1rem solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 0.5rem;
   min-width: 0;
 }
 legend {
   padding: 0 0.3rem;
-  font-size: 0.7rem;
+  font-size: 0.87rem;
   font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 fieldset label {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.1rem 0;
-  font-size: 0.85rem;
+  font-size: 0.93rem;
   cursor: pointer;
 }
 input,
@@ -484,37 +670,40 @@ select,
 button,
 input:is([type='text'], [type='number']) {
   padding: 0.2rem 0.5rem;
-  border: 0.1rem solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 0.35rem;
-  background: var(--paper);
+  background: var(--card);
 }
 button {
   cursor: pointer;
 }
 
-/* A terminal, a log, or CI output: always dark, one line per child, `cmd` lines prompted. */
+/* A terminal, a log, or CI output: always dark, one line per child, `cmd` lines prompted. The dark theme
+   starts at its lines, so its own ring takes the colors of the page around it. */
 .term {
-  color-scheme: dark;
   width: 100%;
   max-width: 28rem;
   padding: 0.55rem 0.75rem;
-  border: 0.06rem solid #3d444d;
+  border: 1px solid #3d444d;
   border-radius: 0.55rem;
   background: #0d1117;
-  color: var(--fg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
+  color: #d1d7e0;
+  font-family: var(--mono);
+  font-size: 0.87rem;
   line-height: 1.45;
   text-align: left;
-  box-shadow: 0 0.3rem 1rem rgb(0 0 0 / 25%);
+}
+.term::before,
+.term > * {
+  color-scheme: dark;
 }
 .term[data-title]::before {
   content: attr(data-title);
   display: block;
   margin-bottom: 0.3rem;
   padding-bottom: 0.25rem;
-  border-bottom: 0.06rem solid #30363d;
-  font-size: 0.65rem;
+  border-bottom: 1px solid #30363d;
+  font-family: var(--sans);
   color: var(--muted);
 }
 .term > * {
@@ -531,25 +720,25 @@ button {
 .file {
   width: 100%;
   max-width: 28rem;
-  border: 0.1rem solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 0.55rem;
-  background: var(--paper);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem;
-  line-height: 1.5;
+  background: var(--card);
+  font-family: var(--mono);
+  font-size: 0.87rem;
+  line-height: 1.6;
   text-align: left;
   overflow: hidden;
 }
 .file[data-title]::before {
   content: attr(data-title);
   display: block;
-  padding: 0.25rem 0.6rem;
-  border-bottom: 0.1rem solid var(--line);
-  background: color-mix(in srgb, var(--fg) 5%, var(--paper));
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.68rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--quiet);
   font-weight: 600;
-  color: var(--muted);
+}
+.file:not([data-title]) {
+  padding-block: 0.3rem;
 }
 .file > * {
   position: relative;
@@ -559,12 +748,10 @@ button {
   overflow-wrap: anywhere;
 }
 .file > .add {
-  background: color-mix(in srgb, var(--good) 14%, var(--paper));
+  background: var(--good-bg);
 }
 .file > .del {
-  background: color-mix(in srgb, var(--bad) 12%, var(--paper));
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--bad) 60%, transparent);
+  background: var(--bad-bg);
 }
 .file > .add::before,
 .file > .del::before {
@@ -581,39 +768,37 @@ button {
   color: var(--bad);
 }
 .file > .hl {
-  background: color-mix(in srgb, var(--c, var(--ink)) 16%, var(--paper));
-  box-shadow: inset 0.18rem 0 var(--c, var(--ink));
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--c-line, var(--edge));
 }
 
 /* Rows and cases: a plain <table>. A toned row or cell is tinted. */
 table {
   border-collapse: separate;
   border-spacing: 0;
-  border: 0.1rem solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 0.5rem;
-  background: var(--paper);
-  font-size: 0.8rem;
+  background: var(--card);
+  font-size: 0.93rem;
   overflow: hidden;
 }
 th,
 td {
-  padding: 0.25rem 0.55rem;
-  border-bottom: 0.07rem solid var(--line);
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 th {
-  background: color-mix(in srgb, var(--fg) 5%, var(--paper));
-  font-size: 0.68rem;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  background: var(--quiet);
+  font-size: 0.87rem;
+  font-weight: 600;
   color: var(--muted);
 }
 tr:last-child > td {
   border-bottom: 0;
 }
-tr:where(.ink, .good, .bad, .warn),
-td:where(.ink, .good, .bad, .warn) {
+tr:where(.ink, .good, .bad, .warn, .blue, .purple),
+td:where(.ink, .good, .bad, .warn, .blue, .purple) {
   background: var(--tint);
   font-weight: 650;
 }
@@ -631,7 +816,7 @@ td:where(.ink, .good, .bad, .warn) {
   gap: 0.4rem 0.6rem;
   width: 100%;
   max-width: 28rem;
-  font-size: 0.8rem;
+  font-size: 0.93rem;
 }
 .bars > :nth-child(3n) {
   font-weight: 700;
@@ -643,7 +828,7 @@ td:where(.ink, .good, .bad, .warn) {
   min-width: 4rem;
   height: 0.9rem;
   border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--fg) 8%, var(--paper));
+  background: var(--quiet);
   overflow: hidden;
 }
 .bar::after {
@@ -652,7 +837,7 @@ td:where(.ink, .good, .bad, .warn) {
   inset: 0 auto 0 0;
   width: var(--v, 50%);
   border-radius: inherit;
-  background: var(--c, var(--ink));
+  background: var(--c-line, var(--edge));
   transform-origin: left;
   animation: grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -668,7 +853,7 @@ td:where(.ink, .good, .bad, .warn) {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.85rem;
+  font-size: 0.93rem;
   text-align: left;
 }
 .timeline::before {
@@ -677,7 +862,7 @@ td:where(.ink, .good, .bad, .warn) {
   left: 4.45rem;
   top: 0.45rem;
   bottom: 0.45rem;
-  width: 0.12rem;
+  width: 2px;
   background: var(--line);
 }
 .timeline > li {
@@ -692,8 +877,8 @@ td:where(.ink, .good, .bad, .warn) {
   top: 0.12rem;
   width: 3.8rem;
   text-align: right;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
+  font-family: var(--mono);
+  font-size: 0.87rem;
   color: var(--muted);
 }
 .timeline > li::after {
@@ -704,10 +889,10 @@ td:where(.ink, .good, .bad, .warn) {
   width: 0.62rem;
   height: 0.62rem;
   border-radius: 50%;
-  background: var(--c, var(--muted));
+  background: var(--c-line, var(--edge));
   box-shadow: 0 0 0 0.18rem var(--paper);
 }
-.timeline > li:where(.ink, .good, .bad, .warn) {
+.timeline > li:where(.ink, .good, .bad, .warn, .blue, .purple) {
   font-weight: 650;
 }
 
@@ -724,10 +909,10 @@ td:where(.ink, .good, .bad, .warn) {
   align-self: flex-start;
   max-width: 85%;
   padding: 0.4rem 0.65rem;
-  border: 0.08rem solid color-mix(in srgb, var(--c, var(--fg)) 18%, var(--paper));
+  border: 1px solid var(--c-ring, var(--line));
   border-radius: 0.7rem 0.7rem 0.7rem 0.2rem;
-  background: color-mix(in srgb, var(--c, var(--fg)) 8%, var(--paper));
-  font-size: 0.85rem;
+  background: var(--c-bg, var(--card));
+  font-size: 0.93rem;
 }
 .msg.me {
   align-self: flex-end;
@@ -739,13 +924,12 @@ td:where(.ink, .good, .bad, .warn) {
 .msg .who {
   display: block;
   margin-bottom: 0.1rem;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.87rem;
+  font-weight: 600;
   color: var(--c, var(--muted));
 }
 .msg.me .who {
   color: inherit;
-  opacity: 0.85;
 }
 
 /* What is covered: a list marked done, failing, at risk, or open by its items' tones. */
@@ -756,7 +940,7 @@ td:where(.ink, .good, .bad, .warn) {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.88rem;
+  font-size: 0.93rem;
   text-align: left;
 }
 /* The mark sits in the item's left padding, so the item's text, code included, flows as one line
@@ -766,7 +950,7 @@ td:where(.ink, .good, .bad, .warn) {
   padding-left: 1.55rem;
   line-height: 1.3;
 }
-.checks > li:where(.ink, .good, .bad, .warn) {
+.checks > li:where(.ink, .good, .bad, .warn, .blue, .purple) {
   color: var(--fg);
 }
 .checks > li::before {
@@ -781,8 +965,8 @@ td:where(.ink, .good, .bad, .warn) {
   border: 0.12rem solid var(--c, var(--muted));
   border-radius: 50%;
   background: var(--c, transparent);
-  font-size: 0.68rem;
-  font-weight: 900;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--paper);
 }
 .checks > li.good::before {

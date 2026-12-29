@@ -11,10 +11,12 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { sceneDocument } from '../../static/tour/frame.js'
 import { findOnPath } from '../acpx/acpx.js'
+import type { TourValidationError } from '../contract/tour.js'
 import type { Host } from '../host/host.js'
-import { checkTour, readTourContext, tourArtifactOf, TourInvalidError } from './build.js'
+import { attachScenes, checkTour, readTourContext, tourArtifactOf, TourInvalidError } from './build.js'
 import { sceneKit, writeTourPage } from './page.js'
 import { inlineIcons } from './scene.js'
+import { sceneProblems } from './validate-scene.js'
 
 export interface Viewport {
   width: number
@@ -143,6 +145,63 @@ export async function servePage(dir: string): Promise<{ origin: string; close():
 
 export class LandmarkNotFound extends Error {}
 
+/** Shoots into `dir`, and lists the files. */
+function shooter(deps: PreviewDeps, browser: string, dir: string) {
+  const screenshots: string[] = []
+  const shoot = async (name: string, url: string, viewport: Viewport) => {
+    const file = path.join(dir, `${name}.png`)
+    await deps.screenshot(browser, url, file, viewport)
+    screenshots.push(file)
+  }
+  /** A picture alone, at the width a desktop and a phone give it. */
+  const shootPicture = async (name: string, scene: string) => {
+    const file = path.join(dir, `${name}.html`)
+    const html = sceneDocument({ scene: inlineIcons(scene), theme: 'light', ...(await sceneKit()) })
+    await writeFile(file, html)
+    await shoot(name, pathToFileURL(file).href, FIGURE_VIEWPORT)
+    await shoot(`${name}-phone`, pathToFileURL(file).href, FIGURE_PHONE_VIEWPORT)
+  }
+  return { screenshots, shoot, shootPicture }
+}
+
+/**
+ * Screenshots one landmark's scene and micro-world alone, from the files written so far, so a picture
+ * can be looked at while the rest of the tour is not there yet.
+ */
+export async function previewPicture(
+  tourDir: string,
+  id: string,
+  deps: PreviewDeps
+): Promise<Pick<PreviewTourResult, 'status' | 'screenshots' | 'hint'>> {
+  const { scenesDir } = await readTourContext(tourDir)
+  const landmark: { id: string; scene?: string; micro?: string } = { id }
+  await attachScenes({ landmarks: [landmark] }, scenesDir)
+  const pictures: Array<{ name: string; html: string }> = []
+  const errors: TourValidationError[] = []
+  for (const kind of ['scene', 'micro'] as const) {
+    const html = landmark[kind]
+    if (html === undefined) continue
+    pictures.push({ name: `${id}-${kind}`, html })
+    const where = `${id}.${kind}.html`
+    for (const problem of sceneProblems(html, { interactive: kind === 'micro' })) {
+      errors.push({ code: 'SCENE_INVALID', where, message: `${where}: ${problem}` })
+    }
+  }
+  if (pictures.length === 0) {
+    throw new LandmarkNotFound(
+      `no picture for "${id}": write <id>.scene.html or <id>.micro.html in ${scenesDir}, with an id of lowercase letters, digits, and dashes`
+    )
+  }
+  if (errors.length > 0) throw new TourInvalidError({ ok: false, errors }, 0)
+  const browser = findBrowser(deps.env, deps.platform)
+  if (browser === null) return { status: 'no-browser', screenshots: [], hint: NO_BROWSER_HINT }
+  const dir = path.join(tourDir, 'preview')
+  await mkdir(dir, { recursive: true })
+  const { screenshots, shootPicture } = shooter(deps, browser, dir)
+  for (const { name, html } of pictures) await shootPicture(name, html)
+  return { status: 'previewed', screenshots }
+}
+
 /**
  * Screenshots the tour as written. Validation runs first, so an invalid tour throws its problems as
  * `tour build` would.
@@ -176,14 +235,8 @@ export async function previewTour(
     generator: { agent: 'preview', harness: 'other', attempts: 0 },
   })
   const { pageDir } = await writeTourPage(host, tourDir, context, tour, {})
-  const kit = await sceneKit()
   const server = await servePage(pageDir)
-  const screenshots: string[] = []
-  const shoot = async (name: string, url: string, viewport: Viewport) => {
-    const file = path.join(dir, `${name}.png`)
-    await deps.screenshot(browser, url, file, viewport)
-    screenshots.push(file)
-  }
+  const { screenshots, shoot, shootPicture } = shooter(deps, browser, dir)
   const step = (id: string, width = '') => `${server.origin}/?preview${width}#${id}`
   try {
     for (const { n, landmark } of landmarks) {
@@ -196,11 +249,7 @@ export async function previewTour(
       )
       for (const kind of ['scene', 'micro'] as const) {
         const scene = landmark[kind]
-        if (scene === undefined) continue
-        const file = path.join(dir, `${name}-${kind}.html`)
-        await writeFile(file, sceneDocument({ scene: inlineIcons(scene), theme: 'light', ...kit }))
-        await shoot(`${name}-${kind}`, pathToFileURL(file).href, FIGURE_VIEWPORT)
-        await shoot(`${name}-${kind}-phone`, pathToFileURL(file).href, FIGURE_PHONE_VIEWPORT)
+        if (scene !== undefined) await shootPicture(`${name}-${kind}`, scene)
       }
     }
     // The whole tour also shows each decision and question once, so their texts are seen too.
@@ -219,12 +268,12 @@ export async function previewTour(
 }
 
 const run = promisify(execFile)
-const MIN_LAYOUT_WIDTH = 500
 
 /**
  * One headless run of the browser per page, in a profile of its own that is removed after. Reduced
  * motion shows each scene at rest, the state that has to read on its own, and the virtual time
- * budget lets the frames load and size themselves before the picture is taken.
+ * budget lets the frames load and size themselves before the picture is taken. A picture alone, which is
+ * a file, takes a run more, to read its height, so that its screenshot has no blank end.
  */
 export async function headlessScreenshot(
   browser: string,
@@ -233,20 +282,9 @@ export async function headlessScreenshot(
   viewport: Viewport = PREVIEW_VIEWPORT
 ): Promise<void> {
   const profile = await mkdtemp(path.join(tmpdir(), 'pr-review-preview-'))
-  try {
-    let shown = url
-    if (viewport.width < MIN_LAYOUT_WIDTH && url.startsWith('file:')) {
-      // Below this width Chrome still lays the page out this wide and crops the picture. The tour's page
-      // is told how wide to be; a picture alone is drawn in a frame of that width.
-      const phone = path.join(profile, 'phone.html')
-      const size = `width:${viewport.width}px;height:${viewport.height}px`
-      await writeFile(
-        phone,
-        `<!doctype html><body style="margin:0"><iframe src="${url}" style="display:block;border:0;${size}"></iframe>`
-      )
-      shown = pathToFileURL(phone).href
-    }
-    await run(
+  const alone = url.startsWith('file:')
+  const load = (shown: string, { width, height }: Viewport, output: string) =>
+    run(
       browser,
       [
         '--headless',
@@ -262,15 +300,35 @@ export async function headlessScreenshot(
         '--disable-site-isolation-trials',
         '--disable-features=IsolateOrigins,site-per-process',
         // A picture on its own is a file with no page around it to refuse it an address, and needs none.
-        ...(url.startsWith('file:') ? ['--host-resolver-rules=MAP * ~NOTFOUND'] : []),
+        ...(alone ? ['--host-resolver-rules=MAP * ~NOTFOUND'] : []),
         `--user-data-dir=${profile}`,
-        `--window-size=${viewport.width},${viewport.height}`,
+        `--window-size=${width},${height}`,
         '--virtual-time-budget=10000',
-        `--screenshot=${file}`,
+        output,
         shown,
       ],
       { timeout: 60_000 }
     )
+  try {
+    if (!alone) {
+      await load(url, viewport, `--screenshot=${file}`)
+      return
+    }
+    // The picture is drawn in a frame, as on the tour's page: the frame hears the height, and it can be
+    // as narrow as a phone, where Chrome lays a page out wider and cuts the screenshot.
+    const page = path.join(profile, 'picture.html')
+    const loadFramed = async (size: Viewport, output: string) => {
+      const style = `display:block;border:0;width:${size.width}px;height:${size.height}px`
+      await writeFile(
+        page,
+        `<!doctype html><body style="margin:0"><iframe src="${url}" style="${style}"></iframe>
+<script>addEventListener('message', e => { if (e.data.scene === 'size') document.body.dataset.height = e.data.height })</script>`
+      )
+      return load(pathToFileURL(page).href, size, output)
+    }
+    const { stdout } = await loadFramed(viewport, '--dump-dom')
+    const height = Number(/ data-height="(\d+)"/.exec(stdout)?.[1] ?? viewport.height)
+    await loadFramed({ width: viewport.width, height }, `--screenshot=${file}`)
   } finally {
     await rm(profile, { recursive: true, force: true })
   }

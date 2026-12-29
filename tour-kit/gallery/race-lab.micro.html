@@ -1,49 +1,48 @@
 <div class="scene" data-technique="race-lab">
 <style>
-.r-tl{position:relative;width:100%;display:grid;grid-template-columns:14rem 1fr;gap:.45rem .6rem;align-items:center;cursor:crosshair}
-.r-tl>div:not(.r-lane){display:grid;line-height:1.2}
-.r-tl b{font-size:.78rem}
+.r-tl{position:relative;width:100%;display:grid;grid-template-columns:14.6rem 1fr;gap:.55rem .8rem;align-items:center;cursor:crosshair;margin-top:.3rem}
+.r-tl>div:not(.r-lane){display:grid;line-height:1.3}
+.r-tl b{font-size:.93rem;font-weight:600}
 .r-axis span:first-child{translate:0}
-#r-now{top:1rem;color:var(--fg);font-weight:700;white-space:nowrap}
-.r-lane{position:relative;height:1.7rem}
-.r-axis{height:2rem;border-top:.1rem solid var(--line)}
-.r-axis span{position:absolute;top:.15rem;translate:-50%;font:.65rem ui-monospace,monospace;color:var(--muted)}
-.r-bar,.r-seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 .35rem;border-radius:.35rem;font:600 .72rem ui-monospace,monospace;white-space:nowrap;overflow:hidden}
-.r-bar{border:.12rem solid var(--c,var(--fg));background:var(--tint);color:var(--fg)}
-.r-bar.dis{border-style:dashed;opacity:.55}
-.r-x{position:absolute;top:50%;translate:-50% -50%;font:900 1rem system-ui;color:var(--c,var(--bad));z-index:1}
-.r-seg{justify-content:center;border-radius:0;border-right:.1rem solid var(--paper);background:color-mix(in srgb,var(--fg) 9%,var(--paper));font-size:.85rem}
-.r-seg.opt{background:color-mix(in srgb,var(--fg) 22%,var(--paper))}
-.r-seg.bad{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--bad) 30%,var(--paper)) 0 .3rem,color-mix(in srgb,var(--bad) 14%,var(--paper)) .3rem .6rem);color:var(--bad);font-weight:800}
-.r-race{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--warn) 14%,transparent);border-inline:.1rem dashed var(--warn)}
-.r-head{position:absolute;top:0;bottom:0;width:.14rem;background:var(--fg);pointer-events:none}
-.r-out{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:.9rem;width:100%;align-items:start}
+.r-axis #r-now{top:1.2rem;color:var(--fg);font-weight:700;white-space:nowrap}
+.r-lane{position:relative;height:2rem}
+.r-axis{height:2.5rem;border-top:1px solid var(--edge)}
+.r-axis span{position:absolute;top:.2rem;translate:-50%;font:.8rem var(--sans);color:var(--muted)}
+.r-bar,.r-seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 .5rem;border-radius:.4rem;font:600 .87rem var(--mono);white-space:nowrap;overflow:hidden}
+.r-bar{border:1.5px solid var(--blue-line);background:var(--blue-bg)}
+.r-bar.muted{border-color:var(--edge);background:var(--quiet)}
+.r-bar.dis{border-style:dashed;background:none;border-color:var(--edge)}
+.r-x{position:absolute;top:50%;translate:-50% -50%;font:700 1.07rem var(--sans);color:var(--bad-line)}
+.r-seg{justify-content:center;border-right:2px solid var(--paper);background:var(--quiet)}
+.r-seg.opt{background:var(--line)}
+.r-seg.bad{background:var(--bad-bg);box-shadow:inset 0 0 0 1.5px var(--bad-line);color:var(--bad)}
+.r-k{display:inline-block;width:.8rem;height:.8rem;margin-right:.4rem;vertical-align:-.1rem}
+.r-k,.r-race{background:var(--warn-bg);border-inline:1.5px dashed var(--warn-line)}
+.r-race{position:absolute;top:0;bottom:0}
+.r-head{position:absolute;top:-.55rem;bottom:0;width:2px;background:var(--fg);pointer-events:none}
+.r-out{display:grid;grid-template-columns:1fr 1fr 1.75fr;gap:1rem;width:100%;align-items:stretch;margin-top:.5rem}
 .r-out .window{max-width:none}
-.r-data{font:800 1.6rem ui-monospace,monospace}
+.r-data{font:700 1.75rem var(--mono);letter-spacing:-.02em}
 @media (max-width:640px){.r-tl{grid-template-columns:1fr}.r-out{grid-template-columns:1fr 1fr}.r-out .file{grid-column:1/-1}}
 </style>
 <div class="controls">
-<fieldset><legend>mutate #1 fails after</legend><label><input type="range" id="r-d1" min="5" max="60" step="5" value="20"><b id="r-d1v"></b></label></fieldset>
-<fieldset><legend>mutate #2 starts at</legend><label><input type="range" id="r-t2" min="0" max="60" step="5" value="10"><b id="r-t2v"></b></label></fieldset>
-<fieldset><legend>mutate #2 fails after</legend><label><input type="range" id="r-d2" min="5" max="60" step="5" value="20"><b id="r-d2v"></b></label></fieldset>
-<fieldset><legend>option</legend><label><input type="checkbox" id="r-rv" checked> revalidate (default)</label></fieldset>
+<fieldset><legend>#1 fails after</legend><label><input type="range" id="r-d1" min="5" max="60" step="5" value="20"><b id="r-d1v"></b></label></fieldset>
+<fieldset><legend>#2 starts at</legend><label><input type="range" id="r-t2" min="0" max="60" step="5" value="10"><b id="r-t2v"></b></label></fieldset>
+<fieldset><legend>#2 fails after</legend><label><input type="range" id="r-d2" min="5" max="60" step="5" value="20"><b id="r-d2v"></b></label></fieldset>
+<fieldset><legend>Option</legend><label><input type="checkbox" id="r-rv" checked> revalidate</label></fieldset>
 </div>
 <div class="r-tl" id="r-tl"></div>
 <div class="r-out">
-<div class="window" data-title="the page · before #1970"><span class="r-data" id="r-b"></span><span class="small" id="r-bw"></span></div>
-<div class="window" data-title="the page · after #1970"><span class="r-data" id="r-a"></span><span class="small" id="r-aw"></span></div>
-<div class="file" data-title="_internal/utils/mutate.ts in #1970">
+<div class="window" data-title="Before"><span class="r-data" id="r-b"></span><span class="small" id="r-bw"></span></div>
+<div class="window" data-title="After"><span class="r-data" id="r-a"></span><span class="small" id="r-aw"></span></div>
+<div class="file" data-title="mutate.ts">
 <span class="del">const originalData = get().data</span>
-<span class="add">const state = get()</span>
-<span class="add">const currentData = state.data</span>
-<span class="add">const originalData = isUndefined(state._o) ? currentData : state._o</span>
-<span class="del">set({ data: optimisticData })</span>
-<span class="add">set({ data: optimisticData, _o: originalData })</span>
-<span class="muted">// … the request rejects; rollback: set({ data: originalData })</span>
-<span class="add">set({ error, _o: UNDEFINED })</span>
+<span class="add">const originalData = isUndefined(state._o)</span>
+<span class="add">  ? currentData : state._o</span>
+<span class="muted">// both fail: set({ data: originalData })</span>
 </div>
 </div>
-<p class="small" id="r-why" style="font-size:.95rem;max-width:62rem;margin:0"></p>
+<p id="r-why" style="margin:0"></p>
 <script>
 // The model: internalMutate (_internal/utils/mutate.ts) before and after #1970 and the hook's
 // revalidate (core/use-swr.ts), on virtual time in ms. As in the PR's test, the cache holds data 0,
@@ -102,8 +101,8 @@ let over = ''
 const lane = (name, sub, html, tone = '') => `<div><b>${name}</b><span class="small ${tone}">${sub}</span></div><div class="r-lane">${over}${html}<i class="r-head"></i></div>`
 function mut(n, run, other) {
   const m = run.lanes[n], b = other.lanes[n].originalData, a = m.originalData
-  const sub = m.discarded ? `fails at ${m.end} ms: discarded, a newer mutate started` : `fails at ${m.end} ms: rolls back to ${b === a ? a : `${b} before, ${a} after`}`
-  return lane(`mutate #${n[1]} · optimisticData: ${m.optimisticData}`, sub, `<div class="r-bar${m.discarded ? ' dis' : ''}" style="left:${X(m.t)};width:${X(m.end - m.t)}">POST</div><span class="r-x" style="left:${X(m.end)}">✕</span>`, b === a || m.discarded ? '' : 'warn')
+  const sub = m.discarded ? `POST fails at ${m.end} ms, discarded: #2 is newer` : `POST fails at ${m.end} ms: rolls back to ${b === a ? a : `${b} before, ${a} after`}`
+  return lane(`mutate #${n[1]} shows ${m.optimisticData}`, sub, `<div class="r-bar${m.discarded ? ' dis' : ''}" style="left:${X(m.t)};width:${X(m.end - m.t)}"></div><span class="r-x" style="left:calc(${X(m.end)} + .65rem)">✕</span>`, b === a || m.discarded ? '' : 'warn')
 }
 function render(sweep) {
   const o = { d1: +$('#r-d1').value, t2: +$('#r-t2').value, d2: +$('#r-d2').value, revalidate: $('#r-rv').checked }
@@ -111,15 +110,15 @@ function render(sweep) {
   runs = [simulate(o, false), simulate(o, true)]
   const [B, A] = runs, race = o.t2 < o.d1, sB = segments(B), sA = segments(A), [tb, vb] = verdict(sB), [ta, va] = verdict(sA)
   const seg = s => s.map(g => `<div class="r-seg${g.phantom ? ' bad' : g.v ? ' opt' : ''}" style="left:${X(g.t)};width:${X(g.end - g.t)}">${g.v}</div>`).join('')
-  const refs = A.lanes.r.map(r => `<div class="r-bar muted${r.discarded ? ' dis' : ''}" style="left:${X(r.t)};width:${X(FETCH_MS)}">GET</div>`).join('')
+  const refs = A.lanes.r.map(r => `<div class="r-bar muted${r.discarded ? ' dis' : ''}" style="left:${X(r.t)};width:${X(FETCH_MS)}"></div>`).join('')
   over = race ? `<div class="r-race" style="left:${X(o.t2)};width:${X(Math.min(o.d1, o.t2 + o.d2) - o.t2)}"></div>` : ''
-  $('#r-tl').innerHTML = `<span class="small">${race ? '<b class="warn">amber: both POSTs in flight</b>' : 'no overlap'}</span><div class="r-lane r-axis">` + [0, 25, 50, 75, 100, 125].map(t => `<span style="left:${X(t)}">${t} ms</span>`).join('') + '<span id="r-now"></span></div>' +
+  $('#r-tl').innerHTML = `<span class="small">${race ? '<b class="warn"><i class="r-k"></i>both POSTs in flight</b>' : 'no overlap'}</span><div class="r-lane r-axis">` + [0, 25, 50, 75, 100, 125].map(t => `<span style="left:${X(t)}">${t} ms</span>`).join('') + '<span id="r-now"></span></div>' +
     mut('m1', A, B) + mut('m2', A, B) +
     ((over = ''), '') +
-    (o.revalidate ? lane('refetch, after the newest mutate', A.lanes.r.map(r => (r.discarded ? `${r.t + FETCH_MS} ms: discarded` : `${r.t + FETCH_MS} ms: data 0`)).join(' · '), refs) : '') +
-    lane('the page · before #1970', vb, seg(sB), tb) + lane('the page · after #1970', va, seg(sA), ta)
+    (o.revalidate ? lane('refetch', A.lanes.r.map(r => `GET ends at ${r.t + FETCH_MS} ms${r.discarded ? ', discarded' : ': data 0'}`).join(' · '), refs) : '') +
+    lane('the page, before', vb, seg(sB), tb) + lane('the page, after', va, seg(sA), ta)
   $('#r-why').textContent = race
-    ? `mutate #2 starts at ${o.t2} ms, while #1's optimistic 1 is on the page. Before #1970 it keeps currentData, 1, as the data to roll back to; after, it keeps _o, the data from before any optimistic write: 0. #2 is the newer mutate, so #1's failure is discarded and #2's rollback decides what stays.`
+    ? `mutate #2 starts at ${o.t2} ms, while #1 still shows 1. Before, it saves that 1 and rolls back to it. After, it saves _o, the data from before both: 0.`
     : `mutate #2 starts after #1 has rolled back, so there is no race: both versions roll back to 0.`
   T = sB.find(g => g.phantom)?.t ?? Math.max(o.d1, o.t2 + o.d2)
   if (!sweep || scene.reducedMotion) return show(T)
@@ -129,7 +128,7 @@ function render(sweep) {
 // The two pages at time t: what the user sees then.
 function show(t) {
   document.querySelectorAll('.r-head').forEach(h => (h.style.left = X(t)))
-  $('#r-now').style.cssText = `left:${X(t)};translate:${t > 120 ? -100 : -50}%`
+  $('#r-now').style.cssText = `left:${X(t)};translate:${t < 12 ? 0 : t > 120 ? -100 : -50}%`
   $('#r-now').textContent = `▼ ${Math.round(t)} ms`
   runs.forEach((run, k) => {
     const now = segments(run).filter(g => g.t <= t).at(-1)

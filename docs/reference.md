@@ -1629,7 +1629,7 @@ The skill runs these from the repository root. Each prints one JSON line.
 ```text
 pr-review tour prepare (--pr <n> | --branch | --uncommitted | --base <ref> --head <ref>) [--force]
 pr-review tour validate <tour-model.json> --tour <dir> [--human]
-pr-review tour preview <dir> [--landmark <id>]
+pr-review tour preview <dir> [--landmark <id> | --picture <id>]
 pr-review tour build <dir> --agent <id> --harness claude-code|codex|other [--model <id>] [--allow-stale]
 pr-review tour link <dir> --url <artifact url> [--shared]
 pr-review tour status (--pr <n> | --branch | --uncommitted | --base <ref> --head <ref>)
@@ -1645,7 +1645,9 @@ pr-review tour hunk <dir> <hunk id> [--from <line> --to <line>]
   unless `--force`, though its commits were amended or rebased. A branch has one tour, whether its last
   edits are committed or not, and a pull request opened from it in this clone takes over that tour's
   artifact and its answers.
-- `preview` needs Chrome, Chromium, or Edge on this machine, or `PR_REVIEW_BROWSER` naming one.
+- `preview` needs Chrome, Chromium, or Edge on this machine, or `PR_REVIEW_BROWSER` naming one. It checks
+  the whole tour first, and `--landmark` retakes one landmark. `--picture` checks and draws only that
+  landmark's scene and micro-world, so a picture can be seen before the rest of the tour is written.
 - `build` writes the page to `page/` there, with the rules its database needs, and says which files the
   artifact already has. It publishes nothing: that is the agent's, with its own artifact tools.
 - `link` remembers the artifact, so the next tour of the review updates it. With `--shared` it posts one

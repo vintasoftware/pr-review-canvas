@@ -1,0 +1,34 @@
+<div class="scene" data-technique="tree">
+  <p class="tr-ev"><i data-icon="mouse-pointer-click"></i><span>The user scrolls the canvas: <code>scrollX</code> and <code>scrollY</code> change</span></p>
+  <div class="tr">
+    <figure><span class="tag">Before</span>
+      <ul class="t"><li class="on"><b>App</b><ul><li class="on"><b>LayerUI</b><small>memo ignores 3 keys</small><ul>
+        <li class="on"><b>DefaultMainMenu</b></li><li class="on"><b>SelectedShapeActions</b></li><li class="on"><b>HintViewer</b></li><li class="on"><b>Footer</b></li></ul></li></ul></li></ul>
+    </figure>
+    <figure><span class="tag now">After</span>
+      <ul class="t"><li class="on"><b>App</b><ul><li class="stop"><b class="good hero">LayerUI</b><small>memo now ignores both</small><ul>
+        <li><b>DefaultMainMenu</b></li><li><b>SelectedShapeActions</b></li><li><b>HintViewer</b></li><li><b>Footer</b></li></ul></li></ul></li></ul>
+    </figure>
+  </div>
+  <p class="small"><i class="key on"></i> renders on every scroll step <i class="key"></i> does not</p>
+  <style>
+    .tr-ev { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.3rem; font-weight: 600; }
+    .tr { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; width: 100%; }
+    .tr figure { display: grid; gap: 0.7rem; margin: 0; padding: 0.9rem 1.1rem 1.1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--card); }
+    .t, .t ul { margin: 0; padding: 0; list-style: none; }
+    .t li { position: relative; padding-top: 0.4rem; color: var(--fg); }
+    .t ul { padding-left: 1.7rem; }
+    .t ul > li::before { content: ''; position: absolute; left: -0.95rem; top: 0; width: 0.8rem; height: 1.35rem; border: solid var(--edge); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 0.4rem; }
+    .t ul > li:not(:last-child)::after { content: ''; position: absolute; left: -0.95rem; top: 0; bottom: 0; border-left: 1.5px solid var(--edge); }
+    .t b { display: inline-block; padding: 0.12rem 0.55rem; border: 1.5px solid var(--line); border-radius: 0.4rem; font: 500 0.93rem/1.4 var(--mono); color: var(--muted); }
+    .t small { margin-left: 0.6rem; font-size: 0.87rem; color: var(--muted); }
+    .t .on > b { border-color: var(--blue-line); background: var(--blue-bg); color: var(--blue); font-weight: 600; }
+    .t .stop > b { border-color: var(--good-line); color: var(--fg); font-weight: 600; }
+    .t .stop > small { margin-left: 0.9rem; color: var(--good); font-weight: 600; }
+    .key { display: inline-block; width: 0.9rem; height: 0.9rem; margin: 0 0.2rem 0 0.8rem; vertical-align: -0.12rem; border: 1.5px solid var(--line); border-radius: 0.25rem; background: var(--card); }
+    .key.on { border-color: var(--blue-line); background: var(--blue-bg); }
+    @media (max-width: 40rem) {
+      .tr { grid-template-columns: 1fr; }
+    }
+  </style>
+</div>
