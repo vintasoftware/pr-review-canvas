@@ -6,11 +6,11 @@
         <li class="on"><b>DefaultMainMenu</b></li><li class="on"><b>SelectedShapeActions</b></li><li class="on"><b>HintViewer</b></li><li class="on"><b>Footer</b></li></ul></li></ul></li></ul>
     </figure>
     <figure><span class="tag now">After</span>
-      <ul class="t"><li class="on"><b>App</b><ul><li class="stop"><b class="good hero">LayerUI</b><small>also ignores scrollX, scrollY</small><ul>
+      <ul class="t"><li class="on"><b>App</b><ul><li class="stop"><b class="good hero">LayerUI</b><small>memo ignores these 2 as well</small><ul>
         <li><b>DefaultMainMenu</b></li><li><b>SelectedShapeActions</b></li><li><b>HintViewer</b></li><li><b>Footer</b></li></ul></li></ul></li></ul>
     </figure>
   </div>
-  <p class="small"><i class="key"></i> renders on every scroll step</p>
+  <p class="small"><i class="key on"></i> renders on every scroll step <i class="key"></i> does not</p>
   <style>
     .tr-ev { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.3rem; font-weight: 600; }
     .tr { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; width: 100%; }
@@ -25,7 +25,8 @@
     .t .on > b { border-color: var(--blue-line); background: var(--blue-bg); color: var(--blue); font-weight: 600; }
     .t .stop > b { border-color: var(--good-line); background: var(--good-bg); color: var(--good); font-weight: 600; }
     .t .stop > small { margin-left: 0.9rem; color: var(--good); font-weight: 600; }
-    .key { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.2rem; vertical-align: -0.12rem; border: 1.5px solid var(--blue-line); border-radius: 0.25rem; background: var(--blue-bg); }
+    .key { display: inline-block; width: 0.9rem; height: 0.9rem; margin: 0 0.2rem 0 0.8rem; vertical-align: -0.12rem; border: 1.5px solid var(--line); border-radius: 0.25rem; background: var(--card); }
+    .key.on { border-color: var(--blue-line); background: var(--blue-bg); }
     @media (max-width: 40rem) {
       .tr { grid-template-columns: 1fr; }
     }

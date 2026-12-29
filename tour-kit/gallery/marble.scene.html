@@ -1,40 +1,41 @@
 <div class="scene" data-technique="marble">
-  <svg class="draw wide" viewBox="0 0 824 262" role="img" aria-label="throttle with trailing: the value y used to be lost when the source completed early; now it is emitted when the window ends">
-    <path class="mb-g" d="M216 54V226M414 54V152M744 108V226M634 52V152"/>
+  <p class="small"><code>throttle</code> with <code>trailing: true</code></p>
+  <svg class="draw wide" viewBox="0 8 824 240" role="img" aria-label="throttle with trailing: the value y used to be lost when the source completed early; now it is emitted when the window ends">
+    <path class="mb-g" d="M216 54V208M414 54V78M634 52V142M744 110V208"/>
     <text class="label" x="0" y="40">source</text>
-    <path class="mb-t" d="M150 35H664"/><path class="edge" d="M640 35H800"/>
+    <path class="mb-t" d="M150 35H634"/>
     <g class="node blue"><circle cx="216" cy="35" r="17"/><text class="name mid" x="216" y="40">x</text></g>
     <g class="node good"><circle cx="414" cy="35" r="17"/><text class="name mid" x="414" y="40">y</text></g>
-    <path class="mb-end" d="M634 20V50"/><text class="note" x="646" y="26">completes</text>
+    <path class="mb-end" d="M634 20V50"/><text class="note" x="646" y="40">completes</text>
 
-    <text class="label" x="0" y="98">throttle window</text>
-    <rect class="mb-w" x="216" y="80" width="528" height="28" rx="6"/><text class="note mid" x="480" y="99">quiet for 24 frames</text>
+    <text class="label" x="0" y="99">quiet window</text>
+    <rect class="mb-w" x="216" y="80" width="528" height="28" rx="6"/><text class="note mid" x="480" y="99">nothing comes out</text>
 
-    <text class="label" x="0" y="164">before</text>
-    <path class="mb-t" d="M150 159H634"/><path class="mb-t mb-dead" d="M634 159H800"/>
+    <text class="label" x="0" y="164">output, before</text>
+    <path class="mb-t" d="M150 159H634"/><path class="mb-t mb-dead" d="M642 159H724"/>
     <g class="node blue"><circle cx="216" cy="159" r="17"/><text class="name mid" x="216" y="164">x</text></g>
     <path class="mb-end" d="M634 144V174"/>
-    <g class="node bad"><circle cx="744" cy="159" r="17"/><text class="name strike mid" x="744" y="164">y</text></g><text class="note bad end" x="716" y="148">lost</text>
+    <g class="node bad"><circle cx="744" cy="159" r="17"/><text class="name strike mid" x="744" y="164">y</text></g><text class="note bad" x="772" y="164">lost</text>
 
-    <text class="label" x="0" y="232">after</text>
-    <path class="mb-t" d="M150 227H740"/><path class="edge" d="M740 227H800"/>
+    <text class="label" x="0" y="232">output, after</text>
+    <path class="mb-t" d="M150 227H770"/>
     <g class="node blue"><circle cx="216" cy="227" r="17"/><text class="name mid" x="216" y="232">x</text></g>
     <g class="node good hero"><circle cx="744" cy="227" r="17"/><text class="name mid" x="744" y="232">y</text></g>
-    <path class="mb-end" d="M768 212V242"/>
+    <path class="mb-end" d="M770 212V242"/>
   </svg>
-  <svg class="draw tall" viewBox="0 0 366 268" role="img" aria-label="throttle with trailing: the value y used to be lost when the source completed early; now it is emitted when the window ends">
-    <path class="mb-g" d="M48 57V240M151 57V165M322 114V225M265 52V165"/>
-    <text class="label" x="0" y="13">source</text><path class="mb-t" d="M12 40H300"/><path class="edge" d="M290 40H362"/>
-    <g class="node blue"><circle cx="48" cy="40" r="15"/><text class="name mid" x="48" y="45">x</text></g><g class="node good"><circle cx="151" cy="40" r="15"/><text class="name mid" x="151" y="45">y</text></g><path class="mb-end" d="M265 26V54"/><text class="note mid" x="265" y="18">completes</text>
-    <text class="label" x="0" y="82">throttle window</text><rect class="mb-w" x="48" y="90" width="274" height="26" rx="6"/><text class="note mid" x="185" y="108">quiet for 24 frames</text>
-    <text class="label" x="0" y="146">before</text><path class="mb-t" d="M12 172H265"/><path class="mb-t mb-dead" d="M265 172H362"/>
+  <svg class="draw tall" viewBox="0 0 366 262" role="img" aria-label="throttle with trailing: the value y used to be lost when the source completed early; now it is emitted when the window ends">
+    <path class="mb-g" d="M48 57V225M151 57V88M265 56V156M322 118V225"/>
+    <text class="label" x="0" y="13">source</text><path class="mb-t" d="M12 40H265"/>
+    <g class="node blue"><circle cx="48" cy="40" r="15"/><text class="name mid" x="48" y="45">x</text></g><g class="node good"><circle cx="151" cy="40" r="15"/><text class="name mid" x="151" y="45">y</text></g><path class="mb-end" d="M265 26V54"/><text class="note" x="277" y="45">completes</text>
+    <text class="label" x="0" y="82">quiet window</text><rect class="mb-w" x="48" y="90" width="274" height="26" rx="6"/><text class="note mid" x="185" y="108">nothing comes out</text>
+    <text class="label" x="0" y="146">output, before</text><path class="mb-t" d="M12 172H265"/><path class="mb-t mb-dead" d="M272 172H304"/>
     <g class="node blue"><circle cx="48" cy="172" r="15"/><text class="name mid" x="48" y="177">x</text></g><path class="mb-end" d="M265 158V186"/><g class="node bad"><circle cx="322" cy="172" r="15"/><text class="name strike mid" x="322" y="177">y</text></g><text class="note bad mid" x="322" y="150">lost</text>
-    <text class="label" x="0" y="216">after</text><path class="mb-t" d="M12 242H330"/><path class="edge" d="M322 242H362"/>
-    <g class="node blue"><circle cx="48" cy="242" r="15"/><text class="name mid" x="48" y="247">x</text></g><g class="node good hero"><circle cx="322" cy="242" r="15"/><text class="name mid" x="322" y="247">y</text></g><path class="mb-end" d="M344 228V256"/>
+    <text class="label" x="0" y="216">output, after</text><path class="mb-t" d="M12 242H346"/>
+    <g class="node blue"><circle cx="48" cy="242" r="15"/><text class="name mid" x="48" y="247">x</text></g><g class="node good hero"><circle cx="322" cy="242" r="15"/><text class="name mid" x="322" y="247">y</text></g><path class="mb-end" d="M346 228V256"/>
   </svg>
   <style>
     .mb-t { stroke: var(--edge); stroke-width: 1.75; fill: none; }
-    .mb-dead { stroke-dasharray: 2 5; opacity: 0.6; }
+    .mb-dead { stroke-dasharray: 2 5; }
     .mb-end { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; }
     .mb-w { fill: var(--quiet); }
     .mb-g { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }

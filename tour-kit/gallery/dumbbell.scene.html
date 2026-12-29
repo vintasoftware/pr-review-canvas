@@ -16,10 +16,11 @@
     const t = (cls, at, y, s) => `<text class="${cls}" x="${at}" y="${y}">${s}</text>`
     function draw() {
       // On a phone the name and the verdict go above their line.
-      const small = phone.matches, [left, span, row] = small ? [44, 262, 56] : [226, 420, 41], end = 40 + data.length * row
+      const small = phone.matches, [left, span, row] = small ? [44, 262, 56] : [196, 456, 41], end = 40 + data.length * row
       const x = ms => left + (Math.log10(ms / 100) / Math.log10(20)) * span
       let out = [100, 200, 500, 1000, 2000].map(v => `<path class="db-g" d="M${x(v)} 30V${end - 14}"/>` + t('note mid', x(v), end + 4, v.toLocaleString('en-US'))).join('')
-      out += `<circle class="db-a" cx="${left + 8}" cy="10" r="6"/>` + t('note', left + 21, 15, 'main') + `<circle class="db-b" cx="${left + 78}" cy="10" r="7"/>` + t('note', left + 91, 15, 'this pull request')
+      const at = small ? 0 : left, dot = (cls, x) => `<circle class="${cls}" cx="${at + x}" cy="10" r="7"/>`
+      out += dot('db-a', 8) + t('note', at + 21, 15, 'main') + dot('db-b good', 78) + t('note', at + 91, 15, 'this pull request, faster') + dot('db-b bad', 258) + t('note', at + 271, 15, 'or slower')
       data.forEach(([name, a, b], i) => {
         const y = (small ? 72 : 50) + i * row, ratio = a / b, tone = ratio > 1.05 ? 'good' : ratio < 0.95 ? 'bad' : ''
         const say = tone ? `${(tone === 'good' ? ratio : 1 / ratio).toFixed(1)}× ${tone === 'good' ? 'faster' : 'slower'}` : 'same'

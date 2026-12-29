@@ -1,26 +1,27 @@
 <div class="scene" data-technique="trace">
   <div class="tk">
-    <header><span class="tag">Before</span><code>GetUserByEmail</code><span class="small">53 calls, 2 queries each</span></header>
-    <div class="tk-t" style="--n: 106"><i></i><b>106</b></div>
-    <header><span class="tag now">After</span><code>GetUsersByEmails</code><span class="small">2 calls, 3 queries each</span></header>
-    <div class="tk-t now" style="--n: 6"><i></i><b>6</b></div>
+    <p class="small">Example: a page of 50 commits by 3 authors. One tick is one database query.</p>
+    <header><span class="tag">Before</span><code>GetUserByEmail</code><span class="small">53 calls × 2 queries</span></header>
+    <div class="tk-t"><i style="--n: 56"></i><i style="--n: 50"></i><b>106</b></div>
+    <header><span class="tag now">After</span><code>GetUsersByEmails</code><span class="small">2 calls × 3 queries</span></header>
+    <div class="tk-t now"><i style="--n: 6"></i><b>6</b></div>
   </div>
-  <p class="small">One tick per database query, for a page of 50 commits by e.g. 3 authors</p>
   <style>
     .tk { display: grid; gap: 0.7rem; width: 100%; }
-    .tk header { display: flex; align-items: center; gap: 0.7rem; }
+    .tk header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; }
     .tk header:nth-of-type(2) { margin-top: 0.9rem; }
     .tk header .tag { align-self: center; }
     .tk header code { padding: 0; background: none; font-weight: 600; font-size: 0.93rem; }
-    .tk-t { position: relative; height: 3.2rem; margin-right: 5rem; --f: calc(var(--n) / 106); }
-    /* --u is one query. The queries of one call sit close together, and a wider gap ends the call. */
-    .tk-t i { position: absolute; inset: 0 auto 0 0; width: calc(var(--f) * 100% - 1px); --u: calc(100% / var(--n)); background: repeating-linear-gradient(90deg, var(--edge) 0 calc(var(--u) * 0.6), transparent 0 calc(var(--u) * 0.8), var(--edge) 0 calc(var(--u) * 1.4), transparent 0 calc(var(--u) * 2)); }
-    .tk-t.now i { background: repeating-linear-gradient(90deg, var(--good-line) 0 calc(var(--u) * 0.6), transparent 0 calc(var(--u) * 0.8), var(--good-line) 0 calc(var(--u) * 1.4), transparent 0 calc(var(--u) * 1.6), var(--good-line) 0 calc(var(--u) * 2.2), transparent 0 calc(var(--u) * 3)); }
-    .tk-t b { position: absolute; top: 50%; left: calc(var(--f) * 100% + 0.7rem); translate: 0 -50%; font-size: 2.3rem; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--muted); }
+    /* One query is --u wide, a whole number of pixels, so every tick is drawn alike. The queries of one
+       call sit close together, and a wider gap ends the call. */
+    .tk-t { --u: 7px; --t: 5px; display: flex; flex-wrap: wrap; align-items: center; row-gap: 0.3rem; }
+    .tk-t i { width: calc(var(--n) * var(--u)); height: 3.2rem; background: repeating-linear-gradient(90deg, var(--edge) 0 var(--t), transparent 0 calc(var(--t) + 1px), var(--edge) 0 calc(var(--t) * 2 + 1px), transparent 0 calc(var(--u) * 2)); }
+    .tk-t.now i { background: repeating-linear-gradient(90deg, var(--good-line) 0 var(--t), transparent 0 calc(var(--t) + 1px), var(--good-line) 0 calc(var(--t) * 2 + 1px), transparent 0 calc(var(--t) * 2 + 2px), var(--good-line) 0 calc(var(--t) * 3 + 2px), transparent 0 calc(var(--u) * 3)); }
+    .tk-t b { margin-left: 0.6rem; font-size: 2.3rem; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--muted); }
     .tk-t.now b { color: var(--good); }
     @media (max-width: 40rem) {
-      .tk header { flex-wrap: wrap; gap: 0.3rem 0.6rem; }
-      .tk-t { margin-right: 4.2rem; }
+      .tk-t { --u: 6px; --t: 4px; }
+      .tk-t i { height: 2.4rem; }
       .tk-t b { font-size: 1.75rem; }
     }
   </style>

@@ -30,11 +30,11 @@
 .dp-top fieldset>label:has(input[type=radio]){display:inline-flex;margin-right:1rem}
 .dp-top fieldset label:has(input[type=text]){display:grid;grid-template-columns:3.4rem 1fr}
 .dp-top input[type=text]{font:.87rem var(--mono);width:100%}
-.dp-g{display:grid;grid-template-columns:4.3rem minmax(0,1fr) 4.8rem minmax(0,1fr) 5.1rem minmax(0,1fr);gap:.55rem 1rem;width:100%;margin-top:.4rem;align-items:stretch}
+.dp-g{display:grid;grid-template-columns:4.3rem minmax(0,1fr) 4.6rem minmax(0,1fr) 5.2rem minmax(0,1fr);gap:.55rem 1.25rem;width:100%;margin-top:.4rem;align-items:stretch}
 .dp-lane{align-self:center;font-weight:600;font-size:.93rem}
 .dp-lane small{display:block;font:400 .8rem var(--mono);color:var(--muted)}
-.dp-c{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.25rem;padding:.5rem .55rem;border:1.5px solid var(--line);border-radius:.5rem;background:var(--card);font:.87rem/1.5 var(--mono);overflow-wrap:anywhere}
-.dp-c::before{content:'→';position:absolute;left:-1.02rem;top:50%;translate:0 -50%;color:var(--edge);font-family:var(--sans)}
+.dp-c{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.25rem;padding:.5rem .55rem;border:1.5px solid var(--line);border-radius:.5rem;background:var(--card);font:.8rem/1.5 var(--mono);overflow-wrap:anywhere}
+.dp-c::before{content:'→';position:absolute;left:-1.2rem;top:50%;translate:0 -50%;color:var(--edge);font:700 1.07rem var(--sans)}
 .dp-lane+.dp-c::before{content:none}
 .dp-c .small{font-family:var(--sans);overflow-wrap:normal}
 .dp-n{border:2px solid var(--good-line);box-shadow:0 0 0 4px var(--good-ring)}
@@ -50,7 +50,7 @@
 .dp-nil{color:var(--muted);font-style:italic}
 .dp-why,.dp-note{margin:0}
 .dp-why{font-size:1rem;color:var(--fg)}
-@media (max-width:700px){.dp-top .controls{grid-template-columns:1fr}.dp-g{grid-template-columns:1fr;gap:.35rem}.dp-h{display:none}.dp-c{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:.1rem .5rem;align-items:center;text-align:left}.dp-c>*{grid-column:2}.dp-c::before,.dp-lane+.dp-c::before{content:attr(data-h);position:static;grid-row:1/span 2;translate:none;font-size:.87rem}.dp-sep{display:none}}
+@media (max-width:700px){.dp-top .controls{grid-template-columns:1fr}.dp-g{grid-template-columns:1fr;gap:.35rem}.dp-h{display:none}.dp-c{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:.1rem .5rem;align-items:center;text-align:left}.dp-c>*{grid-column:2}.dp-c::before,.dp-lane+.dp-c::before{content:attr(data-h);position:static;grid-row:1/span 2;translate:none;font-size:.87rem}.dp-sep,.dp-c:is([data-h="you pass"],[data-h=cast],[data-h=validations]){display:none}}
 </style>
 <script>
 // The model: ActiveRecord::Normalization at the PR head, with the User model from its docs.
@@ -115,7 +115,7 @@ function lane(name, raw) {
     cell(0, show(raw)) +
     cell(1, `<span class="small">${raw === null ? 'nil stays nil' : 'unchanged'}</span>`, 'muted') +
     (raw === null ? skip(2, 'skipped, nil') : cell(2, diff(v, n), 'dp-n')) +
-    cell(3, `<span class="small">${n === null ? 'nil' : 'normalized'}</span>`, 'muted') +
+    cell(3, `<span class="small">see ${n === null ? 'nil' : 'the new value'}</span>`, 'muted') +
     cell(4, `<span class="small muted">users.${name}</span>${n === null ? 'NULL' : show(n)}`)
 }
 const $ = q => document.querySelector(q)
@@ -131,12 +131,12 @@ function render() {
       ? cell(1, `<span class="small">unchanged</span>`, 'muted') +
         (find === null ? skip(2, 'skipped: nil') : cell(2, diff(cast(find), by), 'dp-n'))
       : skip(1, 'skipped') + skip(2, 'not normalized')) +
-    skip(3, 'none') +
+    cell(3, `<span class="small">do not run</span>`, 'muted') +
     cell(4, `${where}<b>→ ${hit}</b>`, hit ? 'good' : 'bad')
   document.querySelectorAll('.dp-g > :not(.dp-h)').forEach(e => e.remove())
   $('.dp-g').insertAdjacentHTML('beforeend', lane('email', email) + lane('phone', phone) + '<div class="dp-sep"></div>' + findLane)
   $('.dp-why').textContent = form === 'kw'
-    ? `The keyword goes through the email attribute's type, so the lookup is normalized as the stored value was: ${hit ? 'they match' : 'they still differ'}.`
+    ? `The keyword goes through the attribute's type, so it is normalized like the stored value: ${hit ? 'they match' : 'they still differ'}.`
     : `A SQL string skips the attribute type, so the value is compared as typed: ${hit ? 'it already equals the stored value' : 'no row matches'}.`
 }
 document.addEventListener('input', render)

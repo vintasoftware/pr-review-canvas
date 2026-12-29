@@ -90,8 +90,9 @@ labels, one thing that stands out, and the explanation in the prose beside it.
   `id 7`. An example makes the rule obvious where an abstract label does not.
 - **What belongs together sits together.** A queue is drawn beside the lock that owns it, and a label
   beside its line, so the reader never looks for the other half.
-- **Arrows stop short.** An arrow ends a few pixels before the box it reaches, and a `hero` arrow about
-  ten at both ends, so its head and its ring stay clear of the border.
+- **Arrows meet their boxes without crossing them.** An arrow ends two or three pixels before the box
+  it reaches, and a `hero` arrow about five at both ends: its ring stays clear of the borders, and it
+  still looks attached.
 - **Reuse a family.** When two landmarks are about the same system, draw them with the same kind of
   picture and the same positions, so the second one costs the reader nothing to read.
 
@@ -562,7 +563,7 @@ A diagram, for a why landmark on a webhook that now queues its mail. The phone g
   <svg class="draw wide" viewBox="0 0 824 98" role="img" aria-label="The webhook now puts the mail in a queue, and the worker sends it">
     <rect class="zone" width="536" height="98" rx="12"/><text class="label" x="16" y="24">web process</text>
     <g class="node"><rect x="12" y="36" width="170" height="50" rx="8"/><text class="name" x="26" y="66">POST /webhook</text></g>
-    <path class="edge good hero" d="M192 61H331"/><text class="note good mid" x="264" y="48">enqueue</text>
+    <path class="edge good hero" d="M187 61H337"/><text class="note good mid" x="264" y="48">enqueue</text>
     <g class="node good"><rect x="344" y="36" width="180" height="50" rx="8"/><text class="name" x="358" y="58">email_queue</text><text class="note" x="358" y="76">new</text></g>
     <path class="edge" d="M525 61H645"/>
     <g class="node"><rect x="648" y="36" width="175" height="50" rx="8"/><text class="name" x="662" y="66">mail_worker</text></g>
@@ -570,7 +571,7 @@ A diagram, for a why landmark on a webhook that now queues its mail. The phone g
   <svg class="draw tall" viewBox="0 0 366 274" role="img" aria-label="The webhook now puts the mail in a queue, and the worker sends it">
     <rect class="zone" width="366" height="194" rx="12"/><text class="label" x="16" y="24">web process</text>
     <g class="node"><rect x="12" y="36" width="342" height="50" rx="8"/><text class="name" x="26" y="66">POST /webhook</text></g>
-    <path class="edge good hero" d="M60 95V120"/><text class="note good" x="78" y="114">enqueue</text>
+    <path class="edge good hero" d="M60 91V125"/><text class="note good" x="78" y="114">enqueue</text>
     <g class="node good"><rect x="12" y="132" width="342" height="50" rx="8"/><text class="name" x="26" y="154">email_queue</text><text class="note" x="26" y="172">new</text></g>
     <path class="edge" d="M60 183V220"/>
     <g class="node"><rect x="12" y="223" width="342" height="50" rx="8"/><text class="name" x="26" y="253">mail_worker</text></g>

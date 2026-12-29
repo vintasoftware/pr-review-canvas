@@ -1,6 +1,6 @@
 <div class="scene" data-technique="waterfall">
   <div class="wf" id="wf"></div>
-  <p class="small">e.g. six locked packages, each one a request to the registry</p>
+  <p class="small">Example times for six locked packages, one request each</p>
   <style>
     .wf { --step: calc(100% * 200 / 840); display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0 1rem; width: 100%; }
     .wf .tag { grid-column: 1 / -1; margin: 0 0 0.5rem; }
@@ -9,7 +9,7 @@
     .wf code { justify-self: end; align-self: center; width: auto; padding: 0; background: none; }
     .wf .span { position: absolute; top: 0.24rem; height: 0.97rem; border-radius: 4px; background: var(--edge); }
     .wf .new .span { background: var(--good-line); }
-    .wf .total { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 0.6rem; font-weight: 700; white-space: nowrap; }
+    .wf .total { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; margin-left: 2px; padding: 0 0.3rem 0 0.5rem; background: var(--paper); font-weight: 700; white-space: nowrap; }
     .wf .axis { position: relative; grid-column: 2; height: 1.4rem; font-size: 0.87rem; color: var(--muted); }
     .wf .axis span { position: absolute; top: 0.2rem; transform: translateX(-50%); }
     .wf .axis span:first-child { transform: none; }
@@ -25,12 +25,12 @@
       return spans.map(([name, ms], i) => {
         const from = parallel ? 0 : at
         at += ms
-        const end = parallel ? Math.max(...spans.map(s => s[1])) : at
-        const last = i === spans.length - 1
-        const total = last ? `<b class="total${parallel ? ' good' : ''}" style="left:${pct(parallel ? end : from + ms)}">${end} ms</b>` : ''
+        // The run ends with the last bar of the staircase, or with the longest one of the stack.
+        const last = parallel ? ms === Math.max(...spans.map(s => s[1])) : i === spans.length - 1
+        const total = last ? `<b class="total${parallel ? ' good' : ''}" style="left:${pct(from + ms)}">${from + ms} ms</b>` : ''
         return `<code>${name}</code><div class="lane${parallel ? ' new' : ''}"><i class="span" style="left:${pct(from)};width:${pct(ms)}"></i>${total}</div>`
       }).join('')
     }
-    wf.innerHTML = `<span class="tag">Before: one request at a time</span>${rows(false)}<span class="tag now">After: buffer_unordered(downloads)</span>${rows(true)}<div class="axis">${[0, 200, 400, 600].map(t => `<span style="left:${pct(t)}">${t}${t ? '' : ' ms'}</span>`).join('')}</div>`
+    wf.innerHTML = `<span class="tag">Before: one request at a time</span>${rows(false)}<span class="tag now">After: buffer_unordered(downloads)</span>${rows(true)}<div class="axis">${[0, 200, 400, 600, 800].map(t => `<span style="left:${pct(t)}">${t}${t ? '' : ' ms'}</span>`).join('')}</div>`
   </script>
 </div>

@@ -3,17 +3,17 @@
     <div class="col"><span class="tag">Before</span>
       <div class="ui old"><p>Good news for the island:</p>
         <div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
-          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
+          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays. Tickets are sold on board, by card or in cash. The night boat comes back in June, and so does the bar on the upper deck.</p></div></div>
     </div>
     <div class="col"><span class="tag now">After</span>
       <div class="ui new"><p>Good news for the island:</p>
         <div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div>
-          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p>
-          <em class="pin" style="left: -11px; top: 50%">1</em><em class="pin" style="left: 32px; top: 1px">2</em><em class="pin" style="right: 34px; bottom: -9px">3</em><em class="pin" style="right: -9px; top: -9px">4</em></div></div>
+          <p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays. Tickets are sold on board, by card or in cash. The night boat comes back in June, and so does the bar on the upper deck.</p>
+          <em class="pin" style="left: -16px; top: 50%">1</em><em class="pin" style="left: 18px; top: -11px">2</em><em class="pin" style="right: -14px; top: 58%">3</em><em class="pin" style="right: 18px; top: -11px">4</em></div></div>
     </div>
   </div>
   <ol class="spec">
-    <li>Indent <s>36</s> <b>0</b> px, icon gone</li><li>Avatar <s>40</s> <b>32</b> px</li><li>Text <s>15</s> <b>14</b> px, 4 lines at most</li><li>Corner <s>8</s> <b>12</b> px</li>
+    <li>Indent <s>36</s> <b>0</b> px, icon gone</li><li>Avatar <s>40</s> <b>32</b> px</li><li>Text <s>15</s> <b>14</b> px, cut at 4 lines</li><li>Corner <s>8</s> <b>12</b> px, a line, no fill</li>
   </ol>
   <style>
     /* The app in its own colors, whatever the reader's theme. */
@@ -30,6 +30,7 @@
     .qi { position: absolute; left: -34px; top: 16px; font: 700 26px/1 Georgia, serif; color: #6a49ba; }
     .new .q { padding: 12px; border: 1px solid #cac4d0; border-radius: 12px; font-size: 14px; line-height: 20px; }
     .new .av { width: 32px; height: 32px; }
+    .new .q > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
     .new .who { padding-bottom: 8px; line-height: 18px; }
     .new .who small { font-size: 12px; }
     .pin, .spec li::before { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #9a6700; color: #fff; font: 700 12px/1 var(--sans); }

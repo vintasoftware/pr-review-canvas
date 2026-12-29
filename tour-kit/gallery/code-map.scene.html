@@ -1,8 +1,12 @@
 <div class="scene" data-technique="code-map">
+  <div class="cm-run">
+    <code>on_commit(f)</code><span class="chip good">charge</span><span class="arrow"></span><span class="chip bad">send_email raises</span><span class="arrow blocked"></span><span class="chip off">sync, lost</span>
+    <code>on_commit(f, robust=True)</code><span class="chip good">charge</span><span class="arrow"></span><span class="chip warn">send_email, logged</span><span class="arrow"></span><span class="chip good">sync</span>
+  </div>
   <div class="cm">
     <div class="file" data-title="django/db/backends/base/base.py">
       <span>while current_run_on_commit:</span>
-      <span class="add">    _, func, <mark>robust</mark> = current_run_on_commit.pop(0)<i>1</i></span>
+      <span class="add">    _, func, <mark>robust</mark> = ….pop(0)<i>1</i></span>
       <span class="add">    if robust:</span>
       <span class="add">        try:</span>
       <span class="add">            func()</span>
@@ -12,16 +16,16 @@
       <span class="add">        func()<i>3</i></span>
     </div>
     <ol class="cm-notes">
-      <li>Each callback carries its own flag, set by <code>on_commit(f, robust=True)</code></li>
+      <li>Each callback carries its own flag</li>
       <li>A failure is logged and the loop goes on</li>
       <li>The default still raises, and the callbacks left in the list are lost</li>
     </ol>
   </div>
-  <div class="cm-run">
-    <span class="label">e.g. send_email raises, default</span><span class="chip good">charge</span><span class="arrow"></span><span class="chip bad">send_email ✕</span><span class="arrow"></span><span class="chip off">sync never runs</span>
-    <span class="label">the same, robust=True</span><span class="chip good">charge</span><span class="arrow"></span><span class="chip warn">send_email logged</span><span class="arrow"></span><span class="chip good">sync</span>
-  </div>
   <style>
+    .cm-run { display: grid; grid-template-columns: max-content repeat(5, max-content); align-items: center; gap: 0.6rem 0.7rem; margin-bottom: 0.5rem; }
+    .cm-run code { margin-right: 0.6rem; padding: 0; background: none; }
+    .cm-run .chip { justify-self: start; font-size: 1rem; }
+    .cm-run .off { border: 1px dashed var(--edge); background: none; color: var(--muted); }
     .cm { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.4rem; width: 100%; align-items: center; }
     .cm .file { max-width: none; }
     .cm mark { background: none; color: var(--good); font-weight: 700; }
@@ -30,16 +34,12 @@
     .cm-notes { counter-reset: n; display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; line-height: 1.4; }
     .cm li { counter-increment: n; position: relative; padding-left: 2.1rem; }
     .cm li::before { content: counter(n); position: absolute; left: 0; top: 0; }
-    .cm-run { display: grid; grid-template-columns: max-content repeat(5, max-content); align-items: center; gap: 0.6rem 0.7rem; margin-top: 0.6rem; }
-    .cm-run .chip { justify-self: start; }
-    .cm-run .off { border-style: dashed; background: none; color: var(--muted); }
-    .cm-run .label { padding-right: 0.6rem; }
     @media (max-width: 40rem) {
       .cm { grid-template-columns: minmax(0, 1fr); }
-      .cm .file > * { padding-right: 2.2rem; }
       .cm-run { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-      .cm-run .label { flex-basis: 100%; margin-top: 0.4rem; }
-      .cm-run .arrow { --len: 0.9rem; }
+      .cm-run code { flex-basis: 100%; margin-top: 0.4rem; }
+      .cm-run .chip { font-size: 0.87rem; }
+      .cm-run .arrow { --len: 1.2rem; }
     }
   </style>
 </div>

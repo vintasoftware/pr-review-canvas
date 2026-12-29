@@ -1,6 +1,6 @@
 <div class="scene" data-technique="rollout">
   <div class="ro">
-    <span></span><span class="ro-h">1. Migrate</span><span class="ro-h">2. Restart, one by one</span><span class="ro-h">3. Post-deploy</span>
+    <span></span><span class="ro-h">1. Migrate</span><span class="ro-h">2. Restart, one by one</span><span class="ro-h">3. Post‑deploy</span>
     <span class="tag">Before</span>
     <span class="label">old code</span><i class="run old" style="grid-column: 2 / 4; grid-row: 3; margin-right: 6%">expects the 4 tables</i>
     <span class="label">new code</span><i class="run new" style="grid-column: 3 / 5; grid-row: 4; margin-left: 3%">runs without them</i>
@@ -11,7 +11,7 @@
     <span class="label" style="grid-row: 8">new code</span><i class="run new" style="grid-column: 3 / 5; grid-row: 8; margin-left: 3%">runs without them</i>
     <span class="label" style="grid-row: 9">e2ee tables</span><i class="run data" style="grid-column: 2 / 5; grid-row: 9; margin-right: 14%">exist until no process needs them</i><i class="drop good" style="grid-column: 4; grid-row: 9; margin-left: 58%"></i>
   </div>
-  <p class="small"><b class="ro-k"></b> <code>DropEndToEndMessageTables</code> runs: moved from <code>db/migrate</code> to <code>db/post_migrate</code></p>
+  <p class="small"><b class="ro-k bad"></b><b class="ro-k good"></b> drops the 4 tables: moved from <code>db/migrate</code> to <code>db/post_migrate</code></p>
   <style>
     .ro { display: grid; --l: 6rem; grid-template-columns: var(--l) repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(1.9rem, auto); gap: 0.35rem 0; width: 100%; align-items: center; background: linear-gradient(var(--line), var(--line)) calc(var(--l) + (100% - var(--l)) / 3) 0 / 1px 100% no-repeat, linear-gradient(var(--line), var(--line)) calc(var(--l) + (100% - var(--l)) * 2 / 3) 0 / 1px 100% no-repeat; }
     .ro-h { padding: 0 0.7rem; font-weight: 600; }
@@ -23,11 +23,12 @@
     .run.data { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); }
     .ro .gap { border: 1.5px dashed var(--bad-line); line-height: calc(1.75rem - 3px); color: var(--bad); background: repeating-linear-gradient(-45deg, var(--bad-bg) 0 6px, var(--bad-ring) 6px 12px); text-align: center; }
     .ro .drop { justify-self: start; z-index: 1; width: 1.1rem; height: 1.1rem; padding: 0; border-radius: 0.2rem; rotate: 45deg; background: var(--c-line); box-shadow: 0 0 0 4px var(--paper); }
-    .ro-k { display: inline-block; width: 0.75rem; height: 0.75rem; margin: 0 0.25rem; border-radius: 0.15rem; rotate: 45deg; background: var(--edge); }
+    .ro-k { display: inline-block; width: 0.75rem; height: 0.75rem; margin: 0 0.25rem; border-radius: 0.15rem; rotate: 45deg; background: var(--c-line); }
     @media (max-width: 40rem) {
       .ro { --l: 5.2rem; }
-      .ro-h { padding: 0 0.3rem; font-size: 0.87rem; }
+      .ro-h { padding: 0 0 0 0.3rem; font-size: 0.8rem; }
       .ro .gap { padding: 0 0.3rem; }
+      .ro .data { padding: 0 0.4rem; }
       .ro .gap span { display: none; }
     }
   </style>

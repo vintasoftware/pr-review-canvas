@@ -2,21 +2,21 @@
   <div class="sx">
     <span></span><span class="tag">Before</span><span class="tag now">After</span>
     <code>res.status(201)</code><div><b>201</b>sent</div><div><b>201</b>sent</div>
-    <code>res.status("410")</code><div class="bad"><b>410</b>sent, deprecated</div><div class="good hero"><b>500</b>TypeError</div>
-    <code>res.status(99)</code><div><b>500</b><span>Node throws at <code>.end()</code></span></div><div class="warn"><b>500</b>RangeError</div>
+    <code>res.status("410")</code><div><b>410</b>sent, with a warning</div><div class="warn hero"><b>500</b><span><strong>TypeError</strong> thrown by <code>res.status()</code></span></div>
+    <code>res.status(99)</code><div><b>500</b><span><strong>RangeError</strong> thrown later by Node, at <code>.end()</code></span></div><div class="warn"><b>500</b><span><strong>RangeError</strong> thrown by <code>res.status()</code></span></div>
   </div>
   <style>
-    .sx { display: grid; grid-template-columns: max-content 1fr 1fr; align-items: center; gap: 0.6rem 0.8rem; width: 100%; }
-    .sx > code { margin-right: 1rem; padding: 0; background: none; font-size: 1rem; }
-    .sx div { display: flex; align-items: baseline; gap: 0.7rem; padding: 0.65rem 1rem; border: 1.5px solid var(--c-line, var(--line)); border-radius: 0.55rem; background: var(--c-bg, var(--card)); color: var(--fg); }
-    .sx div b { font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--c, var(--fg)); }
-    .sx .bad { border-style: dashed; }
-    .sx .bad b { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+    .sx { display: grid; grid-template-columns: max-content 1fr 1fr; gap: 0.6rem 0.8rem; width: 100%; }
+    .sx > code { align-self: center; margin-right: 1rem; padding: 0; background: none; font-size: 1rem; }
+    .sx div { display: flex; align-items: center; gap: 0.8rem; min-height: 4.3rem; padding: 0.6rem 1rem; border: 1.5px solid var(--c-line, var(--line)); border-radius: 0.55rem; background: var(--c-bg, var(--card)); color: var(--fg); line-height: 1.4; }
+    .sx div b { font-size: 1.75rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .sx strong { display: block; color: var(--fg); }
+    .sx div code { padding: 0; background: none; color: inherit; }
     @media (max-width: 40rem) {
       .sx { grid-template-columns: 1fr 1fr; }
       .sx > span:first-child { display: none; }
       .sx > code { grid-column: 1 / -1; margin-top: 0.5rem; }
-      .sx div { flex-direction: column; gap: 0.1rem; }
+      .sx div { flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.6rem 0.8rem; }
     }
   </style>
 </div>

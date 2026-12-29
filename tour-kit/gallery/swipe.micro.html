@@ -1,6 +1,7 @@
 <div class="scene" data-technique="swipe">
-  <div class="controls"><fieldset><legend>Compare</legend><div class="sw-c"><label><input type="radio" name="m" value="swipe" checked> Swipe</label><label><input type="radio" name="m" value="fade"> Fade</label><input id="at" type="range" min="0" max="100" value="52" aria-label="Before to after"></div></fieldset></div>
-  <div class="sw" id="sw" title="Drag to compare">
+  <div class="controls"><fieldset><legend>Compare</legend><div class="sw-c"><label><input type="radio" name="m" value="swipe" checked> Swipe</label><label><input type="radio" name="m" value="fade"> Fade</label><input id="at" type="range" min="0" max="100" value="0" aria-label="From after to before"></div></fieldset></div>
+  <p class="small">Drag the bar across the card to see it before: a quote icon, an indent, a larger avatar and text</p>
+  <div class="sw" id="sw">
     <div class="ui new"><p>Good news for the island:</p><div class="q"><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div><p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
     <div class="ui old"><p>Good news for the island:</p><div class="q"><i class="qi">❞</i><div class="who"><i class="av"></i><span><b>Mina</b><small>@mina@example.social</small></span></div><p>The ferry runs again from Monday. Boats leave every half hour until ten at night, and bikes go free before nine in the morning on weekdays.</p></div></div>
     <i class="bar-at"></i><span class="tag l">Before</span><span class="tag now r">After</span>
@@ -8,13 +9,16 @@
   <style>
     .sw-c { display: flex; align-items: center; gap: 0.9rem; }
     .sw-c input[type='range'] { width: 16rem; }
-    .sw { cursor: ew-resize; touch-action: pan-y; user-select: none; --at: 52%; position: relative; width: 100%; max-width: 34rem; padding-top: 2.1rem; }
-    .sw .ui { min-height: 236px; padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
-    .sw .old { position: absolute; inset: 2.1rem 0 0; clip-path: inset(0 calc(100% - var(--at)) 0 0); }
-    .sw[data-m='fade'] .old { clip-path: none; opacity: var(--o); }
+    .sw { cursor: ew-resize; touch-action: pan-y; user-select: none; --at: 0%; position: relative; width: 100%; max-width: 34rem; padding-top: 2.1rem; min-height: 268px; }
+    .ui { padding: 16px; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; color: #1f1b2d; font-size: 15px; line-height: 22px; }
+    .sw .old { position: absolute; inset: 2.1rem 0 auto; clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+    .sw .new { clip-path: inset(0 0 0 var(--at)); }
+    .sw[data-m='fade'] .ui { clip-path: none; }
+    .sw[data-m='fade'] .old { opacity: var(--o); }
+    .sw[data-m='fade'] .new { opacity: calc(1 - var(--o)); }
     .sw .tag { position: absolute; top: 0; } .sw .l { left: 0; } .sw .r { right: 0; }
     .bar-at { position: absolute; top: 2.1rem; bottom: 0; left: var(--at); width: 2px; background: #8250df; }
-    .bar-at::after { content: '↔'; position: absolute; top: 50%; left: -13px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #8250df; color: #fff; font: 700 14px var(--sans); }
+    .bar-at::after { content: '↔'; position: absolute; top: 45%; left: -11px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #8250df; color: #fff; font: 700 13px var(--sans); }
     .sw[data-m='fade'] .bar-at { display: none; }
     .ui p { margin: 0; }
     .q { position: relative; margin-top: 16px; }
@@ -29,16 +33,15 @@
     .new .av { width: 32px; height: 32px; } .new .who { padding-bottom: 8px; line-height: 18px; } .new .who small { font-size: 12px; }
     @media (max-width: 40rem) {
       .sw-c input[type='range'] { width: 8rem; }
-      .sw .ui { min-height: 292px; }
+      .sw { min-height: 326px; }
     }
   </style>
   <script>
     const sw = document.getElementById('sw'), at = document.getElementById('at')
     const draw = () => {
-      const mode = document.querySelector('[name=m]:checked').value, v = Number(at.value)
-      sw.dataset.m = mode
-      sw.style.setProperty('--at', v + '%')
-      sw.style.setProperty('--o', 1 - v / 100)
+      sw.dataset.m = document.querySelector('[name=m]:checked').value
+      sw.style.setProperty('--at', at.value + '%')
+      sw.style.setProperty('--o', at.value / 100)
     }
     // Dragging anywhere on the picture moves the bar; the slider does the same from the keyboard.
     const drag = e => {

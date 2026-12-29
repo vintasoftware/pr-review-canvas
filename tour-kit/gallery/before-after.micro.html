@@ -1,16 +1,14 @@
 <div class="scene" data-technique="before-after">
 <style>
-.b-twin{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:repeat(9,auto);column-gap:.9rem;width:100%}
+.b-twin{display:grid;grid-template-columns:minmax(0,1fr) 9.6rem minmax(0,1fr);grid-template-rows:repeat(9,auto);column-gap:.9rem;width:100%}
 .b-f{border:1px solid var(--line);border-radius:.6rem;background:var(--card)}
 .b-twin>div{position:relative;padding:.4rem .9rem}
 .b-k{display:grid;place-items:center;font:600 .87rem var(--mono);color:var(--muted);text-align:center}
 .b-c code{display:block;padding:0;background:none;font:.8rem var(--mono);color:var(--muted)}
-.b-c:not(.warn) code{display:none}
 .b-c b{font:600 .93rem var(--mono);color:var(--fg)}
-.b-c.warn{margin-inline:1px;background:var(--warn-bg)}
-.b-twin>.b-c[style*="area:9/"]{margin-bottom:1px;border-radius:0 0 .55rem .55rem}
-.b-c.hero{z-index:1;border-radius:.4rem;box-shadow:0 0 0 2px var(--c-line),0 0 0 6px var(--c-ring)}
-.b-c.hero b{font-size:1.75rem;color:var(--warn)}
+.b-c.warn>b{color:var(--warn)}
+.b-c.hero{z-index:1;border-radius:.4rem;background:var(--warn-bg);box-shadow:0 0 0 2px var(--c-line),0 0 0 6px var(--c-ring)}
+.b-c.hero b{font-size:1.75rem}
 .b-c.why{font:.87rem/1.45 var(--sans);color:var(--fg)}
 .b-throw{align-self:center;font:600 .93rem var(--mono);color:var(--warn)}
 .b-cals{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem;width:100%;margin-top:.6rem}
@@ -115,12 +113,12 @@ const res = r => r.error ?? `{ years: ${r.years}, months: ${r.months}, days: ${r
 function inside(l, side) {
   if (!l.difference) return 'Same calendar month: 0.'
   const full = !l.notFull || l.lastDay, fwd = l.sign < 0
-  return `dateLeft is ${fmt(l.dateLeft)}, the ${side} date.${l.feb ? ' Late Feb: its day becomes 30 first.' : ''} Moved ${fwd ? '+' : '−'}${l.difference} month(s), it lands on ${fmt(l.moved)}, ${l.notFull ? '' : 'not '}${fwd ? 'after' : 'before'} ${fmt(l.dateRight)}${l.notFull ? ': the last month is not full' : ''}${l.lastDay ? `, but ${fmt(l.dateLeft)} is a month's last day, so it is full` : ''}. ${l.difference} − ${+!full} = ${l.difference - !full}.`
+  return `dateLeft is ${fmt(l.dateLeft)}, the ${side} date.${l.feb ? ' Late Feb: its day becomes 30 first.' : ''} Moved ${fwd ? '+' : '−'}${l.difference} month${l.difference > 1 ? 's' : ''}, it lands on ${fmt(l.moved)}, ${l.notFull ? '' : 'not '}${fwd ? 'after' : 'before'} ${fmt(l.dateRight)}${l.notFull ? ': the last month is not full' : ''}${l.lastDay ? `, but ${fmt(l.dateLeft)} is a month's last day, so it is full` : ''}. ${l.difference} − ${+!full} = ${l.difference - !full}.`
 }
 function twin(start, end) {
   const lb = {}, la = {}, b = before({ start, end }, lb), a = after({ start, end }, la)
   const rows = [
-    ['order', 'sign = compareAsc(dateLeft, dateRight)', b.sign, 'if (start > end) throw new RangeError(…)', a.error ? 'throws' : 'no'],
+    ['order', 'sign = compareAsc(dateLeft, dateRight)', b.sign, 'if (start > end) throw new RangeError(…)', a.error ? 'throws' : 'no throw'],
     ['years', 'Math.abs(differenceInYears(dateLeft, dateRight))', b.years, 'differenceInYears(end, start)', a.years],
     ['remaining<wbr>Months', 'sub(dateLeft, { years: sign * years })', fmt(b.remainingMonths), 'add(start, { years })', fmt(a.remainingMonths)],
     ['months', 'Math.abs(differenceInMonths(remainingMonths, dateRight))', b.months, 'differenceInMonths(end, remainingMonths)', a.months],
@@ -133,7 +131,7 @@ function twin(start, end) {
   rows.forEach(([k, bc, bv, ac, av], n) => {
     const why = n == 4, differs = a.error ? !n : n && (why ? b.months !== a.months : `${bv}` !== `${av}`)
     const tone = differs ? (hero && n > 2 && !why ? ((hero = false), 'warn hero') : 'warn') : ''
-    const cell = (c, v, col) => `<div class="b-c ${tone}${why ? ' why' : ''}" style="grid-area:${n + 2}/${col}">${why ? c : `<code>${c}</code><b>${v}</b>`}</div>`
+    const cell = (c, v, col) => `<div class="b-c ${tone}${why ? ' why' : ''}" style="grid-area:${n + 2}/${col}">${why ? c : `<code>${c.replace(/[(,]/g, '$&<wbr>')}</code><b>${v}</b>`}</div>`
     html += cell(bc, bv, 1) + `<div class="b-k" style="grid-area:${n + 2}/2">${k}</div>` + (a.error && n ? '' : cell(ac, av, 3))
   })
   $('#b-t').innerHTML = html + (a.error ? `<div class="b-throw" style="grid-area:3/3/-1">throws ${a.error}<br><span class="small">new</span></div>` : '')
@@ -160,7 +158,7 @@ function render() {
   for (let d = new Date(y, 0, 1); d.getFullYear() === y && !(iso(d) in C); d = addDays(d, 1)) C[iso(d)] = diffs(d).length
   const hit = Object.keys(C).filter(k => C[k]), total = hit.reduce((x, k) => x + C[k], 0)
   $('#b-y').textContent = y
-  $('#b-sn').textContent = `${total} of ${(Object.keys(C).length * 367).toLocaleString()} intervals differ${total ? `; each starts on day ${Math.min(...hit.map(k => +k.slice(8)))} of a month or later` : ''}`
+  $('#b-sn').textContent = `${total} of ${(Object.keys(C).length * 367).toLocaleString()} intervals differ${total ? `, all from day ${Math.min(...hit.map(k => +k.slice(8)))} on` : ''}`
   cal($('#b-cs'), new Date(y, 0, 1), d => (d.getFullYear() === y ? C[iso(d)] : null), 's')
   const ends = new Set(diffs(start).map(iso))
   $('#b-en').textContent = `${ends.size} of 367 differ for ${fmt(start)}`

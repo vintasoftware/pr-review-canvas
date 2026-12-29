@@ -16,7 +16,9 @@
 .r-seg{justify-content:center;border-right:2px solid var(--paper);background:var(--quiet)}
 .r-seg.opt{background:var(--line)}
 .r-seg.bad{background:var(--bad-bg);box-shadow:inset 0 0 0 1.5px var(--bad-line);color:var(--bad)}
-.r-race{position:absolute;top:0;bottom:0;background:var(--warn-bg);border-inline:1.5px dashed var(--warn-line)}
+.r-k{display:inline-block;width:.8rem;height:.8rem;margin-right:.4rem;vertical-align:-.1rem}
+.r-k,.r-race{background:var(--warn-bg);border-inline:1.5px dashed var(--warn-line)}
+.r-race{position:absolute;top:0;bottom:0}
 .r-head{position:absolute;top:-.55rem;bottom:0;width:2px;background:var(--fg);pointer-events:none}
 .r-out{display:grid;grid-template-columns:1fr 1fr 1.75fr;gap:1rem;width:100%;align-items:stretch;margin-top:.5rem}
 .r-out .window{max-width:none}
@@ -110,7 +112,7 @@ function render(sweep) {
   const seg = s => s.map(g => `<div class="r-seg${g.phantom ? ' bad' : g.v ? ' opt' : ''}" style="left:${X(g.t)};width:${X(g.end - g.t)}">${g.v}</div>`).join('')
   const refs = A.lanes.r.map(r => `<div class="r-bar muted${r.discarded ? ' dis' : ''}" style="left:${X(r.t)};width:${X(FETCH_MS)}">GET</div>`).join('')
   over = race ? `<div class="r-race" style="left:${X(o.t2)};width:${X(Math.min(o.d1, o.t2 + o.d2) - o.t2)}"></div>` : ''
-  $('#r-tl').innerHTML = `<span class="small">${race ? '<b class="warn">both POSTs in flight</b>' : 'no overlap'}</span><div class="r-lane r-axis">` + [0, 25, 50, 75, 100, 125].map(t => `<span style="left:${X(t)}">${t} ms</span>`).join('') + '<span id="r-now"></span></div>' +
+  $('#r-tl').innerHTML = `<span class="small">${race ? '<b class="warn"><i class="r-k"></i>both POSTs in flight</b>' : 'no overlap'}</span><div class="r-lane r-axis">` + [0, 25, 50, 75, 100, 125].map(t => `<span style="left:${X(t)}">${t} ms</span>`).join('') + '<span id="r-now"></span></div>' +
     mut('m1', A, B) + mut('m2', A, B) +
     ((over = ''), '') +
     (o.revalidate ? lane('refetch, after the newest mutate', A.lanes.r.map(r => (r.discarded ? `${r.t + FETCH_MS} ms: discarded` : `${r.t + FETCH_MS} ms: data 0`)).join(' · '), refs) : '') +

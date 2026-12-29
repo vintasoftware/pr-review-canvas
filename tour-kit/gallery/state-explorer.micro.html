@@ -8,10 +8,10 @@
   <svg class="se-w" aria-hidden="true"><defs><marker id="se-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker><marker id="se-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs><g></g></svg>
   <section class="se-z"><span class="label">Open</span>
     <div class="se-n" data-s="Open"><b>Open</b><span class="bar muted se-t"></span><span class="small">timeout 1000 ms</span></div>
-    <div class="se-n se-gone"><b>Aborted</b><span class="small">never set, removed</span></div>
+    <div class="se-n se-gone"><b>Aborted</b><span class="small">variant never set, removed</span></div>
   </section>
   <section class="se-z"><span class="label">The last 100 closed</span>
-    <code class="code">LruCache&lt;TxId, <span class="bad strike">()</span> <span class="warn">Option&lt;ClosedTx&gt;</span>&gt;</code>
+    <code class="code hero">LruCache&lt;TxId, <span class="bad strike">()</span> <span class="warn">Option&lt;ClosedTx&gt;</span>&gt;</code>
     <div class="se-n" data-s="Committed"><b>Committed</b><span class="se-via small">after commit</span><code class="good">Some(ClosedTx::Committed)</code></div>
     <div class="se-n" data-s="RolledBack"><b>Rolled back</b><span class="se-via small">after rollback</span><code class="good">Some(ClosedTx::RolledBack)</code></div>
     <div class="se-n" data-s="Expired"><b>Expired</b><span class="se-via small">after the timeout</span><code class="good">Some(ClosedTx::Expired { start_time, timeout })</code></div>
@@ -26,7 +26,7 @@
 .se-m{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr) minmax(0,.85fr);column-gap:6.2rem;width:100%;margin-top:.4rem}
 .se-z{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.8rem;padding:2.2rem .8rem .8rem;border-radius:.8rem;background:color-mix(in srgb,var(--muted) 9%,transparent)}
 .se-z>.label{position:absolute;top:.6rem;left:.8rem;color:var(--muted)}
-.se-z>.code{align-self:flex-start;padding:0;background:none}
+.se-z>.code{--c-ring:var(--warn-ring);align-self:flex-start;background:var(--card)}
 .se-n{position:relative;z-index:1;display:flex;flex-direction:column;gap:.25rem;padding:.55rem .8rem;border:1.5px solid var(--line);border-radius:.55rem;background:var(--card);text-align:left}
 .se-n code{padding:0;background:none;font:.8rem var(--mono);color:var(--c);white-space:normal}
 .se-n .bar{--v:0%;height:.5rem}
@@ -42,7 +42,9 @@
 .se-l{position:absolute;z-index:1;translate:-50% -50%;padding:0 .3rem;border-radius:.3rem;background:var(--paper);font-size:.87rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .se-l.hot{color:var(--fg)}
 .se-log{max-width:none;min-height:9.5rem;margin-top:.4rem}
-.se-log .was{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
+.se-log>*{padding-left:6em}
+.se-log>.l{text-indent:-6em}
+.se-log .was{color:var(--bad)}
 .se-chip{position:absolute;left:0;top:0;z-index:3}
 @media (max-width:700px){.se-m{grid-template-columns:minmax(0,1fr);row-gap:1.4rem}.se-z{padding:2.2rem 2.6rem .8rem}.se-z>.label{left:2.6rem}.se-n[data-s=Open]{margin-top:1.4rem}.se-l:not(.q){display:none}.se-via{display:block}}
 </style>
@@ -111,13 +113,13 @@ function fire(op) {
 // this PR changed in amber, the message before it struck through.
 function line(e) {
   const t = `<span class="muted">${String(e.t).padStart(5)} ms</span>  `
-  if (!e.err) return `<span>${t}${e.call}${e.out ? `  <span class="muted">→ ${e.out}</span>` : ''}</span>`
+  if (!e.err) return `<span class="l">${t}${e.call}${e.out ? `  <span class="muted">→ ${e.out}</span>` : ''}</span>`
   const { was, now } = e.err
   let i = 0
   while (was[i] === now[i]) i++
   if (i < was.length) i = now.lastIndexOf(' ', i) + 1
   const where = e.at === 'NotFound' ? 'in neither map' : `closed_txs.peek(tx_id) → Some(ClosedTx::${e.at})`
-  return `<span>${t}${e.call}  <span class="bad">✕ P2028</span>  <span class="muted">${where}</span></span>` +
+  return `<span class="l">${t}${e.call}  <span class="bad">✕ P2028</span>  <span class="muted">${where}</span></span>` +
     `<span>Transaction API error: ${now.slice(0, i)}<b class="warn">${now.slice(i)}</b></span>` +
     `<span class="was">before: Transaction API error: ${was}</span>`
 }
@@ -138,7 +140,7 @@ function render() {
 // Wires, drawn from the laid-out boxes so they follow the desktop row and the phone column:
 // curves across the gaps on a desktop, a bus down the side on a phone.
 const machine = $('.se-m')
-const EDGES = [['Open', 'Committed', 'commit'], ['Open', 'RolledBack', 'rollback'], ['Open', 'Expired', '1000 ms'], ['Committed', 'NotFound'], ['RolledBack', 'NotFound'], ['Expired', 'NotFound']]
+const EDGES = [['Open', 'Committed', 'commit'], ['Open', 'RolledBack', 'rollback'], ['Open', 'Expired', 'timeout'], ['Committed', 'NotFound'], ['RolledBack', 'NotFound'], ['Expired', 'NotFound']]
 function box(s) {
   const m = machine.getBoundingClientRect(), r = node(s).getBoundingClientRect()
   return { l: r.left - m.left, r: r.right - m.left, t: r.top - m.top, y: (r.top + r.bottom) / 2 - m.top }
