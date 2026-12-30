@@ -8,11 +8,14 @@ export const TOAST_CORNERS = /** @type {const} */ (['top-right', 'bottom-left'])
 
 export const DEFAULT_TOAST_CORNER = /** @type {ToastCorner} */ ('top-right')
 
-/** What the settings dialog calls each corner. */
-export const TOAST_CORNER_LABELS = /** @type {Readonly<Record<ToastCorner, string>>} */ ({
+/**
+ * What the settings dialog calls each corner.
+ * @type {Readonly<Record<ToastCorner, string>>}
+ */
+export const TOAST_CORNER_LABELS = {
   'top-right': 'top right',
   'bottom-left': 'bottom left',
-})
+}
 
 /**
  * @param {unknown} value
