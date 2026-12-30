@@ -1,7 +1,6 @@
 // @ts-check
-// The values of the `toastCorner` setting, and the attribute on <html> that places the page's
-// notifications. The values live here, apart from the styles, because the server validates the
-// settings file against this list.
+// The values of the `toastCorner` setting, and the attribute on <html> that review-actions.css places
+// the page's notifications by. The server imports this file too, to validate the settings file.
 
 export const TOAST_CORNERS = /** @type {const} */ (['top-right', 'bottom-left'])
 /** @typedef {(typeof TOAST_CORNERS)[number]} ToastCorner */
@@ -26,7 +25,7 @@ export function isToastCorner(value) {
 }
 
 /**
- * Moves the page's notifications, one on screen included.
+ * Moves the page's notifications, and one that is already on screen.
  * @param {ToastCorner} corner
  */
 export function applyToastCorner(corner) {
