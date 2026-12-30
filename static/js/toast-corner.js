@@ -18,11 +18,11 @@ export const TOAST_CORNER_LABELS = {
 }
 
 /**
- * @param {unknown} value
+ * @param {string} value
  * @returns {value is ToastCorner}
  */
 export function isToastCorner(value) {
-  return typeof value === 'string' && /** @type {readonly string[]} */ (TOAST_CORNERS).includes(value)
+  return /** @type {readonly string[]} */ (TOAST_CORNERS).includes(value)
 }
 
 /**
