@@ -40,7 +40,7 @@ import {
   unseenLabel,
 } from './chat-scroll.js'
 import { runCommand, toast } from './commands.js'
-import { esc, flash, qs, scrollIntoViewSafe, timeAgo } from './dom.js'
+import { esc, flash, focusLanding, qs, scrollIntoViewSafe, timeAgo } from './dom.js'
 import { cssEscape } from './anchors.js'
 import { applyCapabilityGating } from './composer.js'
 import { getRenderContext } from './layers.js'
@@ -1912,6 +1912,7 @@ export function wireChat(options) {
         if (el instanceof HTMLElement) {
           scrollIntoViewSafe(el)
           flash(el)
+          focusLanding(el)
         }
         return
       }

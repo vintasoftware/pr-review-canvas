@@ -2916,6 +2916,8 @@ describe('moved code', () => {
 
     const landed = root.querySelector('#L-moved_ts-new-18')
     expect(landed?.classList.contains('is-target')).toBe(true)
+    // The keys carry on from the line, not from the file they were on before.
+    expect(document.activeElement).toBe(landed)
     expect([...root.querySelectorAll('tr.move-to')].every(r => r.classList.contains('shown'))).toBe(true)
   })
 })

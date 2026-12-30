@@ -30,7 +30,7 @@ import {
 } from './composer.js'
 import { commentHtml, setThreadCollapsed, threadRowHtml } from './diff-decorations.js'
 import { conversationHtml } from './overview.js'
-import { flash, scrollIntoViewSafe } from './dom.js'
+import { flash, focusLanding, scrollIntoViewSafe } from './dom.js'
 import { currentHost, hostLabel, isPendingOnHost, isViewer, setPendingOnHost } from './host.js'
 import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
@@ -1480,6 +1480,7 @@ export function wireReview(root, session, opts = {}) {
       // scrollIntoViewSafe raises `reveal-code` first, so a target inside a fold opens on the way.
       scrollIntoViewSafe(row)
       flash(row)
+      focusLanding(row)
     },
     settings: el => {
       opts.openSettings?.(el)
