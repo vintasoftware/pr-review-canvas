@@ -367,6 +367,16 @@ test("at the bottom left, a toast keeps off the next file's reviewed checkbox, t
   const at = (await box.boundingBox())!
   const launcher = (await page.locator('.chat-launcher').boundingBox())!
   expect(at.x + at.width).toBeLessThan(launcher.x)
+  // AI Chat names the file of a question it could not send, and a file name has no space to wrap at.
+  await page.evaluate(async () => {
+    const { toast } = await import('/static/js/commands.js' as string)
+    toast(
+      document.querySelector('pr-app'),
+      'Your question in “src/RefillRequestConfirmation.test.tsx” was not sent'
+    )
+  })
+  await expect(box).toContainText('was not sent')
+  expect(await box.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   // At this width the rail is a strip over the page, and nothing is beside it to keep off.
   if (page.viewportSize()!.width <= 1000) return
   const main = (await page.locator('main').boundingBox())!

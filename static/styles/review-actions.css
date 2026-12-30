@@ -120,6 +120,7 @@ tr.is-focused:has(> [data-marker]) > td[class] {
 :root[data-toast-corner='bottom-left'] :not(dialog) > .toast {
   inset: auto auto 32px 8px;
   max-width: calc(var(--rail-w) - 17px);
+  overflow-wrap: anywhere;
 }
 .toast:empty {
   display: none;
