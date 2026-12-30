@@ -151,6 +151,8 @@ test('on a phone, AI Chat shows a close icon, and long step titles wrap cleanly 
 
   // At phone width (< 600px), the full-screen chat overlay switches from the minimize dash to a close cross.
   await page.setViewportSize({ width: 390, height: 844 })
+  // The page closes the chat a moment after the resize; openChat must not see it still open.
+  await expect(chat(page)).toBeHidden()
   await openChat(page)
   const phoneIcon = await page
     .locator('[data-act="close-chat"]')
