@@ -58,6 +58,7 @@ describe('createSettingsStore', () => {
       hideInline: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      toastCorner: 'top-right',
       chatAgent: 'codex',
       chatModel: 'gpt-5.2',
       chatTimeoutSec: 900,
@@ -96,6 +97,7 @@ describe('createSettingsStore', () => {
       hideInline: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      toastCorner: 'top-right',
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 120,
@@ -333,6 +335,7 @@ describe('two saves that arrive together', () => {
       hideInline: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      toastCorner: 'top-right',
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 900,
@@ -362,6 +365,17 @@ describe('two saves that arrive together', () => {
     await writeFile(store.file, '- a\n- b\n', 'utf8')
     await expect(store.write({ chatAgent: 'codex' })).rejects.toThrow(INVALID)
     expect(await readFile(store.file, 'utf8')).toBe('- a\n- b\n')
+  })
+})
+
+describe('toastCorner', () => {
+  it('is the top right until saved, and refuses a corner it does not know, in the file and in a request', async () => {
+    const store = createSettingsStore(dataDir)
+    expect((await store.read()).toastCorner).toBe('top-right')
+    expect((await store.write({ toastCorner: 'bottom-left' })).toastCorner).toBe('bottom-left')
+    expect((await store.read()).toastCorner).toBe('bottom-left')
+    expect(() => parseSettings('toastCorner: top-left\n')).toThrow(INVALID)
+    expect(SettingsInputSchema.safeParse({ toastCorner: 'top-left' }).success).toBe(false)
   })
 })
 

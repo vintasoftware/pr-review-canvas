@@ -68,6 +68,10 @@ hideInlineKinds: [${DEFAULT_SETTINGS.hideInlineKinds.join(', ')}]
 # review panel, or the ] key: reveal shows only that item; show-all turns the switch off.
 hiddenItemClick: ${DEFAULT_SETTINGS.hiddenItemClick}
 
+# Where notifications show: top-right, or bottom-left, over the foot of the rail. In a dialog they
+# show at the top right.
+toastCorner: ${DEFAULT_SETTINGS.toastCorner}
+
 # Which agent answers in the AI Chat pane: claude or codex. Canvas generation does not read
 # this; generation.models in pr-review.config.yml sets the canvas generation models.
 chatAgent: claude
@@ -340,6 +344,9 @@ function stripUndefined(input: SettingsInput): Partial<Settings> {
   }
   if (input.hiddenItemClick !== undefined) {
     out.hiddenItemClick = input.hiddenItemClick
+  }
+  if (input.toastCorner !== undefined) {
+    out.toastCorner = input.toastCorner
   }
   if (input.chatAgent !== undefined) {
     out.chatAgent = input.chatAgent

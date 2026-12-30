@@ -63,6 +63,7 @@ function bootstrapFor(target: ViewerTarget, choices: Choices): ReviewBootstrap {
     hideInline: choices.hideInline,
     hideInlineKinds: choices.hideInlineKinds,
     hiddenItemClick: choices.hiddenItemClick,
+    toastCorner: choices.toastCorner,
     viewer: true,
   }
 }

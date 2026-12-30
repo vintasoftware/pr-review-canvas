@@ -65,6 +65,7 @@ import { openSettingsDialog } from './settings.js'
 import { wireAppearanceCommands } from './appearance-commands.js'
 import { readSkin } from './skin.js'
 import { readTheme } from './theme.js'
+import { applyToastCorner } from './toast-corner.js'
 import { currentHost, hostLabel, isViewer, setHost, setPendingOnHost, setViewer } from './host.js'
 
 /** @typedef {import('./contract-types.js').ReviewKey} ReviewKey */
@@ -264,6 +265,7 @@ export class PrAppElement extends HTMLElement {
     applyPointColors(this.bootstrap.pointColors, document.documentElement)
     document.documentElement.toggleAttribute('data-full-width-text', this.bootstrap.fullWidthText)
     setInlineHide(this.bootstrap, this)
+    applyToastCorner(this.bootstrap.toastCorner, document.documentElement)
     applyPointsDensity(
       document.documentElement,
       this.bootstrap.compactPoints,
@@ -727,6 +729,7 @@ export class PrAppElement extends HTMLElement {
     document.documentElement.toggleAttribute('data-full-width-text', data.settings.fullWidthText)
     // The dialog fine-tunes the switch; the header button and the i key own on and off.
     setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this)
+    applyToastCorner(data.settings.toastCorner, document.documentElement)
     setChosenDiffLayout(data.settings.diffLayout)
     this.interactions?.applyDiffLayout()
     const density = document.documentElement.dataset['points']

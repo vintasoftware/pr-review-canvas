@@ -14,6 +14,7 @@ import {
 } from '../../static/js/inline-hide.js'
 import { DEFAULT_SKIN, isSkin, SKINS, type Skin } from '../../static/js/skin.js'
 import { DEFAULT_THEME, isTheme, THEMES, type Theme } from '../../static/js/theme.js'
+import { DEFAULT_TOAST_CORNER, TOAST_CORNERS } from '../../static/js/toast-corner.js'
 
 export type { Skin } from '../../static/js/skin.js'
 // The skin and theme names live with the browser modules that apply them, because the page needs
@@ -24,6 +25,7 @@ export { DEFAULT_THEME, THEMES } from '../../static/js/theme.js'
 export type { LayerView } from '../../static/js/layer-views.js'
 export { DEFAULT_LAYER_VIEW, LAYER_VIEWS } from '../../static/js/layer-views.js'
 export type { PointColors } from '../../static/js/point-colors.js'
+export type { ToastCorner } from '../../static/js/toast-corner.js'
 export type { DiffLayout } from '../../static/js/diff-layouts.js'
 export { DEFAULT_DIFF_LAYOUT, DIFF_LAYOUTS } from '../../static/js/diff-layouts.js'
 export { DEFAULT_POINT_COLORS, POINT_COLORS } from '../../static/js/point-colors.js'
@@ -99,6 +101,8 @@ export const SettingsSchema = z.object({
   hideInlineKinds: InlineKindsSchema,
   /** What going to a hidden item does: show only that item, or turn hiding off. */
   hiddenItemClick: z.enum(HIDDEN_ITEM_CLICKS),
+  /** The corner the page's notifications show in. */
+  toastCorner: z.enum(TOAST_CORNERS),
   /** The agent that answers in AI Chat. Canvas generation does not read it. */
   chatAgent: z.enum(CHAT_AGENTS),
   /** The model AI Chat runs, or null for the agent's default. Canvas generation does not read it. */
@@ -141,6 +145,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideInline: false,
   hideInlineKinds: [...DEFAULT_INLINE_KINDS],
   hiddenItemClick: DEFAULT_HIDDEN_ITEM_CLICK,
+  toastCorner: DEFAULT_TOAST_CORNER,
   chatAgent: 'claude',
   chatModel: null,
   chatTimeoutSec: 600,
@@ -183,6 +188,7 @@ export const SettingsInputSchema = z.strictObject({
   hideInline: z.boolean().optional(),
   hideInlineKinds: InlineKindsSchema.optional(),
   hiddenItemClick: z.enum(HIDDEN_ITEM_CLICKS).optional(),
+  toastCorner: z.enum(TOAST_CORNERS).optional(),
   chatAgent: z.enum(CHAT_AGENTS).optional(),
   chatModel: z.string().max(200).nullable().optional(),
   chatTimeoutSec: z.number().int().min(CHAT_TIMEOUT_MIN_SEC).max(CHAT_TIMEOUT_MAX_SEC).optional(),
