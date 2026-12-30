@@ -265,7 +265,7 @@ export class PrAppElement extends HTMLElement {
     applyPointColors(this.bootstrap.pointColors, document.documentElement)
     document.documentElement.toggleAttribute('data-full-width-text', this.bootstrap.fullWidthText)
     setInlineHide(this.bootstrap, this)
-    applyToastCorner(this.bootstrap.toastCorner, document.documentElement)
+    applyToastCorner(this.bootstrap.toastCorner)
     applyPointsDensity(
       document.documentElement,
       this.bootstrap.compactPoints,
@@ -729,7 +729,7 @@ export class PrAppElement extends HTMLElement {
     document.documentElement.toggleAttribute('data-full-width-text', data.settings.fullWidthText)
     // The dialog fine-tunes the switch; the header button and the i key own on and off.
     setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this)
-    applyToastCorner(data.settings.toastCorner, document.documentElement)
+    applyToastCorner(data.settings.toastCorner)
     setChosenDiffLayout(data.settings.diffLayout)
     this.interactions?.applyDiffLayout()
     const density = document.documentElement.dataset['points']

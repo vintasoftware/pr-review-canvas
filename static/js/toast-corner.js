@@ -25,8 +25,7 @@ export function isToastCorner(value) {
 /**
  * Moves the page's notifications, one on screen included.
  * @param {ToastCorner} corner
- * @param {HTMLElement} root usually document.documentElement
  */
-export function applyToastCorner(corner, root) {
-  root.setAttribute('data-toast-corner', corner)
+export function applyToastCorner(corner) {
+  document.documentElement.setAttribute('data-toast-corner', corner)
 }
