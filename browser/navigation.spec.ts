@@ -332,6 +332,9 @@ test.describe('in the one-point view', () => {
     await page.locator('#thread-goto').click()
     await expect(page.locator('#point-p-1')).toBeVisible()
     await expect(page.locator('#layer-run-path')).toHaveAttribute('data-lens', 'point')
+    // The keys act on the point too.
+    await page.keyboard.press('d')
+    await expect(page.locator('#point-p-1')).toHaveAttribute('data-status', 'dismissed')
   })
 
   test('a comment the chat proposes about a point opens in the point’s stop', async ({
