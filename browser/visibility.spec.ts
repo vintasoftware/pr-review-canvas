@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'
 
 test('keeps a dismissed point expanded when its save completes', async ({ page, reviewUrl }) => {
@@ -264,6 +265,122 @@ test('a toast stays up while the pointer rests on it, also for a message that ar
   await expect(box).toHaveText('hiding code: light')
   await box.click()
   await expect(box).toBeHidden()
+})
+
+/** Saves the corner notifications show in, as the reader does. */
+async function chooseToastCorner(page: Page, corner: string) {
+  await page.locator('#settings').click()
+  await page.locator('#set-toast-corner').selectOption(corner)
+  await page.locator('[data-act="settings-save"]').click()
+  await expect(page.locator('#settings-dialog')).toBeHidden()
+}
+
+test('notifications show at the top right until the settings dialog moves them, at once and after a reload', async ({
+  page,
+  chatServer,
+}) => {
+  const { url } = await chatServer()
+  await page.goto(url)
+  await page.locator('article.file').first().waitFor()
+  const box = page.locator('pr-app > .toast')
+  /** The toast's distances from the window's edges, once its entrance is over. */
+  const edges = () =>
+    box.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(a => a.finished))
+      const at = el.getBoundingClientRect()
+      const { clientWidth, clientHeight } = document.documentElement
+      return { top: at.top, right: clientWidth - at.right, bottom: clientHeight - at.bottom, left: at.left }
+    })
+  const topRight = { top: 8, right: 16 }
+  const bottomLeft = { bottom: 32, left: 8 }
+
+  await page.keyboard.press('f')
+  await expect(box).toBeVisible()
+  expect(await edges()).toMatchObject(topRight)
+  // It covers the settings button.
+  await box.click()
+
+  await chooseToastCorner(page, 'bottom-left')
+  await page.keyboard.press('f')
+  await expect(box).toBeVisible()
+  expect(await edges()).toMatchObject(bottomLeft)
+
+  await page.reload()
+  await page.locator('article.file').first().waitFor()
+  await page.keyboard.press('f')
+  await expect(box).toBeVisible()
+  expect(await edges()).toMatchObject(bottomLeft)
+
+  // A dialog keeps its own at the top right.
+  await page.locator('#settings').click()
+  await expect(page.locator('#settings-dialog')).toBeVisible()
+  await page.evaluate(async () => {
+    const { toast } = await import('/static/js/commands.js' as string)
+    toast(document.body, 'in the dialog')
+  })
+  const inDialog = page.locator('#settings-dialog > .toast')
+  await expect(inDialog).toHaveText('in the dialog')
+  await expect(inDialog).toHaveCSS('top', '8px')
+  await expect(inDialog).toHaveCSS('right', '16px')
+  await page.keyboard.press('Escape')
+
+  await chooseToastCorner(page, 'top-right')
+  await page.keyboard.press('f')
+  await expect(box).toBeVisible()
+  expect(await edges()).toMatchObject(topRight)
+})
+
+test("at the bottom left, a toast keeps off the next file's reviewed checkbox, the code, and AI Chat", async ({
+  page,
+  chatServer,
+}) => {
+  const { url } = await chatServer()
+  await page.goto(url)
+  const files = page.locator('#layer-run-path article.file')
+  await files.first().waitFor()
+  await chooseToastCorner(page, 'bottom-left')
+  // The file header reaches the window's right edge: the side pane is minimized, or floats.
+  const minimize = page.locator('#chat-minimize')
+  if (await minimize.isVisible()) await minimize.click()
+  // Files long enough that the next one's header comes to the top of the window.
+  await page.addStyleTag({ content: 'article.file { padding-bottom: 1200px }' })
+  await files.first().evaluate(file => {
+    window.scrollTo({ top: file.getBoundingClientRect().top + window.scrollY + 60, behavior: 'instant' })
+  })
+  const box = page.locator('pr-app > .toast')
+  // The mouse, not `click()`, which would wait for a toast to get out of its way.
+  for (const index of [0, 1]) {
+    const spot = (await files.nth(index).locator('.file-h label.chk').boundingBox())!
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2)
+    await expect(files.nth(index).locator('.file-h input')).toBeChecked()
+    await expect(box).toHaveText('file marked reviewed')
+  }
+
+  // Longer than the rail is wide, and unsaved, since the server refuses it.
+  await page.route('**/api/appearance', route =>
+    route.fulfill({ status: 400, json: { error: { code: 'SETTINGS_INVALID', message: 'Cannot save' } } })
+  )
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await page.locator('#theme-toggle').click()
+  await expect(box).toHaveText('could not save the theme to settings.yml')
+  await expect(box).toBeInViewport({ ratio: 1 })
+  const at = (await box.boundingBox())!
+  const launcher = (await page.locator('.chat-launcher').boundingBox())!
+  expect(at.x + at.width).toBeLessThan(launcher.x)
+  // AI Chat names the file of a question it could not send, and a file name has no space to wrap at.
+  await page.evaluate(async () => {
+    const { toast } = await import('/static/js/commands.js' as string)
+    toast(
+      document.querySelector('pr-app'),
+      'Your question in “src/RefillRequestConfirmation.test.tsx” was not sent'
+    )
+  })
+  await expect(box).toContainText('was not sent')
+  expect(await box.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  // At this width the rail is a strip over the page, and nothing is beside it to keep off.
+  if (page.viewportSize()!.width <= 1000) return
+  const main = (await page.locator('main').boundingBox())!
+  expect(at.x + at.width).toBeLessThanOrEqual(main.x)
 })
 
 test('draws every point whole, with no density switch, without compactPoints', async ({

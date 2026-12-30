@@ -114,6 +114,14 @@ tr.is-focused:has(> [data-marker]) > td[class] {
     transform: translateY(-12px);
   }
 }
+/* The foot of the rail, no wider than it, so it covers no code beside one. It stays above the address
+   the browser shows in this corner for a link under the pointer. A dialog has no rail, and the foot
+   of the phone's chat is its message box, so a toast in a dialog keeps its place. */
+:root[data-toast-corner='bottom-left'] :not(dialog) > .toast {
+  inset: auto auto 32px 8px;
+  max-width: calc(var(--rail-w) - 17px);
+  overflow-wrap: anywhere;
+}
 .toast:empty {
   display: none;
 }

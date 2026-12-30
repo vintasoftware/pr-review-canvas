@@ -34,6 +34,7 @@ const SETTINGS = {
     hideInline: false,
     hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
     hiddenItemClick: 'reveal',
+    toastCorner: 'top-right',
     chatAgent: 'claude',
     chatModel: null,
     chatTimeoutSec: 600,
@@ -261,6 +262,7 @@ describe('readSettingsForm', () => {
       fullWidthText: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      toastCorner: 'top-right',
       chatAgent: 'claude',
       chatModel: null,
       chatTimeoutSec: 600,
@@ -316,6 +318,19 @@ describe('readSettingsForm', () => {
       'action: purple, blue, gray'
     )
     expect(readSettingsForm(holder).pointColors).toBe('action')
+  })
+
+  it('offers the corner of the notifications, on the saved one, and reads it back', () => {
+    const holder = document.createElement('div')
+    holder.innerHTML = settingsDialogHtml(
+      { ...SETTINGS, settings: { ...SETTINGS.settings, toastCorner: 'bottom-left' } },
+      AGENTS
+    )
+    const select = /** @type {HTMLSelectElement} */ (holder.querySelector('#set-toast-corner'))
+    expect(Array.from(select.options, o => o.value)).toEqual(['top-right', 'bottom-left'])
+    expect(readSettingsForm(holder).toastCorner).toBe('bottom-left')
+    select.value = 'top-right'
+    expect(readSettingsForm(holder).toastCorner).toBe('top-right')
   })
 
   it('reads what the inline switch hides and what going to a hidden item does, and leaves on and off to the page', () => {
@@ -440,6 +455,7 @@ describe('openSettingsDialog', () => {
       fullWidthText: false,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      toastCorner: 'top-right',
       chatAgent: 'codex',
       chatModel: null,
       chatTimeoutSec: 600,
@@ -547,6 +563,7 @@ describe('the dialog with parts missing', () => {
       fullWidthText: true,
       hideInlineKinds: ['points', 'comments', 'pending', 'annotations'],
       hiddenItemClick: 'reveal',
+      toastCorner: 'top-right',
       chatAgent: 'claude',
       chatModel: 'gpt-5.2',
       chatTimeoutSec: 120,

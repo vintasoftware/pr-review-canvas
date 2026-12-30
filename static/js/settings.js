@@ -21,6 +21,7 @@ import {
   isInlineKind,
 } from './inline-hide.js'
 import { isPointColors, POINT_COLORS, POINT_COLORS_LABELS } from './point-colors.js'
+import { isToastCorner, TOAST_CORNERS, TOAST_CORNER_LABELS } from './toast-corner.js'
 import { DIFF_LAYOUT_LABELS, DIFF_LAYOUTS, isDiffLayout, SPLIT_MIN_WIDTH } from './diff-layouts.js'
 
 export const SETTINGS_DIALOG_ID = 'settings-dialog'
@@ -222,7 +223,10 @@ export function settingsDialogHtml(data, agents, tab = 'reading') {
       '<div class="field"><label for="set-point-colors">Point colors</label>' +
       `<select id="set-point-colors">${optionsHtml(POINT_COLORS, settings.pointColors, POINT_COLORS_LABELS)}</select></div>` +
       '<p class="muted small">The colors of the attention point icons. The shapes say the level in both: a diamond to decide, a checked box to check, an i for context.</p>' +
-      inlineHideFieldsHtml(settings),
+      inlineHideFieldsHtml(settings) +
+      '<div class="field"><label for="set-toast-corner">Notifications appear</label>' +
+      `<select id="set-toast-corner">${optionsHtml(TOAST_CORNERS, settings.toastCorner, TOAST_CORNER_LABELS)}</select></div>` +
+      '<p class="muted small">At the bottom left, over the foot of the rail, they keep off the next file’s reviewed checkbox. In a dialog they stay at the top right.</p>',
     chat: agents === null ? '' : chatFieldsHtml(settings, agents),
     checkouts: agents === null ? '' : checkoutFieldsHtml(settings),
     project: isViewer()
@@ -377,6 +381,7 @@ export function readSettingsForm(/** @type {ParentNode} */ dialog) {
   const layerView = qs('#set-layer-view', dialog)
   const pointColors = qs('#set-point-colors', dialog)
   const hiddenItemClick = qs('#set-hidden-item-click', dialog)
+  const toastCorner = qs('#set-toast-corner', dialog)
   const kindBoxes = Array.from(dialog.querySelectorAll('input[name="set-inline-kind"]'))
   const agent = qs(`#${CHAT_AGENT_ID}`, dialog)
   const model = qs(`#${CHAT_MODEL_ID}`, dialog)
@@ -428,6 +433,9 @@ export function readSettingsForm(/** @type {ParentNode} */ dialog) {
   }
   if (hiddenItemClick instanceof HTMLSelectElement && isHiddenItemClick(hiddenItemClick.value)) {
     input.hiddenItemClick = hiddenItemClick.value
+  }
+  if (toastCorner instanceof HTMLSelectElement && isToastCorner(toastCorner.value)) {
+    input.toastCorner = toastCorner.value
   }
   if (agent instanceof HTMLSelectElement && agent.value !== '') {
     input.chatAgent = /** @type {import('./contract-types.js').ChatAgent} */ (agent.value)

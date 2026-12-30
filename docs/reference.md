@@ -614,34 +614,35 @@ a key not listed here, or a value that does not fit stops every command and page
 an error naming the problem, as an invalid `pr-review.config.yml` does; fix the file by hand. An
 empty file reads as the defaults.
 
-| Key                    | Default   | Accepted values                                                                  |
-| ---------------------- | --------- | -------------------------------------------------------------------------------- |
-| `version`              | `1`       | `1`                                                                              |
-| `skin`                 | `github`  | `terminal`, `github`, `olive`                                                    |
-| `theme`                | `auto`    | `auto`, `light`, `dark`                                                          |
-| `foldLevel`            | `light`   | `light`, `moderate`, `aggressive`                                                |
-| `diffLayout`           | `unified` | `unified`, `split`                                                               |
-| `layerView`            | `all`     | `all`, `one`                                                                     |
-| `readByPoints`         | `false`   | `true`, `false`                                                                  |
-| `pointColors`          | `classic` | `classic`, `action`                                                              |
-| `backgroundOpen`       | `off`     | `off`, `others`, `all`                                                           |
-| `startCollapsed`       | `false`   | `true` opens only the first layer and no file; `false` opens them all            |
-| `compactPoints`        | `false`   | `true` lists each point as one line until opened; `false` draws them whole       |
-| `fullWidthText`        | `false`   | `true` lets the summary, rationale and PR description fill their panel           |
-| `hideInline`           | `false`   | `true` hides the inline items; see [Hiding inline items](#hiding-inline-items)   |
-| `hideInlineKinds`      | all four  | One or more of `points`, `comments`, `pending`, `annotations`                    |
-| `hiddenItemClick`      | `reveal`  | `reveal` shows only the item gone to; `show-all` turns `hideInline` off          |
-| `chatAgent`            | `claude`  | `claude`, `codex` (2)                                                            |
-| `chatModel`            | `null`    | A model ID, or `null` for the agent's default (1) (2)                            |
-| `chatTimeoutSec`       | `600`     | Integer seconds, 30–3600                                                         |
-| `maxTurns`             | `null`    | Integer 1–100, or `null` for the agent's default                                 |
-| `chatThreadPerPlace`   | `true`    | `true` opens the thread of the place asked about; `false` uses the open one      |
-| `chatStartMinimized`   | `false`   | `true` starts AI Chat minimized on a wide screen; `false` opens it as last left  |
-| `checkoutEnabled`      | `true`    | `true` reads a [review checkout](#review-checkouts); `false` reads your checkout |
-| `checkoutIdleDays`     | `7`       | Integer 1–365, or `-1` to never remove an idle checkout                          |
-| `checkoutSweepMinutes` | `60`      | Integer minutes, 5–1440, between `serve`'s idle sweeps                           |
-| `canvasComment`        | `null`    | `true`, `false`, or `null` to follow the project (3)                             |
-| `mentionCanvas`        | `null`    | `true`, `false`, or `null` to follow the project (3)                             |
+| Key                    | Default     | Accepted values                                                                  |
+| ---------------------- | ----------- | -------------------------------------------------------------------------------- |
+| `version`              | `1`         | `1`                                                                              |
+| `skin`                 | `github`    | `terminal`, `github`, `olive`                                                    |
+| `theme`                | `auto`      | `auto`, `light`, `dark`                                                          |
+| `foldLevel`            | `light`     | `light`, `moderate`, `aggressive`                                                |
+| `diffLayout`           | `unified`   | `unified`, `split`                                                               |
+| `layerView`            | `all`       | `all`, `one`                                                                     |
+| `readByPoints`         | `false`     | `true`, `false`                                                                  |
+| `pointColors`          | `classic`   | `classic`, `action`                                                              |
+| `backgroundOpen`       | `off`       | `off`, `others`, `all`                                                           |
+| `startCollapsed`       | `false`     | `true` opens only the first layer and no file; `false` opens them all            |
+| `compactPoints`        | `false`     | `true` lists each point as one line until opened; `false` draws them whole       |
+| `fullWidthText`        | `false`     | `true` lets the summary, rationale and PR description fill their panel           |
+| `hideInline`           | `false`     | `true` hides the inline items; see [Hiding inline items](#hiding-inline-items)   |
+| `hideInlineKinds`      | all four    | One or more of `points`, `comments`, `pending`, `annotations`                    |
+| `hiddenItemClick`      | `reveal`    | `reveal` shows only the item gone to; `show-all` turns `hideInline` off          |
+| `toastCorner`          | `top-right` | `top-right`, `bottom-left`; see [Notifications](#notifications)                  |
+| `chatAgent`            | `claude`    | `claude`, `codex` (2)                                                            |
+| `chatModel`            | `null`      | A model ID, or `null` for the agent's default (1) (2)                            |
+| `chatTimeoutSec`       | `600`       | Integer seconds, 30–3600                                                         |
+| `maxTurns`             | `null`      | Integer 1–100, or `null` for the agent's default                                 |
+| `chatThreadPerPlace`   | `true`      | `true` opens the thread of the place asked about; `false` uses the open one      |
+| `chatStartMinimized`   | `false`     | `true` starts AI Chat minimized on a wide screen; `false` opens it as last left  |
+| `checkoutEnabled`      | `true`      | `true` reads a [review checkout](#review-checkouts); `false` reads your checkout |
+| `checkoutIdleDays`     | `7`         | Integer 1–365, or `-1` to never remove an idle checkout                          |
+| `checkoutSweepMinutes` | `60`        | Integer minutes, 5–1440, between `serve`'s idle sweeps                           |
+| `canvasComment`        | `null`      | `true`, `false`, or `null` to follow the project (3)                             |
+| `mentionCanvas`        | `null`      | `true`, `false`, or `null` to follow the project (3)                             |
 
 (1) A model ID names a family; see [Model families](#model-families).
 (2) `chatAgent` also picks the agent that [generates canvases from the review
@@ -970,6 +971,13 @@ you did that worked, **note** (an i) for news or a hint, such as the reading lev
 on it and for five seconds after it leaves. A click on it clears it, so the next click reaches what
 it covered; a click on its link opens the link and clears it. While a dialog is open, the
 notification shows inside the dialog. Screen readers hear it as a polite status.
+
+**Notifications appear** in the settings dialog (`toastCorner`) moves them to the bottom left, over
+the foot of the rail and no wider than it. With the side pane minimized, or on a narrower window,
+marking a file reviewed brings the next file's checkbox to the top right, under the notification; the
+bottom left keeps off it. Where the rail is a strip above the page (1000px and narrower), the
+notification covers the page there. In a dialog it stays at the top right. Nothing else about it
+changes.
 
 ### Finding shared canvases
 

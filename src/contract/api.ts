@@ -4,7 +4,15 @@ import type { CommentsPayload, IssueComment, ReviewComment } from './comments.js
 import type { SharedCanvasInfoSchema } from './discovery.js'
 import type { FileEntry, FoldLevel, Pr, ReviewArtifact } from './review-artifact.js'
 import type { LocalKey, ReviewKey } from './review-key.js'
-import type { DiffLayout, HiddenItemClick, InlineKind, LayerView, PointColors, Settings } from './settings.js'
+import type {
+  DiffLayout,
+  HiddenItemClick,
+  ToastCorner,
+  InlineKind,
+  LayerView,
+  PointColors,
+  Settings,
+} from './settings.js'
 import type { PrState } from './state.js'
 
 export const ERROR_CODES = [
@@ -317,6 +325,8 @@ export interface ReviewBootstrap {
   hideInlineKinds: InlineKind[]
   /** What going to a hidden item does, from the settings file. */
   hiddenItemClick: HiddenItemClick
+  /** The corner the page's notifications show in, from the settings file. */
+  toastCorner: ToastCorner
   /**
    * Set by the hosted static viewer (viewer/), never by the local server. No local app stands behind
    * the page, so it draws no command that generates, imports, or exports a canvas, or opens the

@@ -24,6 +24,7 @@ it('keeps every Reading-tab choice, and reads it back over the defaults', () => 
     pointColors: 'action',
     hideInlineKinds: ['comments'],
     hiddenItemClick: 'show-all',
+    toastCorner: 'bottom-left',
   } as const
   saveChoices(storage, reading)
   expect(readChoices(storage)).toEqual({ ...readChoices(memoryStorage()), ...reading })

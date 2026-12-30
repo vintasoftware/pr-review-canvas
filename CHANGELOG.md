@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Notifications appear** in the settings dialog (`toastCorner` in `settings.yml`) can move
+  notifications to the bottom left, over the foot of the rail, where they keep off the next file's
+  **reviewed** checkbox. The default stays the top right.
+
 ## 0.14.0
 
 Changes since 0.13.0.

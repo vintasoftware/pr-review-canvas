@@ -22,6 +22,7 @@ export const ChoicesSchema = SettingsSchema.pick({
   pointColors: true,
   hideInlineKinds: true,
   hiddenItemClick: true,
+  toastCorner: true,
 })
 export type Choices = z.infer<typeof ChoicesSchema>
 
