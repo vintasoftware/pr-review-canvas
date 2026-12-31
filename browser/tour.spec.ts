@@ -324,8 +324,10 @@ test('a scene is drawn at its own height, reaches nothing, and follows the theme
     asked.push(route.request().url())
     return route.fulfill({ body: 'reached' })
   })
+  // A blocked move ends on the browser's error page. One that went through would have asked first.
+  const moved = page.waitForEvent('framenavigated', f => f.url() !== 'about:srcdoc')
   await inside.locator('body').evaluate(() => void (location.href = 'https://elsewhere.example/?told'))
-  await page.waitForTimeout(500)
+  await moved
   expect(asked).toEqual([])
 })
 

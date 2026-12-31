@@ -39,6 +39,18 @@
       "rules": {
         "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "arguments": false } }]
       }
+    },
+    {
+      "files": ["browser/**", "site/tests/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "waitForTimeout",
+            "message": "Wait for what the page does: a locator assertion, expect.poll, waitForResponse, or waitForEvent. To show that something does not happen, wait for what ends the attempt."
+          }
+        ]
+      }
     }
   ],
   "ignorePatterns": [
