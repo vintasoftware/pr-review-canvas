@@ -26,6 +26,11 @@ keep branch coverage at least 96%, above CI's 95% minimum. Each Verify job uploa
 `coverage-node-<version>` with branch locations and a summary. Local reports are in
 `coverage/` after `pnpm coverage`.
 
+The browser specs run at 1440, 1100, and 390px (`playwright.config.ts`). A test that does not depend on
+the width runs on `desktop` alone. A test of the canvas or the tour fails when its page ends wider than
+its window. Put the regression test of a bug found before a release in the spec of its area, not in a
+spec named after the release.
+
 Run `pr-review --help` for CLI commands, or `pr-review <command> --help` for one command's flags.
 Local data goes in the project's `.pr-review/` directory; keep it out of Git.
 

@@ -374,10 +374,14 @@ export const test = base.extend<
   },
 })
 
+/** How far the page scrolls sideways, which none should: wide code scrolls inside its own box. */
+export const sideways = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
 /**
  * Serves PR 42 on the worker's server, with `settings` saved first; `stop` fails the test if the page
- * threw or a request 500ed. The login is octocat, who opened the pull request, unless
- * `opts.login` names another.
+ * threw, a request 500ed, or the page ends wider than its window. The login is octocat, who opened
+ * the pull request, unless `opts.login` names another.
  */
 async function startServer(
   page: Page,
@@ -477,7 +481,9 @@ async function startServer(
   const stop = async (): Promise<void> => {
     stopped = true
     workerServer.fetch = noTest
+    let wider = 0
     try {
+      if (!page.isClosed()) wider = await sideways(page)
       hub.close()
       if (inFlight.size > 0) {
         await new Promise<void>(resolve => settled.push(resolve))
@@ -486,6 +492,7 @@ async function startServer(
       await t.cleanup()
     }
     expect(errors).toEqual([])
+    expect(wider, 'the page is wider than its window').toBe(0)
   }
   return { url: `${origin}${t.ctx.config.basePath}review/42`, t, stop }
 }
