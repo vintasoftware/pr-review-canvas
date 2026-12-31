@@ -2,13 +2,22 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { stringify } from 'yaml'
 import { ConfigError } from '../config.js'
-import { DEFAULT_SETTINGS, SettingsInputSchema } from '../contract/settings.js'
+import { DEFAULT_SETTINGS, type Settings, SettingsInputSchema } from '../contract/settings.js'
 import { makeTempDir } from '../testing/fakes.js'
 import { applySettings, createSettingsStore, parseSettings, SETTINGS_TEMPLATE } from './settings-store.js'
 
 let dataDir: string
 const INVALID = /^settings\.yml is invalid: /
+
+/** The one setting a file names has a value this version does not take: it is skipped, with a warning. */
+function expectSkipped(text: string): void {
+  const key = text.slice(0, text.indexOf(':')) as keyof Settings
+  const { settings, warnings } = parseSettings(text)
+  expect(settings).toEqual(DEFAULT_SETTINGS)
+  expect(warnings).toEqual([expect.stringContaining(`settings.yml: the value of "${key}" is skipped: `)])
+}
 
 beforeEach(async () => {
   dataDir = await makeTempDir('pr-review-settings-')
@@ -149,21 +158,76 @@ describe('parseSettings', () => {
     expect(parseSettings('chatAgent: codex\n').settings).toEqual({ ...DEFAULT_SETTINGS, chatAgent: 'codex' })
   })
 
-  it('stops on a value that does not fit, a key it does not know, or a file that is not a mapping', () => {
-    expect(() => parseSettings('canvasComent: false\n')).toThrow(
-      'settings.yml is invalid: (root): Unrecognized key: "canvasComent"'
-    )
-    expect(() => parseSettings('canvasComment: no\n')).toThrow('settings.yml is invalid: canvasComment: ')
-    expect(() => parseSettings('canvasComment: no\n')).toThrow(
+  it('skips a value that does not fit, and stops on a file that is not a mapping', () => {
+    expectSkipped('chatAgent: gemini\n')
+    expectSkipped('chatTimeoutSec: 5\n')
+    expectSkipped('foldLevel: everything\n')
+    expectSkipped('backgroundOpen: sometimes\n')
+    expect(() => parseSettings('- a\n- b\n')).toThrow(INVALID)
+    expect(() => parseSettings('just a string')).toThrow(
       expect.objectContaining({ hint: 'fix the file, then try again' })
     )
-    expect(() => parseSettings('chatAgent: gemini\n')).toThrow(INVALID)
-    expect(() => parseSettings('chatTimeoutSec: 5\n')).toThrow(INVALID)
-    expect(() => parseSettings('foldLevel: everything\n')).toThrow(INVALID)
-    expect(() => parseSettings('backgroundOpen: sometimes\n')).toThrow(INVALID)
-    expect(() => parseSettings('- a\n- b\n')).toThrow(INVALID)
-    expect(() => parseSettings('just a string')).toThrow(INVALID)
     expect(parseSettings('').settings).toEqual(DEFAULT_SETTINGS)
+  })
+})
+
+// Versions with different settings share this file, and each writes it. 0.12.1 refused a key that a
+// development build had saved, and every page of the project failed.
+describe('a file another version wrote', () => {
+  const OURS = {
+    ...DEFAULT_SETTINGS,
+    theme: 'dark',
+    chatAgent: 'codex',
+    canvasComment: true,
+    mentionCanvas: true,
+  }
+
+  it.each(Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>)(
+    'opens with a value of %s that this version does not know, and keeps every other setting',
+    key => {
+      const { settings, warnings } = parseSettings(stringify({ ...OURS, [key]: { from: 'elsewhere' } }))
+      const off = key === 'canvasComment' || key === 'mentionCanvas'
+      expect(settings).toEqual({ ...OURS, [key]: off ? false : DEFAULT_SETTINGS[key] })
+      expect(warnings[0]).toContain(`"${key}" is skipped`)
+    }
+  )
+
+  it('opens with a setting this version does not have', () => {
+    expect(parseSettings('theme: dark\ntourComment: null\n')).toEqual({
+      settings: { ...DEFAULT_SETTINGS, theme: 'dark' },
+      warnings: ['settings.yml: this version has no setting "tourComment", so it is skipped'],
+    })
+    // Names every object has are no settings either.
+    expect(parseSettings('constructor: null\n').settings).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it.each(['canvasComent: false', 'canvasComment: no', 'sharing: { canvasComment: false }'])(
+    'shares nothing while "%s" may have been meant to turn sharing off',
+    line => {
+      const { settings, warnings } = parseSettings(`${line}\n`)
+      expect(settings).toEqual({ ...DEFAULT_SETTINGS, canvasComment: false, mentionCanvas: false })
+      expect(warnings.at(-1)).toBe(
+        `settings.yml: in case "${line.split(':')[0]}" was meant to turn sharing off, it is off for canvasComment and mentionCanvas; fix or remove it`
+      )
+    }
+  )
+
+  it('leaves the sharing that the file does set', () => {
+    const both = parseSettings('canvasComment: true\nmentionCanvas: true\nlater: false\n')
+    expect(both.settings).toEqual({ ...DEFAULT_SETTINGS, canvasComment: true, mentionCanvas: true })
+    expect(both.warnings).toHaveLength(1)
+    const one = parseSettings('canvasComment: true\nlater: false\n')
+    expect(one.settings).toEqual({ ...DEFAULT_SETTINGS, canvasComment: true, mentionCanvas: false })
+    expect(one.warnings.at(-1)).toContain('it is off for mentionCanvas; fix or remove it')
+  })
+
+  it('keeps what it skipped, and adds nothing but the change, when it saves', () => {
+    const file = '# mine\nversion: 1\ntheme: auto\ntoastCorner: middle\nlater: false\n'
+    // The dialog sends every field it shows, changed or not.
+    const { canvasComment: _, mentionCanvas: __, version: ___, ...shown } = parseSettings(file).settings
+    const { text, settings } = applySettings(file, { ...shown, theme: 'dark' })
+    expect(text).toBe(file.replace('auto', 'dark'))
+    expect(settings.theme).toBe('dark')
   })
 })
 
@@ -236,16 +300,6 @@ describe('applySettings', () => {
     expect(() => applySettings('a: [1,\n', { chatAgent: 'codex' })).toThrow(/not valid YAML/)
   })
 
-  it('writes every field the schema names, so a hand-edited file gains what it lacks', () => {
-    const { text } = applySettings('chatAgent: claude\n', {})
-    expect(text).toContain('version: 1')
-    expect(text).toContain('layerView: all')
-    expect(text).toContain('chatModel: null')
-    expect(text).toContain('maxTurns: null')
-    expect(text).toContain('canvasComment: null')
-    expect(text).toContain('mentionCanvas: null')
-  })
-
   it('keeps the sharing overrides a user wrote by hand across a save', () => {
     const { text, settings } = applySettings(
       `${SETTINGS_TEMPLATE}`.replace('canvasComment: null', 'canvasComment: false'),
@@ -258,12 +312,12 @@ describe('applySettings', () => {
     expect(text).toContain('# Whether publish posts the canvas')
   })
 
-  it('saves the layer view under its comment, and refuses one it does not know', () => {
+  it('saves the layer view under its comment, and skips one it does not know', () => {
     const { text, settings } = applySettings(SETTINGS_TEMPLATE, { layerView: 'one' })
     expect(settings.layerView).toBe('one')
     expect(text).toContain('# How a review shows its layers')
     expect(text).toContain('layerView: one')
-    expect(() => parseSettings('layerView: some\n')).toThrow(INVALID)
+    expectSkipped('layerView: some\n')
   })
 
   it('reads the layers alone unless the file turns reading by points on, and saves the choice under its comment', () => {
@@ -275,13 +329,13 @@ describe('applySettings', () => {
     expect(parseSettings(text).settings.readByPoints).toBe(true)
   })
 
-  it('saves the point colors under their comment, reads a file without them as classic, and refuses one it does not know', () => {
+  it('saves the point colors under their comment, reads a file without them as classic, and skips one it does not know', () => {
     const { text, settings } = applySettings(SETTINGS_TEMPLATE, { pointColors: 'action' })
     expect(settings.pointColors).toBe('action')
     expect(text).toContain('# The colors of the attention point level icons')
     expect(text).toContain('pointColors: action')
     expect(parseSettings('layerView: one\n').settings.pointColors).toBe('classic')
-    expect(() => parseSettings('pointColors: neon\n')).toThrow(INVALID)
+    expectSkipped('pointColors: neon\n')
   })
 })
 
@@ -299,9 +353,9 @@ describe('the review checkout settings', () => {
     expect(text).toContain('# How often, in minutes, pr-review serve looks for idle review checkouts.')
   })
 
-  it('refuses an idle limit of zero and a sweep interval out of range', () => {
-    expect(() => parseSettings('checkoutIdleDays: 0\n')).toThrow(INVALID)
-    expect(() => parseSettings('checkoutSweepMinutes: 1\n')).toThrow(INVALID)
+  it('skips an idle limit of zero and a sweep interval out of range', () => {
+    expectSkipped('checkoutIdleDays: 0\n')
+    expectSkipped('checkoutSweepMinutes: 1\n')
     expect(parseSettings('checkoutIdleDays: -1\ncheckoutEnabled: false\n').settings).toMatchObject({
       checkoutIdleDays: -1,
       checkoutEnabled: false,
@@ -369,12 +423,12 @@ describe('two saves that arrive together', () => {
 })
 
 describe('toastCorner', () => {
-  it('is the top right until saved, and refuses a corner it does not know, in the file and in a request', async () => {
+  it('is the top right until saved, skips a corner it does not know in the file, and refuses it in a request', async () => {
     const store = createSettingsStore(dataDir)
     expect((await store.read()).toastCorner).toBe('top-right')
     expect((await store.write({ toastCorner: 'bottom-left' })).toastCorner).toBe('bottom-left')
     expect((await store.read()).toastCorner).toBe('bottom-left')
-    expect(() => parseSettings('toastCorner: top-left\n')).toThrow(INVALID)
+    expectSkipped('toastCorner: top-left\n')
     expect(SettingsInputSchema.safeParse({ toastCorner: 'top-left' }).success).toBe(false)
   })
 })
@@ -406,18 +460,17 @@ describe('the inline switch settings', () => {
     expect(await store.read()).toEqual(saved)
   })
 
-  it('gives a file written before the switch existed its keys, with their comments', () => {
+  it('gives a file written before the switch existed its key, with its comment', () => {
     const { text, settings } = applySettings('version: 1\nskin: github\n', { hideInline: true })
     expect(settings.hideInline).toBe(true)
     expect(text).toContain('# Whether the diff hides its inline items')
-    expect(text).toContain('# What going to a hidden item does')
   })
 
-  it('refuses no kind, a kind it does not know, or a kind named twice', () => {
-    expect(() => parseSettings('hideInlineKinds: []\n')).toThrow(INVALID)
-    expect(() => parseSettings('hideInlineKinds: [points, tags]\n')).toThrow(INVALID)
-    expect(() => parseSettings('hideInlineKinds: [points, points]\n')).toThrow(INVALID)
-    expect(() => parseSettings('hiddenItemClick: open\n')).toThrow(INVALID)
+  it('skips no kind, a kind it does not know, or a kind named twice', () => {
+    expectSkipped('hideInlineKinds: []\n')
+    expectSkipped('hideInlineKinds: [points, tags]\n')
+    expectSkipped('hideInlineKinds: [points, points]\n')
+    expectSkipped('hiddenItemClick: open\n')
   })
 
   it('refuses a request with no kind, a kind it does not know, a kind named twice, or a click it does not know', () => {

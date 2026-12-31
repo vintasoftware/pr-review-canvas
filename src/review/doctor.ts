@@ -13,6 +13,7 @@ import { loadProjectConfig, type ProjectConfig } from '../project-config.js'
 import { templateNotices } from '../prompt-bases.js'
 import { ADDED_TOKENS, type AddedToken, describeGap, promptGaps } from '../prompt-tokens.js'
 import { ensureDataDir, resolveDataDir } from '../store/data-dir.js'
+import { createSettingsStore } from '../store/settings-store.js'
 import { isNewer } from '../version.js'
 import {
   CLAUDE_SKILLS_DIR,
@@ -24,7 +25,16 @@ import {
   type SkillCopy,
 } from './install-skill.js'
 
-export const DOCTOR_CHECKS = ['git', 'origin', 'gh', 'ghAuth', 'dataDir', 'skill', 'prompts'] as const
+export const DOCTOR_CHECKS = [
+  'git',
+  'origin',
+  'gh',
+  'ghAuth',
+  'dataDir',
+  'settings',
+  'skill',
+  'prompts',
+] as const
 export type DoctorCheckName = (typeof DOCTOR_CHECKS)[number]
 
 export interface DoctorCheck {
@@ -73,6 +83,22 @@ async function checkDataDir(dir: string): Promise<DoctorCheck> {
     return { ok: true, detail: dir }
   } catch (err) {
     return { ok: false, detail: `${dir}: ${message(err)}`, hint: 'pass --data-dir <dir> to a writable place' }
+  }
+}
+
+/** The personal settings, read as the server reads them: what it would skip fails here. */
+async function checkSettings(dataDir: string | null): Promise<DoctorCheck> {
+  if (dataDir === null) {
+    return { ok: true, detail: 'no data directory, so no settings file' }
+  }
+  const { file, load } = createSettingsStore(dataDir)
+  try {
+    const { warnings } = await load()
+    return warnings.length === 0
+      ? { ok: true, detail: file }
+      : { ok: false, detail: warnings.join('; '), hint: `edit ${file}` }
+  } catch (err) {
+    return { ok: false, detail: message(err), hint: `fix ${file}` }
   }
 }
 
@@ -221,16 +247,19 @@ export async function runDoctorChecks(
     : { ok: false, detail: status.detail, hint: `run \`${cli.loginCommand}\`` }
 
   let dataDir: DoctorCheck
+  let dir: string | null = null
   try {
     const commonDir = await deps.git.commonDir()
-    dataDir = await checkDataDir(resolveDataDir({ override: deps.dataDirOverride, commonDir }))
+    dir = resolveDataDir({ override: deps.dataDirOverride, commonDir })
+    dataDir = await checkDataDir(dir)
   } catch (err) {
     dataDir = { ok: false, detail: message(err), hint: 'pass --data-dir <dir>' }
   }
 
+  const settings = await checkSettings(dataDir.ok ? dir : null)
   const skill = await checkSkill(repoRoot, deps.readSkill)
   const prompts = await checkPrompts(repoRoot, deps.version, deps.addedTokens)
-  const checks: DoctorReport['checks'] = { git, origin, gh, ghAuth, dataDir, skill, prompts }
+  const checks: DoctorReport['checks'] = { git, origin, gh, ghAuth, dataDir, settings, skill, prompts }
   if (options.allChecks) {
     checks.acpx = await checkAcpx(deps)
   }

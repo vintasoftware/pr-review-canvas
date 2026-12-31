@@ -298,6 +298,9 @@ describe('publish', () => {
       (await readFile(t.ctx.settings.file, 'utf8')).replace('canvasComment: true', 'canvasComment: false')
     )
     expect((await publish(t.ctx, canvasDir, OPTS)).sharing).toEqual({ status: 'off' })
+    // Mistyped, it still shares nothing.
+    await writeFile(t.ctx.settings.file, 'canvasComent: false\n')
+    expect((await publish(t.ctx, canvasDir, OPTS)).sharing).toEqual({ status: 'off' })
     expect(shareCanvas).toHaveBeenCalledTimes(1)
   })
 
