@@ -14,7 +14,7 @@ import { GenerationBusyError } from '../../generate/generation-manager.js'
 import type { AppContext } from '../context.js'
 import { AppError } from '../errors.js'
 import { branchPr } from '../start-page.js'
-import { parseTargetKey } from './api.js'
+import { parseTargetKey } from './params.js'
 import { readBody, requirePosting } from './review-routes.js'
 
 /**

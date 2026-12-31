@@ -7,6 +7,7 @@
   },
   "rules": {
     "eqeqeq": "error",
+    "import/no-cycle": "error",
     "no-var": "error",
     "prefer-const": "error",
     "typescript/no-explicit-any": "error"
