@@ -37,7 +37,7 @@ Limits:
 
 1. **Upgrade**: in an empty Git repository with a GitHub `origin`, run `install-skill` with `old`, then with `new` run `doctor`, `upgrade --only skill --yes`, and `doctor` again. The first `doctor` calls a skill outdated exactly when the upgrade steps say one changed, and the second passes.
 2. **Old data**: on `new`, open the oldest and the newest stored canvas in `index.json`. An outdated one opens with **view stale canvas**.
-3. **Real settings**: run `new`'s `clean --dry-run` with `--repo` for each `repoRoot` in `~/.pr-review/projects.json`. It removes nothing, and fails on a `settings.yml` or `pr-review.config.yml` that `new` refuses; `doctor` does not read `settings.yml`. 0.12.1 refused keys that earlier builds had written.
+3. **Real settings**: run `new`'s `doctor` with `--repo` for each `repoRoot` in `~/.pr-review/projects.json`. Its `settings` and `config` checks pass, or name a line for the user to fix. 0.12.1 refused keys that earlier builds had written.
 4. **Text**: run every command, flag, and setting the changelog names. The changelog, `--help`, and `docs/reference.md` say what happens, no more and no less.
 5. **Each changelog entry**: use it once on `new`.
 
