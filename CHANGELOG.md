@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An address that names a layer, a point or a file opens the canvas there: after a reload, from a copied
+  address, or with Back from another page. With all the layers showing, the page stayed at its top. One
+  layer at a time, a point or a file inside the layer stayed out of sight.
 - `g o` puts the overview in the address in every view, as its link does, so a reload opens there and
   Back returns to the place you left. Before, it did so only with one layer at a time. One point at a
   time, it also keeps the bar over the overview on screen.

@@ -709,6 +709,23 @@ export function initPlace(root, opts) {
         stepTo(root, el)
       }
     },
+    /**
+     * Goes to what the address names on a canvas that was just opened: the browser looked for it before
+     * the canvas was drawn. A layer shown alone, and a stop, are on screen already. `initDeepLinks`
+     * follows a canvas link in the address.
+     */
+    open() {
+      const el = targetFor(window.location.hash)
+      if (el === null || sectionOf(root, el) === null) {
+        return
+      }
+      if (inStops()) {
+        showFromTop(el)
+      } else if (view === 'all' || !isPageSection(el)) {
+        // A row goes to the middle, clear of its file's header, which sticks to the top of the screen.
+        jumpTo(el, el.matches('tr') ? 'center' : 'start')
+      }
+    },
     redraw,
     /** The layer view the settings now choose, which the rail's switch goes to. */
     setLayersView(/** @type {LayerView} */ next) {
