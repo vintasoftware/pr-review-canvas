@@ -307,7 +307,7 @@ test('lets the author resolve a point from one tab at a time, which another tab 
 })
 
 /** Every localStorage key and value the page wrote, as one text. */
-const localStorageText = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }))
+const localStorageText = (page: Page) => page.evaluate(() => JSON.stringify(localStorage))
 
 /** The names a review of acme/widgets#42 by @reviewer must not leave readable in localStorage. */
 const READABLE_NAMES = [
@@ -408,7 +408,7 @@ test("keeps the drafts as the reader's pending review on GitHub, and nowhere in 
   // The text is GitHub's: neither storage of this browser holds it.
   const words = held!.body.split('\n')[0]!.slice(0, 20)
   expect(await localStorageText(page)).not.toContain(words)
-  expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain(words)
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(words)
 
   // A reload reads the draft back from GitHub, still tied to its point.
   await page.reload()
@@ -443,7 +443,7 @@ test('signs in through GitHub with PKCE and reads as the reader', async ({ page,
   expect(github.requests.filter(r => r.authorization === bearer).map(r => r.path)).toContain('user')
   // The token lives in the page's memory: neither storage holds it, and page script cannot read the
   // session cookie.
-  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))
+  const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
   expect(stored).not.toContain(signIn.token)
   expect(await page.evaluate(() => document.cookie)).toBe('')
 

@@ -47,7 +47,7 @@ describe("the tour's colors", () => {
     const luminance = (name, dark) => {
       const [light = '', other = light] = (scene.get(name) ?? '').match(/(?<=#)[\da-f]+/g) ?? []
       const hex = dark ? other : light
-      const [r, g, b] = (hex.length === 3 ? [...hex].map(c => c + c) : (hex.match(/../g) ?? [])).map(c => {
+      const [r, g, b] = (hex.length === 3 ? Array.from(hex, c => c + c) : (hex.match(/../g) ?? [])).map(c => {
         const v = parseInt(c, 16) / 255
         return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
       })

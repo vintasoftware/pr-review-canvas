@@ -69,10 +69,12 @@ function isEnvelope(body) {
  */
 export async function fetchJson(url, opts = {}) {
   const doFetch = opts.fetchImpl ?? fetch
+  /** @type {Record<string, string>} */
+  const headers = { accept: 'application/json' }
   /** @type {RequestInit} */
-  const init = { method: opts.method ?? 'GET', headers: { accept: 'application/json' } }
+  const init = { method: opts.method ?? 'GET', headers }
   if (opts.body !== undefined) {
-    init.headers = { ...init.headers, 'content-type': 'application/json' }
+    headers['content-type'] = 'application/json'
     init.body = JSON.stringify(opts.body)
   }
   const res = await doFetch(underBase(url), init)
