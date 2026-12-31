@@ -15,7 +15,7 @@ import type { PendingComment } from '../contract/pending.js'
 import { artifactToModelOutput } from '../review/normalize.js'
 import { prepare } from '../review/prepare.js'
 import { publish } from '../review/publish.js'
-import { type FakeGh, type FakeGit, ghPost, makeTestContext, moveFakeHead } from '../testing/fakes.js'
+import { ghPost, makeTestContext, moveFakeHead } from '../testing/fakes.js'
 import {
   BASE_SHA,
   CANVAS_COMMENT,
@@ -40,24 +40,6 @@ interface Draft {
   inSummary: boolean
   code: string
 }
-
-/** A clone's server, the page open on it, and what was saved from that page. */
-async function openClone(name: string, git: FakeGit, gh: FakeGh, now: () => Date) {
-  const { ctx, cleanup } = await makeTestContext({ git, gh, now })
-  onTestFinished(cleanup)
-  const app = createApp(ctx)
-  const request = async (method: string, route: string, body?: object) => {
-    const res = await app.request(`/api/prs/42${route}`, {
-      method,
-      headers: { host: 'localhost:3010', 'content-type': 'application/json' },
-      body: body === undefined ? null : JSON.stringify(body),
-    })
-    return { status: res.status, body: await res.json() }
-  }
-  const page: PrBundle = (await request('GET', '')).body
-  return { name, ctx, request, page, drafts: [] as Draft[], marked: new Set<string>() }
-}
-type Clone = Awaited<ReturnType<typeof openClone>>
 
 async function walk(seed: number): Promise<void> {
   let random = seed
@@ -103,6 +85,26 @@ async function walk(seed: number): Promise<void> {
   }
   showHead()
 
+  /** A clone's server, the page open on it, and what was saved from that page. */
+  const openClone = async (name: string) => {
+    const { ctx, cleanup } = await makeTestContext({ git, gh: forge, now })
+    onTestFinished(cleanup)
+    const app = createApp(ctx)
+    const request = async (method: string, route: string, body?: object, status = 200) => {
+      const res = await app.request(`/api/prs/42${route}`, {
+        method,
+        headers: { host: 'localhost:3010', 'content-type': 'application/json' },
+        body: body === undefined ? null : JSON.stringify(body),
+      })
+      const answer = await res.json()
+      check(`${name}: ${method} ${route} ${JSON.stringify(answer.error)}`, res.status, status)
+      return answer
+    }
+    const page: PrBundle = await request('GET', '')
+    return { name, ctx, request, page, drafts: [] as Draft[], marked: new Set<string>() }
+  }
+  type Clone = Awaited<ReturnType<typeof openClone>>
+
   const codeOf = (diff: Pick<PendingComment, 'headSha' | 'mergeBaseSha'>, path: string) =>
     git.options
       .diffs![`${diff.mergeBaseSha}..${diff.headSha}`]!.split('diff --git ')
@@ -120,7 +122,7 @@ async function walk(seed: number): Promise<void> {
 
   const load = async (clone: Clone, query = pick(['', '?refresh=1'])) => {
     const before = clone.page
-    const page: PrBundle = (await clone.request('GET', query)).body
+    const page: PrBundle = await clone.request('GET', query)
     clone.page = page
     const { headSha, mergeBaseSha } = page.pr
     const [was, is] = [marksOn(before), marksOn(page)]
@@ -148,11 +150,9 @@ async function walk(seed: number): Promise<void> {
     )
   }
 
-  const write = async (clone: Clone, method: string, route: string, body: object, status = 200) => {
+  const write = (clone: Clone, method: string, route: string, body: object, status?: number) => {
     const { headSha, mergeBaseSha } = clone.page.pr
-    const res = await clone.request(method, route, { ...body, headSha, mergeBaseSha })
-    check(`${method} ${route}: ${JSON.stringify(res.body.error)}`, res.status, status)
-    return res.body
+    return clone.request(method, route, { ...body, headSha, mergeBaseSha }, status)
   }
 
   const moves = {
@@ -230,9 +230,9 @@ async function walk(seed: number): Promise<void> {
     },
   }
 
-  const here = await openClone('here', git, forge, now)
+  const here = await openClone('here')
   await moves.generate(here)
-  const clones = [here, await openClone('there', git, forge, now)]
+  const clones = [here, await openClone('there')]
   for (let step = 0; step < STEPS; step++) {
     time += 60_000
     const clone = pick(clones)
@@ -245,7 +245,7 @@ async function walk(seed: number): Promise<void> {
     const settled = Object.entries(inComment().settled ?? {}).map(([point, { reason }]) => [point, reason])
     check('resolutions in the canvas comment', Object.fromEntries(settled), resolved)
     for (const { name, request, drafts } of clones) {
-      const pending: PendingComment[] = (await request('GET', '/state')).body.state.pending
+      const pending: PendingComment[] = (await request('GET', '/state')).state.pending
       const saved = pending.map(p => {
         const { id, path, line, body, inSummary = false } = p
         return { id, path, line, body, inSummary, code: codeOf(p, path) }
