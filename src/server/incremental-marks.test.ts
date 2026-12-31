@@ -2,6 +2,8 @@
 // A reviewer comes back to a pull request whose author pushed and generated canvases meanwhile. Their
 // marks are on the new canvas for the code that did not change, however many canvases their machine
 // missed, the page says where they came from, and the first mark on the new canvas keeps them.
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import type { PrBundle, StateResponse } from '../contract/api.js'
 import { reviewedId } from '../contract/keys.js'
 import { canvasOf, SPLIT, TOUCHED_APP } from '../testing/carry-marks-cases.js'
@@ -183,4 +185,13 @@ it('never shows a chunk as reviewed that a later canvas moved into a marked laye
   push(TOUCHED_NEW)
   await canvasArrives(first, { ...SPLIT, 'run-path': { ...SPLIT['run-path'], 'src/app.ts': [1, 2] } })
   expect((await open()).state.reviewed).toEqual({ [APP_TEST]: true })
+})
+
+it('opens the new canvas, without the marks, when the marked one is in a format it cannot read', async () => {
+  const first = await reviewed(APP_TEST)
+  await writeFile(path.join(t.ctx.canvases.canvasDir(first), 'review.json'), '{ "version": 0 }')
+  push(TOUCHED_NEW)
+  await canvasArrives(first)
+  expect((await open()).state.reviewed).toEqual({})
+  expect((await mark(APP)).state.reviewed).toEqual({ [APP]: true })
 })

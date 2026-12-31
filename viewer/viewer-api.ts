@@ -539,7 +539,12 @@ export function createViewerApi(
     marksFrom(
       {
         markedCanvas: async sha => (await deps.markedCanvas?.(key, sha)) ?? null,
-        diffOf: commit => diffOf(commit.mergeBaseSha, commit.headSha).catch(() => null),
+        // Any refusal but a missing commit stops here: read as no diff, it would drop the marks.
+        diffOf: commit =>
+          diffOf(commit.mergeBaseSha, commit.headSha).catch((err: unknown) => {
+            if (isNotFound(err)) return null
+            throw err
+          }),
       },
       canvas.artifact,
       canvas.manifest,

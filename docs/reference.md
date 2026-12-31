@@ -1431,8 +1431,7 @@ again comes back unresolved, because its code or the code it links to changed.
 Review marks do not follow a point: they follow files and layers, by the rules below.
 
 No canvas states what anyone reviewed. When the canvas on screen is of another commit than the one
-you marked, your server compares the two, and a mark follows where all the code it covers now is
-code it covered then:
+you marked, your server compares the two:
 
 - A file's mark follows when the file is in both canvases, under the same layer key, with a
   byte-identical patch, and the layer shows no chunk of it that it did not show before.

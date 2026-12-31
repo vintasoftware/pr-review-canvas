@@ -15,6 +15,10 @@ export interface CanvasLayers {
   layers: ReadonlyArray<{ key: string; files: ReadonlyArray<{ path: string; hunks: readonly string[] }> }>
 }
 
+/** The chunks of `path` that a layer shows. One mark covers them all, also when the layer lists the file twice. */
+const chunksIn = (layer: CanvasLayers['layers'][number], path: string): string[] =>
+  layer.files.filter(f => f.path === path).flatMap(f => f.hunks)
+
 /**
  * The marks that still describe code the reviewer has seen. `marked` is the canvas they made the
  * marks on. A file mark follows when its layer had the file there, the file's patch is
@@ -40,9 +44,9 @@ function carriedMarks(
     if (before === undefined) {
       continue
     }
-    const read = layer.files.filter(file => {
-      const shown = before.files.find(f => f.path === file.path)?.hunks
-      return shown !== undefined && unchangedPaths.has(file.path) && file.hunks.every(h => shown.includes(h))
+    const read = layer.files.filter(({ path }) => {
+      const shown = chunksIn(before, path)
+      return unchangedPaths.has(path) && chunksIn(layer, path).every(chunk => shown.includes(chunk))
     })
     for (const { path } of read) {
       carry(reviewedId(layer.key, path))
@@ -128,7 +132,8 @@ export function marksForCanvas(
     {
       markedCanvas: async sha => {
         const [markedArtifact, manifest] = await Promise.all([
-          ctx.canvases.readArtifact(sha),
+          // Another version may have written it in a format this one refuses.
+          ctx.canvases.readArtifact(sha).catch(() => null),
           ctx.canvases.readManifest(sha),
         ])
         return markedArtifact === null || manifest === null ? null : { artifact: markedArtifact, manifest }

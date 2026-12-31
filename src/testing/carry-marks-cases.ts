@@ -146,6 +146,19 @@ export function carryMarksCases(side: MarksSide): void {
     expect(await followed([APP, APP_TEST, RUN_PATH], whole, SPLIT)).toEqual([APP, APP_TEST, RUN_PATH])
   })
 
+  it('counts the chunks of a file together when its layer lists the file twice', async () => {
+    const artifact = canvasOf(HEAD_SHA, { 'run-path': { 'src/app.ts': [1, 2] } })
+    const layer = artifact.layers[0]!
+    layer.files = layer.files.flatMap(f => f.hunks.map(hunk => ({ ...f, hunks: [hunk] })))
+    const followedFrom = async (chunks: number[]) => {
+      const known = [canvasOf(OLD, { 'run-path': { 'src/app.ts': chunks } })]
+      const { state } = await side({ known, headDiff: SYNTHETIC_DIFF, stored: stateOn(OLD, [APP]), artifact })
+      return Object.keys(state.reviewed)
+    }
+    expect(await followedFrom([1])).toEqual([])
+    expect(await followedFrom([1, 2])).toEqual([APP])
+  })
+
   it('drops the mark of a file that moved to another layer, and of both layers', async () => {
     const { 'src/app.test.ts': moved, ...rest } = SPLIT['run-path']
     const to = { 'run-path': rest, other: { ...SPLIT.other, 'src/app.test.ts': moved } }
