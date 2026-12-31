@@ -4,8 +4,8 @@
 // A walk's steps come from its seed, so a walk that fails takes the same steps again.
 //
 // The walks leave out three cases: generating in a clone that has not read the canvas comment since
-// it last changed, resolving from a page on another canvas than the comment's, and marks across a
-// canvas their clone never loaded.
+// it last changed, resolving from a page on another canvas than the comment's, and a commit's canvas
+// generated again with other chunks in its layers (#241).
 import { writeFile } from 'node:fs/promises'
 import { readCanvasComment } from '../canvas/comment.js'
 import { readCanvasZip } from '../canvas/zip.js'
@@ -28,8 +28,8 @@ import {
 import { createApp } from './app.js'
 
 const STEPS = 40
-// Picked out of the first forty: all their walks fail on the code from before #191.
-const SEEDS = [5, 6, 23, 39]
+// Picked out of the first forty: two catch the bug that #191 fixed, and three the ones #243 fixes.
+const SEEDS = [6, 7, 25, 39]
 
 /** A draft as it was saved. `code` is its file's change on the page it was written on. */
 interface Draft {
@@ -65,9 +65,10 @@ async function walk(seed: number): Promise<void> {
   const resolved: Record<string, string> = {}
 
   // Both clones hold every commit. A push edits one of two files, or none, and a base moves the lines
-  // of a third.
+  // of a third. A commit's canvas has the two chunks of `src/app.ts` in one layer, or in two.
   const git = gitFor42()
   const edits = { app: 2, fresh: 2, none: 0 }
+  let appIsSplit = true
   let history: string[] = []
   const showHead = () => {
     const { head, base } = pull
@@ -109,13 +110,15 @@ async function walk(seed: number): Promise<void> {
     git.options
       .diffs![`${diff.mergeBaseSha}..${diff.headSha}`]!.split('diff --git ')
       .find(change => change.includes(` b/${path}\n`))!
-  /** Every mark the page offers, with the code it covers. */
+  /** Every mark the page offers, with the chunks it covers, each with its file's change. */
   const marksOn = ({ artifact, canvas }: PrBundle) =>
     new Map(
       (artifact?.layers ?? []).flatMap(({ key, files }) => {
-        const codes = files.map(f => codeOf(canvas!.manifest!, f.path))
-        const marks = files.map((f, i) => [reviewedId(key, f.path), codes[i]!] as const)
-        return [[reviewedId(key), codes.join('')] as const, ...marks]
+        const marks = files.map(({ path, hunks }) => {
+          const chunks = hunks.map(chunk => `${chunk} ${codeOf(canvas!.manifest!, path)}`)
+          return [reviewedId(key, path), chunks] as const
+        })
+        return [[reviewedId(key), marks.flatMap(([, chunks]) => chunks)] as const, ...marks]
       })
     )
   const isOnHead = ({ page }: Clone, draft: Draft) => draft.code === codeOf(page.pr, draft.path)
@@ -127,16 +130,16 @@ async function walk(seed: number): Promise<void> {
     const { headSha, mergeBaseSha } = page.pr
     const [was, is] = [marksOn(before), marksOn(page)]
     const marks = Object.keys(page.state.reviewed)
-    // Marks follow onto a canvas generated from the one they were on.
+    // Marks follow onto every canvas but the same commit's on another base.
     const follow =
-      page.artifact?.generatedAt === before.artifact?.generatedAt ||
-      page.artifact?.basisCanvasSha === before.canvas?.headSha
+      page.canvas?.headSha !== before.canvas?.headSha ||
+      page.canvas?.manifest?.mergeBaseSha === before.canvas?.manifest?.mergeBaseSha
     check(
       `the page of ${clone.name}`,
       {
-        marksOnUnseenCode: marks.filter(id => !clone.marked.has(`${id} ${is.get(id)}`)),
+        marksOnUnseenCode: marks.filter(id => !is.get(id)?.every(code => clone.marked.has(`${id} ${code}`))),
         marksLost: Object.keys(before.state.reviewed).filter(
-          id => follow && was.get(id) === is.get(id) && !marks.includes(id)
+          id => follow && was.get(id)?.join() === is.get(id)?.join() && !marks.includes(id)
         ),
         draftsOnHead: page.state.pending
           .filter(p => !p.inSummary && p.headSha === headSha && p.mergeBaseSha === mergeBaseSha)
@@ -160,6 +163,7 @@ async function walk(seed: number): Promise<void> {
       const file = pick(['app', 'fresh', 'none'] as const)
       const rebased = pick([true, false, false])
       edits[file] = pick([2, 3, 4])
+      appIsSplit = pick([true, false])
       history = rebased ? [] : [...history, pull.head.sha]
       trail.push(`(${file}${rebased ? ', rebased' : ''})`)
       pull.head.sha = (0xc00 + trail.length).toString(16).padEnd(40, '0')
@@ -175,7 +179,10 @@ async function walk(seed: number): Promise<void> {
       const run = { force: clone.page.stale?.relation === 'other-base', log: () => undefined }
       const { status, canvasDir } = await prepare(clone.ctx, { kind: 'pr', number: 42 }, run)
       if (status === 'exists') return
-      await writeFile(`${canvasDir}/model.json`, JSON.stringify(artifactToModelOutput(syntheticArtifact())))
+      const model = artifactToModelOutput(syntheticArtifact())
+      const [first, last] = model.layers
+      if (!appIsSplit) first!.files[0]!.hunks.push(...last!.files.shift()!.hunks)
+      await writeFile(`${canvasDir}/model.json`, JSON.stringify(model))
       await publish(clone.ctx, canvasDir, { agent: 'claude', harness: 'claude-code', allowStale: false })
       await load(clone, '')
     },
@@ -197,11 +204,11 @@ async function walk(seed: number): Promise<void> {
     },
     mark: async (clone: Clone) => {
       const { canvas, state } = clone.page
-      const [id, code] = pick([...marksOn(clone.page)])
+      const [id, chunks] = pick([...marksOn(clone.page)])
       const canvasDiff = { canvasSha: canvas!.headSha, canvasMergeBaseSha: canvas!.manifest!.mergeBaseSha }
       await write(clone, 'PUT', `/reviewed/${id}`, { reviewed: true, ...canvasDiff })
       state.reviewed[id] = true
-      clone.marked.add(`${id} ${code}`)
+      for (const code of chunks) clone.marked.add(`${id} ${code}`)
     },
     resolve: async (clone: Clone) => {
       const { generatedAt, points } = clone.page.artifact!

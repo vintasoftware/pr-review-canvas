@@ -46,13 +46,11 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   pull request number, and the login, and a mark holds the SHA-256 of its layer key and file. The
   viewer reads marks back through the canvas on screen. Commit SHAs, point fingerprints, and
   comment ids are opaque and stay as they are. The browser keeps no comment text.
-- Marks made on a canvas follow a later canvas generated from it, by the local app's rules
-  (`marksFrom` in `src/review/carry-marks.ts`): a file mark where the file's diff is unchanged, a
-  layer mark where the layer holds the same files and none changed. The page says where the marks
-  came from. The browser keeps the commit of each canvas it opened with the commit of the canvas it
-  was generated from, and the layer keys and paths of the canvas the marks were made on, hashed;
-  the diff of that canvas comes from GitHub's compare. The state follows the local app's own
-  rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
+- Marks made on a canvas follow onto a later one by the local app's
+  [rules](../docs/reference.md#incremental-canvases) (`marksFrom` in `src/review/carry-marks.ts`).
+  With the marks, the browser keeps the layer keys, paths, and chunk ids of the canvas they were made
+  on, hashed; the diff of that canvas comes from GitHub's compare. The state follows the local app's
+  own rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
 - A signed-in reader posts comments (on a line, as a reply, or on the pull request) and submits
   reviews with the server's own GitHub code (`src/github/post-comment.ts`,
   `src/github/post-review.ts`). The same checks run first: the line must be in the diff, the page
@@ -310,9 +308,8 @@ After a deploy, run "Every deploy" in [MANUAL-TESTS.md](MANUAL-TESTS.md#every-de
     the review body's "Reviewed with the pr-review canvas viewer.", "from the pr-review
     canvas" on a posted attention point, and "from the pr-review canvas self-review" on the
     reason of a resolved one.
-- Marks follow a new canvas only along canvases this browser opened: a canvas shared and
-  replaced before the reader opened it breaks the line, and the marks stay on the older canvas.
-  Following them costs one more request, the diff of the canvas the marks were made on, once.
+- Until the reader marks something on a new canvas, each visit to it costs one more request: the diff
+  of the canvas the marks were made on.
 - The Web Lock reaches the tabs of one browser on one viewer address. The local app, another
   browser, or the viewer on another address can revise the same canvas comment too. The viewer reads
   the comment again before it revises it, and keeps what was resolved there since. Two revisions

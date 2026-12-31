@@ -36,7 +36,7 @@ const NEXT = 'd'.repeat(40)
 const BASE = 'b'.repeat(40)
 const canvas = {
   pr: { headSha: OLD, mergeBaseSha: BASE },
-  layers: [{ key: 'run-path', files: [{ path: 'src/app.ts' }] }],
+  layers: [{ key: 'run-path', files: [{ path: 'src/app.ts', hunks: ['src_app_ts#1'] }] }],
 }
 
 it('keeps the marks for a later visit and no comment text at all', async () => {
@@ -102,36 +102,29 @@ it('keeps the state in memory for this page when the browser refuses to store it
   expect(await none.read('k')).toEqual({ ...state, pending: [] })
 })
 
-it('keeps the canvas the marks were made on, and the line of canvases, hashed', async () => {
+it('keeps the canvas the marks were made on, hashed', async () => {
   const local = fakeStorage()
   const first = browserState(local.storage)
-  const marked = { ...canvas, layers: [...canvas.layers, { key: 'gone', files: [{ path: 'src/gone.ts' }] }] }
-  await first.learn(marked)
+  const gone = { key: 'gone', files: [{ path: 'src/gone.ts', hunks: ['src_gone_ts#1'] }] }
+  await first.learn({ ...canvas, layers: [...canvas.layers, gone] })
   await first.write(KEY, { ...state, reviewedCanvasSha: OLD, reviewedMergeBaseSha: BASE })
 
-  // A later visit, on a canvas generated from that one.
+  // A later visit, on another canvas.
   const later = browserState(local.storage)
-  await later.learn({ ...canvas, pr: { headSha: NEXT, mergeBaseSha: BASE }, basisCanvasSha: OLD })
-  const carry = later.carry(KEY)
-  expect(await carry.basisOf(NEXT)).toBe(OLD)
-  expect(await carry.basisOf(OLD)).toBeUndefined()
+  await later.learn({ ...canvas, pr: { headSha: NEXT, mergeBaseSha: BASE } })
   // Names this canvas no longer has read back as their hashes.
-  expect(await carry.markedCanvas(OLD)).toEqual({
-    artifact: {
-      layers: [
-        { key: 'run-path', files: [{ path: 'src/app.ts' }] },
-        { key: await sha256('gone'), files: [{ path: await sha256('src/gone.ts') }] },
-      ],
-    },
+  const hashedGone = { path: await sha256('src/gone.ts'), hunks: [await sha256('src_gone_ts#1')] }
+  expect(await later.markedCanvas(KEY, OLD)).toEqual({
+    artifact: { layers: [...canvas.layers, { key: await sha256('gone'), files: [hashedGone] }] },
     manifest: { headSha: OLD, mergeBaseSha: BASE },
   })
-  expect(await carry.markedCanvas(NEXT)).toBeNull()
+  expect(await later.markedCanvas(KEY, NEXT)).toBeNull()
   // A later write that leaves the marks where they were keeps that canvas with them.
   await later.write(KEY, { ...state, reviewedCanvasSha: OLD, reviewedMergeBaseSha: BASE, dismissed: {} })
-  expect(await browserState(local.storage).carry(KEY).markedCanvas(OLD)).not.toBeNull()
+  expect(await browserState(local.storage).markedCanvas(KEY, OLD)).not.toBeNull()
 
   const written = JSON.stringify([...local.items])
-  for (const name of ['acme', 'widgets', 'reviewer', 'run-path', 'gone', 'src/app.ts', 'src/gone.ts']) {
+  for (const name of ['acme', 'widgets', 'reviewer', 'run-path', 'gone', 'src/app.ts', 'src_app_ts']) {
     expect(written).not.toContain(name)
   }
 })

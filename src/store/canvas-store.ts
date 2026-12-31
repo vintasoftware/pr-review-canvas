@@ -209,9 +209,6 @@ export function createCanvasStore(repoRoot: string, git: Git, worktree: string |
         if (artifact.importedAt !== undefined) {
           entry.importedAt = artifact.importedAt
         }
-        if (artifact.basisCanvasSha !== undefined) {
-          entry.basisCanvasSha = artifact.basisCanvasSha
-        }
         if (flags?.worktree === true) {
           entry.worktree = true
         }

@@ -1,8 +1,9 @@
 // Where the viewer keeps review state: the reader's browser, in place of the local app's
 // .pr-review/ files. The rules are the local app's own (src/store/state-store.ts,
 // src/review/carry-marks.ts); this is only the storage under them. Nothing written to localStorage
-// names the repository, the pull request, the reader, a layer, or a file: each such name is stored
-// as its SHA-256, and read back through the canvas on screen (`learn`).
+// names the repository, the pull request, the reader, a layer, or a file: each such name, and each
+// chunk id, which holds its file's name, is stored as its SHA-256, and read back through the canvas
+// on screen (`learn`).
 import { reviewedId } from '../src/contract/keys.js'
 import type { ReviewArtifact } from '../src/contract/review-artifact.js'
 import { type PrState, PrStateSchema } from '../src/contract/state.js'
@@ -40,27 +41,22 @@ async function mapKeys<T>(record: Record<string, T>, rename: (id: string) => Pro
   ) as Record<string, T>
 }
 
-/** What the browser learns of a canvas: its names, its commits, and the canvas it came from. */
-export type LearnedCanvas = CanvasLayers & {
-  pr: Pick<ReviewArtifact['pr'], 'headSha' | 'mergeBaseSha'>
-  basisCanvasSha?: string | undefined
-}
+/** What the browser learns of a canvas: its names and its commits. */
+export type LearnedCanvas = CanvasLayers & { pr: Pick<ReviewArtifact['pr'], 'headSha' | 'mergeBaseSha'> }
 
-/** The canvas a reader's marks were made on, its layer keys and paths hashed. */
+/** The canvas a reader's marks were made on, its layer keys, paths, and chunk ids hashed. */
 interface MarkedCanvas {
   sha: string
   mergeBaseSha: string
-  /** Each layer key's hash, with the hashes of its files' paths. */
-  layers: Record<string, string[]>
+  /** Each layer key's hash, with its files. An older viewer kept of a file only its path's hash. */
+  layers: Record<string, Array<string | { path: string; hunks: string[] }>>
 }
-
-const CANVASES_KEY = 'pr-review-viewer:canvases'
 
 export interface BrowserState extends StatePersistence<string> {
   /** Lets marks on `artifact` read back under their names, and later canvases carry them. */
   learn(artifact: LearnedCanvas): Promise<void>
-  /** What the marks rules read from the browser for `key`'s marks; the diffs come from GitHub. */
-  carry(key: string): Pick<MarkSources, 'basisOf' | 'markedCanvas'>
+  /** The canvas `key`'s marks were made on, or null when that is not `canvasSha`'s. */
+  markedCanvas(key: string, canvasSha: string): ReturnType<MarkSources['markedCanvas']>
   /** The attention point each of `key`'s drafts came from, by the draft's id on GitHub. */
   links(key: string): Promise<Record<string, string>>
   setLinks(key: string, links: Record<string, string>): Promise<void>
@@ -74,8 +70,7 @@ export interface BrowserState extends StatePersistence<string> {
  * came from, by opaque ids. When the browser refuses to keep a state (blocked or full storage), it
  * lives in this page's memory instead, so the review still works until the tab closes. A stored
  * state that does not match the schema starts the review afresh. A mark on a canvas not learned
- * reads back hashed, and is kept as it is. Every canvas learned leaves its commit and its basis's
- * in `marks`, so marks follow a later canvas along that line.
+ * reads back hashed, and is kept as it is.
  */
 export function browserState(marks: Storage | null = browserStorage('localStorage')): BrowserState {
   const storageKey = async (key: string) => `pr-review-viewer:state:${await sha256(key)}`
@@ -84,12 +79,16 @@ export function browserState(marks: Storage | null = browserStorage('localStorag
   const memory = new Map<string, { state: PrState; marked: MarkedCanvas | null }>()
   /** Links the storage did not take. */
   const memoryLinks = new Map<string, Record<string, string>>()
-  /** The names of the learned canvases' marks, layer keys, and paths, by their hashes. */
+  /** The names of the learned canvases' marks, layer keys, paths, and chunks, by their hashes. */
   const names = new Map<string, string>()
+  const nameOf = (hashed: string): string => names.get(hashed) ?? hashed
+  const learnName = async (name: string): Promise<string> => {
+    const hashed = await sha256(name)
+    names.set(hashed, name)
+    return hashed
+  }
   /** The learned canvases, by commit, ready to keep as the canvas marks were made on. */
   const learned = new Map<string, MarkedCanvas>()
-  /** Each learned canvas's basis, for a storage that refuses it. */
-  const bases: Record<string, string> = {}
 
   const readJson = (storage: Storage | null, at: string): unknown => {
     try {
@@ -98,7 +97,6 @@ export function browserState(marks: Storage | null = browserStorage('localStorag
       return null
     }
   }
-  const canvases = () => ({ ...(readJson(marks, CANVASES_KEY) as Record<string, string> | null), ...bases })
   const markedOf = async (key: string): Promise<MarkedCanvas | null> =>
     memory.get(key)?.marked ??
     (readJson(marks, await storageKey(key)) as { marked?: MarkedCanvas } | null)?.marked ??
@@ -106,44 +104,38 @@ export function browserState(marks: Storage | null = browserStorage('localStorag
 
   return {
     async learn(artifact) {
-      const layers: Record<string, string[]> = {}
+      const layers: MarkedCanvas['layers'] = {}
       for (const layer of artifact.layers) {
-        const key = await sha256(layer.key)
-        names.set(key, layer.key)
-        layers[key] = []
-        for (const { path } of layer.files) {
-          const hashed = await sha256(path)
-          names.set(hashed, path)
-          layers[key].push(hashed)
-        }
+        layers[await learnName(layer.key)] = await Promise.all(
+          layer.files.map(async ({ path, hunks }) => ({
+            path: await learnName(path),
+            hunks: await Promise.all(hunks.map(learnName)),
+          }))
+        )
         for (const id of [reviewedId(layer.key), ...layer.files.map(f => reviewedId(layer.key, f.path))]) {
           names.set(await hashedReviewedId(id), id)
         }
       }
       const { headSha: sha, mergeBaseSha } = artifact.pr
       learned.set(sha, { sha, mergeBaseSha, layers })
-      if (artifact.basisCanvasSha !== undefined) {
-        bases[sha] = artifact.basisCanvasSha
-        try {
-          marks?.setItem(CANVASES_KEY, JSON.stringify(canvases()))
-        } catch {
-          // Kept for this page.
-        }
-      }
     },
-    carry(key) {
-      return {
-        basisOf: sha => Promise.resolve(canvases()[sha]),
-        async markedCanvas(sha) {
-          const marked = await markedOf(key)
-          if (marked?.sha !== sha) return null
-          const layers = Object.entries(marked.layers).map(([layer, paths]) => ({
-            key: names.get(layer) ?? layer,
-            files: paths.map(path => ({ path: names.get(path) ?? path })),
-          }))
-          return { artifact: { layers }, manifest: { headSha: sha, mergeBaseSha: marked.mergeBaseSha } }
-        },
-      }
+    async markedCanvas(key, sha) {
+      const marked = await markedOf(key)
+      if (marked?.sha !== sha) return null
+      const all = Object.values(marked.layers).flat()
+      // An older viewer's file says nothing of its chunks. Publish puts each chunk in one layer, so a
+      // file that a single layer had was whole there, whatever its chunks; of a split one none is sure.
+      const olderChunks = (path: string) =>
+        all.filter(f => f === path).length === 1 ? [...names.values()] : []
+      const layers = Object.entries(marked.layers).map(([layer, files]) => ({
+        key: nameOf(layer),
+        files: files.map(file =>
+          typeof file === 'string'
+            ? { path: nameOf(file), hunks: olderChunks(file) }
+            : { path: nameOf(file.path), hunks: file.hunks.map(nameOf) }
+        ),
+      }))
+      return { artifact: { layers }, manifest: { headSha: sha, mergeBaseSha: marked.mergeBaseSha } }
     },
     async read(key) {
       const kept = memory.get(key)
@@ -154,7 +146,7 @@ export function browserState(marks: Storage | null = browserStorage('localStorag
         if (raw) {
           const parsed = PrStateSchema.safeParse(JSON.parse(raw))
           if (parsed.success) {
-            const reviewed = await mapKeys(parsed.data.reviewed, id => Promise.resolve(names.get(id) ?? id))
+            const reviewed = await mapKeys(parsed.data.reviewed, id => Promise.resolve(nameOf(id)))
             return { ...parsed.data, reviewed }
           }
         }

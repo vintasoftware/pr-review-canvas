@@ -64,9 +64,8 @@ export const PrStateSchema = z.preprocess(
     reviewed: z.record(z.string(), z.literal(true)),
     /**
      * The commit of the canvas the reviewed marks were made on: the head, or the commit a carried-over
-     * canvas was generated for. A canvas for another commit describes other code, so the marks start
-     * again with it, unless that canvas names this one as its basis and the code behind a mark is
-     * untouched. Absent in state files of older tool versions.
+     * canvas was generated for. On the canvas of another commit, only the marks whose code is the
+     * same there still count (`carry-marks.ts`). Absent in state files of older tool versions.
      */
     reviewedCanvasSha: z.string().optional(),
     /**
