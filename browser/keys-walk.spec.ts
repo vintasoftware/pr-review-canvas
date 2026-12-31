@@ -1,34 +1,30 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'
 
-// Random walks over the review page that check one rule: `d`, `r` and `R` change nothing off screen. The
-// one exception is `r` with a point on screen in focus, which marks the file that holds the point's line.
+// Random walks over the review page that check one rule: `d`, `r` and `R` change nothing off screen.
 // A walk's steps come from its seed, so a walk that fails takes the same steps again.
 
 const STEPS = 40
-// Of the first twelve seeds, the four that found the most when the keys still broke the rule.
-const SEEDS = [2, 3, 4, 8]
+// Picked out of the first twelve: all their walks fail on the code from before #216.
+const SEEDS = [1, 3, 8, 9]
 
-/** The cards and points on screen, as the path of a write names them, and whether a point in focus is. */
-const onScreen = (page: Page) =>
+/** What the keys may change: the cards and points on screen, as the path of a write names them. */
+const inReach = (page: Page) =>
   page.evaluate(() => {
-    const shows = (el: Element | null) => {
-      const box = el?.getBoundingClientRect()
-      return box !== undefined && box.height > 0 && box.bottom > 0 && box.top < innerHeight
-    }
-    const inMain = (selector: string) => [...document.querySelectorAll<HTMLElement>(`main ${selector}`)]
-    const cards = inMain('input[data-reviewed-id]').filter(box =>
-      shows(box.closest('[id^="layer-"], [id^="file-"]'))
-    )
-    return {
-      items: [
-        ...cards.map(box => `/reviewed/${box.dataset['reviewedId']}`),
-        ...inMain('[data-point]')
-          .filter(shows)
-          .map(point => `/points/${point.dataset['fingerprint']}/dismissed`),
-      ],
-      pointInFocus: shows(document.querySelector('.is-focused[data-point]')),
-    }
+    const shown = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(`main ${selector}`)].filter(el => {
+        const { top, bottom } = el.getBoundingClientRect()
+        // What a closed `details` hides keeps its size, so the size alone does not tell.
+        return el.checkVisibility() && bottom > 0 && top < innerHeight
+      })
+    const reviewedId = (card: HTMLElement) =>
+      card.querySelector<HTMLElement>('input[data-reviewed-id]')?.dataset['reviewedId']
+    return [
+      ...shown(':is(section.layer, article.file)').map(card => `/reviewed/${reviewedId(card)}`),
+      ...shown('[data-point]').map(point => `/points/${point.dataset['fingerprint']}/dismissed`),
+      // `r` on a point marks the file that holds its line, which can be off screen.
+      ...shown('#point-p-1.is-focused').map(() => '/reviewed/layer:run-path/file:src_app_ts'),
+    ]
   })
 
 /**
@@ -36,7 +32,7 @@ const onScreen = (page: Page) =>
  * a followed link and the diffs that came on screen, which take a frame.
  */
 async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.querySelector('label[aria-busy]') === null)
+  await page.waitForFunction(() => document.querySelector('[aria-busy]') === null)
   await page.evaluate(
     () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
   )
@@ -66,7 +62,7 @@ for (const [view, settings] of Object.entries({
         }
         const moves = {
           act: () => press(pick(['d', 'r', 'R'])),
-          step: () => press(pick(['j', 'k', 'n', 'p', ']', '['])),
+          step: () => press(pick(['j', 'k', 'n', 'p', ']', '[', 'o'])),
           scroll: async () => {
             const by = pick([-1500, -500, 500, 1500])
             await page.evaluate(top => window.scrollBy(0, top), by)
@@ -93,13 +89,10 @@ for (const [view, settings] of Object.entries({
         await page.goto(reviewUrl)
         await expect(page.locator('#layer-run-path')).toBeAttached()
         for (let step = 0; step < STEPS; step++) {
-          const before = await onScreen(page)
+          const before = await inReach(page)
           trail.push(await moves[pick(['act', 'act', 'step', 'scroll', 'link', 'history'] as const)]())
           await settle(page)
-          const offScreen = writes
-            .splice(0)
-            .filter(path => !before.items.some(item => path.endsWith(item)))
-            .filter(path => !(before.pointInFocus && path.includes('/file:')))
+          const offScreen = writes.splice(0).filter(path => !before.some(item => path.endsWith(item)))
           expect(offScreen, `${view}, seed ${seed}: ${trail.join(', ')}`).toEqual([])
         }
       })
