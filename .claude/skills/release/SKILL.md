@@ -47,7 +47,7 @@ Fix the picked findings in one PR of their own. Each fix has one regression test
 
 ## 3. Release PR, then stop
 
-Open the PR. Its description says what QA ran, at which depth, and what it found. Wait for CI.
+Open the PR. Its description says what QA ran, at which depth, and what it found. Wait for CI. For a feature release, offer a video with `release-demo-video` here, so it is ready for the announcement.
 
 **Stop.** Name the version and the commit, and ask for the merge and the tag. The tag publishes to npm, and a published version cannot be taken back or used again.
 
@@ -57,4 +57,4 @@ Open the PR. Its description says what QA ran, at which depth, and what it found
 2. Wait until `npm view` returns the version. Anything that tells people about the release waits for this.
 3. The GitHub release lists every merged PR. Take out the lines of those the changelog leaves out, with `gh release edit`.
 4. Run the smoke checks again, with the published package as `new` and the version before it as `old`.
-5. Offer what usually follows: upgrading the user's own installation, a video with `release-demo-video` for a feature release, and an announcement.
+5. Offer what usually follows: upgrading the user's own installation, and an announcement, with the video if there is one.

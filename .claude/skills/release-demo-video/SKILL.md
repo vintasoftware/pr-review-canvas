@@ -11,7 +11,7 @@ Aim for calm and informative: fades, typing, a cursor that clicks, UI mock-ups t
 
 ## 1. List the features
 
-Read the `## Unreleased` section of `CHANGELOG.md` and group its entries into 6–9 **chapters**. Each chapter becomes one scene. Lead with the changes users will notice most, and put CLI and breaking changes last. Every entry a user would notice should land in a scene, as the headline, the lede, or a note. Leave out internal fixes.
+Read the release's section of `CHANGELOG.md`, which is `## <version>` once the release is prepared and `## Unreleased` before that. Group its entries into 6–9 **chapters**. Each chapter becomes one scene. Lead with the changes users will notice most, and put CLI and breaking changes last. Every entry a user would notice should land in a scene, as the headline, the lede, or a note. Leave out internal fixes.
 
 Every command, flag, output line, and setting name in the video must come from something you ran or read, never from memory:
 
