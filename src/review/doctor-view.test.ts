@@ -21,6 +21,7 @@ function report(over: Partial<DoctorReport['checks']> = {}): DoctorReport {
       gh: { ok: true, detail: 'github.com' },
       ghAuth: { ok: true, detail: 'github.com' },
       dataDir: { ok: true, detail: '/repo/.pr-review' },
+      settings: { ok: true, detail: '/repo/.pr-review/settings.yml' },
       skill: { ok: true, detail: '.claude/skills/pr-review-canvas, .agents/skills/pr-review-canvas' },
       prompts: { ok: true, detail: 'bundled templates' },
       ...over,

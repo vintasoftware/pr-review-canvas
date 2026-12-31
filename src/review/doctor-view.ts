@@ -22,6 +22,7 @@ function labelFor(name: CheckName, cli: HostCli): string {
   switch (name) {
     case 'git':
     case 'origin':
+    case 'settings':
     case 'skill':
     case 'acpx':
       return name

@@ -57,15 +57,14 @@ it("prints the project config's warnings on stderr", async () => {
   expect(stderr).toContain('warning: pr-review.config.yml: "tests.patterns" is empty')
 })
 
-it('stops on a settings.yml with a key it does not know, and warns about a chat key before 0.6.0', async () => {
+it('runs with a settings.yml from another version, and warns about each key it skips or renames', async () => {
   const data = path.join(dir, 'data')
   await mkdir(data)
   await writeFile(path.join(data, 'settings.yml'), 'canvasComent: false\n')
-  const stopped = await run(['validate', '--repo', repo, '--data-dir', data])
-  expect(stopped.code).toBe(1)
-  expect(stopped.stdout + stopped.stderr).toContain(
-    'settings.yml is invalid: (root): Unrecognized key: \\"canvasComent\\"'
-  )
+  const skipped = await run(['clean', '--dry-run', '--repo', repo, '--data-dir', data])
+  expect(skipped.code).toBe(0)
+  expect(skipped.stderr).toContain('warning: settings.yml: this version has no setting "canvasComent"')
+  expect(skipped.stderr).toContain('it is off for canvasComment and mentionCanvas')
   vi.restoreAllMocks()
   await writeFile(path.join(data, 'settings.yml'), 'agent: codex\n')
   const { stderr } = await run(['validate', '--repo', repo, '--data-dir', data])

@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { type Document, isMap, isScalar, type Pair, parseDocument, type Scalar, type YAMLMap } from 'yaml'
 import { ConfigError } from '../config.js'
 import { DEFAULT_SETTINGS, type Settings, type SettingsInput, SettingsSchema } from '../contract/settings.js'
@@ -117,13 +118,13 @@ mentionCanvas: null
 export interface SettingsStore {
   /** The file's path, shown in the settings dialog. */
   file: string
-  /** The saved settings, or the defaults when the file is missing. Throws on one that does not fit. */
+  /** The saved settings, or the defaults when the file is missing. Throws on one it cannot read as YAML. */
   read(): Promise<Settings>
-  /** The saved settings with the warnings about keys only an older version wrote. Throws like `read`. */
+  /** The saved settings with a warning for each key or value this version skipped. Throws like `read`. */
   load(): Promise<LoadedSettings>
   /**
-   * Writes the changed fields back. Comments and key order in the file survive, because the
-   * document is edited rather than re-serialized from a plain object.
+   * Writes the changed fields back, and no other. Comments, key order, and what another version
+   * wrote survive, because the document is edited rather than re-serialized from a plain object.
    */
   write(input: SettingsInput): Promise<Settings>
   /** Writes the commented template when the file does not exist yet. */
@@ -175,15 +176,21 @@ export function createSettingsStore(dataDir: string): SettingsStore {
 
 export interface LoadedSettings {
   settings: Settings
-  /** One line for each chat key the file holds under its name before 0.6.0. */
+  /** One line for each key or value this version skipped, or reads under its name before 0.6.0. */
   warnings: string[]
 }
 
+/** The settings that keep a canvas, and the mention of one, on this machine when `false`. */
+const SHARING_KEYS = ['canvasComment', 'mentionCanvas'] as const
+
 /**
- * The settings a file holds; an empty file holds the defaults. A file that is not YAML, holds a
- * key it does not know, or a value that does not fit stops whatever read it, as an invalid
- * pr-review.config.yml does: falling back to the defaults would read a mistyped
- * `canvasComment: false` as sharing on.
+ * The settings a file holds; an empty file holds the defaults. pr-review writes this file itself,
+ * and versions that know different keys and values share it: after an upgrade or a downgrade, or
+ * with a development build on the same project. So a key or value this version does not know is
+ * skipped with a warning, and never stops a page or a command.
+ *
+ * A skipped one may still be a mistyped `canvasComment: false`, so sharing the file does not set is
+ * then off. An unknown key that holds null cannot be that: it asks for nothing.
  */
 export function parseSettings(text: string): LoadedSettings {
   const doc = parseDocument(text)
@@ -197,18 +204,40 @@ export function parseSettings(text: string): LoadedSettings {
   if (typeof raw !== 'object' || Array.isArray(raw)) {
     throw invalidSettings('is invalid', '(root): expected a mapping of settings')
   }
-  const merged = { ...DEFAULT_SETTINGS, ...withChatKeys(raw), version: 1 }
-  const parsed = SettingsSchema.strict().safeParse(merged)
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map(i => `${i.path.join('.') || '(root)'}: ${i.message}`)
-    throw invalidSettings('is invalid', issues.join('; '))
-  }
+  const settings = { ...DEFAULT_SETTINGS }
   const warnings = Object.entries(LEGACY_KEYS)
     .filter(([legacy]) => legacy in raw)
     .map(
       ([legacy, key]) => `${SETTINGS_FILE}: "${legacy}" is now "${key}"; rename it, or save the settings once`
     )
-  return { settings: parsed.data, warnings }
+  let maybeSharing: string | null = null
+  for (const [key, value] of Object.entries(withChatKeys(raw))) {
+    if (!isSetting(key)) {
+      warnings.push(`${SETTINGS_FILE}: this version has no setting "${key}", so it is skipped`)
+      if (value !== null) maybeSharing ??= key
+      continue
+    }
+    const parsed = SettingsSchema.shape[key].safeParse(value)
+    if (parsed.success) {
+      Object.assign(settings, { [key]: parsed.data })
+      continue
+    }
+    const problem = parsed.error.issues.map(issue => issue.message).join('; ')
+    warnings.push(`${SETTINGS_FILE}: the value of "${key}" is skipped: ${problem}`)
+    if (SHARING_KEYS.some(sharing => sharing === key)) maybeSharing ??= key
+  }
+  const unset = SHARING_KEYS.filter(key => settings[key] === null)
+  if (maybeSharing !== null && unset.length > 0) {
+    for (const key of unset) settings[key] = false
+    warnings.push(
+      `${SETTINGS_FILE}: in case "${maybeSharing}" was meant to turn sharing off, it is off for ${unset.join(' and ')}; fix or remove it`
+    )
+  }
+  return { settings, warnings }
+}
+
+function isSetting(key: string): key is keyof Settings {
+  return Object.hasOwn(SettingsSchema.shape, key)
 }
 
 function invalidSettings(problem: string, detail: string): ConfigError {
@@ -267,22 +296,23 @@ function renameLegacyKeys(doc: Document): void {
 
 /** The new file text and the settings it holds, given the old text and the changed fields. */
 export function applySettings(text: string, input: SettingsInput): { text: string; settings: Settings } {
-  const settings = SettingsSchema.parse({
-    ...parseSettings(text).settings,
-    ...stripUndefined(input),
-    version: 1,
-  })
+  const current = parseSettings(text).settings
   let doc = parseDocument(text)
   // parseSettings lets through a mapping or an empty file; an empty one starts from the template.
   if (!isMap(doc.contents)) {
     doc = parseDocument(SETTINGS_TEMPLATE)
   }
   renameLegacyKeys(doc)
-  // Every key the schema names, in its order, so a hand-edited file gains what it lacks.
-  for (const [key, value] of Object.entries(settings)) {
-    setKey(doc, key, value)
+  const changes = input.chatModel === '' ? { ...input, chatModel: null } : input
+  for (const [key, value] of Object.entries(changes)) {
+    // The dialog sends every field. One that did not change stays out of the file: 0.12.1 to 0.14.0
+    // refuse a key they do not know, and a value skipped here is another version's to keep.
+    if (value !== undefined && isSetting(key) && !isDeepStrictEqual(value, current[key])) {
+      setKey(doc, key, value)
+    }
   }
-  return { text: String(doc), settings }
+  const next = String(doc)
+  return { text: next, settings: parseSettings(next).settings }
 }
 
 /**
@@ -299,81 +329,4 @@ function setKey(doc: Document, key: string, value: unknown): void {
   pair.key.spaceBefore = true
   // applySettings starts over from the template whenever the file is not a mapping.
   ;(doc.contents as YAMLMap).items.push(pair)
-}
-
-function stripUndefined(input: SettingsInput): Partial<Settings> {
-  const out: Partial<Settings> = {}
-  if (input.skin !== undefined) {
-    out.skin = input.skin
-  }
-  if (input.theme !== undefined) {
-    out.theme = input.theme
-  }
-  if (input.foldLevel !== undefined) {
-    out.foldLevel = input.foldLevel
-  }
-  if (input.diffLayout !== undefined) {
-    out.diffLayout = input.diffLayout
-  }
-  if (input.layerView !== undefined) {
-    out.layerView = input.layerView
-  }
-  if (input.readByPoints !== undefined) {
-    out.readByPoints = input.readByPoints
-  }
-  if (input.pointColors !== undefined) {
-    out.pointColors = input.pointColors
-  }
-  if (input.startCollapsed !== undefined) {
-    out.startCollapsed = input.startCollapsed
-  }
-  if (input.backgroundOpen !== undefined) {
-    out.backgroundOpen = input.backgroundOpen
-  }
-  if (input.compactPoints !== undefined) {
-    out.compactPoints = input.compactPoints
-  }
-  if (input.fullWidthText !== undefined) {
-    out.fullWidthText = input.fullWidthText
-  }
-  if (input.hideInline !== undefined) {
-    out.hideInline = input.hideInline
-  }
-  if (input.hideInlineKinds !== undefined) {
-    out.hideInlineKinds = input.hideInlineKinds
-  }
-  if (input.hiddenItemClick !== undefined) {
-    out.hiddenItemClick = input.hiddenItemClick
-  }
-  if (input.toastCorner !== undefined) {
-    out.toastCorner = input.toastCorner
-  }
-  if (input.chatAgent !== undefined) {
-    out.chatAgent = input.chatAgent
-  }
-  if (input.chatModel !== undefined) {
-    out.chatModel = input.chatModel === '' ? null : input.chatModel
-  }
-  if (input.chatTimeoutSec !== undefined) {
-    out.chatTimeoutSec = input.chatTimeoutSec
-  }
-  if (input.maxTurns !== undefined) {
-    out.maxTurns = input.maxTurns
-  }
-  if (input.chatThreadPerPlace !== undefined) {
-    out.chatThreadPerPlace = input.chatThreadPerPlace
-  }
-  if (input.chatStartMinimized !== undefined) {
-    out.chatStartMinimized = input.chatStartMinimized
-  }
-  if (input.checkoutEnabled !== undefined) {
-    out.checkoutEnabled = input.checkoutEnabled
-  }
-  if (input.checkoutIdleDays !== undefined) {
-    out.checkoutIdleDays = input.checkoutIdleDays
-  }
-  if (input.checkoutSweepMinutes !== undefined) {
-    out.checkoutSweepMinutes = input.checkoutSweepMinutes
-  }
-  return out
 }
