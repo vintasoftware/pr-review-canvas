@@ -26,13 +26,13 @@ Review for structural simplicity, correctness, security, and real-user craft —
 - **Keep keyboard, focus, and scroll aligned**: Clicks, canvas/rail links, view switches, and `Back`/`Forward` (`popstate`) must sync keyboard focus and shortcut targets to what is on screen. Redraws and streaming must not lose scroll position, active input, cursor, or open edits. Open popovers own `Escape`.
 - **Skins and viewports**: Verify GitHub (light and dark), Olive, and Terminal skins (`[ command ]` vs icons, `pre code` CSS specificity, dark-mode frames) and narrow/touch screens (`hover: none`, tap targets, zero horizontal overflow).
 - **Honest, terse copy**: Use the project's terms from `CONTEXT.md` (`canvas`, `layer`, `attention point`, `tour`; `ready`/`shared` in UI, `publish` only for the CLI; `PR` on GitHub, `MR` on GitLab). Keep buttons to 1–2 words. Error messages and hints must surface the real upstream reason and point to an action that actually fixes it. Keep comments short and active-voice, stating _why_ rather than restating code.
-- **Text matches code**: Docs, CLI `--help`, comments, and `CHANGELOG.md` must claim no more and no less than the code checks. Never edit merged ADRs in `docs/adr/`; record reversals in current docs and the PR description. Keep mirrored skills tracked in both `.claude/skills/` and `.agents/skills/` identical (such as `thermo-nuclear-review-loop`); bundled skills live in `skills/`.
+- **Text matches code**: Docs, CLI `--help`, comments, and `CHANGELOG.md` must claim no more and no less than the code checks. Never edit merged ADRs in `docs/adr/`; record reversals in current docs and the PR description.
 
 ## 5. Tests and verification
 
 - **Test real seams**: Derive fake refs, auth cookies, and configs from production helpers (`GITHUB_HOST.remoteHeadRef`, `handleAuth`, real `git`, real config files). Reject fakes that return hardcoded rule answers from a side table.
 - **Cover failures, roles, and two transitions**: Confirm regression tests fail before the fix, exercise the recovery action named in error hints, test restricted roles (`Contributor`, `Viewer`), and test two consecutive transitions for carry-over, migration, or update rules.
-- **No flakes or hidden regressions**: Wait for save HTTP _responses_ before reloading in Playwright; isolate `page.clock`, `addInitScript`, touch contexts, and pointer position across worker-shared browser tests. Keep branch coverage >= 96%, avoid hot-path I/O regressions on page load or per-item clicks, keep CI job names aligned with the `main` branch ruleset, and update `viewer/MANUAL-TESTS.md` for live GitHub/Cloudflare checks.
+- **No flakes or hidden regressions**: Isolate `page.clock`, `addInitScript`, touch contexts, and pointer position across worker-shared browser tests. Keep branch coverage >= 96%, avoid hot-path I/O regressions on page load or per-item clicks, keep CI job names aligned with the `main` branch ruleset, and update `viewer/MANUAL-TESTS.md` for live GitHub/Cloudflare checks.
 
 ## Pass two and later
 

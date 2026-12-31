@@ -121,14 +121,19 @@ const PAGE_TYPES: Record<string, string> = {
 
 /** Serves the page's folder to this machine, as an artifact serves its own files, and nothing else. */
 export async function servePage(dir: string): Promise<{ origin: string; close(): Promise<void> }> {
-  const names = new Set(await readdir(dir))
-  const server = createServer(async (request, response) => {
-    const name = new URL(request.url ?? '/', 'http://localhost').pathname.slice(1) || 'index.html'
+  // Read up front, so a file that cannot be read rejects here and not inside a request.
+  const files = new Map<string, { type: string; body: Buffer }>()
+  for (const name of await readdir(dir)) {
     const type = PAGE_TYPES[path.extname(name)]
-    if (names.has(name) && type !== undefined) {
-      response.writeHead(200, { 'content-type': type }).end(await readFile(path.join(dir, name)))
-    } else {
+    if (type !== undefined) files.set(name, { type, body: await readFile(path.join(dir, name)) })
+  }
+  const server = createServer((request, response) => {
+    const name = new URL(request.url ?? '/', 'http://localhost').pathname.slice(1) || 'index.html'
+    const file = files.get(name)
+    if (file === undefined) {
       response.writeHead(404).end()
+    } else {
+      response.writeHead(200, { 'content-type': file.type }).end(file.body)
     }
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))

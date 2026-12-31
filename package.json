@@ -57,6 +57,7 @@
     "happy-dom": "20.11.2",
     "oxfmt": "^0.68.0",
     "oxlint": "^1.83.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "stylelint": "^17.15.0",
     "stylelint-config-standard": "^40.0.0",
     "typescript": "^5.9.3",
