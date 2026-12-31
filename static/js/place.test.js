@@ -299,5 +299,12 @@ describe('initPlace', () => {
     place.switchView('all')
     place.switchView('one')
     expect(window.location.hash).toBe('')
+    // Its keys act on nothing, so a link followed from the keyboard moves the focus and rings nothing.
+    root.innerHTML =
+      '<nav class="rail"><a href="#empty-state">Overview</a></nav><section id="empty-state"></section>'
+    click(root.querySelector('a'))
+    expect(document.activeElement?.id).toBe('empty-state')
+    expect(document.activeElement?.matches(':focus-visible')).toBe(true)
+    expect(root.querySelector('.is-focused')).toBeNull()
   })
 })
