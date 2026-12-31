@@ -2,10 +2,10 @@
 name: thermo-nuclear-review-loop
 description: Iteratively review and fix a commit, branch, ref, range, current change set, or historical feature until an independent reviewer explicitly approves it under a strict code-quality standard. Use for a thermo-nuclear review loop, strict review/fix cycles, or when a change must survive an adversarial reviewer without growing defensive code.
 metadata:
-  version: "8"
+  version: "9"
 ---
 
-# Thermo-Nuclear Review Loop v8
+# Thermo-Nuclear Review Loop v9
 
 You are the **fixer**: the agent running this skill in the host session (Claude Code or Codex). You spawn one **reviewer**, independently verify its findings, fix the justified ones, and repeat until it explicitly approves. There is no separate fixer agent.
 
@@ -119,6 +119,7 @@ The loop ends successfully only when the reviewer explicitly approves. Passing t
 ## Report the outcome
 
 - structural improvements made;
+- for each kind of finding fixed, the check that would stop it next time, from the rungs of **Poka-yoke over defense**, or why none can. Name the check; adding it is the user's call;
 - findings rejected and why, and settled decisions taken;
 - size: the scope's `--shortstat` at the start and at the end, and the reason for any new file;
 - verification performed and environment-only failures;
