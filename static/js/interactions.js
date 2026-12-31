@@ -531,8 +531,15 @@ export function wireReview(root, session, opts = {}) {
     if (el === null || el.contains(card)) {
       return card
     }
-    const { top, bottom } = el.getBoundingClientRect()
-    return bottom > line && top < window.innerHeight ? el : card
+    // A point shows twice, as its card and as its row in the diff: either one on screen will do.
+    const point = el.closest('[data-point]')?.getAttribute('data-point') ?? ''
+    const row = root.querySelector(`tr[data-point="${cssEscape(point)}"]`)
+    const shown = [el, row].find(place => {
+      if (place === null || drawnTop(place) === null) return false
+      const { top, bottom } = place.getBoundingClientRect()
+      return bottom > line && top < window.innerHeight
+    })
+    return shown ?? card
   }
 
   /**
@@ -1689,7 +1696,7 @@ export function wireReview(root, session, opts = {}) {
           openLineComposer({ ...selection, line: selection.end, startLine: selection.start })
           break
         }
-        // With nothing selected, c comments on the line of the attention point in focus, open or not.
+        // With nothing selected, c comments on the line of the attention point in focus while it shows, open or not.
         const point = pointAround(session.artifact.points, here(order))
         const key = point === undefined ? null : keyForPath(point.path)
         if (point !== undefined && key !== null) {
