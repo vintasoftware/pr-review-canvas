@@ -32,7 +32,7 @@ Review for structural simplicity, correctness, security, and real-user craft —
 
 - **Test real seams**: Derive fake refs, auth cookies, and configs from production helpers (`GITHUB_HOST.remoteHeadRef`, `handleAuth`, real `git`, real config files). Reject fakes that return hardcoded rule answers from a side table.
 - **Cover failures, roles, and two transitions**: Confirm regression tests fail before the fix, exercise the recovery action named in error hints, test restricted roles (`Contributor`, `Viewer`), and test two consecutive transitions for carry-over, migration, or update rules.
-- **No flakes or hidden regressions**: Wait for save HTTP _responses_ before reloading in Playwright; isolate `page.clock`, `addInitScript`, touch contexts, and pointer position across worker-shared browser tests. Keep branch coverage >= 96%, avoid hot-path I/O regressions on page load or per-item clicks, keep CI job names aligned with the `main` branch ruleset, and update `viewer/MANUAL-TESTS.md` for live GitHub/Cloudflare checks.
+- **No flakes or hidden regressions**: Isolate `page.clock`, `addInitScript`, touch contexts, and pointer position across worker-shared browser tests. Keep branch coverage >= 96%, avoid hot-path I/O regressions on page load or per-item clicks, keep CI job names aligned with the `main` branch ruleset, and update `viewer/MANUAL-TESTS.md` for live GitHub/Cloudflare checks.
 
 ## Pass two and later
 
