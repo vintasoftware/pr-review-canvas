@@ -292,7 +292,7 @@ describe('the chat turns of the clone', () => {
     const pr = chatTurn(main, 42)
     await vi.waitFor(() => expect([...clone.chatTurns.keys()].sort()).toEqual(['42', 'branch']))
     await expect(chatTurn(fix, 42)).rejects.toBeInstanceOf(ChatBusyError)
-    expect(main.ctx.chat.running().sort()).toEqual([42, 'branch'].sort())
+    expect(main.ctx.chat.running()).toEqual(['branch', 42])
     // The worktree counts the pull request's turn, which is its too, not the main checkout's branch review.
     expect(fix.ctx.chat.running()).toEqual([42])
     open()

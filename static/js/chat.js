@@ -1341,9 +1341,10 @@ export function wireChat(options) {
           signal: request.signal,
           onEvent: event => {
             const data = /** @type {Record<string, unknown>} */ (event.data ?? {})
-            const field = /** @param {string} key */ key => data[key]
+            const field = /** @param {string} key */ key =>
+              typeof data[key] === 'string' ? data[key] : undefined
             const thread = field('thread')
-            if (event.event === 'turn' && typeof thread === 'string') {
+            if (event.event === 'turn' && thread !== undefined) {
               // The other waiting questions of this draft go to the same thread.
               if (current.thread === null) {
                 for (const q of queue) {
@@ -1382,13 +1383,13 @@ export function wireChat(options) {
               return
             }
             if (event.event === 'tool') {
-              const id = String(field('id') ?? '')
+              const id = field('id') ?? ''
               const previous = tools.get(id)
-              const title = String(field('title') ?? 'tool')
+              const title = field('title') ?? 'tool'
               tools.delete(id)
               tools.set(id, {
                 title: title === 'tool' && previous ? previous.title : title,
-                status: String(field('status') ?? 'pending'),
+                status: field('status') ?? 'pending',
               })
               toolDetails.hidden = false
               const latest = tools.get(id)
@@ -1396,7 +1397,7 @@ export function wireChat(options) {
               return
             }
             const chunk = field('text')
-            if (event.event === 'chunk' && typeof chunk === 'string') {
+            if (event.event === 'chunk' && chunk !== undefined) {
               text += chunk
               // An answer growing out of sight is one thing to catch up on, however many chunks
               // it arrives in; catching up clears the count, so drifting away again counts anew.
@@ -1410,7 +1411,7 @@ export function wireChat(options) {
               // In the answer it belongs to, which may be off screen by now.
               answer.turn.insertAdjacentHTML(
                 'beforeend',
-                `<p class="chat-warning small" role="alert">${esc(String(field('message') ?? 'the agent failed'))}</p>`
+                `<p class="chat-warning small" role="alert">${esc(field('message') ?? 'the agent failed')}</p>`
               )
               return
             }
