@@ -71,6 +71,9 @@ for (const [view, settings] of Object.entries({
           link: async () => {
             const link = pick(await page.locator(':is(nav, main) a[href^="#"]:visible').all())
             const href = await link.getAttribute('href')
+            // The scroll to the link can draw a diff, which moves where the link leads.
+            await link.scrollIntoViewIfNeeded()
+            await settle(page)
             await link.click()
             return `link ${href}`
           },
