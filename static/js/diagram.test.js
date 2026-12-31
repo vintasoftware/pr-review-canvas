@@ -3,8 +3,8 @@
 // The library is a boundary, so a fake mermaid module stands in for it: no real render runs here.
 import { MERMAID_SOURCE, MERMAID_SVG } from './__fixtures__/mermaid-svg.js'
 import { wireCopyCommands } from './commands.js'
+import { initDeepLinks } from './deep-link.js'
 import {
-  activateNodeLink,
   attachNodeLinks,
   compactFlowchart,
   DECISION_CLASS,
@@ -874,6 +874,7 @@ describe('node links', () => {
     document.body.innerHTML =
       '<div id="file-src_app_ts">the file card</div>' +
       diagramPlaceholderHtml(MERMAID_SOURCE.flowchart, { store: '#file:src/app.ts' })
+    const links = initDeepLinks(document.body)
     const added = vi.spyOn(document.body, 'addEventListener')
     const handle = initDiagrams(document.body, { load: mermaid.load, colors: COLORS })
     await vi.waitFor(() => expect(document.querySelectorAll('[data-link]')).toHaveLength(1))
@@ -892,12 +893,11 @@ describe('node links', () => {
     target?.classList.remove('is-target')
     group.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }))
     expect(target?.classList.contains('is-target')).toBe(false)
-    // One click listener and one keydown listener, however many diagrams the screen redraws, and
-    // one jump per click: a second listener would flash the target twice as often.
+    // One click listener, however many diagrams the screen redraws, and one jump per click: a second
+    // listener would flash the target twice as often.
     document.documentElement.setAttribute('data-theme', 'light')
     await vi.waitFor(() => expect(mermaid.calls.texts).toHaveLength(2))
     expect(added.mock.calls.filter(([type]) => type === 'click')).toHaveLength(1)
-    expect(added.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1)
     added.mockRestore()
     // Each jump scrolls once; a second listener on the same screen would scroll twice.
     const scrolls = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
@@ -908,6 +908,7 @@ describe('node links', () => {
     scrolls.mockRestore()
     // The screen is gone: the listeners went with it and a click does nothing.
     handle.stop()
+    links.stop()
     target?.classList.remove('is-target')
     redrawn?.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }))
     redrawn?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
@@ -916,33 +917,22 @@ describe('node links', () => {
 
   it('ignores an event that is not on a linked node', () => {
     document.body.innerHTML = '<div class="diagram-body"><span id="plain">x</span></div>'
-    /** @type {boolean[]} */
-    const answers = []
-    // The listener goes with the test: the body outlives it, and a leftover would jump twice.
-    const listening = new AbortController()
-    document.body.addEventListener('click', event => answers.push(activateNodeLink(event)), {
-      signal: listening.signal,
-    })
-    document.getElementById('plain')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    document.body.dispatchEvent(new MouseEvent('click'))
-    listening.abort()
-    expect(answers).toEqual([false, false])
-    // An event with no element behind it, which is what a synthetic event carries.
-    expect(activateNodeLink(new Event('click'))).toBe(false)
+    const links = initDeepLinks(document.body)
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    document.getElementById('plain')?.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(false)
+    links.stop()
     expect(findNodeGroups(document.body, 'plain')).toEqual([])
   })
 
   it('does not follow a link whose target is not on the page', async () => {
     const node = await draw('flowchart', { store: '#file:src/gone.ts' })
-    /** @type {boolean[]} */
-    const followed = []
-    const listening = new AbortController()
-    document.body.addEventListener('click', event => followed.push(activateNodeLink(event)), {
-      signal: listening.signal,
-    })
-    node.querySelector('[data-link]')?.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }))
-    listening.abort()
-    expect(followed).toEqual([false])
+    const links = initDeepLinks(document.body)
+    const click = new Event('click', { bubbles: true, cancelable: true })
+    expect(() => node.querySelector('[data-link]')?.dispatchEvent(click)).not.toThrow()
+    expect(click.defaultPrevented).toBe(true)
+    expect(document.querySelector('.is-target')).toBeNull()
+    links.stop()
   })
 })
 

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { emptyState } from '../../src/contract/state.js'
 import { PACKAGE_ROOT } from '../../src/server/context.js'
 import { syntheticArtifact } from '../../src/testing/synthetic.js'
-import { jumpTo } from './anchors.js'
+import { followLink } from './deep-link.js'
 import { renderLayers } from './layers.js'
 import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
 
@@ -148,9 +148,9 @@ describe('buildNavOrder', () => {
     ).toEqual(['file-src_a_b_ts', 'file-src_a_b_ts_2', 'file-src_a_b_ts-other', 'file-src_a_b_ts_2-other'])
     // A `#file:` link lands on the card of its own path, not on the one whose key it sanitizes to.
     document.body.innerHTML = renderLayers(collide, collide.files, emptyState('x'))
-    expect(jumpTo('#file:src/a_b.ts')).toBe(true)
+    expect(followLink('#file:src/a_b.ts')).toBe(true)
     expect(document.activeElement?.getAttribute('data-path')).toBe('src/a_b.ts')
-    expect(jumpTo('#file:src/a-b.ts')).toBe(true)
+    expect(followLink('#file:src/a-b.ts')).toBe(true)
     expect(document.activeElement?.getAttribute('data-path')).toBe('src/a-b.ts')
   })
 

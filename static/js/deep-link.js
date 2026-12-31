@@ -2,28 +2,13 @@
 // Canvas links as navigation. The markdown, the diagrams and the chat all write links in the
 // canvas scheme (#layer:, #file:, #hunk:, #line:), and the same string works as a URL fragment,
 // so `…/review/278#line:path/to/file.ts:40` opens the page on that line and a click on a link
-// leaves a URL the reader can share. The jump itself is `jumpTo` in anchors.js; this module
-// decides when it runs.
-import { cssEscape, drawCardsOf, jumpTo, jumpToCard, keyFromPath, nearestRow } from './anchors.js'
-import { flash, focusLanding, scrollIntoViewSafe } from './dom.js'
+// leaves a URL the reader can share.
+import { cssEscape, drawCard, drawCardOf, drawCardsOf, keyFromPath, nearestRow } from './anchors.js'
+import { plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
-import { parseLink } from './links.js'
+import { decodeHash, linkTargetId, parseLink } from './links.js'
+import { jumpTo, pushEntry } from './place.js'
 import { markRailCurrent } from './scroll-spy.js'
-
-/**
- * The fragment with its percent escapes resolved, for a browser that hands back an encoded hash.
- * A path holds `/`, `:` and `-`, which the parser reads raw, and a malformed escape is left as
- * written rather than throwing.
- * @param {string} hash
- * @returns {string}
- */
-export function decodeHash(hash) {
-  try {
-    return decodeURIComponent(hash)
-  } catch {
-    return hash
-  }
-}
 
 /**
  * Follows one canvas link: scrolls to its target, highlights it and moves the focus to it. A line
@@ -45,19 +30,18 @@ export function followLink(href, root = document) {
 }
 
 /**
- * Records an activated canvas link before scrolling, so Back restores the position being left.
- * Initial loads and history replay use followLink without adding an entry.
+ * Follows an activated canvas link and writes its history entry. Initial loads and history replay use
+ * followLink without adding an entry.
  * @param {string} href
  * @param {ParentNode} [root]
- * @param {Window} [view]
  */
-export function navigateLink(href, root = document, view = window) {
+export function navigateLink(href, root = document) {
   try {
-    if (view.location.hash !== href) {
-      view.history.pushState(null, '', href)
+    if (window.location.hash !== href) {
+      pushEntry(href)
     }
   } catch {
-    // A view without session history can still follow the link.
+    // A page without session history can still follow the link.
   }
   return followLink(href, root)
 }
@@ -75,9 +59,20 @@ function jumpToTarget(target, root) {
   if (link.kind === 'line') {
     return jumpToLine(root, link)
   }
-  if (!jumpTo(target, root)) {
+  const key = link.kind === 'layer' ? '' : keyFromPath(link.path, root)
+  if (key === null) {
     return false
   }
+  if (link.kind === 'hunk') {
+    drawCardsOf(root, link.path)
+  } else if (link.kind === 'file') {
+    drawCardOf(root, link.path)
+  }
+  const el = root.querySelector(`#${cssEscape(linkTargetId(link, () => key))}`)
+  if (!(el instanceof HTMLElement)) {
+    return false
+  }
+  jumpTo(el, link.kind === 'hunk' ? 'center' : 'start')
   if (link.kind === 'layer') {
     markRailCurrent(root, layerAnchorId(link.layerKey))
   }
@@ -104,26 +99,8 @@ function jumpToLine(root, link) {
   if (near.approx) {
     near.row.classList.add('is-approx')
   }
-  scrollIntoViewSafe(near.row)
-  flash(near.row)
-  focusLanding(near.row)
+  jumpTo(near.row)
   return true
-}
-
-/**
- * A plain left click the page is free to take over. A modified click is the reader asking the
- * browser for a new tab or window.
- * @param {MouseEvent} event
- */
-export function plainClick(event) {
-  return (
-    !event.defaultPrevented &&
-    (event.button === undefined || event.button === 0) &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  )
 }
 
 /**
@@ -141,18 +118,40 @@ export function clickedCanvasLink(event) {
 }
 
 /**
- * Wires canvas links for one screen: clicks on the anchors the renderers wrote, the fragment the
- * page was opened with, and every later `hashchange`. `stop` removes all of it, so a re-render
- * never leaves two sets of listeners behind.
+ * Wires canvas links for one screen: clicks on the anchors the renderers wrote and on the nodes of
+ * a diagram, the fragment the page was opened with, and every later `hashchange`. `stop` removes all
+ * of it, so a re-render never leaves two sets of listeners behind.
  * @param {HTMLElement | Document} root
- * @param {{ view?: Window, jumpOnInit?: boolean }} [opts]
+ * @param {{ jumpOnInit?: boolean }} [opts]
  * @returns {{ stop: () => void, follow: (href: string) => boolean, followHash: () => boolean }}
  */
 export function initDeepLinks(root, opts = {}) {
-  const view = opts.view ?? window
   const listeners = new AbortController()
 
-  const followHash = () => followLink(view.location.hash, root)
+  const followHash = () => followLink(window.location.hash, root)
+
+  /**
+   * Follows the link of the diagram node under an event. A node is no anchor, so Enter comes here too.
+   * @param {Event} event
+   */
+  const followNode = event => {
+    const node = event.target instanceof Element ? event.target.closest('.diagram-body [data-link]') : null
+    const href = node?.getAttribute('data-link') ?? null
+    if (href !== null) {
+      event.preventDefault()
+      navigateLink(href, root)
+    }
+  }
+  root.addEventListener('click', followNode, { signal: listeners.signal })
+  root.addEventListener(
+    'keydown',
+    event => {
+      if (event instanceof KeyboardEvent && event.key === 'Enter') {
+        followNode(event)
+      }
+    },
+    { signal: listeners.signal }
+  )
 
   root.addEventListener(
     'click',
@@ -165,17 +164,18 @@ export function initDeepLinks(root, opts = {}) {
         const card = mark?.getAttribute('href')?.slice(1)
         const el = card === undefined ? null : root.querySelector(`#${cssEscape(card)}`)
         if (el instanceof HTMLElement && plainClick(/** @type {MouseEvent} */ (event))) {
-          jumpToCard(el)
+          drawCard(el)
+          jumpTo(el, 'start')
         }
         return
       }
       event.preventDefault()
-      navigateLink(href, root, view)
+      navigateLink(href, root)
     },
     { signal: listeners.signal }
   )
 
-  view.addEventListener('hashchange', () => void followHash(), { signal: listeners.signal })
+  window.addEventListener('hashchange', () => void followHash(), { signal: listeners.signal })
   if (opts.jumpOnInit !== false) {
     followHash()
   }

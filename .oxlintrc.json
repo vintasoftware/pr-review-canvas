@@ -55,6 +55,24 @@
           }
         ]
       }
+    },
+    {
+      // An address written alone leaves behind the section on screen or what the keys act on.
+      "files": ["static/**", "viewer/**"],
+      "excludeFiles": ["static/js/place.js", "**/*.test.js", "**/*.test.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "pushState",
+            "message": "Send the reader there through static/js/place.js, which writes the entry: openSection or step for a key, switchView for a view, and navigateLink in deep-link.js for a canvas link."
+          },
+          {
+            "property": "replaceState",
+            "message": "Send the reader there through static/js/place.js, which writes the entry: openSection or step for a key, switchView for a view, and navigateLink in deep-link.js for a canvas link."
+          }
+        ]
+      }
     }
   ],
   "ignorePatterns": [

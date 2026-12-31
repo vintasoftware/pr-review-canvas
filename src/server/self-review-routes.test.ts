@@ -34,10 +34,12 @@ import {
 } from '../testing/fakes.js'
 import {
   BASE_SHA,
+  CANVAS_COMMENT,
   ghFor42,
   gitFor42,
   gitForLocal,
   HEAD_SHA,
+  sharedGithub,
   SYNTHETIC_DIFF,
   syntheticArtifact,
 } from '../testing/synthetic.js'
@@ -80,14 +82,6 @@ const INLINE = {
   html_url: 'https://github.com/acme/widgets/pull/42#discussion_r5001',
 }
 
-const CANVAS_COMMENT = {
-  id: 6001,
-  user: { login: 'octocat' },
-  body: 'canvas',
-  created_at: '2026-09-10T12:00:00Z',
-  html_url: 'https://github.com/acme/widgets/pull/42#issuecomment-6001',
-}
-
 function gh(extra: Parameters<typeof ghFor42>[0] = {}): FakeGh {
   return ghFor42({
     ...extra,
@@ -97,28 +91,6 @@ function gh(extra: Parameters<typeof ghFor42>[0] = {}): FakeGh {
       ...extra.postRoutes,
     },
   })
-}
-
-/** The pull request on GitHub, whose comments every clone given this fake reads and writes. */
-function sharedGithub(now: () => Date) {
-  const comments = new Map<number, typeof CANVAS_COMMENT>()
-  const pull = { ...GH_PULL, head: { ...GH_PULL.head } }
-  const save = ghPost(body => {
-    const saved = { ...CANVAS_COMMENT, ...(body as object), updated_at: now().toISOString() }
-    comments.set(saved.id, saved)
-    return saved
-  })
-  const forge = gh({
-    routes: {
-      'repos/acme/widgets/pulls/42': ghHandler(() => pull),
-      'repos/acme/widgets/issues/42/comments': ghHandler(() => [...comments.values()]),
-    },
-    postRoutes: {
-      'repos/acme/widgets/issues/42/comments': save,
-      'repos/acme/widgets/issues/comments/6001': save,
-    },
-  })
-  return { forge, comments, pull }
 }
 
 async function withCanvas(

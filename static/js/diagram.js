@@ -4,7 +4,6 @@
 // `securityLevel: 'strict'`, and its SVG goes through DOMPurify before it reaches the page.
 // Model text is untrusted, so mermaid's own escaping is not the only barrier.
 import DOMPurify from 'dompurify'
-import { navigateLink } from './deep-link.js'
 import { chevronHtml, esc } from './dom.js'
 import { linkLabel, parseLink } from './links.js'
 import { diagramKind } from './mermaid-fences.js'
@@ -148,7 +147,7 @@ export function findNodeGroups(body, nodeId) {
 /**
  * Makes the drawn nodes of one placeholder clickable, from its sidecar map. The link itself is
  * parsed first, so only the four canvas forms reach the page, and it lands on `data-link`, which
- * the delegated handler reads: mermaid's own `click` directives stay off.
+ * `initDeepLinks` follows: mermaid's own `click` directives stay off.
  * @param {HTMLElement} node the `.diagram` element
  * @returns {number} how many groups became links
  */
@@ -172,21 +171,6 @@ export function attachNodeLinks(node) {
     }
   }
   return attached
-}
-
-/**
- * Follows the node link under an event, if there is one. Click and Enter both arrive here.
- * @param {Event} event
- * @returns {boolean} true when a link was followed
- */
-export function activateNodeLink(event) {
-  const target = event.target instanceof Element ? event.target.closest('.diagram-body [data-link]') : null
-  const href = target?.getAttribute('data-link') ?? null
-  if (href === null) {
-    return false
-  }
-  event.preventDefault()
-  return navigateLink(href)
 }
 
 /**
@@ -713,23 +697,11 @@ export function initDiagrams(root, opts = {}) {
     root.addEventListener(
       'click',
       event => {
-        if (activateNodeLink(event)) {
-          return
-        }
         const chevron =
           event.target instanceof Element ? event.target.closest('.diagram > .diagram-h > .chev') : null
         const node = chevron?.closest('.diagram')
         if (node instanceof HTMLElement) {
           void toggleDiagram(node, pass)
-        }
-      },
-      { signal: clicks.signal }
-    )
-    root.addEventListener(
-      'keydown',
-      event => {
-        if (event instanceof KeyboardEvent && event.key === 'Enter') {
-          activateNodeLink(event)
         }
       },
       { signal: clicks.signal }
