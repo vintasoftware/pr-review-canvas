@@ -1,6 +1,12 @@
 import { once } from 'node:events'
 import { serve } from '@hono/node-server'
-import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type Page,
+  type Request as PageRequest,
+} from '@playwright/test'
 import { createHubApp } from '../src/hub/hub-app.js'
 import { createHub } from '../src/hub/hub.js'
 import type { SettingsInput } from '../src/contract/settings.js'
@@ -76,7 +82,34 @@ async function newPage(context: BrowserContext): Promise<Page> {
   page.clock.install = marks(page.clock.install.bind(page.clock))
   page.addInitScript = marks(page.addInitScript.bind(page))
   page.emulateMedia = marks(page.emulateMedia.bind(page))
+  page.reload = reloadAfterWrites(page)
   return page
+}
+
+/**
+ * The page shows most changes before the server has saved them, and a reload in between reads the old
+ * state. So this `reload` first waits until each write has its answer, or the start of one that streams.
+ */
+function reloadAfterWrites(page: Page): Page['reload'] {
+  const reload = page.reload.bind(page)
+  const waiting = new Set<PageRequest>()
+  // The context's events, since the page's listeners are removed between tests.
+  const context = page.context()
+  context.on('request', request => {
+    if (request.method() !== 'GET') waiting.add(request)
+  })
+  context.on('response', response => waiting.delete(response.request()))
+  context.on('requestfailed', request => waiting.delete(request))
+  // A write that a navigation cut off never reports an end.
+  page.on('domcontentloaded', () => waiting.clear())
+  return async options => {
+    // The page answers after it has reported the requests of the last key or click.
+    await page.evaluate(() => undefined)
+    await expect
+      .poll(() => [...waiting].map(r => `${r.method()} ${r.url()}`), 'writes without an answer')
+      .toEqual([])
+    return reload(options)
+  }
 }
 
 export const test = base.extend<

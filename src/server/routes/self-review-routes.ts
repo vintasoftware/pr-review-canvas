@@ -16,7 +16,7 @@ import { type PrLoader, runDiscovery } from '../bundle.js'
 import type { AppContext } from '../context.js'
 import { AppError } from '../errors.js'
 import { oneAtATime } from '../one-at-a-time.js'
-import { parseHeadShaQuery, parseTargetKey, requirePrNumber } from './api.js'
+import { parseHeadShaQuery, parseTargetKey, requirePrNumber } from './params.js'
 import { requireSameDiff } from '../../review/sign-off-guards.js'
 import { mentionsCanvas, postOnPr, readBody } from './review-routes.js'
 

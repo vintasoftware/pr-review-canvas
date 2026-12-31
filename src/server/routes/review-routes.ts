@@ -34,7 +34,7 @@ import type { Derived, DiffedCommit } from '../../store/derived-store.js'
 import { LOCAL_CAPABILITIES, type PrLoader } from '../bundle.js'
 import type { AppContext } from '../context.js'
 import { AppError } from '../errors.js'
-import { parseTargetKey, requirePrNumber } from './api.js'
+import { parseTargetKey, requirePrNumber } from './params.js'
 
 const ReviewedBodySchema = z.object({
   reviewed: z.boolean(),
