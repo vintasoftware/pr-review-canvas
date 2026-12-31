@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { parseUnifiedDiff, toFileEntry } from '../src/git/diff-collector.js'
-import type { FakeGit } from '../src/testing/fakes.js'
+import type { FakeGit, TestContext } from '../src/testing/fakes.js'
 import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from '../src/testing/synthetic.js'
 import { expect, test } from './fixtures.js'
 
@@ -56,36 +56,37 @@ for (const layerView of ['all', 'one', 'points'] as const) {
   }
 }
 
+/** A canvas whose first layer ends with a file of 150 lines, which the overview links to. */
+const withLargeFile = async ({ ctx }: TestContext) => {
+  const longDiff = [
+    'diff --git a/src/large.ts b/src/large.ts',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/src/large.ts',
+    '@@ -0,0 +1,150 @@',
+    ...Array.from({ length: 150 }, (_, i) => `+export const value${i + 1} = ${i + 1}`),
+    '',
+  ].join('\n')
+  const git = ctx.git as FakeGit
+  git.options.diffs![`${BASE_SHA}..${HEAD_SHA}`] = SYNTHETIC_DIFF + longDiff
+  const artifact = syntheticArtifact()
+  artifact.files.push(...parseUnifiedDiff(longDiff).map(toFileEntry))
+  artifact.layers[0]!.files.push({
+    path: 'src/large.ts',
+    hunks: ['src_large_ts#1'],
+    isTest: false,
+    annotations: [],
+  })
+  artifact.summary = '[Large file](#file:src/large.ts)'
+  ctx.fixtureArtifact = artifact
+}
+
 for (const skin of ['terminal', 'github']) {
   test(`file links show the start of a tall diff in the ${skin} skin and support Back`, async ({
     page,
     chatServer,
   }) => {
-    const server = await chatServer({
-      setup: async ({ ctx }) => {
-        const longDiff = [
-          'diff --git a/src/large.ts b/src/large.ts',
-          'new file mode 100644',
-          '--- /dev/null',
-          '+++ b/src/large.ts',
-          '@@ -0,0 +1,150 @@',
-          ...Array.from({ length: 150 }, (_, i) => `+export const value${i + 1} = ${i + 1}`),
-          '',
-        ].join('\n')
-        const git = ctx.git as FakeGit
-        git.options.diffs![`${BASE_SHA}..${HEAD_SHA}`] = SYNTHETIC_DIFF + longDiff
-        const artifact = syntheticArtifact()
-        artifact.files.push(...parseUnifiedDiff(longDiff).map(toFileEntry))
-        artifact.layers[0]!.files.push({
-          path: 'src/large.ts',
-          hunks: ['src_large_ts#1'],
-          isTest: false,
-          annotations: [],
-        })
-        artifact.summary = '[Large file](#file:src/large.ts)'
-        ctx.fixtureArtifact = artifact
-      },
-    })
+    const server = await chatServer({ setup: withLargeFile })
     await page.goto(`${server.url}?skin=${skin}`)
     const link = page.locator('#overview').getByRole('link', { name: 'Large file', exact: true })
     await expect(link).toBeVisible()
@@ -243,6 +244,25 @@ test.describe('the page opens where the address says', () => {
         await startsInSight(page, target)
       })
     }
+
+    test('a target near the end of the page, once the file before it has drawn', async ({
+      page,
+      chatServer,
+    }) => {
+      // The target cannot reach the top of this window, so the file before it is on screen, and draws.
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const server = await chatServer({ setup: withLargeFile })
+      for (const [hash, target] of [
+        ['#layer-other', '#layer-other-h'],
+        ['#point-p-2', 'tr.ifind[data-fingerprint="fp-2"]'],
+        ['#file-src_new_ts', '#file-src_new_ts-h'],
+      ] as const) {
+        await page.goto('about:blank')
+        await page.goto(server.url + hash)
+        await expect(page.locator('#L-src_large_ts-new-150')).toBeAttached()
+        await startsInSight(page, target)
+      }
+    })
 
     test('the keys go on from there, and a refresh in place keeps the scroll', async ({
       page,
