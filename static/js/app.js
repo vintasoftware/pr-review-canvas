@@ -306,6 +306,7 @@ export class PrAppElement extends HTMLElement {
     const url = new URL(location.href)
     if (url.searchParams.has('generate')) {
       url.searchParams.delete('generate')
+      // oxlint-disable-next-line no-restricted-properties -- drops the flag; the reader stays where they are.
       history.replaceState(history.state, '', url)
       this.generation?.open(bundle)
     }
