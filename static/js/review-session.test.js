@@ -8,7 +8,7 @@ import { createReviewSession } from './review-session.js'
 const artifact = syntheticArtifact()
 const BASE = emptyState('2026-09-10T12:00:00.000Z')
 /** The marks of two cards. */
-const [A, B] = ['src/app.ts:src_app_ts#1', 'src/new.ts:src_new_ts#1']
+const [A, B] = ['src/app.ts:modified#1', 'src/new.ts:added#1']
 
 /**
  * @param {Partial<import('./review-session.js').SessionApi>} api
@@ -541,7 +541,7 @@ it('names the canvas diff with every mark, and keeps its own marks over ones key
         expect(input).toMatchObject(canvas)
         return answers({
           ...BASE,
-          reviewed: withMarks({}, [...marks, 'elsewhere.ts:elsewhere_ts#1'], true),
+          reviewed: withMarks({}, [...marks, 'elsewhere.ts:modified#1'], true),
           reviewedCanvasSha: canvas.canvasSha,
           reviewedMergeBaseSha: answerBases.shift(),
         })
@@ -552,7 +552,7 @@ it('names the canvas diff with every mark, and keeps its own marks over ones key
   await s.setReviewed([A], true)
   expect(s.state.reviewed).toEqual({ [A]: true })
   await s.setReviewed([B], true)
-  expect(s.state.reviewed).toEqual({ [B]: true, 'elsewhere.ts:elsewhere_ts#1': true })
+  expect(s.state.reviewed).toEqual({ [B]: true, 'elsewhere.ts:modified#1': true })
 })
 
 it('accepts legacy state without a revision or pending list and sends the viewed canvas SHA', async () => {

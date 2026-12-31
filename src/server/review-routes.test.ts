@@ -138,7 +138,7 @@ describe('state routes', () => {
 
   it('keeps two files apart whose paths have the same key', async () => {
     const app = createApp(t.ctx)
-    const [dash, underscore] = ['src/a-b.ts:src_a_b_ts#1', 'src/a_b.ts:src_a_b_ts_2#1'] as const
+    const [dash, underscore] = ['src/a-b.ts:modified#1', 'src/a_b.ts:modified#1'] as const
     const set = async (mark: string, reviewed: boolean) =>
       (
         await json<StateResponse>(

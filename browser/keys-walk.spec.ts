@@ -1,4 +1,5 @@
 import type { Page, Request } from '@playwright/test'
+import { syntheticArtifact } from '../src/testing/synthetic.js'
 import { expect, test } from './fixtures.js'
 
 // Random walks over the review page that check one rule: `d`, `r` and `R` change nothing off screen.
@@ -8,9 +9,12 @@ const STEPS = 40
 // Picked out of the first twelve: all their walks fail on the code from before #216.
 const SEEDS = [1, 3, 8, 9]
 
+/** The status of each file of the canvas, by its key, as the marks of its chunks name it. */
+const STATUS = Object.fromEntries(syntheticArtifact().files.map(f => [f.key, f.status]))
+
 /** What the keys may change: the cards and points on screen, as `writeOf` names a write of them. */
 const inReach = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(status => {
     const shown = (selector: string) =>
       [...document.querySelectorAll<HTMLElement>(`main ${selector}`)].filter(el => {
         const { top, bottom } = el.getBoundingClientRect()
@@ -20,15 +24,17 @@ const inReach = (page: Page) =>
     const marks = (card: HTMLElement) =>
       [...card.querySelectorAll<HTMLElement>('[data-hunks]')].flatMap(diff => {
         const { path } = diff.closest<HTMLElement>('article.file')!.dataset
-        return diff.dataset['hunks']!.split(',').map(chunk => `${path}:${chunk}`)
+        return diff.dataset['hunks']!.split(',').map(
+          chunk => `${path}:${chunk.replace(/^\w+/, key => status[key]!)}`
+        )
       })
     return [
       ...shown(':is(section.layer, article.file)').map(card => `/reviewed ${marks(card).join()}`),
       ...shown('[data-point]').map(point => `/points/${point.dataset['fingerprint']}/dismissed`),
       // `r` on a point marks the file that holds its line, which can be off screen.
-      ...shown('#point-p-1.is-focused').map(() => '/reviewed src/app.ts:src_app_ts#1'),
+      ...shown('#point-p-1.is-focused').map(() => '/reviewed src/app.ts:modified#1'),
     ]
-  })
+  }, STATUS)
 
 /** A write's path, with the marks it makes or takes back. */
 const writeOf = (request: Request) => {

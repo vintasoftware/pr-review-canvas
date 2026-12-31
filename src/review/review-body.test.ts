@@ -44,7 +44,7 @@ describe('stateForCanvas', () => {
     const canvas = { headSha: HEAD_SHA, mergeBaseSha: 'b'.repeat(40) }
     const marked = {
       ...emptyState('2026-09-10T12:00:00.000Z'),
-      reviewed: withMarks({}, ['x.ts:x_ts#1'], true),
+      reviewed: withMarks({}, ['x.ts:modified#1'], true),
       reviewedCanvasSha: HEAD_SHA,
     }
     expect(stateForCanvas({ ...marked, reviewedMergeBaseSha: canvas.mergeBaseSha }, canvas)).toEqual({

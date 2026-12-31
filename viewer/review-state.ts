@@ -4,8 +4,9 @@
 // names the repository, the pull request, the reader, or a file: the key and each mark are stored as
 // their SHA-256, and a mark is read back through the canvas on screen (`learn`).
 import { type PrState, PrStateSchema } from '../src/contract/state.js'
+import type { ShownCanvas } from '../src/review/carry-marks.js'
 import type { StatePersistence } from '../src/store/state-store.js'
-import { marksOf, type ShownFile, withMarks } from '../static/js/progress.js'
+import { marksOf, withMarks } from '../static/js/progress.js'
 
 function browserStorage(name: 'localStorage'): Storage | null {
   try {
@@ -27,7 +28,7 @@ const hashedMark = (mark: string): Promise<string> =>
 
 export interface BrowserState extends StatePersistence<string> {
   /** Lets the marks of `artifact`'s cards read back under their names. */
-  learn(artifact: { layers: ReadonlyArray<{ files: readonly ShownFile[] }> }): Promise<void>
+  learn(artifact: ShownCanvas): Promise<void>
   /** The attention point each of `key`'s drafts came from, by the draft's id on GitHub. */
   links(key: string): Promise<Record<string, string>>
   setLinks(key: string, links: Record<string, string>): Promise<void>
@@ -62,7 +63,7 @@ export function browserState(marks: Storage | null = browserStorage('localStorag
 
   return {
     async learn(artifact) {
-      const shown = artifact.layers.flatMap(layer => marksOf(layer.files))
+      const shown = artifact.layers.flatMap(layer => marksOf(layer.files, artifact.files))
       await Promise.all(shown.map(async mark => names.set(await sha256(mark), mark)))
     },
     async read(key) {

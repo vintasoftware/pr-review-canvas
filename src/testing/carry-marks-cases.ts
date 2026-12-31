@@ -2,9 +2,10 @@
 // (src/review/carry-marks.test.ts) and against what the viewer keeps in the browser
 // (viewer/carry-marks.test.ts): both sides apply the same rule, so they answer each case the same.
 import { isReviewed, marksOf } from '../../static/js/progress.js'
-import { hunkId, sanitizeKey } from '../contract/keys.js'
+import { hunkId } from '../contract/keys.js'
 import type { ReviewArtifact } from '../contract/review-artifact.js'
 import { emptyState, type PrState } from '../contract/state.js'
+import { parseUnifiedDiff, toFileEntry } from '../git/diff-collector.js'
 import type { MarksForCanvas } from '../review/carry-marks.js'
 import type { DiffedCommit } from '../store/derived-store.js'
 import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from './synthetic.js'
@@ -12,7 +13,40 @@ import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from './synthet
 /** The head's diff when it changes src/app.ts and nothing else. */
 export const TOUCHED_APP = SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3')
 
-/** The files of each layer, by its key, each with the chunks of it the layer shows. */
+/** Two paths with the same key, which a diff that has both tells apart by their order. */
+export const TWINS = ['src/a-b.ts', 'src/a_b.ts'] as const
+
+/** The part of a diff that adds a file. */
+export const addedDiff = (file: string): string =>
+  [
+    `diff --git a/${file} b/${file}`,
+    'new file mode 100644',
+    'index 0000000..3333333',
+    '--- /dev/null',
+    `+++ b/${file}`,
+    '@@ -0,0 +1 @@',
+    '+export const twin = 1',
+    '',
+  ].join('\n')
+
+/** The parts of a diff that replace `a.txt`, which holds `text`, by a symbolic link. */
+const deletedDiff = (text: string): string =>
+  [
+    'diff --git a/a.txt b/a.txt',
+    'deleted file mode 100644',
+    'index 3333333..0000000',
+    '--- a/a.txt',
+    '+++ /dev/null',
+    '@@ -1 +0,0 @@',
+    `-${text}`,
+    '',
+  ].join('\n')
+const LINK_DIFF = addedDiff('a.txt').replace('100644', '120000')
+
+/**
+ * The files of each layer, by its key, each with the chunks of it the layer shows. A path that the diff
+ * lists twice goes with a status: `a.txt deleted`.
+ */
 type Split = Record<string, Record<string, number[]>>
 
 /** How the synthetic canvas splits its diff: `src/app.ts` has a chunk in each layer. */
@@ -21,39 +55,45 @@ export const SPLIT = {
   other: { 'src/app.ts': [2], 'src/new.ts': [1], 'src/gone.ts': [1] },
 }
 
-/** The canvas of `headSha`, its diff split into layers by `split`. */
-export function canvasOf(headSha: string, split: Split = SPLIT): ReviewArtifact {
+/** The canvas of `headSha`, whose diff is `diff`, split into layers by `split`. */
+export function canvasOf(headSha: string, split: Split = SPLIT, diff = SYNTHETIC_DIFF): ReviewArtifact {
   const artifact = syntheticArtifact()
   const layer = artifact.layers[0]!
+  const diffFiles = parseUnifiedDiff(diff).map(toFileEntry)
   return {
     ...artifact,
     pr: { ...artifact.pr, headSha },
+    files: diffFiles,
     layers: Object.entries(split).map(([key, files]) => ({
       ...layer,
       id: key,
       key,
       kind: key === 'other' ? 'other' : 'layer',
-      files: Object.entries(files).map(([path, chunks]) => ({
-        path,
-        hunks: chunks.map(n => hunkId(sanitizeKey(path), n)),
-        isTest: false,
-        annotations: [],
-      })),
+      files: Object.entries(files).map(([name, chunks]) => {
+        const file = diffFiles.find(f => f.path === name || `${f.path} ${f.status}` === name)!
+        const hunks = chunks.map(n => hunkId(file.key, n))
+        return { path: file.path, hunks, isTest: false, annotations: [] }
+      }),
     })),
   }
 }
 
-/** The marks of cards of a canvas split by `split`, each named as `<layer>` or `<layer> <path>`. */
-export const cardMarks = (split: Split, ...cards: string[]): string[] =>
-  canvasOf(HEAD_SHA, split).layers.flatMap(layer =>
-    marksOf(layer.files.filter(f => cards.includes(layer.key) || cards.includes(`${layer.key} ${f.path}`)))
+/** The marks of cards of a canvas, each named as `<layer>` or `<layer> <path>`. */
+export const cardMarks = ({ layers, files }: ReviewArtifact, ...cards: string[]): string[] =>
+  layers.flatMap(layer =>
+    marksOf(
+      layer.files.filter(f => cards.includes(layer.key) || cards.includes(`${layer.key} ${f.path}`)),
+      files
+    )
   )
 
 /** The cards of `artifact` that `state` shows as reviewed, named as `cardMarks` takes them. */
 export const reviewedCards = (artifact: ReviewArtifact, state: PrState): string[] =>
   artifact.layers.flatMap(layer => [
-    ...(isReviewed(marksOf(layer.files), state) ? [layer.key] : []),
-    ...layer.files.filter(f => isReviewed(marksOf([f]), state)).map(f => `${layer.key} ${f.path}`),
+    ...(isReviewed(marksOf(layer.files, artifact.files), state) ? [layer.key] : []),
+    ...layer.files
+      .filter(f => isReviewed(marksOf([f], artifact.files), state))
+      .map(f => `${layer.key} ${f.path}`),
   ])
 
 /**
@@ -82,7 +122,7 @@ export const markedOn = (diff: DiffedCommit, marks: string[]): PrState => ({
 export function carryMarksCases(side: MarksSide): void {
   /**
    * The cards that show as reviewed on the head's canvas, split by `to`, after `cards` were marked on
-   * a canvas split by `from`: OLD's, or of the diff `on`.
+   * a canvas split by `from`: OLD's, or of the commit `on`, whose diff is `onDiff`.
    */
   const follow = async (
     cards: string[],
@@ -90,21 +130,23 @@ export function carryMarksCases(side: MarksSide): void {
       from = SPLIT,
       to = SPLIT,
       on = OLD,
+      onDiff = SYNTHETIC_DIFF,
       headDiff = SYNTHETIC_DIFF,
     }: {
       from?: Split
       to?: Split
       on?: DiffedCommit
+      onDiff?: string
       headDiff?: string
     }
   ) => {
-    const artifact = canvasOf(HEAD_SHA, to)
+    const artifact = canvasOf(HEAD_SHA, to, headDiff)
     const marks = await side({
       diffs: [
-        [on, SYNTHETIC_DIFF],
+        [on, onDiff],
         [HEAD, headDiff],
       ],
-      stored: markedOn(on, cardMarks(from, ...cards)),
+      stored: markedOn(on, cardMarks(canvasOf(on.headSha, from, onDiff), ...cards)),
       artifact,
     })
     return { cards: reviewedCards(artifact, marks.state), ...marks }
@@ -132,7 +174,7 @@ export function carryMarksCases(side: MarksSide): void {
 
   it('drops the marks when this machine cannot read the diff they were made on', async () => {
     const artifact = canvasOf(HEAD_SHA)
-    const stored = markedOn(OLD, cardMarks(SPLIT, APP_TEST))
+    const stored = markedOn(OLD, cardMarks(artifact, APP_TEST))
     const marks = await side({ diffs: [[HEAD, SYNTHETIC_DIFF]], stored, artifact })
     expect(marks.state.reviewed).toEqual({})
     expect(marks.carriedFrom).toBeUndefined()
@@ -176,6 +218,40 @@ export function carryMarksCases(side: MarksSide): void {
       'renamed src/new-name.ts',
       'renamed src/app.test.ts',
     ])
+  })
+
+  it('keeps the mark of a file when one whose path has the same key joins the diff, or leaves it', async () => {
+    const [alone, both] = [{ twins: { [TWINS[1]]: [1] } }, { twins: { [TWINS[0]]: [1], [TWINS[1]]: [1] } }]
+    const [aloneDiff, bothDiff] = [addedDiff(TWINS[1]), TWINS.map(addedDiff).join('')]
+    const read = `twins ${TWINS[1]}`
+    const joins = await follow([read], { from: alone, onDiff: aloneDiff, to: both, headDiff: bothDiff })
+    expect(joins.cards).toEqual([read])
+    const leaves = await follow([read], { from: both, onDiff: bothDiff, to: alone, headDiff: aloneDiff })
+    expect(leaves.cards).toEqual(['twins', read])
+  })
+
+  describe('a file replaced by a symbolic link, its two parts in two layers and only the first read', () => {
+    const both = { gone: { 'a.txt deleted': [1] }, link: { 'a.txt added': [1] } }
+    const onDiff = deletedDiff('one') + LINK_DIFF
+    const later = { from: both, onDiff, on: { ...HEAD, mergeBaseSha: 'c'.repeat(40) } }
+
+    it.each([
+      ['on this very diff', { ...later, on: HEAD }],
+      ['on another base with the same change', later],
+    ])('shows the first alone as reviewed %s', async (_name, input) => {
+      const { cards } = await follow(['gone'], { ...input, to: both, headDiff: onDiff })
+      expect(cards).toEqual(['gone', 'gone a.txt'])
+    })
+
+    it('shows neither when the replaced file has other text on the new base', async () => {
+      const headDiff = deletedDiff('two') + LINK_DIFF
+      expect((await follow(['gone'], { ...later, to: both, headDiff })).cards).toEqual([])
+    })
+
+    it('does not show the link as reviewed when the new base has no such file', async () => {
+      const to = { link: both.link }
+      expect((await follow(['gone'], { ...later, to, headDiff: LINK_DIFF })).cards).toEqual([])
+    })
   })
 
   it('opens a layer merged from two of which one was read, and keeps the files that were', async () => {

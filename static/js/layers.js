@@ -463,13 +463,13 @@ export function wireCardReveal(root) {
  * @param {LayerFile} lf
  * @param {FileEntry | undefined} entry
  * @param {Layer} layer
- * @param {{ hunkIndex: Map<string, { layer: Layer, index: number }>, paths: ReadonlySet<string>, cardId: string, state?: PrState, keepOpen?: boolean }} ctx
+ * @param {{ hunkIndex: Map<string, { layer: Layer, index: number }>, paths: ReadonlySet<string>, cardId: string, reviewed?: boolean, keepOpen?: boolean }} ctx
  *   `cardId` is the card's id, as the page order names it (`cardIds` in nav.js)
  * @returns {string}
  */
 export function renderFileCard(lf, entry, layer, ctx) {
   const key = entry?.key ?? sanitizeKey(lf.path)
-  const cardReviewed = ctx.state !== undefined && isReviewed(marksOf([lf]), ctx.state)
+  const cardReviewed = ctx.reviewed === true
   const collapsed = startCollapsed || cardReviewed || (collapsesAt(lf, foldLevel) && ctx.keepOpen !== true)
   const id = ctx.cardId
   const pills = entry
@@ -555,6 +555,7 @@ export function renderLayerSection(layer, index, artifact, files, state, ctx) {
       return renderFileCard(lf, byPath.get(lf.path), layer, {
         ...ctx,
         cardId,
+        reviewed: isReviewed(marksOf([lf], artifact.files), state),
         keepOpen: cardKeepsOpen(lf, layer.id, artifact, commentPaths),
       })
     })
@@ -577,7 +578,7 @@ export function renderLayerSection(layer, index, artifact, files, state, ctx) {
           )
           .join('')}</span>`
       : ''
-  const reviewed = layerProgress(layer, state) === 'done'
+  const reviewed = layerProgress(layer, artifact.files, state) === 'done'
   // A reviewed layer starts closed; with startCollapsed, so does every layer after the first.
   const collapsed = reviewed || (startCollapsed && semanticIndex > 0)
   return (

@@ -15,19 +15,22 @@ import type { Derived } from '../store/derived-store.js'
  * The two sides are matched by path, and each side's patch is read through its own key. A key is
  * the sanitized path, and two paths can sanitize to the same key (`a-b.ts` and `a_b.ts`), which
  * `uniqueKey` then separates by the order the files appear in that one diff. The same key can
- * therefore name different files in two diffs; the path cannot.
+ * therefore name different files in two diffs; the path cannot. One path can have two entries in a
+ * diff, since git lists a file replaced by a symbolic link as deleted and as added. It is unchanged
+ * only when both are.
  */
 export function fileDelta(basis: Derived, head: Derived): FileDelta {
-  const byPath = (d: Derived) => new Map(d.files.map(f => [f.path, f]))
+  const byPath = (d: Derived) => Map.groupBy(d.files, f => f.path)
   const basisFiles = byPath(basis)
   const headFiles = byPath(head)
   const delta: FileDelta = { unchanged: [], changed: [], added: [], removed: [] }
-  for (const [path, headFile] of headFiles) {
-    const basisFile = basisFiles.get(path)
-    if (basisFile === undefined) {
+  for (const [path, now] of headFiles) {
+    const before = basisFiles.get(path)
+    if (before === undefined) {
       delta.added.push(path)
     } else if (
-      sameFileChange(basisFile, basis.patches[basisFile.key], headFile, head.patches[headFile.key])
+      before.length === now.length &&
+      now.every(f => before.some(b => sameFileChange(b, basis.patches[b.key], f, head.patches[f.key])))
     ) {
       delta.unchanged.push(path)
     } else {

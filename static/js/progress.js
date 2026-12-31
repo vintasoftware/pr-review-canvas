@@ -7,18 +7,38 @@
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
 
 /** A file of a layer, with the chunks of it that the layer shows. @typedef {{ path: string, hunks: ReadonlyArray<string> }} ShownFile */
+/** The files of the canvas's diff. @typedef {ReadonlyArray<Pick<import('./contract-types.js').FileEntry, 'key' | 'status'>>} DiffFiles */
+
+/** @type {WeakMap<DiffFiles, Map<string, string>>} */
+const statusMaps = new WeakMap()
 
 /**
- * The marks of files' cards: one for each chunk they show, as `<path>:<hunk id>`. The exact path is in
- * it because a hunk id holds only the path's key, which can name another path in another diff. The hunk
- * id is whole because its number alone can name two chunks of one path: git lists a file replaced by a
- * symbolic link as deleted and as added. `MARK_RE` in the state store validates this grammar at the
- * route.
+ * Each file's status in a diff, by its key. Kept for the diff, since the page asks at every key press.
+ * @param {DiffFiles} diff
+ */
+function statusesIn(diff) {
+  const statuses = statusMaps.get(diff) ?? new Map(diff.map(f => [f.key, f.status]))
+  statusMaps.set(diff, statuses)
+  return statuses
+}
+
+/**
+ * The marks of files' cards: one for each chunk they show, as `<path>:<status>#<n>`, the nth chunk of
+ * that file. The path alone does not name one file of a diff: git lists a file replaced by a symbolic
+ * link as deleted and as added. The key in a hunk id does, but only in its own diff, where another path
+ * can have taken it. `MARK_RE` in the state store validates this grammar at the route.
  * @param {ReadonlyArray<ShownFile>} files
+ * @param {DiffFiles} diff
  * @returns {string[]}
  */
-export function marksOf(files) {
-  return files.flatMap(f => f.hunks.map(chunk => `${f.path}:${chunk}`))
+export function marksOf(files, diff) {
+  const statuses = statusesIn(diff)
+  return files.flatMap(f =>
+    f.hunks.map(chunk => {
+      const at = chunk.lastIndexOf('#')
+      return `${f.path}:${statuses.get(chunk.slice(0, at))}${chunk.slice(at)}`
+    })
+  )
 }
 
 /**
@@ -48,11 +68,12 @@ export function withMarks(reviewed, marks, made) {
 
 /**
  * @param {Layer} layer
+ * @param {DiffFiles} diff
  * @param {PrState} state
  * @returns {'done' | 'partial' | 'none'}
  */
-export function layerProgress(layer, state) {
-  const reviewed = filesReviewed(layer, state)
+export function layerProgress(layer, diff, state) {
+  const reviewed = filesReviewed(layer, diff, state)
   return reviewed === 0 ? 'none' : reviewed === layer.files.length ? 'done' : 'partial'
 }
 
@@ -63,7 +84,7 @@ export function layerProgress(layer, state) {
  */
 export function progressSummary(artifact, state) {
   const layers = artifact.layers.filter(l => l.kind !== 'other')
-  const done = layers.filter(l => layerProgress(l, state) === 'done').length
+  const done = layers.filter(l => layerProgress(l, artifact.files, state) === 'done').length
   const total = layers.length
   return { done, total, percent: total === 0 ? 0 : Math.round((done / total) * 100) }
 }
@@ -71,8 +92,9 @@ export function progressSummary(artifact, state) {
 /**
  * Files reviewed in a layer, for the rail meta ("2 of 3 files").
  * @param {Layer} layer
+ * @param {DiffFiles} diff
  * @param {PrState} state
  */
-export function filesReviewed(layer, state) {
-  return layer.files.filter(f => isReviewed(marksOf([f]), state)).length
+export function filesReviewed(layer, diff, state) {
+  return layer.files.filter(f => isReviewed(marksOf([f], diff), state)).length
 }

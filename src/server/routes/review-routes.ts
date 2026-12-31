@@ -242,7 +242,7 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     const body = await readBody(
       c.req.raw,
       ReviewedBodySchema,
-      '{ "marks": ["<path>:<hunk id>"], "reviewed": true }'
+      '{ "marks": ["<path>:<status>#<n>"], "reviewed": true }'
     )
     // A mark is made against the canvas on screen, which for a local review is the snapshot the
     // page was drawn from, not whatever the working tree holds a keystroke later.

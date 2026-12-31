@@ -347,7 +347,7 @@ export function syntheticArtifact(): ReviewArtifact {
 }
 
 /** The marks of the synthetic canvas's layer "Run path", one for each of its files. */
-export const RUN_PATH_MARKS = marksOf(syntheticArtifact().layers[0]!.files)
+export const RUN_PATH_MARKS = marksOf(syntheticArtifact().layers[0]!.files, syntheticArtifact().files)
 /** The first of them: the chunk of `src/app.ts` that the layer shows. */
 export const APP_MARK = RUN_PATH_MARKS[0]!
 

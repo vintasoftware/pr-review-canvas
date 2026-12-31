@@ -114,7 +114,7 @@ async function walk(seed: number): Promise<void> {
     (artifact?.layers ?? [])
       .flatMap(layer => layer.files)
       .map(file => ({
-        reviewed: isReviewed(marksOf([file]), state),
+        reviewed: isReviewed(marksOf([file], artifact!.files), state),
         code: file.hunks.map(chunk => `${chunk} ${codeOf(canvas!.manifest!, file.path)}`),
       }))
   const reviewedCode = (page: PrBundle) => cardsOf(page).flatMap(card => (card.reviewed ? card.code : []))
@@ -198,7 +198,7 @@ async function walk(seed: number): Promise<void> {
       const diff = canvas!.manifest!
       const layer = pick(artifact!.layers)
       const files = pick([layer.files, [pick(layer.files)]])
-      const marks = marksOf(files)
+      const marks = marksOf(files, artifact!.files)
       const canvasDiff = { canvasSha: canvas!.headSha, canvasMergeBaseSha: diff.mergeBaseSha }
       await write(clone, 'PUT', '/reviewed', { marks, reviewed: true, ...canvasDiff })
       state.reviewed = withMarks(state.reviewed, marks, true)

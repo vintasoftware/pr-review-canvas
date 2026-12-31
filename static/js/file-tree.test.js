@@ -51,7 +51,7 @@ describe('changedFiles', () => {
   it('reads the reviewed marks of each part, and drops the points acted on', () => {
     const marked = {
       ...state,
-      reviewed: withMarks({}, ['src/app.ts:src_app_ts#2'], true),
+      reviewed: withMarks({}, ['src/app.ts:modified#2'], true),
       dismissed: { 'fp-1': { at: 'x' } },
     }
     const app = changedFiles(artifact, artifact.files, marked).find(f => f.path === 'src/app.ts')
@@ -86,10 +86,10 @@ describe('fileReviewed', () => {
 
   it('counts the parts in semantic layers, never the Other layer', () => {
     expect(reviewedOf([])).toBe(false)
-    expect(reviewedOf(['src/app.ts:src_app_ts#2'])).toBe(false)
+    expect(reviewedOf(['src/app.ts:modified#2'])).toBe(false)
     expect(reviewedOf([APP_MARK])).toBe(true)
     // A file held only by the Other layer, or by none, is neither reviewed nor not.
-    expect(reviewedOf(['src/gone.ts:src_gone_ts#1'], 'src/gone.ts')).toBeNull()
+    expect(reviewedOf(['src/gone.ts:deleted#1'], 'src/gone.ts')).toBeNull()
     expect(reviewedOf([], 'assets/logo.png')).toBeNull()
   })
 
@@ -117,9 +117,9 @@ describe('fileReviewed', () => {
       ['run-path', 0, 'file-src_app_ts'],
       ['more', 1, 'file-src_app_ts-more'],
     ])
-    const half = app('src/app.ts:src_app_ts#2')
+    const half = app('src/app.ts:modified#2')
     expect(half === undefined ? undefined : fileReviewed(half)).toBe(false)
-    const both = app('src/app.ts:src_app_ts#2', APP_MARK)
+    const both = app('src/app.ts:modified#2', APP_MARK)
     expect(both === undefined ? undefined : fileReviewed(both)).toBe(true)
   })
 })

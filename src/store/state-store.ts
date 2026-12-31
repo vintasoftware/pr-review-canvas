@@ -70,7 +70,7 @@ export interface SetReviewedOptions {
   carried?: Readonly<Record<string, true>> | undefined
 }
 
-/** `<path>:<hunk id>`, as `marksOf` writes it. */
+/** `<path>:<status>#<n>`, as `marksOf` writes it. */
 export const MARK_RE = /^[^]+:\w+#\d+$/
 
 /** Ids only have to be unique inside one state file; the clock and the counter make them so. */

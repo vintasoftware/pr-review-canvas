@@ -294,7 +294,7 @@ describe('the review routes', () => {
   it('builds the url, the method, and the body of every state call', async () => {
     const f = fakeFetch(200, { prNumber: 42, state: {} })
     await fetchState(42, { fetchImpl: f.impl })
-    await putReviewed(42, ['src/app.ts:src_app_ts#1'], true, { fetchImpl: f.impl })
+    await putReviewed(42, ['src/app.ts:modified#1'], true, { fetchImpl: f.impl })
     await putDismissed(42, 'fp/1', true, { fetchImpl: f.impl })
     await putDismissed(42, 'fp-2', false, { reason: 'fine', fetchImpl: f.impl })
     await putThreadHidden(42, 1001, true, { fetchImpl: f.impl })
@@ -307,7 +307,7 @@ describe('the review routes', () => {
     ])
     expect(f.calls.map(c => c.init?.body)).toEqual([
       undefined,
-      '{"marks":["src/app.ts:src_app_ts#1"],"reviewed":true}',
+      '{"marks":["src/app.ts:modified#1"],"reviewed":true}',
       '{"dismissed":true}',
       '{"dismissed":false,"reason":"fine"}',
       '{"hidden":true}',
@@ -512,7 +512,7 @@ describe('streamChat', () => {
 
 it('pins reviewed-state writes to the selected canvas commit', async () => {
   const f = fakeFetch(200, {})
-  const marks = ['src/app.ts:src_app_ts#1']
+  const marks = ['src/app.ts:modified#1']
   await putReviewed(42, marks, true, { headSha: 'abc123', fetchImpl: f.impl })
   expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({ marks, reviewed: true, headSha: 'abc123' })
   const diff = { mergeBaseSha: 'b'.repeat(40), canvasSha: 'c'.repeat(40), canvasMergeBaseSha: 'd'.repeat(40) }
@@ -550,7 +550,7 @@ it('sends a pending-review lifecycle and resolution through the default fetch wi
     const answer = await api.putSettled(42, 'point/one', { settled: true, reason: 'covered', comment: false })
     expect(answer.issueComments).toEqual([])
     await api.fetchCheckouts()
-    await api.putReviewed(42, ['a.ts:a_ts#1'], true, { canvasSha: 'basis' })
+    await api.putReviewed(42, ['a.ts:modified#1'], true, { canvasSha: 'basis' })
     expect(f.calls.map(c => [c.url, c.init?.method])).toEqual([
       ['/api/prs/42/pending', 'POST'],
       ['/api/prs/42/pending/id%2Fwith%20spaces', 'PATCH'],
@@ -562,7 +562,7 @@ it('sends a pending-review lifecycle and resolution through the default fetch wi
     ])
     expect(JSON.parse(String(f.calls[1]?.init?.body))).toEqual({ body: 'edited' })
     expect(JSON.parse(String(f.calls.at(-1)?.init?.body))).toEqual({
-      marks: ['a.ts:a_ts#1'],
+      marks: ['a.ts:modified#1'],
       reviewed: true,
       canvasSha: 'basis',
     })

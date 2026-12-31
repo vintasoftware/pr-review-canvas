@@ -6,11 +6,12 @@ import type { PrState } from '../contract/state.js'
 import type { AppContext } from '../server/context.js'
 import type { Derived, DiffedCommit } from '../store/derived-store.js'
 import { marksOn } from '../../static/js/diff-identity.js'
-import { marksOf, type ShownFile, withMarks } from '../../static/js/progress.js'
+import { type DiffFiles, marksOf, type ShownFile, withMarks } from '../../static/js/progress.js'
 import { fileDelta } from './file-delta.js'
 
-/** A canvas, as much as its marks need: the files of its layers. */
-interface ShownCanvas {
+/** A canvas, as much as its marks need: the files of its diff and of its layers. */
+export interface ShownCanvas {
+  files: DiffFiles
   layers: ReadonlyArray<{ files: readonly ShownFile[] }>
 }
 
@@ -48,7 +49,7 @@ export async function marksFrom(
   }
   const unchanged = new Set(fileDelta(markedDiff, diff).unchanged)
   const shown = artifact.layers.flatMap(layer => layer.files).filter(f => unchanged.has(f.path))
-  const followed = marksOf(shown).filter(mark => stored.reviewed[mark] === true)
+  const followed = marksOf(shown, artifact.files).filter(mark => stored.reviewed[mark] === true)
   if (followed.length === 0) {
     return dropped
   }

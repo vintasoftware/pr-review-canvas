@@ -43,9 +43,9 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   layout, and the inline switch), and every field of the settings dialog's Reading tab stay in
   `localStorage`. The dialog draws only that tab: the viewer reads no project config. No name a
   reader could read is written there: the storage key holds the SHA-256 of the repository, the
-  pull request number, and the login, and a mark holds the SHA-256 of its file and chunk id. The
-  viewer reads marks back through the canvas on screen. Commit SHAs, point fingerprints, and
-  comment ids are opaque and stay as they are. The browser keeps no comment text.
+  pull request number, and the login, and a mark is the SHA-256 of a file's path and status with a
+  chunk's number. The viewer reads marks back through the canvas on screen. Commit SHAs, point
+  fingerprints, and comment ids are opaque and stay as they are. The browser keeps no comment text.
 - Marks made on a canvas follow onto a later one by the local app's
   [rules](../docs/reference.md#incremental-canvases) (`marksFrom` in `src/review/carry-marks.ts`).
   The diff of the canvas they were made on comes from GitHub's compare. The state follows the local

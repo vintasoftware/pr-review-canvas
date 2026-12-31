@@ -3,7 +3,15 @@
 // marks are on the new canvas for the code that did not change, however many canvases their machine
 // missed, the page says where they came from, and the first mark on the new canvas keeps them.
 import type { PrBundle, StateResponse } from '../contract/api.js'
-import { canvasOf, cardMarks, reviewedCards, SPLIT, TOUCHED_APP } from '../testing/carry-marks-cases.js'
+import {
+  addedDiff,
+  canvasOf,
+  cardMarks,
+  reviewedCards,
+  SPLIT,
+  TOUCHED_APP,
+  TWINS,
+} from '../testing/carry-marks-cases.js'
 import {
   type FakeGit,
   ghHandler,
@@ -34,6 +42,7 @@ const WHOLE_APP = { ...SPLIT, 'run-path': { ...SPLIT['run-path'], 'src/app.ts': 
 let t: TestContext
 let git: FakeGit
 let head: string
+let headDiff: string
 let pushes: number
 afterEach(() => t.cleanup())
 
@@ -57,13 +66,14 @@ beforeEach(async () => {
 /** The author pushes a commit that makes the pull request's diff `diff`. */
 function push(diff: string): string {
   head = String(++pushes).repeat(40)
+  headDiff = diff
   moveFakeHead(git, { headSha: head, mergeBaseSha: BASE_SHA, diff })
   return head
 }
 
 /** The author's canvas of the head reaches this machine: generated from `basis`, or from a blank page. */
 async function canvasArrives(basis?: string, split: Parameters<typeof canvasOf>[1] = SPLIT): Promise<void> {
-  const artifact = canvasOf(head, split)
+  const artifact = canvasOf(head, split, headDiff)
   await t.ctx.canvases.write(
     head,
     basis === undefined ? artifact : { ...artifact, basisCanvasSha: basis },
@@ -96,7 +106,7 @@ async function mark(card: string, split: Parameters<typeof canvasOf>[1] = SPLIT)
     method: 'PUT',
     headers: HEADERS,
     body: JSON.stringify({
-      marks: cardMarks(split, card),
+      marks: cardMarks(canvasOf(head, split, headDiff), card),
       reviewed: true,
       headSha: head,
       mergeBaseSha: BASE_SHA,
@@ -152,7 +162,7 @@ it('keeps the carried marks when the reviewer marks something on the new canvas'
   await canvasArrives(missed)
   await open()
   const { state } = await mark(APP)
-  expect(state.reviewed).toEqual(withMarks({}, cardMarks(SPLIT, APP, APP_TEST), true))
+  expect(state.reviewed).toEqual(withMarks({}, cardMarks(canvasOf(third), APP, APP_TEST), true))
   expect(state.reviewedCanvasSha).toBe(third)
   // They are the new canvas's own marks now, so the page names no other, and the next skip starts there.
   const page = await open()
@@ -205,24 +215,13 @@ it("never shows it on the same commit's canvas generated again either (#241)", a
 })
 
 it('keeps the mark off a file that joins the layer under a path with the same key', async () => {
-  const added = (file: string) =>
-    [
-      `diff --git a/${file} b/${file}`,
-      'new file mode 100644',
-      'index 0000000..3333333',
-      '--- /dev/null',
-      `+++ b/${file}`,
-      '@@ -0,0 +1 @@',
-      '+export const twin = 1',
-      '',
-    ].join('\n')
-  const [dash, underscore] = ['src/a-b.ts', 'src/a_b.ts'] as const
-  push(added(dash))
+  const [dash, underscore] = TWINS
+  push(addedDiff(dash))
   const alone = { twins: { [dash]: [1] } }
   await canvasArrives(undefined, alone)
   await open()
   await mark('twins', alone)
-  push(added(dash) + added(underscore))
+  push(addedDiff(dash) + addedDiff(underscore))
   await canvasArrives(undefined, { twins: { [dash]: [1], [underscore]: [1] } })
   expect((await open()).cards).toEqual([`twins ${dash}`])
 })

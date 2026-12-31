@@ -60,7 +60,7 @@ export const PrStateSchema = z.preprocess(
      */
     rev: z.number().int().nonnegative().optional(),
     /**
-     * The chunks the reviewer read, each as `<path>:<hunk id>` (`marksOf` in `progress.js`). Older
+     * The chunks the reviewer read, each as `<path>:<status>#<n>` (`marksOf` in `progress.js`). Older
      * tool versions wrote ids of layers and files here, which no chunk has, so they count for nothing.
      */
     reviewed: z.record(z.string(), z.literal(true)),

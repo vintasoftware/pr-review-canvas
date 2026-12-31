@@ -412,13 +412,13 @@ it('keeps review marks per canvas, and dismissals and hidden threads, in the bro
   // A mark made on another canvas starts the marks again.
   const other = (
     await call('PUT', '/api/prs/42/reviewed', {
-      marks: ['src/new.ts:src_new_ts#1'],
+      marks: ['src/new.ts:added#1'],
       reviewed: true,
       canvasSha: OLD_HEAD,
       canvasMergeBaseSha: BASE_SHA,
     })
   ).body as StateResponse
-  expect(other.state.reviewed).toEqual({ 'src/new.ts:src_new_ts#1': true })
+  expect(other.state.reviewed).toEqual({ 'src/new.ts:added#1': true })
 })
 
 it("asks GitHub a signed-in reader's login once per token, so a mark waits on no request", async () => {

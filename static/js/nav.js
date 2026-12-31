@@ -39,7 +39,7 @@ export function buildNavOrder(artifact) {
       layerKey: layer.key,
       key: layer.key,
       other,
-      marks: marksOf(layer.files),
+      marks: marksOf(layer.files, artifact.files),
     })
     for (const f of layer.files) {
       const key = keys.get(f.path) ?? sanitizeKey(f.path)
@@ -56,7 +56,7 @@ export function buildNavOrder(artifact) {
         path: f.path,
         isTest: f.isTest,
         other,
-        marks: marksOf([f]),
+        marks: marksOf([f], artifact.files),
       })
     }
   }

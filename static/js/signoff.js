@@ -48,7 +48,7 @@ export function signoffDisabledReason(event, artifact, state) {
  */
 function unreviewedReason(artifact, state) {
   const [first, ...rest] = artifact.layers.filter(
-    l => l.kind !== 'other' && layerProgress(l, state) !== 'done'
+    l => l.kind !== 'other' && layerProgress(l, artifact.files, state) !== 'done'
   )
   if (first === undefined) {
     return null

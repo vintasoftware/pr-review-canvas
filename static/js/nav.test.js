@@ -66,7 +66,7 @@ describe('buildNavOrder', () => {
         layerKey: 'other',
         key: 'other',
         other: true,
-        marks: ['src/app.ts:src_app_ts#2', 'src/new.ts:src_new_ts#1', 'src/gone.ts:src_gone_ts#1'],
+        marks: ['src/app.ts:modified#2', 'src/new.ts:added#1', 'src/gone.ts:deleted#1'],
       },
       {
         kind: 'file',
@@ -77,7 +77,7 @@ describe('buildNavOrder', () => {
         path: 'src/app.ts',
         isTest: false,
         other: true,
-        marks: ['src/app.ts:src_app_ts#2'],
+        marks: ['src/app.ts:modified#2'],
       },
       {
         kind: 'file',
@@ -88,7 +88,7 @@ describe('buildNavOrder', () => {
         path: 'src/new.ts',
         isTest: false,
         other: true,
-        marks: ['src/new.ts:src_new_ts#1'],
+        marks: ['src/new.ts:added#1'],
       },
       {
         kind: 'file',
@@ -99,7 +99,7 @@ describe('buildNavOrder', () => {
         path: 'src/gone.ts',
         isTest: false,
         other: true,
-        marks: ['src/gone.ts:src_gone_ts#1'],
+        marks: ['src/gone.ts:deleted#1'],
       },
     ])
   })

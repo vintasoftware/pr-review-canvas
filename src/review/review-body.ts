@@ -62,7 +62,7 @@ export function reviewedDiff(found: CanvasLookup, pr: Pr, manifest: CanvasManife
 
 /** The layers a human still has to look at. Empty means approve is allowed. */
 export function unreviewedLayers(artifact: ReviewArtifact, state: PrState): Layer[] {
-  return artifact.layers.filter(l => l.kind !== 'other' && layerProgress(l, state) !== 'done')
+  return artifact.layers.filter(l => l.kind !== 'other' && layerProgress(l, artifact.files, state) !== 'done')
 }
 
 function section(title: string, items: string[]): string {
@@ -108,7 +108,7 @@ export function buildReviewBody(input: ReviewBodyInput): string {
     return drafts.trimEnd()
   }
   const layers = artifact.layers.filter(l => l.kind !== 'other')
-  const reviewed = layers.filter(l => layerProgress(l, state) === 'done')
+  const reviewed = layers.filter(l => layerProgress(l, artifact.files, state) === 'done')
   const dismissed = artifact.points.filter(p => state.dismissed[p.fingerprint] !== undefined)
   const urls = new Map<number, string>()
   for (const c of [...comments.reviewComments, ...comments.issueComments]) {

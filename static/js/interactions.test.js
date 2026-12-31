@@ -1832,7 +1832,7 @@ describe('keyboard', () => {
     expect(root.querySelector('.is-focused')?.id).toBe('file-src_new_ts')
     expect(second?.hasAttribute('hidden')).toBe(false)
 
-    const reviewed = { ...BASE, reviewed: withMarks({}, ['src/new.ts:src_new_ts#1'], true) }
+    const reviewed = { ...BASE, reviewed: withMarks({}, ['src/new.ts:added#1'], true) }
     wirings.splice(0).forEach(w => w.stop())
     const again = setup({ artifact: withSecondLayer(), state: reviewed })
     key('j')
