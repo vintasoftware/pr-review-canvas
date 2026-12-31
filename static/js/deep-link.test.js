@@ -5,8 +5,9 @@
 import { emptyState } from '../../src/contract/state.js'
 import { toPatchMap } from '../../src/git/diff-collector.js'
 import { SYNTHETIC_FILES, syntheticArtifact } from '../../src/testing/synthetic.js'
-import { decodeHash, followLink, initDeepLinks } from './deep-link.js'
+import { followLink, initDeepLinks } from './deep-link.js'
 import { wireCardReveal } from './layers.js'
+import { decodeHash } from './links.js'
 import { renderMarkdown } from './markdown.js'
 
 const NOW = new Date('2026-09-10T12:00:00.000Z')

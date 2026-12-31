@@ -10,10 +10,10 @@
 // page to its layers, with a note that says so. With `all` this module does nothing.
 import { cssEscape } from './anchors.js'
 import { toast } from './commands.js'
-import { decodeHash, plainClick } from './deep-link.js'
-import { focusLanding, landOn, scrollIntoViewSafe } from './dom.js'
+import { focusLanding, landOn, plainClick, scrollIntoViewSafe } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { getRenderContext, openCard, scrollToDrawn } from './layers.js'
+import { decodeHash } from './links.js'
 import {
   clearStop,
   layerNavHtml,

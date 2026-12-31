@@ -71,6 +71,21 @@ export function parseLink(href) {
 }
 
 /**
+ * The fragment with its percent escapes resolved, for a browser that hands back an encoded hash.
+ * A path holds `/`, `:` and `-`, which the parser reads raw, and a malformed escape is left as
+ * written rather than throwing.
+ * @param {string} hash
+ * @returns {string}
+ */
+export function decodeHash(hash) {
+  try {
+    return decodeURIComponent(hash)
+  } catch {
+    return hash
+  }
+}
+
+/**
  * Every link found in a markdown text, in order. Matches the `#…` inside `](…)` and bare links
  * that stand on their own (surrounded by whitespace or at the edges).
  * @param {string} markdown
