@@ -104,29 +104,6 @@ export function flash(el, ms = 2000) {
 }
 
 /**
- * Moves the focus to where a followed link landed, as the browser does for a plain fragment, so
- * the keyboard and a screen reader carry on from there. An element that takes no focus of its own
- * takes it from code only.
- * @param {HTMLElement} el
- */
-export function focusLanding(el) {
-  if (!el.hasAttribute('tabindex')) {
-    el.tabIndex = -1
-  }
-  el.focus({ preventScroll: true })
-  landOn(el)
-}
-
-/**
- * Says the reader is on `el` now: `landed` goes up from it, and the review screen's keys act on it.
- * The keyboard focus stays where it is.
- * @param {HTMLElement} el
- */
-export function landOn(el) {
-  el.dispatchEvent(new CustomEvent('landed', { bubbles: true }))
-}
-
-/**
  * A plain left click the page is free to take over. A modified click is the reader asking the
  * browser for a new tab or window.
  * @param {MouseEvent} event

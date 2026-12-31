@@ -30,7 +30,7 @@ import {
 } from './composer.js'
 import { commentHtml, setThreadCollapsed, threadRowHtml } from './diff-decorations.js'
 import { conversationHtml } from './overview.js'
-import { flash, focusLanding, scrollIntoViewSafe } from './dom.js'
+import { qs, scrollIntoViewSafe } from './dom.js'
 import { currentHost, hostLabel, isPendingOnHost, isViewer, setPendingOnHost } from './host.js'
 import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
@@ -47,7 +47,6 @@ import {
   pathSet,
   refreshCardDecorations,
   refreshFolds,
-  scrollToDrawn,
   setCardCollapsed,
   setCardRenderedHook,
   redrawDiffs,
@@ -56,10 +55,21 @@ import {
   setRenderContext,
   updateRenderState,
 } from './layers.js'
-import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
-import { inHiddenSection, isPageSection } from './place.js'
+import { buildNavOrder, layerOf, step } from './nav.js'
 import { issueCommentHtml } from './overview.js'
 import { pendingCount, pendingLabel, refreshPendingBar, refreshResolvedDrafts } from './pending.js'
+import {
+  focusOn,
+  focusOnScreen,
+  inHiddenSection,
+  isPageSection,
+  jumpTo,
+  keyTarget,
+  lastFocused,
+  readingCard,
+  stepTo,
+  stickyTop,
+} from './place.js'
 import { refreshReviewPanel } from './review-panel.js'
 import {
   applyPointStates,
@@ -111,30 +121,6 @@ const STEPS = {
   'prev-layer': ['layer', -1],
   'next-file': ['file', 1],
   'prev-file': ['file', -1],
-}
-/** How far below the top of the screen a card's top may sit and still be the one being read. */
-const READING_SLACK = 16
-
-/**
- * An element's top in viewport pixels, or null when it is not drawn: hidden, in a closed details,
- * whose content keeps its size, or on a page without layout.
- * @param {Element} el
- */
-function drawnTop(el) {
-  const rect = el.getBoundingClientRect()
-  return (rect.width === 0 && rect.height === 0) || !el.checkVisibility() ? null : rect.top
-}
-
-/**
- * The element, or when it is not drawn the nearest one around it that is and has an id, such as its card.
- * @param {Element | null} el
- */
-function drawnAround(el) {
-  let node = el
-  while (node !== null && drawnTop(node) === null) {
-    node = node.parentElement?.closest('[id]') ?? null
-  }
-  return node
 }
 
 /**
@@ -297,9 +283,6 @@ export function wireReview(root, session, opts = {}) {
   const readReviewBody = opts.fetchReviewBody ?? fetchReviewBody
   /** @type {Selection | null} */
   let selection = null
-  /** The element that holds the focus ring: a card, an attention point, or a point's row. */
-  /** @type {HTMLElement | null} */
-  let focusedEl = null
   let pendingG = false
   /** The card toggle the last single click flipped, so the second click of a double-click can undo it. */
   /** @type {HTMLElement | null} */
@@ -451,114 +434,13 @@ export function wireReview(root, session, opts = {}) {
   // A card drawn later carries posting commands of its own, which the same rules apply to.
   setCardRenderedHook(card => applyCapabilityGating(card, session.capabilities))
 
-  /** The height of the outdated-canvas bar, which sticks to the top of the screen over the cards. */
-  const stickyTop = () => {
-    const bar = root.querySelector('.outdated-bar')
-    return bar === null ? 0 : bar.getBoundingClientRect().height
-  }
   const stopPaddingUnderBar = padUnderStickyBar(doc, root.querySelector('.outdated-bar'))
 
-  /** @param {string} id */
-  const byId = id => root.querySelector(`#${cssEscape(id)}`)
-
   /**
-   * Makes `el` what the keys act on, in place of what they acted on before.
-   * @param {HTMLElement | null} el
-   * @param {boolean} [ringed] whether it shows the ring
+   * @param {string} id
+   * @returns {HTMLElement | null}
    */
-  const setFocused = (el, ringed = true) => {
-    for (const marked of Array.from(root.querySelectorAll('.is-focused'))) {
-      marked.classList.remove('is-focused')
-    }
-    focusedEl = el
-    el?.classList.toggle('is-focused', ringed)
-  }
-
-  /**
-   * Where the reader landed, by a link or as one section took the place of another, is what the keys
-   * act on next. It is ringed as a key's step is when it took the focus from the keyboard; after a
-   * click it has no ring.
-   * @param {Event} event
-   */
-  const onLanded = event => {
-    if (event.target instanceof HTMLElement) {
-      setFocused(event.target, event.target.matches(':focus-visible'))
-    }
-  }
-
-  /**
-   * @param {Element | null} el
-   * @param {ScrollLogicalPosition | null} [block] `start` for a card, `center` for a point, and
-   *   null for what a stop of the one-point view shows, which the stop already put on screen
-   * @param {{ openTarget?: boolean }} [reveal] `openTarget: false` keeps a closed card closed
-   */
-  const focusItem = (el, block = 'start', reveal = {}) => {
-    if (el instanceof HTMLElement && block !== null) {
-      // Scrolls first, which opens what hides the element: a hidden element cannot take the
-      // focus, and showing its section lands there. `reveal` can keep the card itself closed.
-      scrollToDrawn(root, el, block, reveal)
-    }
-    setFocused(el instanceof HTMLElement ? el : null)
-    if (el instanceof HTMLElement) {
-      // The ring follows the keyboard, so the focus does too: a screen reader reads the card
-      // the reader moved to instead of the command they pressed the key on.
-      el.tabIndex = -1
-      el.focus({ preventScroll: true })
-    }
-  }
-
-  /**
-   * The element last focused, while it is still on the page, shown or not: where a step between
-   * points goes on from. What a key acts on is `here`.
-   */
-  const focused = () => (focusedEl?.isConnected === true ? focusedEl : null)
-
-  /**
-   * The card at the top of the screen, or null on a page without layout.
-   * @param {ReadonlyArray<NavItem>} order
-   */
-  const readingCard = order => {
-    const reading = readingItem(
-      order,
-      item => {
-        const card = byId(item.id)
-        return card === null ? null : drawnTop(card)
-      },
-      stickyTop() + READING_SLACK
-    )
-    return reading === null ? null : byId(reading.id)
-  }
-
-  /**
-   * Where the item in focus shows: the item, or what holds it when it is not drawn. A point shows in
-   * two places, its card and its row in the diff. Null once the reader has scrolled both away, or on
-   * to a card inside the item.
-   * @param {ReadonlyArray<NavItem>} order
-   * @returns {Element | null}
-   */
-  const focusOnScreen = order => {
-    const card = readingCard(order)
-    if (card === null) {
-      return focused()
-    }
-    const line = stickyTop() + READING_SLACK
-    const el = drawnAround(focused())
-    const point = el?.closest('[data-point]')?.getAttribute('data-point') ?? ''
-    const row = drawnAround(root.querySelector(`tr[data-point="${cssEscape(point)}"]`))
-    const shown = [el, row].find(place => {
-      if (place === null || (place !== card && place.contains(card))) return false
-      const { top, bottom } = place.getBoundingClientRect()
-      return bottom > line && top < window.innerHeight
-    })
-    return shown ?? null
-  }
-
-  /**
-   * What the keys act on and the layers and files step from: the item in focus where it shows, else
-   * the card at the top of the screen.
-   * @param {ReadonlyArray<NavItem>} order
-   */
-  const here = order => focusOnScreen(order) ?? readingCard(order)
+  const byId = id => qs(`#${cssEscape(id)}`, root)
 
   /**
    * The attention point that holds an element, in its card or in its row in the diff.
@@ -604,7 +486,7 @@ export function wireReview(root, session, opts = {}) {
   const stepPoint = (order, points, direction) => {
     // From the item in focus itself, not from where it shows: a point's row comes after the other
     // points of its layer, and a point just dismissed may not be drawn.
-    const from = focusOnScreen(order) === null ? readingCard(order) : focused()
+    const from = focusOnScreen(root, order) === null ? readingCard(root, order) : lastFocused()
     /** @type {Set<Element>} */
     const drawn = new Set()
     /**
@@ -649,7 +531,7 @@ export function wireReview(root, session, opts = {}) {
     if (found !== undefined) {
       // A point of the Other layer has only its row, which the inline switch may hide.
       goToHidden(found.el)
-      focusItem(found.el, 'center')
+      stepTo(root, /** @type {HTMLElement} */ (found.el), 'center')
     }
   }
 
@@ -818,7 +700,7 @@ export function wireReview(root, session, opts = {}) {
           const next = nextUnreviewedTarget(root, session, parts.card.id, kind)
           if (next instanceof HTMLElement) {
             // The next card opens, but not a file that the reading level hides whole.
-            focusItem(next, 'start', { openTarget: !hiddenByLevel(next) })
+            stepTo(root, next, 'start', { openTarget: !hiddenByLevel(next) })
           }
         }
       }
@@ -1030,13 +912,14 @@ export function wireReview(root, session, opts = {}) {
   const relayout = layout => {
     const keepPlace = holdReadingPlace()
     const restoreComposer = liftComposer(root)
-    const ringed = focused()?.closest('tr.ifind')?.getAttribute('data-fingerprint') ?? null
+    const ringed = lastFocused()?.closest('tr.ifind')?.getAttribute('data-fingerprint') ?? null
     setDrawnDiffLayout(layout)
     redrawDiffs(root)
     restoreComposer()
     markSelection(root, selection)
-    if (ringed !== null)
-      focusItem(root.querySelector(`tr.ifind[data-fingerprint="${cssEscape(ringed)}"]`), null)
+    const row =
+      ringed === null ? null : root.querySelector(`tr.ifind[data-fingerprint="${cssEscape(ringed)}"]`)
+    if (row instanceof HTMLElement) focusOn(row, true)
     keepPlace()
   }
 
@@ -1050,7 +933,7 @@ export function wireReview(root, session, opts = {}) {
       return () => {}
     }
     const x = box.left + box.width / 2
-    const edge = Math.max(box.top, stickyTop())
+    const edge = Math.max(box.top, stickyTop(root))
     // Mid-file the file's header sticks over the top of the column and never moves, so the
     // reader's first line is the one under it.
     const header = doc.elementFromPoint(x, edge + FOCUS_GAP)?.closest('.file-h')
@@ -1518,10 +1401,8 @@ export function wireReview(root, session, opts = {}) {
       if (row === null) {
         return
       }
-      // scrollIntoViewSafe raises `reveal-code` first, so a target inside a fold opens on the way.
-      scrollIntoViewSafe(row)
-      flash(row)
-      focusLanding(row)
+      // A target inside a fold opens on the way.
+      jumpTo(row)
     },
     settings: el => {
       opts.openSettings?.(el)
@@ -1638,16 +1519,17 @@ export function wireReview(root, session, opts = {}) {
         // The one-point view walks its stops: j and k the layers' openings, n and p every stop.
         const stop = opts.stepStop?.(direction, s => kind !== 'layer' || s.kind === 'layer')
         if (stop !== undefined) {
-          if (stop !== null) focusItem(stop, null)
+          if (stop !== null) focusOn(stop, true)
           break
         }
-        const item = step(order, itemAround(order, here(order)), kind, direction, isCardShown)
-        if (item !== null) {
-          const el = byId(item.id)
+        const item = step(order, itemAround(order, keyTarget(root, order)), kind, direction, isCardShown)
+        const el = item === null ? null : byId(item.id)
+        if (el !== null) {
           // openAtTop writes the history entry itself.
           const opened = kind === 'layer' && opts.openAtTop?.(el) === true
-          if (kind === 'layer' && !opened) window.history.pushState(null, '', `#${item.id}`)
-          focusItem(el, opened ? null : 'start')
+          if (kind === 'layer' && !opened) window.history.pushState(null, '', `#${el.id}`)
+          if (opened) focusOn(el, true)
+          else stepTo(root, el)
         }
         break
       }
@@ -1658,18 +1540,18 @@ export function wireReview(root, session, opts = {}) {
         const open = new Set(points.map(p => p.id))
         // The section, or a line a link landed on, is not the point: a point shown there is still
         // the next one.
-        const onPoint = (focused()?.closest('[data-point]') ?? null) !== null
+        const onPoint = (lastFocused()?.closest('[data-point]') ?? null) !== null
         const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onPoint)
         if (stop === undefined) {
           stepPoint(order, points, direction)
         } else if (stop !== null) {
-          focusItem(stop, null)
+          focusOn(stop, true)
         }
         break
       }
       case 'toggle': {
         // A point drawn as its title line opens or collapses itself.
-        const at = here(order)
+        const at = keyTarget(root, order)
         const collapsible = at?.closest('[data-point]')
         if (collapsible !== null && collapsible !== undefined && pointCollapses(collapsible)) {
           setPointExpanded(collapsible)
@@ -1687,7 +1569,7 @@ export function wireReview(root, session, opts = {}) {
       case 'reviewed-layer': {
         // A point in focus stands for the file card that holds its line, as with `o`, also once it
         // was acted on, while the page still shows it.
-        const at = here(order)
+        const at = keyTarget(root, order)
         const point = pointAround(session.artifact.points, at)
         const itemId = itemAround(
           order,
@@ -1714,7 +1596,7 @@ export function wireReview(root, session, opts = {}) {
           break
         }
         // With nothing selected, c comments on the line of the attention point in focus while it shows, open or not.
-        const point = pointAround(session.artifact.points, here(order))
+        const point = pointAround(session.artifact.points, keyTarget(root, order))
         const key = point === undefined ? null : keyForPath(point.path)
         if (point !== undefined && key !== null) {
           const target = { key, path: point.path, side: point.side ?? 'new', line: point.line }
@@ -1729,7 +1611,7 @@ export function wireReview(root, session, opts = {}) {
         break
       }
       case 'dismiss': {
-        const point = pointAround(points, here(order))
+        const point = pointAround(points, keyTarget(root, order))
         const button =
           point === undefined
             ? null
@@ -1751,7 +1633,9 @@ export function wireReview(root, session, opts = {}) {
         break
       case 'overview': {
         const el = byId('overview')
-        focusItem(el, opts.openAtTop?.(el) === true ? null : 'start')
+        if (el === null) break
+        if (opts.openAtTop?.(el) === true) focusOn(el, true)
+        else stepTo(root, el)
         break
       }
       case 'help':
@@ -1760,7 +1644,7 @@ export function wireReview(root, session, opts = {}) {
       case 'ask': {
         // `a` asks about whatever is in focus: an attention point, a selection, or the card.
         const chat = opts.chat?.() ?? null
-        const target = askTargetFor(here(order), selection)
+        const target = askTargetFor(keyTarget(root, order), selection)
         if (chat === null) {
           toast(root, NO_CHAT_NOTE, { tone: 'note' })
           break
@@ -1781,7 +1665,6 @@ export function wireReview(root, session, opts = {}) {
 
   root.addEventListener('click', onClick)
   root.addEventListener('change', onChange)
-  root.addEventListener('landed', onLanded)
   root.addEventListener('keydown', stepRailFiles)
   root.addEventListener('pointerdown', /** @type {EventListener} */ (onPointerDown))
   root.addEventListener('pointerover', /** @type {EventListener} */ (onPointerOver))
@@ -1926,7 +1809,6 @@ export function wireReview(root, session, opts = {}) {
       setCardRenderedHook(null)
       root.removeEventListener('click', onClick)
       root.removeEventListener('change', onChange)
-      root.removeEventListener('landed', onLanded)
       root.removeEventListener('keydown', stepRailFiles)
       root.removeEventListener('pointerdown', /** @type {EventListener} */ (onPointerDown))
       root.removeEventListener('pointerover', /** @type {EventListener} */ (onPointerOver))

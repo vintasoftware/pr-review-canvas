@@ -1782,6 +1782,7 @@ describe('keyboard', () => {
     expect(second?.hasAttribute('hidden')).toBe(false)
 
     const reviewed = { ...BASE, reviewed: { 'layer:second': /** @type {const} */ (true) } }
+    wirings.splice(0).forEach(w => w.stop())
     const again = setup({ artifact: withSecondLayer(), state: reviewed })
     key('j')
     for (const press of ['n', 'n', 'n', 'n']) key(press)

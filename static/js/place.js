@@ -10,10 +10,11 @@
 // page to its layers, with a note that says so. With `all` this module does nothing.
 import { cssEscape } from './anchors.js'
 import { toast } from './commands.js'
-import { focusLanding, landOn, plainClick, scrollIntoViewSafe } from './dom.js'
+import { flash, plainClick, scrollIntoViewSafe } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { getRenderContext, openCard, scrollToDrawn } from './layers.js'
 import { decodeHash } from './links.js'
+import { readingItem } from './nav.js'
 import {
   clearStop,
   layerNavHtml,
@@ -29,6 +30,7 @@ import { markRailCurrent, pageSections, SECTION_SELECTOR, sectionRead } from './
 
 /** @typedef {import('./layer-views.js').LayerView} LayerView */
 /** @typedef {import('./layer-views.js').PageView} PageView */
+/** @typedef {import('./nav.js').NavItem} NavItem */
 /** @typedef {import('./point-steps.js').Stop} Stop */
 
 /**
@@ -37,6 +39,170 @@ import { markRailCurrent, pageSections, SECTION_SELECTOR, sectionRead } from './
  * other entry keeps the scroll the browser brings back.
  */
 const STOP_ENTRY = { stop: true }
+
+/** How far below the top of the screen a card's top may sit and still be the one being read. */
+const READING_SLACK = 16
+
+/**
+ * What the keys act on: a card, an attention point, a point's row in the diff, or a line. One for the
+ * page, since a link in the chat or in a diagram moves it too.
+ * @type {HTMLElement | null}
+ */
+let focusedEl = null
+
+/**
+ * The element last focused, while it is still on the page, shown or not: where a step between
+ * points goes on from. What a key acts on is `keyTarget`.
+ */
+export const lastFocused = () => (focusedEl?.isConnected === true ? focusedEl : null)
+
+/**
+ * Makes `el` what the keys act on, in place of what they acted on before. The keyboard focus stays
+ * where it is.
+ * @param {HTMLElement} el
+ * @param {boolean} [ringed] whether it shows the ring: by default when it has the focus from the
+ *   keyboard, and not after a click
+ */
+function landOn(el, ringed = el.matches(':focus-visible')) {
+  // A page with no canvas has no keys to act on anything, so it shows no ring.
+  if (document.querySelector(SECTION_SELECTOR) === null) {
+    return
+  }
+  for (const marked of document.querySelectorAll('.is-focused')) {
+    marked.classList.remove('is-focused')
+  }
+  focusedEl = el
+  el.classList.toggle('is-focused', ringed)
+}
+
+/**
+ * Lands on `el` with the keyboard focus, as the browser moves it for a plain fragment, so a screen
+ * reader reads where the reader went. An element that takes no focus of its own takes it from code only.
+ * @param {HTMLElement} el
+ * @param {boolean} [ringed]
+ */
+export function focusOn(el, ringed) {
+  if (!el.hasAttribute('tabindex')) {
+    el.tabIndex = -1
+  }
+  el.focus({ preventScroll: true })
+  landOn(el, ringed)
+}
+
+/**
+ * Brings the section that holds `el` on screen, scrolls to `el` and lands on it.
+ * @param {HTMLElement} el
+ */
+function goTo(el) {
+  scrollIntoViewSafe(el, 'start')
+  // After the scroll: showing its section landed on the section.
+  landOn(el)
+}
+
+/**
+ * Goes to `el` as a link does, with the focus, and highlights it.
+ * @param {HTMLElement} el
+ * @param {ScrollLogicalPosition} [block]
+ */
+export function jumpTo(el, block) {
+  scrollIntoViewSafe(el, block)
+  flash(el)
+  focusOn(el)
+}
+
+/**
+ * Goes to `el` as a key does, with the ring. The scroll comes first, since it opens what hides `el`: a
+ * hidden element cannot take the focus.
+ * @param {HTMLElement} root
+ * @param {HTMLElement} el
+ * @param {ScrollLogicalPosition} [block] `start` for a card, `center` for a point
+ * @param {{ openTarget?: boolean }} [reveal] `openTarget: false` keeps a closed card closed
+ */
+export function stepTo(root, el, block = 'start', reveal) {
+  scrollToDrawn(root, el, block, reveal)
+  focusOn(el, true)
+}
+
+/**
+ * The height of the outdated-canvas bar, which sticks to the top of the screen over the cards.
+ * @param {ParentNode} root
+ */
+export function stickyTop(root) {
+  return root.querySelector('.outdated-bar')?.getBoundingClientRect().height ?? 0
+}
+
+/**
+ * An element's top in viewport pixels, or null when it is not drawn: hidden, in a closed details,
+ * whose content keeps its size, or on a page without layout.
+ * @param {Element} el
+ */
+function drawnTop(el) {
+  const rect = el.getBoundingClientRect()
+  return (rect.width === 0 && rect.height === 0) || !el.checkVisibility() ? null : rect.top
+}
+
+/**
+ * The element, or when it is not drawn the nearest one around it that is and has an id, such as its card.
+ * @param {Element | null} el
+ */
+function drawnAround(el) {
+  let node = el
+  while (node !== null && drawnTop(node) === null) {
+    node = node.parentElement?.closest('[id]') ?? null
+  }
+  return node
+}
+
+/**
+ * The card at the top of the screen, or null on a page without layout.
+ * @param {ParentNode} root
+ * @param {ReadonlyArray<NavItem>} order
+ */
+export function readingCard(root, order) {
+  const card = (/** @type {NavItem} */ item) => root.querySelector(`#${cssEscape(item.id)}`)
+  const reading = readingItem(
+    order,
+    item => {
+      const el = card(item)
+      return el === null ? null : drawnTop(el)
+    },
+    stickyTop(root) + READING_SLACK
+  )
+  return reading === null ? null : card(reading)
+}
+
+/**
+ * Where the item in focus shows: the item, or what holds it when it is not drawn. A point shows in
+ * two places, its card and its row in the diff. Null once the reader has scrolled both away, or on
+ * to a card inside the item.
+ * @param {ParentNode} root
+ * @param {ReadonlyArray<NavItem>} order
+ * @returns {Element | null}
+ */
+export function focusOnScreen(root, order) {
+  const card = readingCard(root, order)
+  if (card === null) {
+    return lastFocused()
+  }
+  const line = stickyTop(root) + READING_SLACK
+  const el = drawnAround(lastFocused())
+  const point = el?.closest('[data-point]')?.getAttribute('data-point') ?? ''
+  const row = drawnAround(root.querySelector(`tr[data-point="${cssEscape(point)}"]`))
+  const shown = [el, row].find(place => {
+    if (place === null || (place !== card && place.contains(card))) return false
+    const { top, bottom } = place.getBoundingClientRect()
+    return bottom > line && top < window.innerHeight
+  })
+  return shown ?? null
+}
+
+/**
+ * What the keys act on and the layers and files step from: the item in focus where it shows, else
+ * the card at the top of the screen.
+ * @param {ParentNode} root
+ * @param {ReadonlyArray<NavItem>} order
+ */
+export const keyTarget = (root, order) => focusOnScreen(root, order) ?? readingCard(root, order)
 
 /**
  * True for an element in a section the page is not showing, whatever else hides it inside that
@@ -401,7 +567,7 @@ export function initPlace(root, opts) {
       // The focus goes to the target, as the browser moves it for a fragment. After a bar link, it
       // stays on the new bar.
       if (!fromBar && target !== null) {
-        focusLanding(target)
+        focusOn(target)
       }
     },
     { signal: listeners.signal }
@@ -423,9 +589,7 @@ export function initPlace(root, opts) {
       if (el === null || (!wasPoints && showAtTop(el))) return
       if (wasPoints || sectionOf(root, el)?.hidden === true) {
         expandOpenPoint(el)
-        scrollIntoViewSafe(el, 'start')
-        // Showing its section landed on the section.
-        landOn(el)
+        goTo(el)
         return
       }
       revealFragment(win.location.hash)
@@ -478,8 +642,7 @@ export function initPlace(root, opts) {
         const section = sectionFor(shownHash)
         if (section === null || !showAtTop(section)) win.scrollTo({ top: 0 })
       } else if (target !== null) {
-        scrollIntoViewSafe(target, 'start')
-        landOn(target)
+        goTo(target)
       } else {
         win.scrollTo({ top: 0 })
         const top = view === 'all' ? elementForHash(root, '#overview') : null

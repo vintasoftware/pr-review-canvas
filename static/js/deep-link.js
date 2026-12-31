@@ -4,9 +4,10 @@
 // so `…/review/278#line:path/to/file.ts:40` opens the page on that line and a click on a link
 // leaves a URL the reader can share.
 import { cssEscape, drawCard, drawCardOf, drawCardsOf, keyFromPath, nearestRow } from './anchors.js'
-import { flash, focusLanding, plainClick, scrollIntoViewSafe } from './dom.js'
+import { plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { decodeHash, linkTargetId, parseLink } from './links.js'
+import { jumpTo } from './place.js'
 import { markRailCurrent } from './scroll-spy.js'
 
 /**
@@ -72,9 +73,7 @@ function jumpToTarget(target, root) {
   if (!(el instanceof HTMLElement)) {
     return false
   }
-  scrollIntoViewSafe(el, link.kind === 'hunk' ? 'center' : 'start')
-  flash(el)
-  focusLanding(el)
+  jumpTo(el, link.kind === 'hunk' ? 'center' : 'start')
   if (link.kind === 'layer') {
     markRailCurrent(root, layerAnchorId(link.layerKey))
   }
@@ -101,9 +100,7 @@ function jumpToLine(root, link) {
   if (near.approx) {
     near.row.classList.add('is-approx')
   }
-  scrollIntoViewSafe(near.row)
-  flash(near.row)
-  focusLanding(near.row)
+  jumpTo(near.row)
   return true
 }
 
@@ -170,9 +167,7 @@ export function initDeepLinks(root, opts = {}) {
         const el = card === undefined ? null : root.querySelector(`#${cssEscape(card)}`)
         if (el instanceof HTMLElement && plainClick(/** @type {MouseEvent} */ (event))) {
           drawCard(el)
-          scrollIntoViewSafe(el, 'start')
-          flash(el)
-          focusLanding(el)
+          jumpTo(el, 'start')
         }
         return
       }
