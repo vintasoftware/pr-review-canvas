@@ -29,7 +29,7 @@ import { createApp } from './app.js'
 
 const STEPS = 40
 // Picked out of the first forty: all their walks fail on the code from before #191.
-const SEEDS = [21, 23, 36, 39]
+const SEEDS = [5, 6, 23, 39]
 
 /** A draft as it was saved. `code` is its file's change on the page it was written on. */
 interface Draft {
@@ -47,11 +47,10 @@ async function openClone(name: string, git: FakeGit, gh: FakeGh, now: () => Date
   onTestFinished(cleanup)
   const app = createApp(ctx)
   const request = async (method: string, route: string, body?: object) => {
-    const headers = { host: 'localhost:3010', 'content-type': 'application/json' }
     const res = await app.request(`/api/prs/42${route}`, {
       method,
-      headers: { ...headers, 'sec-fetch-site': 'same-origin' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      headers: { host: 'localhost:3010', 'content-type': 'application/json' },
+      body: body === undefined ? null : JSON.stringify(body),
     })
     return { status: res.status, body: await res.json() }
   }
@@ -193,8 +192,8 @@ async function walk(seed: number): Promise<void> {
       draft.body = `edit ${trail.length}`
       // The page offers to move a draft left on an earlier diff to the review's summary.
       draft.inSummary ||= !isOnHead(clone, draft)
-      const inSummary = draft.inSummary ? { inSummary: true } : {}
-      await write(clone, 'PATCH', `/pending/${draft.id}`, { body: draft.body, ...inSummary })
+      const edit = { body: draft.body, inSummary: draft.inSummary || undefined }
+      await write(clone, 'PATCH', `/pending/${draft.id}`, edit)
     },
     mark: async (clone: Clone) => {
       const { canvas, state } = clone.page
@@ -217,9 +216,8 @@ async function walk(seed: number): Promise<void> {
     submit: async (clone: Clone) => {
       const summary = clone.drafts.filter(d => d.inSummary)
       const inline = clone.drafts.filter(d => !d.inSummary)
-      const { body } = (await clone.request('GET', '/review/body')).body
       const refused = !inline.every(d => isOnHead(clone, d))
-      await write(clone, 'POST', '/review', { event: 'COMMENT', body }, refused ? 409 : 201)
+      await write(clone, 'POST', '/review', { event: 'COMMENT' }, refused ? 409 : 201)
       if (refused) return
       const sent = reviews.at(-1)!
       const words = (d: Pick<Draft, 'path' | 'line' | 'body'>) => `${d.path}:${d.line} ${d.body}`
