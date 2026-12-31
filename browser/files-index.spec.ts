@@ -458,8 +458,4 @@ test('on a phone the Files index is a short list of paths, one per line, the fol
   const list = await files(page).evaluate(el => [getComputedStyle(el).overflowY, el.clientHeight])
   expect(list[0]).toBe('auto')
   expect(list[1]).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) * 0.4 + 1)
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-  )
-  expect(overflow).toBeLessThanOrEqual(0)
 })

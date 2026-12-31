@@ -19,7 +19,8 @@ export default defineConfig({
   projects: [
     { name: 'desktop', testIgnore: 'viewer/**', use: { viewport: { width: 1440, height: 900 } } },
     { name: 'tablet', testIgnore: 'viewer/**', use: { viewport: { width: 1100, height: 800 } } },
-    { name: 'mobile', testIgnore: 'viewer/**', use: { viewport: { width: 800, height: 900 } } },
+    // A phone, under the 600px breakpoint, where the chat is full screen.
+    { name: 'mobile', testIgnore: 'viewer/**', use: { viewport: { width: 390, height: 844 } } },
     // The static viewer's production build, made once per run (browser/viewer/build.setup.ts).
     { name: 'viewer-build', testMatch: 'viewer/build.setup.ts' },
     {
