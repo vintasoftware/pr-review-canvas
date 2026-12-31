@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { syntheticArtifact } from '../src/testing/synthetic.js'
 import { expect, test } from './fixtures.js'
 
 /** Where an element's top sits in the viewport, in CSS pixels. */
@@ -102,6 +103,37 @@ for (const layerView of ['all', 'one'] as const) {
     })
   })
 }
+
+test('with a point’s card scrolled off and its row on screen, ] goes to the next card and o opens the file it closed', async ({
+  page,
+  chatServer,
+}) => {
+  const artifact = syntheticArtifact()
+  artifact.points.push({ ...artifact.points[0]!, id: 'p-4', fingerprint: 'fp-4', line: 5 })
+  const { url } = await chatServer({
+    setup: async t => {
+      t.ctx.fixtureArtifact = artifact
+    },
+  })
+  // Short enough for the page to stay where it is when a file closes, tall enough for the row.
+  await page.setViewportSize({ width: 1440, height: 550 })
+  await page.goto(url)
+  const card = page.locator('#point-p-1')
+  const next = page.locator('#point-p-4')
+  await expect(next).toBeAttached()
+  await page.keyboard.press(']')
+  await expect(card).toBeFocused()
+  await next.evaluate(el => el.scrollIntoView({ block: 'start' }))
+  await expect(page.locator('tr[data-point="p-1"]')).toBeInViewport()
+  expect(await card.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(16)
+  const body = page.locator('#file-src_app_ts .file-body')
+  await page.keyboard.press('o')
+  await expect(body).toBeHidden()
+  await page.keyboard.press('o')
+  await expect(body).toBeVisible()
+  await page.keyboard.press(']')
+  await expect(next).toBeFocused()
+})
 
 test('r marks the file at the top of the screen when nothing was ever in focus', async ({
   page,
