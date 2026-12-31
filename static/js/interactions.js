@@ -116,13 +116,13 @@ const STEPS = {
 const READING_SLACK = 16
 
 /**
- * An element's top in viewport pixels, or null when it is not drawn: hidden, or on a page
- * without layout.
+ * An element's top in viewport pixels, or null when it is not drawn: hidden, in a closed details,
+ * whose content keeps its size, or on a page without layout.
  * @param {Element} el
  */
 function drawnTop(el) {
   const rect = el.getBoundingClientRect()
-  return rect.width === 0 && rect.height === 0 ? null : rect.top
+  return (rect.width === 0 && rect.height === 0) || !el.checkVisibility() ? null : rect.top
 }
 
 /**
@@ -495,7 +495,10 @@ export function wireReview(root, session, opts = {}) {
     }
   }
 
-  /** The element last focused, on screen or not, while it is still on the page. The keys use `here`. */
+  /**
+   * The element last focused, while it is still on the page, shown or not: where a step between
+   * points goes on from. What a key acts on is `here`.
+   */
   const focused = () => (focusedEl?.isConnected === true ? focusedEl : null)
 
   /**
@@ -1659,7 +1662,7 @@ export function wireReview(root, session, opts = {}) {
       case 'reviewed-file':
       case 'reviewed-layer': {
         // A point in focus stands for the file card that holds its line, as with `o`, also once it
-        // was acted on and left the open points.
+        // was acted on, while the page still shows it.
         const at = here(order)
         const point = pointAround(session.artifact.points, at)
         const itemId = itemAround(
