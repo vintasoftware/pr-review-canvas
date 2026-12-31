@@ -10,6 +10,13 @@
 - Code you never read could show as reviewed: when a new canvas moved another chunk of a file into a
   layer you had marked, your mark covered the new chunk too, and two files of a layer such as `a-b.ts` and
   `a_b.ts` shared one mark. Each chunk now needs its own.
+- `g o` puts the overview in the address in every view, as its link does, so a reload opens there and
+  Back returns to the place you left. Before, it did so only with one layer at a time. One point at a
+  time, it also keeps the bar over the overview on screen.
+- Going to the place the address already names, with `j`, `k` or a link, leaves nothing extra for Back to
+  undo. Before, Back could seem to do nothing.
+- On a canvas with no attention points, **Read by attention points** keeps showing one section at a time
+  after a click in the rail, Back or Forward. Before, the page switched to the layers.
 - Review marks no longer disappear when the author generated canvases that your machine never had, used
   `--force`, rebased, or moved the pull request to another base, nor when a new canvas renames a layer or
   moves a file to another one. A file keeps its marks while its diff stays the same.

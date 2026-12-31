@@ -656,12 +656,12 @@ export class PrAppElement extends HTMLElement {
   }
 
   /**
-   * The scrollspy marks the section being read in the rail, whatever the rail lists. The one-point
-   * view marks its stop in the rail itself.
+   * The scrollspy marks the section being read in the rail, whatever the rail lists. A page read stop
+   * by stop marks its stop in the rail itself.
    */
   followRail() {
     this.scrollSpy?.stop()
-    this.scrollSpy = this.place?.view === 'points' ? null : initScrollSpy(this)
+    this.scrollSpy = this.place?.inStops === true ? null : initScrollSpy(this)
   }
 
   /** Draws the rail again from the review session's marks and settled points. */
