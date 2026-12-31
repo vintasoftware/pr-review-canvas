@@ -19,7 +19,7 @@ import type { AppContext } from '../context.js'
 import { AppError, logRequestError } from '../errors.js'
 import { SSE_HEADERS, sseStream } from '../sse.js'
 import { isLocalKey, type ReviewKey } from '../../contract/review-key.js'
-import { parseTargetKey } from './api.js'
+import { parseTargetKey } from './params.js'
 
 async function readJsonBody<T>(
   request: Request,

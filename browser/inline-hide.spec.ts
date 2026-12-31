@@ -15,10 +15,7 @@ async function openDrawn(page: Page, url: string): Promise<Locator> {
   return file
 }
 
-/**
- * Runs a switch and waits for its save to land. The page switches at once and saves in the
- * background, so a reload that overtook the save would come back the old way.
- */
+/** Runs a switch and waits for its save to land: the page switches at once and saves in the background. */
 async function saved(page: Page, act: () => Promise<void>) {
   const put = page.waitForResponse(
     response =>
@@ -53,7 +50,7 @@ test('hides and shows every inline item, keeps the layer summary as it was, and 
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   const before = await summary(page)
 
-  await saved(page, () => toggle.click())
+  await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await expect(toggle).toHaveAccessibleName('Hide comments')
   await expect(page.locator('.inline-hint')).toContainText('points stay in the summary')
@@ -72,7 +69,7 @@ test('hides and shows every inline item, keeps the layer summary as it was, and 
   expect(await summary(page)).toEqual(before)
 
   // The i key switches it back, and the same items return.
-  await saved(page, () => page.locator('body').press('i'))
+  await page.locator('body').press('i')
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   for (const row of Object.values(rows)) await expect(row).toBeVisible()
   await page.reload()

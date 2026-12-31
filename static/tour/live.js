@@ -163,8 +163,8 @@ export async function connect(hears) {
       await db.doc(`record/${uid}`).set(signOff)
     },
 
-    /** @param {string[]} ids @returns {Promise<Record<string, { name: string }>>} */
-    names: ids => user.profiles(ids),
+    /** Empty when they cannot be read. @param {string[]} ids @returns {Promise<Record<string, { name: string }>>} */
+    names: ids => user.profiles(ids).catch(() => ({})),
   }
 }
 /** @typedef {NonNullable<Awaited<ReturnType<typeof connect>>>} Live */

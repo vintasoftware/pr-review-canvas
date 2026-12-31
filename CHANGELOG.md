@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `d`, `r`, `R`, `o`, `c` and `a` no longer act on an item that is scrolled off screen or hidden. With no
+  item in focus on screen, they act on the card at the top of the screen, where the step keys already
+  started: `r` marks that file reviewed, and `d` does nothing.
 - **Notifications appear** in the settings dialog (`toastCorner` in `settings.yml`) can move
   notifications to the bottom left, over the foot of the rail, where they keep off the next file's
   **reviewed** checkbox. The default stays the top right.
@@ -9,9 +12,7 @@
   the rows that an index reads, what each role may do, the order of the Tab key, one edit in many places,
   the designs that were weighed, cells with a pointer, what runs inside what, the lines that run under a
   lock, a request and its reply, and one value followed through several files.
-- `d`, `r`, `R`, `o`, `c` and `a` no longer act on an item that is scrolled off screen or hidden. With no
-  item in focus on screen, they act on the card at the top of the screen, where the step keys already
-  started: `r` marks that file reviewed, and `d` does nothing.
+- A new sign-off on a tour shows at once even when its reader's name cannot be loaded, as "Someone".
 
 ## 0.14.0
 

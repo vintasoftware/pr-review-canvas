@@ -126,6 +126,18 @@ function drawnTop(el) {
 }
 
 /**
+ * The element, or when it is not drawn the nearest one around it that is and has an id, such as its card.
+ * @param {Element | null} el
+ */
+function drawnAround(el) {
+  let node = el
+  while (node !== null && drawnTop(node) === null) {
+    node = node.parentElement?.closest('[id]') ?? null
+  }
+  return node
+}
+
+/**
  * False for an element a key should not stop at: inside a closed details, a closed file card, or
  * a layer marked reviewed. A layer the page is not showing, or one not opened yet, does not count:
  * the key lands there and `reveal-code` opens it.
@@ -502,38 +514,51 @@ export function wireReview(root, session, opts = {}) {
   const focused = () => (focusedEl?.isConnected === true ? focusedEl : null)
 
   /**
-   * What the keys step from and act on: the element in focus, or the one around it that shows when
-   * it is not drawn. Once the reader has scrolled that away, or on to a card inside it, the card at
-   * the top of the screen.
+   * The card at the top of the screen, or null on a page without layout.
    * @param {ReadonlyArray<NavItem>} order
-   * @returns {Element | null}
    */
-  const here = order => {
-    const line = stickyTop() + READING_SLACK
+  const readingCard = order => {
     const reading = readingItem(
       order,
       item => {
         const card = byId(item.id)
         return card === null ? null : drawnTop(card)
       },
-      line
+      stickyTop() + READING_SLACK
     )
-    // A page without layout draws nothing.
-    if (reading === null) {
+    return reading === null ? null : byId(reading.id)
+  }
+
+  /**
+   * Where the item in focus shows: the item, or what holds it when it is not drawn. A point shows in
+   * two places, its card and its row in the diff. Null once the reader has scrolled both away, or on
+   * to a card inside the item.
+   * @param {ReadonlyArray<NavItem>} order
+   * @returns {Element | null}
+   */
+  const focusOnScreen = order => {
+    const card = readingCard(order)
+    if (card === null) {
       return focused()
     }
-    /** @type {Element | null} */
-    let el = focused()
-    while (el !== null && drawnTop(el) === null) {
-      el = el.parentElement?.closest('[id]') ?? null
-    }
-    const card = byId(reading.id)
-    if (el === null || el.contains(card)) {
-      return card
-    }
-    const { top, bottom } = el.getBoundingClientRect()
-    return bottom > line && top < window.innerHeight ? el : card
+    const line = stickyTop() + READING_SLACK
+    const el = drawnAround(focused())
+    const point = el?.closest('[data-point]')?.getAttribute('data-point') ?? ''
+    const row = drawnAround(root.querySelector(`tr[data-point="${cssEscape(point)}"]`))
+    const shown = [el, row].find(place => {
+      if (place === null || (place !== card && place.contains(card))) return false
+      const { top, bottom } = place.getBoundingClientRect()
+      return bottom > line && top < window.innerHeight
+    })
+    return shown ?? null
   }
+
+  /**
+   * What the keys act on and the layers and files step from: the item in focus where it shows, else
+   * the card at the top of the screen.
+   * @param {ReadonlyArray<NavItem>} order
+   */
+  const here = order => focusOnScreen(order) ?? readingCard(order)
 
   /**
    * The attention point that holds an element, in its card or in its row in the diff.
@@ -577,10 +602,9 @@ export function wireReview(root, session, opts = {}) {
    * @param {1 | -1} direction
    */
   const stepPoint = (order, points, direction) => {
-    const at = here(order)
-    const last = focused()
-    // A point just dismissed may not be drawn. It still marks the place in the card around it.
-    const from = last !== null && drawnTop(last) === null && at?.contains(last) === true ? last : at
+    // From the item in focus itself, not from where it shows: a point's row comes after the other
+    // points of its layer, and a point just dismissed may not be drawn.
+    const from = focusOnScreen(order) === null ? readingCard(order) : focused()
     /** @type {Set<Element>} */
     const drawn = new Set()
     /**
@@ -1466,7 +1490,7 @@ export function wireReview(root, session, opts = {}) {
     signoff: el => {
       openSignoff(el, signoffEvent(el.getAttribute('data-event')))
     },
-    'signoff-post': el => postSignoff(el),
+    'signoff-post': el => void postSignoff(el),
     'signoff-close': el => {
       el.closest('dialog')?.close()
     },
@@ -1689,7 +1713,7 @@ export function wireReview(root, session, opts = {}) {
           openLineComposer({ ...selection, line: selection.end, startLine: selection.start })
           break
         }
-        // With nothing selected, c comments on the line of the attention point in focus, open or not.
+        // With nothing selected, c comments on the line of the attention point in focus while it shows, open or not.
         const point = pointAround(session.artifact.points, here(order))
         const key = point === undefined ? null : keyForPath(point.path)
         if (point !== undefined && key !== null) {
