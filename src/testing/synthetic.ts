@@ -10,7 +10,9 @@ import {
   type FakeGh,
   type FakeGhOptions,
   type FakeGit,
+  ghHandler,
   ghJson,
+  ghPost,
 } from './fakes.js'
 
 export const HEAD_SHA = 'a'.repeat(40)
@@ -406,6 +408,37 @@ export function ghFor42(extra: FakeGhOptions = {}): FakeGh {
     rawRoutes: { 'repos/acme/widgets': GH_REPO_RESPONSE, ...extra.rawRoutes },
     graphql: extra.graphql ?? [GH_THREADS_PAGE, GH_THREADS_PAGE, GH_THREADS_PAGE],
   })
+}
+
+export const CANVAS_COMMENT = {
+  id: 6001,
+  user: { login: 'octocat' },
+  body: 'canvas',
+  created_at: '2026-09-10T12:00:00Z',
+  html_url: 'https://github.com/acme/widgets/pull/42#issuecomment-6001',
+}
+
+/** The pull request on GitHub, whose comments every clone given this fake reads and writes. */
+export function sharedGithub(now: () => Date, postRoutes: FakeGhOptions['postRoutes'] = {}) {
+  const comments = new Map<number, typeof CANVAS_COMMENT>()
+  const pull = { ...GH_PULL, head: { ...GH_PULL.head } }
+  const save = ghPost(body => {
+    const saved = { ...CANVAS_COMMENT, ...(body as object), updated_at: now().toISOString() }
+    comments.set(saved.id, saved)
+    return saved
+  })
+  const forge = ghFor42({
+    routes: {
+      'repos/acme/widgets/pulls/42': ghHandler(() => pull),
+      'repos/acme/widgets/issues/42/comments': ghHandler(() => [...comments.values()]),
+    },
+    postRoutes: {
+      'repos/acme/widgets/issues/42/comments': save,
+      'repos/acme/widgets/issues/comments/6001': save,
+      ...postRoutes,
+    },
+  })
+  return { forge, comments, pull }
 }
 
 /**
