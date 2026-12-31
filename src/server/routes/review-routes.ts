@@ -116,8 +116,8 @@ async function canvasForSignOff(
 
 /**
  * The marks the state should start from when the next write keys it to `canvas`: none when the
- * marks already describe that canvas, otherwise the ones that may follow it from its basis. The
- * same rule the bundle showed the reviewer, recomputed here rather than taken from the page.
+ * marks already describe that canvas, otherwise the ones that follow onto it. The same rule the
+ * bundle showed the reviewer, recomputed here rather than taken from the page.
  */
 async function adoptedMarks(
   ctx: AppContext,
@@ -270,8 +270,8 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
         'reload the page and try again'
       )
     }
-    // The first mark on a canvas adopts the marks that followed it from the canvas it descends
-    // from, so the page's carried ticks survive the write instead of being replaced.
+    // The first mark on a canvas adopts the marks that followed onto it, so the page's carried ticks
+    // survive the write instead of being replaced.
     const carried = await adoptedMarks(ctx, key, canvas)
     return c.json(stateBody(key, await ctx.state.setReviewed(key, id, body.reviewed, { canvas, carried })))
   })

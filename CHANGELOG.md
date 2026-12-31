@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Code you never read could show as reviewed: when the canvas of a new commit moved another chunk of a
+  file into a layer where you had marked that file, your mark covered the new chunk too. Such a mark is
+  now dropped.
+- Review marks no longer disappear when the author generated canvases that your machine never had, used
+  `--force` on a new commit, or rebased. A file keeps its mark while its diff stays the same and its
+  layer shows no new chunk of it.
 - `d`, `r`, `R`, `o`, `c` and `a` no longer act on an item that is scrolled off screen or hidden. With no
   item in focus on screen, they act on the card at the top of the screen, where the step keys already
   started: `r` marks that file reviewed, and `d` does nothing.

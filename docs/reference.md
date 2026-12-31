@@ -1430,16 +1430,19 @@ The author's resolution of a carried point follows it into the new canvas; a poi
 again comes back unresolved, because its code or the code it links to changed.
 Review marks do not follow a point: they follow files and layers, by the rules below.
 
-The canvas records only which basis it came from. Your server decides which review marks follow,
-using the two canvases and your clone:
+No canvas states what anyone reviewed. When the canvas on screen is of another commit than the one
+you marked, your server compares the two:
 
 - A file's mark follows when the file is in both canvases, under the same layer key, with a
-  byte-identical patch.
-- A layer's mark follows only when the layer has exactly the same files and none changed.
+  byte-identical patch, and the layer shows no chunk of it that it did not show before.
+- A layer's mark follows only when the layer has exactly the same files and each passes that test.
 
-The canvas you marked is compared directly with the one on screen, so marks survive any number of
-regenerations in between. When a mark follows, the page names the canvas you made it on. If your
-machine lacks that canvas or cannot rebuild either diff, no marks follow.
+Nothing else about the two canvases counts, so by the same test marks survive canvases that your
+machine never had, a canvas generated with `--force`, and a rebase. When a mark follows, the page
+names the canvas you made it on. If your machine lacks that canvas or either diff, no marks follow.
+
+A canvas generated again for the same commit is not compared: it keeps every mark on the same base,
+and none on another base.
 
 ## AI Chat
 

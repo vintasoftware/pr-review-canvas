@@ -368,7 +368,7 @@ async function bundleBase(
     diff: ShownDiff
     /** The diff of the canvas on screen: the marks the page shows are the ones made on it. */
     canvas: DiffedCommit
-    /** The canvas on screen, when there is one: marks may follow the line of descent onto it. */
+    /** The canvas on screen, when there is one: marks made on another canvas may follow onto it. */
     artifact: ReviewArtifact | null
     /** Whether that canvas describes the current head, the only one whose points are resolved. */
     canvasCurrent: boolean
@@ -389,7 +389,7 @@ async function bundleBase(
     input.warnings.push('acpx is not on PATH, so the AI Chat pane is off; install acpx to turn it on')
   }
   // With no canvas to read, a mark counts only when it was made on this very commit. With one,
-  // marks made on a canvas it descends from follow it wherever the diff is untouched.
+  // marks made on another canvas follow onto it where it shows the same code.
   const marks =
     input.artifact === null
       ? { state: stateForCanvas(stored, input.canvas), carriedFrom: undefined }

@@ -281,7 +281,7 @@ describe('a canvas whose head moved on with the identical diff', () => {
     expect(reloaded.stale?.currentHeadSha).toBe(pushed)
   })
 
-  it('shows the marks made on an outdated canvas with it, and never credits them to a later canvas', async () => {
+  it('shows the marks made on an outdated canvas with it, and on a later one only for the same code', async () => {
     await withOldCanvas({ keepForIdenticalDiff: false })
     // The outdated view shows the older canvas and its diff, so a mark made there is the older canvas's.
     const res = await markLayer1({ reviewed: true, headSha: HEAD_SHA, canvasSha: OLD_SHA })
@@ -290,11 +290,20 @@ describe('a canvas whose head moved on with the identical diff', () => {
     const outdated = await bundle()
     expect(outdated.status).toBe('stale')
     expect(outdated.state.reviewed).toEqual({ 'layer:run-path': true })
-    // A canvas generated for the head afterwards starts unreviewed.
+    // The head's own canvas shows the identical diff, so the mark follows, and the page says from where.
     await t.ctx.canvases.write(HEAD_SHA, artifactFor(HEAD_SHA), manifest(HEAD_SHA), 42)
     const current = await bundle()
     expect(current.status).toBe('ready')
-    expect(current.state.reviewed).toEqual({})
+    expect(current.state.reviewed).toEqual({ 'layer:run-path': true })
+    expect(current.marksCarriedFrom).toBe(OLD_SHA)
+    // The next head changes every file, so its canvas starts unreviewed.
+    const pushed = 'c'.repeat(40)
+    moveFakeHead(git, { headSha: pushed, mergeBaseSha: BASE_SHA, diff: SYNTHETIC_DIFF_MOVED_BY_BASE })
+    prNowAt(pushed)
+    await t.ctx.canvases.write(pushed, artifactFor(pushed), manifest(pushed), 42)
+    const changed = await bundle()
+    expect(changed.status).toBe('ready')
+    expect(changed.state.reviewed).toEqual({})
   })
 
   it('marks a layer without running git: the page names the canvas its marks belong to', async () => {

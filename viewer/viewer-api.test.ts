@@ -1348,3 +1348,73 @@ describe('self-review', () => {
     expect([...reviewer.posts, ...outdated.posts, ...secondTab.posts]).toEqual([])
   })
 })
+
+it('keeps the marks across canvases the reader never opened, and through a mark on the new one', async () => {
+  const items = new Map<string, string>()
+  const local = {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+  } as unknown as Storage
+  const APP = 'layer:run-path/file:src_app_ts'
+  const APP_TEST = 'layer:run-path/file:src_app_test_ts'
+  /** A visit in this browser while the pull request's head is `sha`, whose diff is `diff`. */
+  const visit = (sha: string, diff: string, diffs: Record<string, Error> = {}) => {
+    const { gh, calls } = fakeGithub({
+      comments: [canvasComment(manifest({ headSha: sha }))],
+      diffs: { [`${BASE_SHA}...${sha}`]: diff, ...diffs },
+      routes: {
+        'repos/acme/widgets/pulls/42': { ...GH_PULL, head: { ...GH_PULL.head, sha } },
+        [`repos/acme/widgets/compare/main...${sha}`]: { merge_base_commit: { sha: BASE_SHA } },
+      },
+    })
+    const kept = browserState(local)
+    const api = createViewerApi(target, {
+      gh,
+      state: createStateStore(kept, now),
+      learn: artifact => kept.learn(artifact),
+      markedCanvas: (key, marked) => kept.markedCanvas(key, marked),
+      now,
+    })
+    const call = (method: string, path: string, body: unknown = null) =>
+      api.handle(method, new URL(path, 'http://viewer.test'), body)
+    return {
+      calls,
+      call,
+      open: async () => (await call('GET', '/api/prs/42')).body as PrBundle,
+      mark: async (id: string) => {
+        const mark = { reviewed: true, canvasSha: sha, canvasMergeBaseSha: BASE_SHA }
+        return ((await call('PUT', `/api/prs/42/reviewed/${id}`, mark)).body as StateResponse).state.reviewed
+      },
+    }
+  }
+  const first = visit(HEAD_SHA, SYNTHETIC_DIFF)
+  await first.open()
+  await first.mark(APP)
+  await first.mark(APP_TEST)
+
+  // The author pushed and generated canvases since; this browser sees only the last. While GitHub
+  // refuses the diff the marks were made on, the page says so, and a mark does not replace them.
+  const pushed = ['e'.repeat(40), SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3')] as const
+  const markedDiff = `${BASE_SHA}...${HEAD_SHA}`
+  const limited = visit(...pushed, { [markedDiff]: new Error('HTTP 403: rate limit used up') })
+  const refusal = { status: 502, body: { error: { message: 'HTTP 403: rate limit used up' } } }
+  expect(await limited.call('GET', '/api/prs/42')).toMatchObject(refusal)
+  const mark = { reviewed: true, canvasSha: pushed[0], canvasMergeBaseSha: BASE_SHA }
+  expect(await limited.call('PUT', `/api/prs/42/reviewed/${APP}`, mark)).toMatchObject(refusal)
+  // When GitHub no longer has it, the page opens without them.
+  const gone = visit(...pushed, { [markedDiff]: new Error('HTTP 404: Not Found') })
+  expect((await gone.open()).state.reviewed).toEqual({})
+
+  const later = visit(...pushed)
+  const page = await later.open()
+  expect(page.state.reviewed).toEqual({ [APP_TEST]: true })
+  expect(page.marksCarriedFrom).toBe(HEAD_SHA)
+  // Besides the head's diff, it asks for the one the marks were made on.
+  expect(later.calls.filter(c => c.startsWith('diff '))).toHaveLength(2)
+
+  // The first mark made here keeps the ones that followed, and waits on no request.
+  const asked = later.calls.length
+  expect(await later.mark(APP)).toEqual({ [APP]: true, [APP_TEST]: true })
+  expect(later.calls.slice(asked)).toEqual([])
+  expect((await later.open()).marksCarriedFrom).toBeUndefined()
+})

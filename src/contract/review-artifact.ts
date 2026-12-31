@@ -431,9 +431,9 @@ export const ReviewArtifactSchema = z.object({
   source: z.enum(['local', 'import']),
   importedAt: z.string().optional(),
   /**
-   * The basis canvas this one was generated from, when the run was incremental. It records where
-   * the carried content came from; a reviewer's server recomputes for itself which marks may
-   * follow, so this sha is a pointer and never a claim about what was reviewed.
+   * The basis canvas this one was generated from, when the run was incremental: where the carried
+   * content came from. Nothing reads it now, but in releases up to 0.14 a reviewer's marks follow
+   * only a canvas that names the one they were made on.
    */
   basisCanvasSha: z
     .string()

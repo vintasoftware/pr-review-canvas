@@ -29,11 +29,6 @@ export const CanvasIndexSchema = z.object({
       revisedAt: z.string().optional(),
       source: z.enum(['local', 'import']),
       importedAt: z.string().optional(),
-      /**
-       * The canvas this one was generated from. Kept here as well as on the artifact so the line
-       * of descent can be walked from the index alone, without opening every canvas on the way.
-       */
-      basisCanvasSha: z.string().optional(),
       /** A snapshot of uncommitted work: it sits on no branch, so no pull request can claim it. */
       worktree: z.boolean().optional(),
       /**

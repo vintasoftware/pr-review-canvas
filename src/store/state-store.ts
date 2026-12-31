@@ -36,8 +36,8 @@ export interface StateStore<K = ReviewKey> {
   /**
    * Marks one layer or file. `canvas` is the diff of the canvas the page was showing: when it
    * differs from the one the marks describe, by its commit or by its merge base, the old marks are
-   * dropped, because they were about other code, and `carried` takes their place — the marks the
-   * caller worked out may follow that canvas from the one it was generated from.
+   * dropped, because they were about other code, and `carried` takes their place: the ones the
+   * caller worked out may follow onto that canvas.
    */
   setReviewed(key: K, id: string, reviewed: boolean, opts?: SetReviewedOptions): Promise<PrState>
   setDismissed(key: K, fingerprint: string, dismissed: boolean, reason?: string): Promise<PrState>
@@ -66,7 +66,7 @@ export interface StateStore<K = ReviewKey> {
 export interface SetReviewedOptions {
   /** The diff of the canvas the page was showing. */
   canvas?: DiffedCommit | undefined
-  /** Marks that follow `canvasSha` from the canvas it was generated from; used on the first write. */
+  /** The marks that follow onto that canvas from another one; used on the first write. */
   carried?: Readonly<Record<string, true>> | undefined
 }
 
