@@ -52,7 +52,7 @@ import {
   setStartCollapsed,
 } from './layers.js'
 import { renderOverview } from './overview.js'
-import { initOneLayer } from './one-layer.js'
+import { initPlace } from './place.js'
 import { refreshRail, renderRail } from './rail.js'
 import { wireQuickQuestions } from './quick-questions.js'
 import { createGeneration } from './generate.js'
@@ -169,9 +169,9 @@ export class PrAppElement extends HTMLElement {
    * Whether the canvas shows every layer, one at a time, or one attention point at a time: the one
    * owner of the view on screen. Made once per boot, from the setting the page came with, and kept
    * across renders: it redraws with each one, and a switch of view changes the page in place.
-   * @type {ReturnType<typeof initOneLayer> | null}
+   * @type {ReturnType<typeof initPlace> | null}
    */
-  layerView = null
+  place = null
   /**
    * The reader's `readByPoints`: the page opens on the attention points, one at a time, and the
    * rail's switch moves between them and the layers. Off, the page reads the layers alone.
@@ -232,8 +232,8 @@ export class PrAppElement extends HTMLElement {
     this.deepLinks = null
     this.scrollSpy?.stop()
     this.scrollSpy = null
-    this.layerView?.stop()
-    this.layerView = null
+    this.place?.stop()
+    this.place = null
     this.interactions?.stop()
     this.interactions = null
     this.stopChat()
@@ -271,9 +271,9 @@ export class PrAppElement extends HTMLElement {
       this.bootstrap.compactPoints,
       typeof localStorage === 'undefined' ? null : localStorage
     )
-    this.layerView?.stop()
+    this.place?.stop()
     this.readByPoints = this.bootstrap.readByPoints
-    this.layerView = initOneLayer(this, {
+    this.place = initPlace(this, {
       view: this.readByPoints ? 'points' : this.bootstrap.layerView,
       layersView: this.bootstrap.layerView,
       onView: view => this.viewShown(view),
@@ -411,7 +411,7 @@ export class PrAppElement extends HTMLElement {
       this.innerHTML =
         header +
         bannerHtml(bundle.warnings) +
-        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, list: this.railList(this.layerView?.view), folded: this.railFolded })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
+        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, list: this.railList(this.place?.view), folded: this.railFolded })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
         footerHtml(boot.version, bundle)
       // A bar the reader dismissed goes before the review wiring measures the outdated bar.
       wireBarDismissal(this, storage)
@@ -451,8 +451,8 @@ export class PrAppElement extends HTMLElement {
           void openSettingsDialog(this, el, { onSaved: data => this.settingsSaved(data, bundle) }),
         setLayerView: (view, place) => this.switchLayerView(view, place),
         foldDir: (dir, folded) => void (folded ? this.railFolded.add(dir) : this.railFolded.delete(dir)),
-        stepStop: (direction, fits, here) => this.layerView?.step(direction, fits, here),
-        openAtTop: el => this.layerView?.openAtTop(el) ?? false,
+        stepStop: (direction, fits, here) => this.place?.step(direction, fits, here),
+        openAtTop: el => this.place?.openAtTop(el) ?? false,
       })
       this.interactions = interactions
       if (chatEnabled) {
@@ -529,7 +529,7 @@ export class PrAppElement extends HTMLElement {
     this.diagrams = initDiagrams(this)
     // One layer or one point at a time hides the rest before the URL is followed, so a link into a
     // layer lands on a layer that is showing.
-    this.layerView?.redraw()
+    this.place?.redraw()
     // The cards are in the page now, so a link in the URL has something to land on.
     this.deepLinks = initDeepLinks(this)
     this.followRail()
@@ -657,7 +657,7 @@ export class PrAppElement extends HTMLElement {
    */
   followRail() {
     this.scrollSpy?.stop()
-    this.scrollSpy = this.layerView?.view === 'points' ? null : initScrollSpy(this)
+    this.scrollSpy = this.place?.view === 'points' ? null : initScrollSpy(this)
   }
 
   /** Draws the rail again from the review session's marks and settled points. */
@@ -681,7 +681,7 @@ export class PrAppElement extends HTMLElement {
    * @param {string} [place] where to open, as `#id`; by default where the reader is
    */
   switchLayerView(choice, place) {
-    const lv = this.layerView
+    const lv = this.place
     if (lv === null || (choice !== 'points' && choice !== 'layers' && choice !== 'files')) {
       return
     }
@@ -713,15 +713,15 @@ export class PrAppElement extends HTMLElement {
     }
     const { readByPoints, layerView } = data.settings
     const turned = readByPoints !== this.readByPoints
-    const points = turned ? readByPoints : this.layerView?.view === 'points'
+    const points = turned ? readByPoints : this.place?.view === 'points'
     const next = points ? 'points' : layerView
     // The one-point view lists its stops; leaving it lists the layers again.
     if (points) this.railFiles = false
     this.readByPoints = readByPoints
-    this.layerView?.setLayersView(layerView)
+    this.place?.setLayersView(layerView)
     qs('nav.rail', this)?.toggleAttribute('data-switchable', readByPoints)
     // A change of view moves the page as the rail's switch does, so the URL names where it opens.
-    if (this.layerView?.view !== next) this.layerView?.switchView(next)
+    if (this.place?.view !== next) this.place?.switchView(next)
     // The switch comes and goes with the setting, also when the view on screen stays.
     if (turned) this.redrawRail()
     this.chat?.followSettings(data.settings)
@@ -739,8 +739,8 @@ export class PrAppElement extends HTMLElement {
       typeof localStorage === 'undefined' ? null : localStorage
     )
     // A stop shows its open point whole, so it is drawn again under the new density.
-    if (document.documentElement.dataset['points'] !== density && this.layerView?.view === 'points') {
-      this.layerView.redraw()
+    if (document.documentElement.dataset['points'] !== density && this.place?.view === 'points') {
+      this.place.redraw()
     }
   }
 

@@ -107,7 +107,7 @@ export function elementForHash(root, hash) {
  * @param {{ view: PageView, layersView?: LayerView, win?: Window, onView?: (view: PageView) => void }} opts
  *   `layersView` defaults to `view` when that is a layer view
  */
-export function initOneLayer(root, opts) {
+export function initPlace(root, opts) {
   const win = opts.win ?? window
   let view = opts.view
   /** @type {LayerView} */

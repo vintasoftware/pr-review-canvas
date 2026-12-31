@@ -57,7 +57,7 @@ import {
   updateRenderState,
 } from './layers.js'
 import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
-import { inHiddenSection, isPageSection } from './one-layer.js'
+import { inHiddenSection, isPageSection } from './place.js'
 import { issueCommentHtml } from './overview.js'
 import { pendingCount, pendingLabel, refreshPendingBar, refreshResolvedDrafts } from './pending.js'
 import { refreshReviewPanel } from './review-panel.js'

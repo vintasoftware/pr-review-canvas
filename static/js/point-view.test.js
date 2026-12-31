@@ -17,7 +17,7 @@ import {
   renderLayers,
   setRenderContext,
 } from './layers.js'
-import { initOneLayer } from './one-layer.js'
+import { initPlace } from './place.js'
 import { stopsOf } from './point-steps.js'
 import { layerNavHtml, stopNavHtml } from './point-view.js'
 import { renderRail } from './rail.js'
@@ -180,7 +180,7 @@ function readAt(id) {
 }
 
 describe('the one-point view on a rendered page', () => {
-  /** @type {ReturnType<typeof initOneLayer> | null} */
+  /** @type {ReturnType<typeof initPlace> | null} */
   let view = null
   /** @type {Array<import('./layer-views.js').PageView>} */
   let seen = []
@@ -202,7 +202,7 @@ describe('the one-point view on a rendered page', () => {
       `${renderRail(artifact, state, { list: 'points', switchable: true })}<main><section class="panel" id="overview"></section>${renderLayers(artifact, artifact.files, state, [])}</main>`
     )
     seen = []
-    view = initOneLayer(document.body, { view: 'points', layersView: 'one', onView: next => seen.push(next) })
+    view = initPlace(document.body, { view: 'points', layersView: 'one', onView: next => seen.push(next) })
   })
 
   afterEach(() => {
@@ -456,7 +456,7 @@ describe('a missing behavior’s row in the one-point view', () => {
     draw(
       `${renderRail(published, state, { list: 'points', switchable: true })}<main><section class="panel" id="overview"></section>${renderLayers(published, published.files, state, [])}</main>`
     )
-    const view = initOneLayer(document.body, { view: 'points', layersView: 'all' })
+    const view = initPlace(document.body, { view: 'points', layersView: 'all' })
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     try {
       expect(document.querySelector('[data-lens]')?.getAttribute('data-lens')).toBe('layer')
@@ -476,7 +476,7 @@ describe('a missing behavior’s row in the one-point view', () => {
 })
 
 describe('the one-layer view on a rendered page', () => {
-  /** @type {ReturnType<typeof initOneLayer> | null} */
+  /** @type {ReturnType<typeof initPlace> | null} */
   let view = null
 
   beforeEach(() => {
@@ -495,7 +495,7 @@ describe('the one-layer view on a rendered page', () => {
     draw(
       `${renderRail(artifact, state, {})}<main><section class="panel" id="overview"></section>${renderLayers(artifact, artifact.files, state, [])}</main>`
     )
-    view = initOneLayer(document.body, { view: 'one' })
+    view = initPlace(document.body, { view: 'one' })
   })
 
   afterEach(() => {
