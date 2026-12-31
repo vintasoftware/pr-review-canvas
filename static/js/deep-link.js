@@ -7,7 +7,7 @@ import { cssEscape, drawCard, drawCardOf, drawCardsOf, keyFromPath, nearestRow }
 import { plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { decodeHash, linkTargetId, parseLink } from './links.js'
-import { jumpTo, pushEntry } from './place.js'
+import { jumpTo, writeEntry } from './place.js'
 import { markRailCurrent } from './scroll-spy.js'
 
 /**
@@ -37,9 +37,7 @@ export function followLink(href, root = document) {
  */
 export function navigateLink(href, root = document) {
   try {
-    if (window.location.hash !== href) {
-      pushEntry(href)
-    }
+    writeEntry(href)
   } catch {
     // A page without session history can still follow the link.
   }

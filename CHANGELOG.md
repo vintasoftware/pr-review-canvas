@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `g o` puts the overview in the address in every view, as its link does, so a reload opens there and
+  Back returns to the place you left. Before, it did so only with one layer at a time. One point at a
+  time, it also keeps the bar over the overview on screen.
+- Going to the place the address already names, with `j`, `k` or a link, leaves nothing extra for Back to
+  undo. Before, Back could seem to do nothing.
+- On a canvas with no attention points, **Read by attention points** keeps showing one section at a time
+  after a click in the rail, Back or Forward. Before, the page switched to the layers.
 - Code you never read could show as reviewed: when the canvas of a new commit moved another chunk of a
   file into a layer where you had marked that file, your mark covered the new chunk too. Such a mark is
   now dropped.

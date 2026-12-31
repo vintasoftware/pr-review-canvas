@@ -1621,7 +1621,7 @@ export function wireReview(root, session, opts) {
         break
       case 'overview': {
         const el = byId('overview')
-        if (el !== null) opts.place.openSection(el, false)
+        if (el !== null) opts.place.openSection(el)
         break
       }
       case 'help':

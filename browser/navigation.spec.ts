@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { parseUnifiedDiff, toFileEntry } from '../src/git/diff-collector.js'
 import type { FakeGit } from '../src/testing/fakes.js'
 import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from '../src/testing/synthetic.js'
@@ -123,6 +124,187 @@ test('Back brings back the scroll the reader left, with the overview scrolled aw
   await expect(page).toHaveURL(reviewUrl)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0)
   await expect(page.locator('#overview')).not.toBeInViewport()
+})
+
+const railLink = (page: Page, id: string) => page.locator(`nav.rail a[href="#${id}"]`)
+
+for (const [view, settings] of Object.entries({
+  'all the layers': { layerView: 'all' },
+  'one layer at a time': { layerView: 'one' },
+  'one point at a time': { readByPoints: true },
+} as const)) {
+  test.describe(view, () => {
+    test.use({ settings })
+
+    test('g o names the overview in the address, once, and Back returns to the place left', async ({
+      page,
+      reviewUrl,
+    }) => {
+      const overview = page.locator('#overview')
+      const goToOverview = async () => {
+        await page.keyboard.press('g')
+        await page.keyboard.press('o')
+        await expect(page).toHaveURL(/#overview$/)
+        await expect(overview).toBeInViewport()
+        // The bar over the overview leads on from it, so it stays on screen.
+        if (view !== 'all the layers') await expect(page.locator('#stop-nav')).toBeInViewport({ ratio: 0.9 })
+      }
+      await page.goto(reviewUrl)
+      await railLink(page, 'layer-run-path').click()
+      await expect(page).toHaveURL(/#layer-run-path$/)
+      await page.keyboard.press('j')
+      await expect(page).toHaveURL(/#layer-other$/)
+      await goToOverview()
+      // The key and the link still go to it from further down, and leave nothing more to undo.
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await goToOverview()
+      await railLink(page, 'overview').click()
+      await expect(overview).toBeInViewport()
+
+      await page.goBack()
+      await expect(page).toHaveURL(/#layer-other$/)
+      await expect(page.locator('#layer-other')).toBeInViewport()
+      await page.goBack()
+      await expect(page).toHaveURL(/#layer-run-path$/)
+      await expect(page.locator('#layer-run-path')).toBeInViewport()
+      await page.goForward()
+      await page.goForward()
+      await expect(page).toHaveURL(/#overview$/)
+      await page.reload()
+      await expect(overview).toBeInViewport()
+    })
+  })
+}
+
+test('j and k back to the layer the address names leave nothing for Back to undo', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
+  // A low window, so one layer is off screen while the reader is at the top of the other.
+  await page.setViewportSize({ width: 1440, height: 500 })
+  await page.goto(reviewUrl)
+  const scrollTo = (id: string) => page.locator(`#${id}`).evaluate(el => el.scrollIntoView())
+  await page.locator('#layer-run-path').waitFor()
+  await page.keyboard.press('j')
+  await expect(page).toHaveURL(/#layer-run-path$/)
+  await scrollTo('layer-other')
+  await page.keyboard.press('k')
+  await expect(page.locator('#layer-run-path')).toBeFocused()
+  await page.keyboard.press('j')
+  await expect(page).toHaveURL(/#layer-other$/)
+  await scrollTo('layer-run-path')
+  await page.keyboard.press('j')
+  await expect(page.locator('#layer-other')).toBeInViewport()
+  await page.goBack()
+  await expect(page).toHaveURL(/#layer-run-path$/)
+  await page.goBack()
+  await expect(page).toHaveURL(reviewUrl)
+})
+
+test.describe('a canvas with no attention points, one point at a time', () => {
+  test.use({ settings: { readByPoints: true } })
+
+  test('shows the overview and the layers one at a time, for the keys, the rail, Back and Forward', async ({
+    page,
+    chatServer,
+  }) => {
+    const server = await chatServer({
+      setup: async ({ ctx }) => {
+        ctx.fixtureArtifact = { ...syntheticArtifact(), points: [] }
+      },
+    })
+    const sections = page.locator('#overview, pr-layer > section')
+    const shows = async (id: string) => {
+      await expect(page).toHaveURL(new RegExp(`#${id}$`))
+      await expect(page.locator(`#${id}`)).toBeVisible()
+      await expect(sections.filter({ visible: true })).toHaveCount(1)
+      await expect(railLink(page, id)).toHaveAttribute('aria-current', 'location')
+    }
+    await page.goto(server.url + '#overview')
+    await shows('overview')
+    await page.keyboard.press('j')
+    await shows('layer-run-path')
+    await page.keyboard.press('j')
+    await shows('layer-other')
+    await page.goBack()
+    await shows('layer-run-path')
+    await page.keyboard.press('g')
+    await page.keyboard.press('o')
+    await shows('overview')
+    await page.goBack()
+    await shows('layer-run-path')
+
+    await railLink(page, 'layer-other').click()
+    await shows('layer-other')
+    await railLink(page, 'overview').click()
+    await shows('overview')
+    await page.goBack()
+    await shows('layer-other')
+    await page.goBack()
+    await shows('layer-run-path')
+    await page.goForward()
+    await page.goForward()
+    await shows('overview')
+    // The page never left the view, so no note says it did.
+    await expect(page.locator('.toast')).toHaveCount(0)
+  })
+
+  test('Back to a layer read there goes to it once all the layers show', async ({ page, chatServer }) => {
+    const server = await chatServer({
+      setup: async ({ ctx }) => {
+        // Taller than the screen, so the scroll of a layer shown alone falls on the overview.
+        const tall = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1}.`).join('\n\n')
+        ctx.fixtureArtifact = { ...syntheticArtifact(), points: [], summary: tall }
+      },
+    })
+    await page.goto(server.url)
+    for (const id of ['layer-run-path', 'layer-other', 'layer-run-path']) {
+      await railLink(page, id).click()
+      await expect(page.locator(`#${id}`)).toBeVisible()
+    }
+    await page.locator('#settings').click()
+    await page.locator('#set-read-by-points').uncheck()
+    await page.locator('[data-act="settings-save"]').click()
+    await expect(page.locator('#overview')).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-other$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-run-path$/)
+    await expect(page.locator('#layer-run-path')).toBeInViewport()
+  })
+})
+
+test.describe('one layer at a time, then all the layers', () => {
+  test.use({ settings: { layerView: 'one' } })
+
+  test('Back returns to the scroll the reader left in a layer first reached one at a time', async ({
+    page,
+    reviewUrl,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
+    await page.setViewportSize({ width: 1440, height: 500 })
+    await page.goto(reviewUrl + '#overview')
+    await railLink(page, 'layer-run-path').click()
+    await railLink(page, 'layer-other').click()
+    await page.locator('#settings').click()
+    await page.locator('#set-layer-view').selectOption('all')
+    await page.locator('[data-act="settings-save"]').click()
+    await expect(page.locator('#settings-dialog')).toBeHidden()
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-run-path$/)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    // The address names the layer already, so this adds no entry, but its scroll is now the reader's.
+    await page.keyboard.press('j')
+    await expect(page.locator('#layer-run-path')).toBeFocused()
+    await page.evaluate(() => window.scrollBy(0, 100))
+    const left = await page.evaluate(() => window.scrollY)
+    await page.keyboard.press('j')
+    await expect(page).toHaveURL(/#layer-other$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-run-path$/)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(left, 0)
+  })
 })
 
 test('settings returns keyboard focus to its opener after Escape, close, and save', async ({

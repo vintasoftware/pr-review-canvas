@@ -578,16 +578,22 @@ describe('the one-layer view on a rendered page', () => {
     expect(document.activeElement).toBe(other)
     // A key writes the history entry a link to the section writes.
     expect(pushState).toHaveBeenCalledWith({ stop: true }, '', '#layer-other')
-    // A step to the section the URL names writes no second entry, as the browser writes none.
+    // A step to the section the URL names adds no second entry, as the browser adds none. The entry
+    // takes the state of the step, which says in each view whether its scroll means something.
+    window.history.replaceState(null, '', '#layer-other')
     view?.openSection(other)
     expect(pushState).toHaveBeenCalledTimes(1)
+    expect(window.history.state).toEqual({ stop: true })
     view?.switchView('all')
     expect(bars()).toHaveLength(0)
     view?.openSection(other)
     expect(scrolled.mock.contexts.at(-1)).toBe(other)
-    expect(pushState).toHaveBeenLastCalledWith(null, '', '#layer-other')
-    view?.openSection(other, false)
-    expect(pushState).toHaveBeenCalledTimes(2)
+    expect(pushState).toHaveBeenCalledTimes(1)
+    expect(window.history.state).toBeNull()
+    const overview = document.querySelector('#overview')
+    if (!(overview instanceof HTMLElement)) throw new Error('no overview')
+    view?.openSection(overview)
+    expect(pushState).toHaveBeenLastCalledWith(null, '', '#overview')
   })
 
   it('takes the bar off for the attention points of a canvas with none, which show no bar', () => {
@@ -597,5 +603,13 @@ describe('the one-layer view on a rendered page', () => {
     expect(bars()).toHaveLength(2)
     view?.switchView('points')
     expect(bars()).toHaveLength(0)
+    // The keys still go from section to section.
+    for (const id of ['layer-other', 'overview']) {
+      const section = document.querySelector(`#${id}`)
+      if (section instanceof HTMLElement) view?.openSection(section)
+      expect(document.activeElement?.id).toBe(id)
+      expect(section?.hasAttribute('hidden')).toBe(false)
+    }
+    expect(view?.view).toBe('points')
   })
 })

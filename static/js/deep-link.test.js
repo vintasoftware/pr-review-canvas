@@ -5,7 +5,7 @@
 import { emptyState } from '../../src/contract/state.js'
 import { toPatchMap } from '../../src/git/diff-collector.js'
 import { SYNTHETIC_FILES, syntheticArtifact } from '../../src/testing/synthetic.js'
-import { followLink, initDeepLinks } from './deep-link.js'
+import { followLink, initDeepLinks, navigateLink } from './deep-link.js'
 import { wireCardReveal } from './layers.js'
 import { decodeHash } from './links.js'
 import { renderMarkdown } from './markdown.js'
@@ -249,6 +249,18 @@ describe('initDeepLinks', () => {
     window.history.pushState = real
     expect(pushed).toEqual(['#line:src/app.ts:3'])
     second.stop()
+  })
+
+  it('adds one entry for a link followed twice, also when the address escapes its path', () => {
+    const root = page()
+    const pushState = vi.spyOn(window.history, 'pushState')
+    for (const href of ['#line:src/app.ts:3', '#file:src/a b.ts']) {
+      navigateLink(href, root)
+      navigateLink(href, root)
+    }
+    expect(window.location.hash).toBe('#file:src/a%20b.ts')
+    expect(pushState).toHaveBeenCalledTimes(2)
+    pushState.mockRestore()
   })
 
   it('keeps the jump when the page has no session history', () => {
