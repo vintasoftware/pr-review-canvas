@@ -249,6 +249,30 @@ test.describe('a canvas with no attention points, one point at a time', () => {
     // The page never left the view, so no note says it did.
     await expect(page.locator('.toast')).toHaveCount(0)
   })
+
+  test('Back to a layer read there goes to it once all the layers show', async ({ page, chatServer }) => {
+    const server = await chatServer({
+      setup: async ({ ctx }) => {
+        // Taller than the screen, so the scroll of a layer shown alone falls on the overview.
+        const tall = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1}.`).join('\n\n')
+        ctx.fixtureArtifact = { ...syntheticArtifact(), points: [], summary: tall }
+      },
+    })
+    await page.goto(server.url)
+    for (const id of ['layer-run-path', 'layer-other', 'layer-run-path']) {
+      await railLink(page, id).click()
+      await expect(page.locator(`#${id}`)).toBeVisible()
+    }
+    await page.locator('#settings').click()
+    await page.locator('#set-read-by-points').uncheck()
+    await page.locator('[data-act="settings-save"]').click()
+    await expect(page.locator('#overview')).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-other$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-run-path$/)
+    await expect(page.locator('#layer-run-path')).toBeInViewport()
+  })
 })
 
 test.describe('one layer at a time, then all the layers', () => {

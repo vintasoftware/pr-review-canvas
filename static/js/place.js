@@ -421,13 +421,13 @@ export function initPlace(root, opts) {
   }
 
   /**
-   * In the one-layer view, shows a section with its bar at the top of the screen. A page with no
-   * canvas has no bar, so the section goes there. False for a target that is not a section, and in
-   * the other views.
+   * Where the page shows one section at a time, shows a section with its bar at the top of the screen,
+   * or the section itself without a bar, as on a canvas with no stops. False for a target that is not a
+   * section, and where all the layers or a stop show.
    * @param {Element} el
    */
   const showAtTop = el => {
-    if (view !== 'one' || !isPageSection(el)) {
+    if (view === 'all' || inStops() || !isPageSection(el)) {
       return false
     }
     el.dispatchEvent(new Event('reveal-code', { bubbles: true }))
@@ -436,7 +436,7 @@ export function initPlace(root, opts) {
   }
 
   /**
-   * A step to a section in the one-layer view, from a link or a key: shows it as `showAtTop` does
+   * A step to a section shown on its own, from a link or a key: shows it as `showAtTop` does
    * and writes its history entry. False where `showAtTop` is false.
    * @param {Element | null} el
    */
