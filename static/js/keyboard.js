@@ -16,10 +16,10 @@ export const KEY_HELP = [
   { keys: '↑ ↓ ← →', what: 'in the Files list: move by row, open or close a folder; also Home and End' },
   {
     keys: 'o',
-    what: "open or collapse the card in focus, the point's file card, or a point drawn as one line",
+    what: "open or collapse the card you are on, the point's file card, or a point drawn as one line",
   },
-  { keys: 'r', what: 'mark the file in focus reviewed and move on to the next file' },
-  { keys: 'R', what: 'mark the layer in focus reviewed and move on to the next open layer on screen' },
+  { keys: 'r', what: 'mark the file you are on reviewed and move on to the next file' },
+  { keys: 'R', what: 'mark the layer you are on reviewed and move on to the next open layer on screen' },
   { keys: 'c', what: 'comment on the line in focus or on the selection' },
   { keys: 'd', what: 'dismiss the attention point in focus' },
   { keys: 'f', what: 'step through how much code is hidden: light, moderate, aggressive' },
@@ -28,7 +28,7 @@ export const KEY_HELP = [
   { keys: 'g o', what: 'go to the overview' },
   { keys: '?', what: 'this help' },
   { keys: 'Esc', what: 'clear the selection, close a composer or a dialog' },
-  { keys: 'a', what: 'ask AI Chat about the card, point, or selection in focus' },
+  { keys: 'a', what: 'ask AI Chat about the card, point, or selection you are on' },
   { keys: '/', what: 'put the cursor in the AI Chat box' },
 ]
 

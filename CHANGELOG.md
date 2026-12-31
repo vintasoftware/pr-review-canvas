@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `d`, `r`, `R`, `o`, `c` and `a` no longer act on an item that is scrolled off screen or hidden. With no
+  item in focus on screen, they act on the card at the top of the screen, where the step keys already
+  started: `r` marks that file reviewed, and `d` does nothing.
 - **Notifications appear** in the settings dialog (`toastCorner` in `settings.yml`) can move
   notifications to the bottom left, over the foot of the rail, where they keep off the next file's
   **reviewed** checkbox. The default stays the top right.

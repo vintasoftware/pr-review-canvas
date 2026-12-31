@@ -729,8 +729,9 @@ Append a fragment to `<project>/review/<pr-number>`:
 Use the layer key and file path from the canvas. Links open the target file when needed; if a
 line is unavailable, navigation uses the nearest visible row. Following a link moves the keyboard
 focus to where it lands, as a plain `#` link does, so `Tab` and a screen reader carry on from
-there, and the keys that act on the card in focus, such as `r` and `o`, act on it. Recipients need their own running server and the corresponding canvas to use a localhost
-link.
+there, and the keys that act on the card in focus, such as `r` and `o`, act on it. With no item in
+focus on screen, those keys act on the card at the top of the screen. Recipients need their own
+running server and the corresponding canvas to use a localhost link.
 
 ### Background
 
