@@ -41,7 +41,7 @@ test('after a scroll, the keys step from the card at the top of the screen', asy
 })
 
 for (const layerView of ['all', 'one'] as const) {
-  test.describe(`${layerView === 'all' ? 'all the layers at once' : 'one layer at a time'}`, () => {
+  test.describe(layerView === 'all' ? 'all the layers at once' : 'one layer at a time', () => {
     test.use({ settings: { layerView } })
 
     test('d and r act on what is on screen, not on a point scrolled away', async ({ page, reviewUrl }) => {
@@ -59,6 +59,26 @@ for (const layerView of ['all', 'one'] as const) {
       await expect(page.locator('#file-src_new_name_ts')).toHaveClass(/is-reviewed/)
       await expect(page.locator('#file-src_app_ts')).not.toHaveClass(/is-reviewed/)
       await expect(point).not.toHaveClass(/is-handled/)
+    })
+
+    test('d and r leave alone what the closed Other layer hides', async ({ page, reviewUrl }) => {
+      await page.goto(reviewUrl)
+      await expect(page.locator('#point-p-1')).toBeAttached()
+      await page.keyboard.press(']')
+      await page.keyboard.press(']')
+      const row = page.locator('#layer-other tr[data-point="p-2"]')
+      await expect(row).toBeFocused()
+      await page.locator('#layer-other > details > summary').click()
+      await expect(row).toBeHidden()
+      const saves: string[] = []
+      page.on('request', request => {
+        if (request.method() !== 'GET') saves.push(new URL(request.url()).pathname)
+      })
+      await page.keyboard.press('d')
+      await page.keyboard.press('r')
+      // i saves the settings, after anything d and r would save.
+      await page.keyboard.press('i')
+      await expect.poll(() => saves).toEqual([expect.stringMatching(/\/api\/settings$/)])
     })
   })
 }
@@ -92,17 +112,15 @@ test('in a card o closed, d leaves the point it hides alone, and o opens the car
   await expect(row).not.toHaveClass(/is-handled/)
 })
 
-test('] goes on from a point that left the page as it was dismissed', async ({ page, reviewUrl }) => {
+test('[ steps back from the point in focus, also once its layer is closed', async ({ page, reviewUrl }) => {
   await page.goto(reviewUrl)
   await expect(page.locator('#layer-run-path')).toBeVisible()
-  await page.keyboard.press(']')
-  await page.keyboard.press('d')
-  await page.locator('[data-act="toggle-handled"]').click()
-  await page.keyboard.press(']')
-  await page.keyboard.press('d')
-  await expect(page.locator('tr[data-point="p-2"]')).toBeHidden()
-  await page.keyboard.press(']')
+  for (let i = 0; i < 3; i++) await page.keyboard.press(']')
   await expect(page.locator('tr[data-point="p-3"]')).toBeFocused()
+  await page.locator('#layer-other > details > summary').click()
+  await expect(page.locator('tr[data-point="p-3"]')).toBeHidden()
+  await page.keyboard.press('[')
+  await expect(page.locator('tr[data-point="p-2"]')).toBeFocused()
 })
 
 test('] brings a point of the closed Other layer into view', async ({ page, reviewUrl }) => {

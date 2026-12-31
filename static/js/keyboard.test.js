@@ -99,7 +99,7 @@ describe('the help dialog', () => {
     const dialog = openHelpDialog(root)
     expect(dialog.id).toBe(HELP_DIALOG_ID)
     expect([...dialog.querySelectorAll('table.keys tr')].length).toBe(KEY_HELP.length)
-    expect(dialog.textContent).toContain('ask AI Chat about the card, point, or selection in focus')
+    expect(dialog.textContent).toContain('ask AI Chat about the card, point, or selection you are on')
     // Opening it again reuses the same element.
     expect(openHelpDialog(root)).toBe(dialog)
     expect(document.querySelectorAll('dialog').length).toBe(1)
