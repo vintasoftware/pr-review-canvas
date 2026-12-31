@@ -10,8 +10,10 @@
 
 /**
  * The marks of files' cards: one for each chunk they show, as `<path>:<hunk id>`. The exact path is in
- * it because a hunk id holds only the path's key, which two paths can share. `MARK_RE` in the state
- * store validates this grammar at the route.
+ * it because a hunk id holds only the path's key, which can name another path in another diff. The hunk
+ * id is whole because its number alone can name two chunks of one path: git lists a file replaced by a
+ * symbolic link as deleted and as added. `MARK_RE` in the state store validates this grammar at the
+ * route.
  * @param {ReadonlyArray<ShownFile>} files
  * @returns {string[]}
  */

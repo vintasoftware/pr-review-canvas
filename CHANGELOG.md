@@ -6,7 +6,7 @@
   you had read. Dismissals, drafts and the rest stay.
 - Marking a layer reviewed marks its files, which show as reviewed when you open the layer again. When a
   new canvas changes one of them, only that file opens again. A layer that only loses a file stays
-  reviewed.
+  reviewed. The button under its files shows only while it is not reviewed.
 - Code you never read could show as reviewed: when a new canvas moved another chunk of a file into a
   layer you had marked, your mark covered the new chunk too, and two files of a layer such as `a-b.ts` and
   `a_b.ts` shared one mark. Each chunk now needs its own.

@@ -35,17 +35,11 @@ export interface StateStore<K = ReviewKey> {
    */
   update(key: K, mutate: (state: PrState) => PrState): Promise<PrState>
   /**
-   * Makes `marks`, the ones of a layer or a file, or takes them back. `canvas` is the diff of the
-   * canvas the page was showing: when it differs from the one the marks describe, by its commit or
-   * by its merge base, the old marks are dropped, because they were about other code, and `carried`
-   * takes their place: the ones the caller worked out may follow onto that canvas.
+   * Makes `marks`, the ones of a layer or a file, or takes them back. When `canvas` is another diff
+   * than the one the stored marks were made on, they are dropped, because they were about other code,
+   * and `carried` takes their place: the ones the caller worked out may follow onto that canvas.
    */
-  setReviewed(
-    key: K,
-    marks: readonly string[],
-    reviewed: boolean,
-    opts?: SetReviewedOptions
-  ): Promise<PrState>
+  setReviewed(key: K, marks: readonly string[], reviewed: boolean, on: SetReviewedOptions): Promise<PrState>
   setDismissed(key: K, fingerprint: string, dismissed: boolean, reason?: string): Promise<PrState>
   setThreadHidden(key: K, rootCommentId: number, hidden: boolean): Promise<PrState>
   addPosted(key: K, entries: readonly PostedEntry[]): Promise<PrState>
@@ -71,7 +65,7 @@ export interface StateStore<K = ReviewKey> {
 
 export interface SetReviewedOptions {
   /** The diff of the canvas the page was showing. */
-  canvas?: DiffedCommit | undefined
+  canvas: DiffedCommit
   /** The marks that follow onto that canvas from another one; used on the first write. */
   carried?: Readonly<Record<string, true>> | undefined
 }
@@ -130,21 +124,13 @@ export function createStateStore<K = ReviewKey>(
   return {
     read,
     update,
-    setReviewed: (key, marks, reviewed, opts) =>
-      update(key, state => {
-        const canvas = opts?.canvas
-        const sameCanvas =
-          canvas === undefined || state.reviewedCanvasSha === undefined || marksOn(state, canvas)
-        const next = withMarks(sameCanvas ? state.reviewed : (opts?.carried ?? {}), marks, reviewed)
-        return canvas === undefined
-          ? { ...state, reviewed: next }
-          : {
-              ...state,
-              reviewed: next,
-              reviewedCanvasSha: canvas.headSha,
-              reviewedMergeBaseSha: canvas.mergeBaseSha,
-            }
-      }),
+    setReviewed: (key, marks, reviewed, { canvas, carried = {} }) =>
+      update(key, state => ({
+        ...state,
+        reviewed: withMarks(marksOn(state, canvas) ? state.reviewed : carried, marks, reviewed),
+        reviewedCanvasSha: canvas.headSha,
+        reviewedMergeBaseSha: canvas.mergeBaseSha,
+      })),
     setDismissed: (key, fingerprint, dismissed, reason) =>
       update(key, state => {
         const next = { ...state.dismissed }

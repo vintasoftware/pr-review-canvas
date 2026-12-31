@@ -72,8 +72,7 @@ export const PrStateSchema = z.preprocess(
     reviewedCanvasSha: z.string().optional(),
     /**
      * The merge base that canvas's diff ran from: the same commit from another one is another diff.
-     * Absent in state files of older tool versions, whose marks count for the canvas's diff, whichever
-     * it is.
+     * Absent in state files of older tool versions.
      */
     reviewedMergeBaseSha: z.string().optional(),
     hiddenThreads: z.record(z.string(), z.object({ at: z.string() })),

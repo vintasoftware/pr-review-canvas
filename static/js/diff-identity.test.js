@@ -70,13 +70,13 @@ it('splits the drafts by the diff they were written on, and keeps the summary ap
   ])
 })
 
-it('reads marks without a merge base as made on the canvas diff, and none as made on nothing', () => {
-  const state = { ...emptyState('2026-09-10T12:00:00.000Z'), reviewedCanvasSha: HEAD }
+it('reads marks as made on a canvas diff only when they name its commit and its merge base', () => {
+  const empty = emptyState('2026-09-10T12:00:00.000Z')
+  const state = { ...empty, reviewedCanvasSha: HEAD, reviewedMergeBaseSha: BASE }
   expect(marksOn(state, ON)).toBe(true)
-  expect(marksOn({ ...state, reviewedMergeBaseSha: BASE }, ON)).toBe(true)
   expect(marksOn({ ...state, reviewedMergeBaseSha: OTHER }, ON)).toBe(false)
   expect(marksOn({ ...state, reviewedCanvasSha: OTHER }, ON)).toBe(false)
-  expect(marksOn(emptyState('2026-09-10T12:00:00.000Z'), ON)).toBe(false)
+  expect(marksOn(empty, ON)).toBe(false)
 })
 
 it('compares binary files by their blob ids, requires matching status and oldPath, and refuses binary entries without ids', () => {

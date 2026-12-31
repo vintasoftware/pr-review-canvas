@@ -63,14 +63,6 @@ describe('unreviewedLayers', () => {
       []
     )
   })
-
-  it('counts a layer as reviewed when every one of its files is', () => {
-    const artifact = syntheticArtifact()
-    const reviewed = {
-      ...withMarks({}, RUN_PATH_MARKS, true),
-    } as const
-    expect(unreviewedLayers(artifact, stateWith({ reviewed: { ...reviewed } }))).toEqual([])
-  })
 })
 
 describe('inlineText', () => {

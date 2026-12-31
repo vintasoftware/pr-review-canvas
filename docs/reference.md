@@ -1438,7 +1438,9 @@ When the canvas on screen shows another diff than the one you marked, your serve
 diffs. The marks on a file follow when its patch is byte-identical in both, in whichever layer the new
 canvas shows its chunks. So marks survive canvases that your machine never had, a canvas generated with
 `--force`, a rebase, and a move to another base branch. When a mark follows, the page names the canvas
-you made it on. If your machine lacks either diff, no marks follow.
+you made it on. If your machine lacks either diff, no marks follow. A file can also lose its marks when
+another one whose path differs only in punctuation, such as `a-b.ts` beside `a_b.ts`, joins or leaves the
+diff.
 
 ## AI Chat
 

@@ -11,13 +11,15 @@ describe('progress', () => {
     throw new Error('no layer')
   }
 
-  it('marks two files apart whose paths have the same key, and nothing for an empty card', () => {
+  it('marks apart two paths with one key and two entries of one path, and nothing for an empty card', () => {
     const files = [
       { path: 'src/a-b.ts', hunks: ['src_a_b_ts#1'] },
       { path: 'src/a_b.ts', hunks: ['src_a_b_ts#1'] },
+      // The diff of a file replaced by a symbolic link: deleted, then added.
+      { path: 'src/a-b.ts', hunks: ['src_a_b_ts_2#1'] },
     ]
     const state = { reviewed: withMarks({}, marksOf(files.slice(0, 1)), true) }
-    expect(files.map(f => isReviewed(marksOf([f]), state))).toEqual([true, false])
+    expect(files.map(f => isReviewed(marksOf([f]), state))).toEqual([true, false, false])
     expect(isReviewed(marksOf(files), state)).toBe(false)
     expect(isReviewed(marksOf([]), state)).toBe(false)
   })

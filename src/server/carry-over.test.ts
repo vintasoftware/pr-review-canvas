@@ -496,6 +496,7 @@ describe('a pull request moved to another base under the same head', () => {
     const moved = await load()
     expect(moved.status).toBe('ready')
     expect(moved.state.reviewed).toEqual(withMarks({}, rest, true))
+    expect(moved.marksCarriedFrom).toBe(HEAD_SHA)
     const next = { ...page, mergeBaseSha: RELEASE, canvasMergeBaseSha: RELEASE }
     expect((await markLayer1({ ...next, marks: [app] })).status).toBe(200)
     expect((await load()).state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))

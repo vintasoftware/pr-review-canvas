@@ -655,6 +655,32 @@ describe('reviewed state', () => {
     })
   })
 
+  it('leaves a file that the reading level hides whole closed when its layer is unmarked', async () => {
+    const [runPath, ...rest] = artifact.layers
+    if (runPath === undefined) {
+      throw new Error('fixture changed')
+    }
+    const collapsed = runPath.files.map(f =>
+      f.path === 'src/new-name.ts' ? { ...f, collapsed: /** @type {const} */ ('light') } : f
+    )
+    const { root } = setup({ artifact: { ...artifact, layers: [{ ...runPath, files: collapsed }, ...rest] } })
+    const closed = () =>
+      [...root.querySelectorAll('section.layer article.file')].map(f =>
+        f.querySelector('.file-body')?.hasAttribute('hidden')
+      )
+    expect(closed()).toEqual([false, true, false])
+    const box = root.querySelector('.layer-ctl input')
+    if (!(box instanceof HTMLInputElement)) {
+      throw new Error('no checkbox')
+    }
+    for (const checked of [true, false]) {
+      box.checked = checked
+      box.dispatchEvent(new Event('change', { bubbles: true }))
+      await flush()
+      expect(closed()).toEqual(checked ? [true, true, true] : [false, true, false])
+    }
+  })
+
   it('reopens the layer when one of its files is unmarked, and keeps the others', async () => {
     const { root, calls } = setup({ state: { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) } })
     const box = root.querySelector('#file-src_app_ts input[data-reviewed]')

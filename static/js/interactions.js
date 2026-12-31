@@ -375,11 +375,14 @@ export function wireReview(root, session, opts) {
       const reviewed = isReviewed(marks, state)
       input.checked = reviewed
       // Marking a layer marks its files, and its card is reviewed once they all are. A card that is
-      // reviewed now closes, and one that no longer is opens. With startCollapsed it stays closed
-      // like every file at first; markReviewed opens the card whose box the reader unticked.
+      // reviewed now closes, and one that no longer is opens, unless the page first draws it closed:
+      // with startCollapsed, or a file the reading level hides whole. markReviewed opens the card
+      // whose box the reader unticked.
       if (parts.card.classList.contains('is-reviewed') !== reviewed) {
         parts.card.classList.toggle('is-reviewed', reviewed)
-        if (reviewed || !getStartCollapsed()) setCardCollapsed(parts.card, reviewed)
+        if (reviewed || !getStartCollapsed()) {
+          setCardCollapsed(parts.card, reviewed || hiddenByLevel(parts.card))
+        }
       }
     }
     refreshPendingBar(root, state, session)

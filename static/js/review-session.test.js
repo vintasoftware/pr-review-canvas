@@ -53,6 +53,7 @@ describe('createReviewSession', () => {
       reviewed: { [A]: /** @type {const} */ (true) },
       // The route keys every mark it writes to the commit the page sent.
       reviewedCanvasSha: artifact.pr.headSha,
+      reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
       updatedAt: 'server',
     }
     const s = session(
@@ -186,6 +187,7 @@ describe('createReviewSession', () => {
       rev: 3,
       reviewed: { [B]: true },
       reviewedCanvasSha: artifact.pr.headSha,
+      reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
     }
     const s = session({
       addPending: async () => answers({ ...stored, rev: 2 }),
@@ -294,7 +296,13 @@ describe('changes that overlap', () => {
         sent.push(marks)
         return sent.length === 1
           ? Promise.resolve(
-              answers({ ...BASE, rev: 1, reviewed: { [A]: true }, reviewedCanvasSha: artifact.pr.headSha })
+              answers({
+                ...BASE,
+                rev: 1,
+                reviewed: { [A]: true },
+                reviewedCanvasSha: artifact.pr.headSha,
+                reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
+              })
             )
           : Promise.reject(new Error('offline'))
       },
@@ -336,7 +344,13 @@ describe('changes that overlap', () => {
     /** @type {Array<() => void>} */
     const finish = []
     // The server holds neither mark after the second change, and answers with what it wrote.
-    const cleared = { ...BASE, rev: 9, reviewed: {}, reviewedCanvasSha: artifact.pr.headSha }
+    const cleared = {
+      ...BASE,
+      rev: 9,
+      reviewed: {},
+      reviewedCanvasSha: artifact.pr.headSha,
+      reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
+    }
     const s = createReviewSession({
       prNumber: 42,
       artifact,
@@ -346,6 +360,7 @@ describe('changes that overlap', () => {
         rev: 7,
         reviewed: { [A]: true, [B]: true },
         reviewedCanvasSha: artifact.pr.headSha,
+        reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
       },
       capabilities: { canComment: true, tokenKind: 'classic', login: 'octocat' },
       headSha: artifact.pr.headSha,

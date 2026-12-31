@@ -6,6 +6,7 @@ import { carriedOverBarHtml, marksCarriedBarHtml, staleBarHtml } from './empty-s
 const HEAD = 'a'.repeat(40)
 const OLD = 'e'.repeat(40)
 const NEWER = 'b'.repeat(40)
+const BASE = 'd'.repeat(40)
 
 /** A Storage that keeps its items in a Map, so each test starts empty. */
 function memoryStorage() {
@@ -39,13 +40,13 @@ describe('bar dismissal', () => {
     const root = mount(
       outdated() +
         carriedOverBarHtml({ canvasHeadSha: OLD, currentHeadSha: HEAD }) +
-        marksCarriedBarHtml(OLD, HEAD)
+        marksCarriedBarHtml(OLD, HEAD, BASE)
     )
     const bars = Array.from(root.querySelectorAll('.stale-bar'))
     expect(bars.map(bar => bar.getAttribute('data-bar'))).toEqual([
       `outdated:${OLD}:${HEAD}`,
       `carried-over:${OLD}:${HEAD}`,
-      `marks-carried:${OLD}:${HEAD}`,
+      `marks-carried:${OLD}:${HEAD}:${BASE}`,
     ])
     for (const bar of bars) {
       expect(bar.lastElementChild?.textContent).toBe('dismiss')
@@ -55,14 +56,14 @@ describe('bar dismissal', () => {
 
   it('closes a bar on its dismiss command and keeps it closed on the next render', () => {
     const storage = memoryStorage()
-    let root = mount(outdated() + marksCarriedBarHtml(OLD, HEAD))
+    let root = mount(outdated() + marksCarriedBarHtml(OLD, HEAD, BASE))
     wireBarDismissal(root, storage)
     dismiss(root, '.outdated-bar')
     expect(root.querySelector('.outdated-bar')).toBeNull()
     expect(root.querySelector('.carried-over-bar')).not.toBeNull()
     expect(JSON.parse(storage.getItem(DISMISSED_BARS_KEY) ?? '')).toEqual([`outdated:${OLD}:${HEAD}`])
 
-    root = mount(outdated() + marksCarriedBarHtml(OLD, HEAD))
+    root = mount(outdated() + marksCarriedBarHtml(OLD, HEAD, BASE))
     wireBarDismissal(root, storage)
     expect(root.querySelector('.outdated-bar')).toBeNull()
     expect(root.querySelector('.carried-over-bar')).not.toBeNull()
@@ -78,6 +79,19 @@ describe('bar dismissal', () => {
     expect(root.querySelector('.carried-over-bar')?.getAttribute('data-bar')).toBe(
       `carried-over:${OLD}:${NEWER}`
     )
+  })
+
+  it('shows the marks bar again when the same commit moves to another base, and says so', () => {
+    const storage = memoryStorage()
+    let root = mount(marksCarriedBarHtml(HEAD, HEAD, BASE))
+    expect(root.querySelector('.bar-text')?.textContent).toContain(
+      `the canvas of ${HEAD.slice(0, 7)} diffed from another base;`
+    )
+    wireBarDismissal(root, storage)
+    dismiss(root)
+    root = mount(marksCarriedBarHtml(HEAD, HEAD, NEWER))
+    wireBarDismissal(root, storage)
+    expect(root.querySelector('.carried-over-bar')).not.toBeNull()
   })
 
   it('keeps the newest 50 names', () => {
