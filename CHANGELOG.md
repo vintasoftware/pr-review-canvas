@@ -9,8 +9,7 @@
   the rows that an index reads, what each role may do, the order of the Tab key, one edit in many places,
   the designs that were weighed, cells with a pointer, what runs inside what, the lines that run under a
   lock, a request and its reply, and one value followed through several files.
-- When the names of a tour's readers cannot be loaded, its sign-offs still show at once, each as
-  "Someone".
+- A new sign-off on a tour shows at once even when its reader's name cannot be loaded, as "Someone".
 
 ## 0.14.0
 

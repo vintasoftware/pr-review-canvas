@@ -659,12 +659,14 @@ describe('talking to Claude', () => {
     expect(chosen()).toBeUndefined()
   })
 
-  it('draws a sign-off that comes while the names cannot be read', async () => {
-    await open()
+  it('draws a sign-off that comes while the names cannot be read, and keeps the names it has', async () => {
+    const record = { headSha: base.headSha, mode: 'reviewer', at: '2026-01-02T00:00:00Z' }
+    await open({ docs: { 'record/u_ana': record } })
     const user = await /** @type {any} */ (window).claude.use('user')
     vi.spyOn(user, 'profiles').mockRejectedValue(new Error('offline'))
-    store().write('record/u_ana', { headSha: base.headSha, mode: 'reviewer', at: '2026-01-02T00:00:00Z' })
+    store().write('record/u_ben', record)
     await settle()
+    expect($('[data-part="people"]').textContent).toContain('Name of u_ana, as a reviewer')
     expect($('[data-part="people"]').textContent).toContain('Someone, as a reviewer')
   })
 })

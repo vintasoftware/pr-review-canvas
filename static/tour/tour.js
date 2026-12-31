@@ -930,7 +930,8 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
     },
   })
   async function nameReaders() {
-    names = (await live?.names(signOffs.map(s => s.id))) ?? {}
+    const read = await live?.names(signOffs.map(s => s.id))
+    names = { ...names, ...read }
     draw()
   }
   async function join() {
