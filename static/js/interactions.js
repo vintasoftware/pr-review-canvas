@@ -1449,7 +1449,7 @@ export function wireReview(root, session, opts = {}) {
     signoff: el => {
       openSignoff(el, signoffEvent(el.getAttribute('data-event')))
     },
-    'signoff-post': el => postSignoff(el),
+    'signoff-post': el => void postSignoff(el),
     'signoff-close': el => {
       el.closest('dialog')?.close()
     },

@@ -19,6 +19,7 @@ describe('prismModule', () => {
 
   // Evaluated as the tour's page evaluates it: a grammar with a missing base throws on load.
   const load = (langs: string[]): typeof Prism =>
+    // oxlint-disable-next-line typescript/no-implied-eval -- the text is the module under test.
     new Function(prismModule(langs).replace('export default', 'return'))() as typeof Prism
 
   it.each(Object.values(LANG_BY_EXT).map(lang => [lang]))('loads with %s alone', lang => {

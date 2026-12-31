@@ -33,10 +33,7 @@ async function readLook(page: Page) {
   })
 }
 
-/**
- * Clicks an appearance command and waits for the write to land. The page repaints under the click
- * and saves in the background, so a reload that overtook the write would come back in the old look.
- */
+/** Clicks an appearance command and waits for its write, so that the next click's write cannot overtake it. */
 async function clickAppearance(page: Page, selector: string) {
   const saved = page.waitForResponse(
     response =>

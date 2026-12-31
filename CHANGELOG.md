@@ -12,6 +12,7 @@
 - After **go to code** on an attention point's thread, or **line N** on moved code, the keys act on the
   place the page went to. Before, they stayed on the item you had left, so `d` or `r` could dismiss or
   mark something off screen.
+- A new sign-off on a tour shows at once even when its reader's name cannot be loaded, as "Someone".
 
 ## 0.14.0
 

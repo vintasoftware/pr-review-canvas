@@ -916,10 +916,9 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       watch = now
       draw()
     },
-    signOffs: async all => {
+    signOffs: all => {
       signOffs = all
-      names = (await live?.names(all.map(s => s.id))) ?? {}
-      draw()
+      void nameReaders()
     },
     tourDoc: now => {
       doc = now
@@ -930,16 +929,18 @@ export function startTour(data, scenes, { preview = false, drafts = {} } = {}) {
       draw()
     },
   })
+  async function nameReaders() {
+    const read = await live?.names(signOffs.map(s => s.id))
+    names = { ...names, ...read }
+    draw()
+  }
   async function join() {
     live = await connecting
     if (live === null) {
       alone = true
       trouble = preview ? null : 'alone'
-    } else {
-      if (early === null) live.save(state)
-      names = await live.names(signOffs.map(s => s.id))
-    }
-    draw()
+    } else if (early === null) live.save(state)
+    await nameReaders()
   }
   return { ready: join(), drafts }
 }
