@@ -43,13 +43,16 @@ import { markRailCurrent, pageSections, SECTION_SELECTOR, sectionRead } from './
 const STOP_ENTRY = { stop: true }
 
 /**
- * Writes the history entry of the place the reader goes to. A plain one is written before the page
- * scrolls there, so Back restores the position being left.
+ * Writes the history entry of the place the reader goes to. When the address names that place already,
+ * the entry on screen is replaced, as the browser does for a link, so Back has nothing extra to undo.
+ * A plain entry is written before the page scrolls, so Back restores the position being left.
  * @param {string} fragment
  * @param {typeof STOP_ENTRY | null} [state]
  */
-export function pushEntry(fragment, state = null) {
-  window.history.pushState(state, '', fragment)
+export function writeEntry(fragment, state = null) {
+  const { history, location } = window
+  const named = new URL(fragment, location.href).href === location.href
+  history[named ? 'replaceState' : 'pushState'](state, '', fragment)
 }
 
 /** How far below the top of the screen a card's top may sit and still be the one being read. */
@@ -429,18 +432,14 @@ export function initPlace(root, opts) {
 
   /**
    * A step to a section in the one-layer view, from a link or a key: shows it as `showAtTop` does
-   * and writes its history entry. A step to the section the URL names writes none, as the browser
-   * does. False where `showAtTop` is false.
+   * and writes its history entry. False where `showAtTop` is false.
    * @param {Element | null} el
    */
   const openAtTop = el => {
     if (el === null || !showAtTop(el)) {
       return false
     }
-    const fragment = `#${el.id}`
-    if (fragment !== window.location.hash) {
-      pushEntry(fragment, STOP_ENTRY)
-    }
+    writeEntry(`#${el.id}`, STOP_ENTRY)
     return true
   }
 
@@ -572,7 +571,7 @@ export function initPlace(root, opts) {
         revealFragment(href)
       } else if (followInPoints(href)) {
         event.preventDefault()
-        pushEntry(href, STOP_ENTRY)
+        writeEntry(href, STOP_ENTRY)
         return
       }
       // The focus goes to the target, as the browser moves it for a fragment. After a bar link, it
@@ -681,7 +680,7 @@ export function initPlace(root, opts) {
       if (next !== undefined) {
         if (next !== shown) {
           showPointStop(next)
-          pushEntry(`#${next.id}`, STOP_ENTRY)
+          writeEntry(`#${next.id}`, STOP_ENTRY)
         }
         const target = stopTarget(root, next)
         showFromTop(target)
@@ -690,17 +689,21 @@ export function initPlace(root, opts) {
       return all.length > 0
     },
     /**
-     * A key's step to a section, which one layer at a time opens as its link does.
+     * A key's step to a section, which goes there as the section's link does.
      * @param {HTMLElement} el
-     * @param {boolean} [entry] whether the step writes a history entry in the other views too
      */
-    openSection(el, entry = true) {
-      if (openAtTop(el)) {
+    openSection(el) {
+      const fragment = `#${el.id}`
+      if (view === 'points' && stops().length > 0) {
+        followInPoints(fragment)
+        writeEntry(fragment, STOP_ENTRY)
         focusOn(el, true)
-        return
+      } else if (openAtTop(el)) {
+        focusOn(el, true)
+      } else {
+        writeEntry(fragment)
+        stepTo(root, el)
       }
-      if (entry) pushEntry(`#${el.id}`)
-      stepTo(root, el)
     },
     redraw,
     /** The layer view the settings now choose, which the rail's switch goes to. */

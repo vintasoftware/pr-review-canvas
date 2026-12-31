@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `g o` puts the overview in the address in every view, as its link does, so a reload opens there and
+  Back returns to the place you left. Before, it did so only with one layer at a time. One point at a
+  time, it also keeps the bar over the overview on screen.
+- Going to the place the address already names, with `j`, `k` or a link, leaves nothing extra for Back to
+  undo. Before, Back could seem to do nothing.
 - `d`, `r`, `R`, `o`, `c` and `a` no longer act on an item that is scrolled off screen or hidden. With no
   item in focus on screen, they act on the card at the top of the screen, where the step keys already
   started: `r` marks that file reviewed, and `d` does nothing.
