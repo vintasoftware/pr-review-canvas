@@ -109,6 +109,8 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   // A mark of progress draws the rail again; the folder stays folded, and keeps the keyboard.
   await src.focus()
   await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  // Once it is saved, the focus goes on to the next file, which would take the Enter key below.
+  await expect(page.locator('#file-src_new_name_ts')).toBeFocused()
   await expect(src).toHaveAttribute('aria-expanded', 'false')
   await expect(fileRow(page, 'src/app.ts')).toBeHidden()
   await src.focus()
