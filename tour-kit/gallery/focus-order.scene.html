@@ -1,0 +1,34 @@
+<div class="scene" data-technique="focus-order">
+  <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.6rem 2rem">
+    <div class="col"><span class="tag">Before</span>
+      <svg class="draw" viewBox="0 0 390 296" role="img" aria-label="Before: the Tab key goes from the header down to the tabs, back up to the content, then to the add button">
+        <use href="#fo-page"/>
+        <path class="edge bad" d="M107 30C34 60 34 226 101 262" style="stroke-dasharray: none"/><path class="edge bad" d="M107 258C66 230 66 150 101 126" style="stroke-dasharray: none"/><path class="edge" d="M118 134V195"/>
+        <g class="fo"><circle cx="118" cy="26" r="13"/><text x="118" y="31">1</text></g><g class="fo bad"><circle cx="118" cy="267" r="13"/><text x="118" y="272">2</text></g><g class="fo"><circle cx="118" cy="120" r="13"/><text x="118" y="125">3</text></g><g class="fo"><circle cx="118" cy="212" r="13"/><text x="118" y="217">4</text></g>
+      </svg>
+    </div>
+    <div class="col"><span class="tag now">After</span>
+      <svg class="draw" viewBox="0 0 390 296" role="img" aria-label="After: the Tab key goes from top to bottom, header, content, add button, tabs">
+        <defs><g id="fo-page">
+          <rect class="fo-p" x="140" y="1" width="206" height="294" rx="16"/>
+          <rect class="fo-b" x="150" y="12" width="186" height="30" rx="6"/><text class="fo-n" x="162" y="32">Devices &amp; services</text>
+          <path class="fo-b" d="M150 54h186v132H150z"/><path class="fo-s" d="M164 80H302M164 107H284M164 134H314M164 161H250"/>
+          <rect class="fo-f" x="246" y="196" width="90" height="34" rx="17"/><text class="fo-n" x="273" y="218">+ Add</text>
+          <rect class="fo-b" x="150" y="246" width="186" height="40" rx="6"/><text class="fo-n" x="230" y="271">tabs</text>
+        </g></defs>
+        <use href="#fo-page"/>
+        <path class="edge good" d="M118 40V101"/><path class="edge good" d="M118 134V193"/><path class="edge good" d="M118 226V248"/>
+        <g class="fo"><circle cx="118" cy="26" r="13"/><text x="118" y="31">1</text></g><g class="fo"><circle cx="118" cy="120" r="13"/><text x="118" y="125">2</text></g><g class="fo"><circle cx="118" cy="212" r="13"/><text x="118" y="217">3</text></g>
+        <g class="fo good"><circle class="fo-h" cx="118" cy="267" r="17"/><circle cx="118" cy="267" r="13"/><text x="118" y="272">4</text></g>
+      </svg>
+    </div>
+  </div>
+  <p class="small">The order in which the Tab key and a screen reader go through the page. It looks the same before and after.</p>
+  <style>
+    .fo-p { fill: var(--card); stroke: var(--edge); stroke-width: 1.5; } .fo-b { fill: var(--quiet); } .fo-f { fill: var(--line); }
+    .fo-n { font: 600 13px var(--sans); fill: var(--fg); } .fo-s { fill: none; stroke: var(--edge); stroke-width: 7; stroke-linecap: round; opacity: 0.45; }
+    .fo circle { fill: var(--c-bg, var(--card)); stroke: var(--c-line, var(--edge)); stroke-width: 2; }
+    .fo .fo-h { fill: var(--good-ring); stroke: none; }
+    .draw .fo text { font: 700 14px var(--sans); text-anchor: middle; fill: var(--fg); }
+  </style>
+</div>

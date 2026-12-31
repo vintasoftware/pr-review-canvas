@@ -1,0 +1,23 @@
+<div class="scene" data-technique="sweep">
+  <div class="file" style="max-width: 36rem"><span class="del">datetime.utcnow()</span><span class="add">datetime.now(timezone.utc).replace(tzinfo=None)</span></div>
+  <div class="sw">
+    <div class="sw-h"><b>Got the edit</b><span>27 calls in 6 files</span></div>
+    <div class="sw-c"><code>report/execute.py <b>×21</b></code><code>utils/cache.py <b>×2</b></code><code>logs/prune.py</code><code>report/log_prune.py</code><code>daos/log.py</code><code>utils/dates.py</code></div>
+    <div class="sw-h"><b>Left on purpose</b></div>
+    <div class="sw-c"><code>tests/</code><span>for a follow-up</span><code>security/session_invalidation.py</code><span>right already</span></div>
+    <div class="sw-h bad"><b>Missed</b><span>no <code>()</code>, so no call to find</span></div>
+    <div class="sw-m hero"><code>default=datetime.utcnow</code><div class="sw-c"><code>models/core.py <b>×2</b></code><code>models/sql_lab.py</code></div></div>
+  </div>
+  <p class="small">Found by a search of <code>superset/</code> for <code>datetime.utcnow</code>, without the parentheses, and fixed three months later.</p>
+  <style>
+    .sw { display: grid; grid-template-columns: max-content 1fr; gap: 1.1rem 1.8rem; align-items: center; width: 100%; margin-top: 0.4rem; }
+    .sw-h { display: grid; gap: 0.15rem; } .sw-h b { font-size: 1.07rem; color: var(--c, var(--fg)); }
+    .sw-h span { font-size: 0.87rem; color: var(--muted); } .sw-h code { padding: 0; background: none; }
+    .sw-c { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; font-size: 0.87rem; color: var(--muted); } .sw-c span { margin-right: 0.8rem; }
+    .sw-c code { padding: 0.3rem 0.65rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--card); color: var(--muted); font-size: 0.87rem; }
+    .sw-c b { color: var(--fg); }
+    .sw-m { --c-ring: var(--bad-ring); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.2rem; padding: 0.75rem 1rem; border: 1.5px solid var(--bad-line); border-radius: 0.5rem; background: var(--bad-bg); }
+    .sw-m > code { padding: 0; background: none; color: var(--bad); font: 700 1rem var(--mono); } .sw-m .sw-c code { color: var(--fg); }
+    @media (max-width: 40rem) { .sw { grid-template-columns: 1fr; gap: 0.5rem; } .sw-h:not(:first-child) { margin-top: 0.8rem; } }
+  </style>
+</div>

@@ -5,6 +5,10 @@
 - **Notifications appear** in the settings dialog (`toastCorner` in `settings.yml`) can move
   notifications to the bottom left, over the foot of the rail, where they keep off the next file's
   **reviewed** checkbox. The default stays the top right.
+- The gallery that a tour's writer learns from has eleven more kinds of picture: how a bug came about,
+  the rows that an index reads, what each role may do, the order of the Tab key, one edit in many places,
+  the designs that were weighed, cells with a pointer, what runs inside what, the lines that run under a
+  lock, a request and its reply, and one value followed through several files.
 
 ## 0.14.0
 

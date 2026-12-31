@@ -1,0 +1,29 @@
+<div class="scene" data-technique="code-path">
+  <ol class="cp">
+    <li><p><b>The app forbids full URLs</b><span>the example in the issue</span></p><pre>const client = axios.create({
+  baseURL: 'http://example.com/',
+  <mark>allowAbsoluteUrls: false</mark>,
+})
+client.get('http://evil.com')</pre></li>
+    <li class="good hero"><p><b>The adapter now hands it on</b><code>lib/adapters/http.js:231</code><em>the only line in the diff</em></p><pre>buildFullPath(config.baseURL, config.url, <mark>config.allowAbsoluteUrls</mark>)</pre></li>
+    <li><p><b>The check that reads it</b><code>lib/core/buildFullPath.js:18</code></p><pre>if (baseURL &amp;&amp; isRelativeUrl || <mark>allowAbsoluteUrls == false</mark>) {
+  return combineURLs(baseURL, requestedURL);</pre></li>
+  </ol>
+  <div class="cp-o"><span>In Node, the request goes to</span><span class="tag">Before</span><b class="bad">http://evil.com</b><span class="tag now">After</span><b class="good">http://example.com/http://evil.com</b></div>
+  <style>
+    .cp { display: grid; gap: 1.5rem; width: 100%; margin: 0; padding: 0; list-style: none; }
+    .cp li { position: relative; display: grid; grid-template-columns: 15.6rem minmax(0, 1fr); align-items: center; border: 1px solid var(--c-line, var(--line)); border-radius: 0.5rem; background: var(--card); color: var(--fg); }
+    .cp li + li::before { content: ''; position: absolute; left: 1.6rem; top: -1.4rem; height: 1.1rem; border-left: 2px solid var(--edge); }
+    .cp p { align-self: stretch; display: grid; align-content: center; gap: 0.1rem; margin: 0; padding: 0.7rem 1rem; border-right: 1px solid var(--c-line, var(--line)); font-size: 0.93rem; line-height: 1.4; }
+    .cp p :is(code, span) { padding: 0; background: none; color: var(--muted); font-size: 0.8rem; }
+    .cp em { color: var(--good); font-size: 0.87rem; font-style: normal; font-weight: 600; }
+    .cp pre { margin: 0; padding: 0.6rem 1rem; font: 0.87rem/1.65 var(--mono); }
+    .cp mark { border-radius: 0.2rem; background: var(--blue-bg); color: var(--blue); font-weight: 700; } .cp .good mark { background: var(--good-bg); color: var(--good); }
+    .cp-o { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin-top: 0.5rem; font-size: 0.93rem; color: var(--muted); }
+    .cp-o b { margin-right: 0.8rem; font: 700 0.93rem var(--mono); color: var(--c); }
+    @media (max-width: 40rem) {
+      .cp li { grid-template-columns: minmax(0, 1fr); } .cp p { border: 0; border-bottom: 1px solid var(--c-line, var(--line)); } .cp pre { font-size: 0.83rem; white-space: pre-wrap; }
+      .cp-o { display: grid; grid-template-columns: max-content 1fr; justify-items: start; width: 100%; } .cp-o > :first-child { grid-column: 1 / -1; } .cp-o b { margin: 0; font-size: 0.87rem; }
+    }
+  </style>
+</div>
