@@ -166,9 +166,9 @@ export class PrAppElement extends HTMLElement {
   /** @type {{ stop: () => void } | null} */
   scrollSpy = null
   /**
-   * Whether the canvas shows every layer, one at a time, or one attention point at a time: the one
-   * owner of the view on screen. Made once per boot, from the setting the page came with, and kept
-   * across renders: it redraws with each one, and a switch of view changes the page in place.
+   * Where the reader is, and whether the canvas shows every layer, one at a time, or one attention
+   * point at a time. Made once per boot, from the setting the page came with, and kept across
+   * renders: it redraws with each one, and a switch of view changes the page in place.
    * @type {ReturnType<typeof initPlace> | null}
    */
   place = null
