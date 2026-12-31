@@ -216,7 +216,7 @@ export function nextUnreviewedTarget(root, session, fromId, kind) {
 /**
  * What the `a` key asks about: the selection if there is one, else the attention point in focus,
  * else the card in focus, else the whole pull request.
- * @param {Element | null} focused the element that holds the focus ring
+ * @param {Element | null} focused what the keys act on
  * @param {Selection | null} selection
  * @returns {import('./chat-context.js').ChatContext}
  */
@@ -495,40 +495,51 @@ export function wireReview(root, session, opts = {}) {
     }
   }
 
-  /** The element in focus, while it is still on the page. */
+  /** The element last focused, on screen or not, while it is still on the page. The keys use `here`. */
   const focused = () => (focusedEl?.isConnected === true ? focusedEl : null)
 
   /**
-   * The attention point in focus, whether the ring is on its card or on its row in the diff.
-   * @param {ReadonlyArray<Point>} points
-   */
-  const focusedPoint = points => {
-    const id = focused()?.closest('[data-point]')?.getAttribute('data-point')
-    return points.find(p => p.id === id)
-  }
-
-  /**
-   * Where the step keys start from: the element in focus while its top is on screen. Once the
-   * reader has scrolled it away, the card at the top of the screen.
+   * What the keys step from and act on: the element in focus, or the one around it that shows when
+   * it is not drawn. Once the reader has scrolled that away, or on to a card inside it, the card at
+   * the top of the screen.
    * @param {ReadonlyArray<NavItem>} order
    * @returns {Element | null}
    */
   const here = order => {
-    const el = focused()
-    const top = el === null ? null : drawnTop(el)
-    // A focused element that is not drawn, such as a point just dismissed, still marks the place.
-    if (el !== null && (top === null || (top > -FOCUS_GAP && top < window.innerHeight))) {
-      return el
-    }
+    const line = stickyTop() + READING_SLACK
     const reading = readingItem(
       order,
       item => {
         const card = byId(item.id)
         return card === null ? null : drawnTop(card)
       },
-      stickyTop() + READING_SLACK
+      line
     )
-    return reading === null ? el : byId(reading.id)
+    // A page without layout draws nothing.
+    if (reading === null) {
+      return focused()
+    }
+    /** @type {Element | null} */
+    let el = focused()
+    while (el !== null && drawnTop(el) === null) {
+      el = el.parentElement?.closest('[id]') ?? null
+    }
+    const card = byId(reading.id)
+    if (el === null || el.contains(card)) {
+      return card
+    }
+    const { top, bottom } = el.getBoundingClientRect()
+    return bottom > line && top < window.innerHeight ? el : card
+  }
+
+  /**
+   * The attention point that holds an element, in its card or in its row in the diff.
+   * @param {ReadonlyArray<Point>} points
+   * @param {Element | null} el
+   */
+  const pointAround = (points, el) => {
+    const id = el?.closest('[data-point]')?.getAttribute('data-point')
+    return points.find(p => p.id === id)
   }
 
   /**
@@ -563,7 +574,10 @@ export function wireReview(root, session, opts = {}) {
    * @param {1 | -1} direction
    */
   const stepPoint = (order, points, direction) => {
-    const from = here(order)
+    const at = here(order)
+    const last = focused()
+    // A point just dismissed may not be drawn. It still marks the place in the card around it.
+    const from = last !== null && drawnTop(last) === null && at?.contains(last) === true ? last : at
     /** @type {Set<Element>} */
     const drawn = new Set()
     /**
@@ -1628,14 +1642,15 @@ export function wireReview(root, session, opts = {}) {
       }
       case 'toggle': {
         // A point drawn as its title line opens or collapses itself.
-        const collapsible = focused()?.closest('[data-point]')
+        const at = here(order)
+        const collapsible = at?.closest('[data-point]')
         if (collapsible !== null && collapsible !== undefined && pointCollapses(collapsible)) {
           setPointExpanded(collapsible)
           break
         }
         // An open point in focus stands for the file card that holds its line, not the layer it is listed in.
-        const point = focusedPoint(points)
-        const el = point === undefined ? focused() : fileCardOf(root, point.path, point.layerId)
+        const point = pointAround(points, at)
+        const el = point === undefined ? at : fileCardOf(root, point.path, point.layerId)
         if (el !== null) {
           setCardCollapsed(el)
         }
@@ -1645,10 +1660,11 @@ export function wireReview(root, session, opts = {}) {
       case 'reviewed-layer': {
         // A point in focus stands for the file card that holds its line, as with `o`, also once it
         // was acted on and left the open points.
-        const point = focusedPoint(session.artifact.points)
+        const at = here(order)
+        const point = pointAround(session.artifact.points, at)
         const itemId = itemAround(
           order,
-          point === undefined ? focused() : fileCardOf(root, point.path, point.layerId)
+          point === undefined ? at : fileCardOf(root, point.path, point.layerId)
         )
         const item = order.find(i => i.id === itemId)
         const wanted = decided.action === 'reviewed-file' ? 'file' : 'layer'
@@ -1671,7 +1687,7 @@ export function wireReview(root, session, opts = {}) {
           break
         }
         // With nothing selected, c comments on the line of the attention point in focus, open or not.
-        const point = focusedPoint(session.artifact.points)
+        const point = pointAround(session.artifact.points, here(order))
         const key = point === undefined ? null : keyForPath(point.path)
         if (point !== undefined && key !== null) {
           const target = { key, path: point.path, side: point.side ?? 'new', line: point.line }
@@ -1686,7 +1702,7 @@ export function wireReview(root, session, opts = {}) {
         break
       }
       case 'dismiss': {
-        const point = focusedPoint(points)
+        const point = pointAround(points, here(order))
         const button =
           point === undefined
             ? null
@@ -1717,7 +1733,7 @@ export function wireReview(root, session, opts = {}) {
       case 'ask': {
         // `a` asks about whatever is in focus: an attention point, a selection, or the card.
         const chat = opts.chat?.() ?? null
-        const target = askTargetFor(focused(), selection)
+        const target = askTargetFor(here(order), selection)
         if (chat === null) {
           toast(root, NO_CHAT_NOTE, { tone: 'note' })
           break

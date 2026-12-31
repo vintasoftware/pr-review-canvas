@@ -40,6 +40,71 @@ test('after a scroll, the keys step from the card at the top of the screen', asy
   expect(await topOf(page, '#file-src_app_ts')).toBeLessThan(80)
 })
 
+for (const layerView of ['all', 'one'] as const) {
+  test.describe(`${layerView === 'all' ? 'all the layers at once' : 'one layer at a time'}`, () => {
+    test.use({ settings: { layerView } })
+
+    test('d and r act on what is on screen, not on a point scrolled away', async ({ page, reviewUrl }) => {
+      // Short enough for the second file to reach the top of the screen.
+      await page.setViewportSize({ width: 1440, height: 400 })
+      await page.goto(`${reviewUrl}#layer-run-path`)
+      const point = page.locator('#point-p-1')
+      await expect(point).toBeVisible()
+      await page.keyboard.press(']')
+      await expect(point).toBeFocused()
+      await page.locator('#file-src_new_name_ts').evaluate(el => el.scrollIntoView({ block: 'start' }))
+      await expect(point).not.toBeInViewport()
+      await page.keyboard.press('d')
+      await page.keyboard.press('r')
+      await expect(page.locator('#file-src_new_name_ts')).toHaveClass(/is-reviewed/)
+      await expect(page.locator('#file-src_app_ts')).not.toHaveClass(/is-reviewed/)
+      await expect(point).not.toHaveClass(/is-handled/)
+    })
+  })
+}
+
+test('d dismisses a point with its top scrolled off the screen', async ({ page, reviewUrl }) => {
+  await page.goto(reviewUrl)
+  const point = page.locator('#point-p-1')
+  await expect(point).toBeVisible()
+  await page.keyboard.press(']')
+  await expect(point).toBeFocused()
+  await point.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top + 30))
+  await page.keyboard.press('d')
+  await expect(point).toHaveClass(/is-handled/)
+})
+
+test('in a card o closed, d leaves the point it hides alone, and o opens the card again', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.goto(reviewUrl)
+  await expect(page.locator('#layer-run-path')).toBeVisible()
+  await page.keyboard.press(']')
+  await page.keyboard.press(']')
+  const row = page.locator('#layer-other tr[data-point="p-2"]')
+  await expect(row).toBeFocused()
+  await page.keyboard.press('o')
+  await expect(row).toBeHidden()
+  await page.keyboard.press('d')
+  await page.keyboard.press('o')
+  await expect(row).toBeVisible()
+  await expect(row).not.toHaveClass(/is-handled/)
+})
+
+test('] goes on from a point that left the page as it was dismissed', async ({ page, reviewUrl }) => {
+  await page.goto(reviewUrl)
+  await expect(page.locator('#layer-run-path')).toBeVisible()
+  await page.keyboard.press(']')
+  await page.keyboard.press('d')
+  await page.locator('[data-act="toggle-handled"]').click()
+  await page.keyboard.press(']')
+  await page.keyboard.press('d')
+  await expect(page.locator('tr[data-point="p-2"]')).toBeHidden()
+  await page.keyboard.press(']')
+  await expect(page.locator('tr[data-point="p-3"]')).toBeFocused()
+})
+
 test('] brings a point of the closed Other layer into view', async ({ page, reviewUrl }) => {
   await page.goto(reviewUrl)
   await expect(page.locator('#layer-run-path')).toBeVisible()
