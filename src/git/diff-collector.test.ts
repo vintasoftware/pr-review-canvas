@@ -149,6 +149,26 @@ describe('splitBlocks and parseBlock', () => {
     })
   })
 
+  it('tells a renamed file in a folder b from one outside it, when git quotes both names', () => {
+    const inFolder = [
+      'diff --git a/old.ts "b/b/\\303\\251.ts"',
+      'rename from old.ts',
+      'rename to "b/\\303\\251.ts"',
+    ]
+    const outside = [
+      'diff --git a/old2.ts "b/\\303\\251.ts"',
+      'rename from old2.ts',
+      'rename to "\\303\\251.ts"',
+      '--- a/old2.ts',
+      '+++ "b/\\303\\251.ts"',
+      '@@ -1 +1 @@',
+    ]
+    expect([inFolder, outside].map(lines => parseBlock(lines)?.path)).toEqual([
+      '"b/\\303\\251.ts"',
+      '"\\303\\251.ts"',
+    ])
+  })
+
   it('treats a GIT binary patch as binary', () => {
     const withoutIndex = parseBlock([
       'diff --git a/i.png b/i.png',

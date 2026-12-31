@@ -23,7 +23,8 @@ export interface DiffedCommit {
   mergeBaseSha: string
 }
 
-const DERIVED_FORMAT = 2
+/** Goes up when the parser reads a diff another way, so that diffs saved before are built again. */
+const DERIVED_FORMAT = 3
 const DerivedMetaSchema = z.object({
   headSha: z.string(),
   mergeBaseSha: z.string(),
@@ -118,15 +119,9 @@ export function createDerivedStore(canvases: CanvasStore, git: Git, now: () => D
       await adoptLegacy(diff)
       meta = await readMeta()
     }
-    if (meta !== null) {
+    if (meta?.format === DERIVED_FORMAT) {
       const cached = await readDir(dir)
-      // Pre-format-2 caches lacked binary blobIds; rebuild once from local git when any file has
-      // no hunks (binary, renamed binary, mode-only) so identical-diff checks see the real ids.
-      if (
-        cached !== null &&
-        (meta.format === DERIVED_FORMAT ||
-          !cached.files.some(f => f.hunks.length === 0 && f.blobIds === undefined))
-      ) {
+      if (cached !== null) {
         return cached
       }
     }
