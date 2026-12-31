@@ -23,7 +23,8 @@ export const addedDiff = (file: string): string =>
     'new file mode 100644',
     'index 0000000..3333333',
     '--- /dev/null',
-    `+++ b/${file}`,
+    // As git ends the line for a name with a space.
+    `+++ b/${file}${file.includes(' ') ? '\t' : ''}`,
     '@@ -0,0 +1 @@',
     '+export const twin = 1',
     '',

@@ -41,6 +41,9 @@ export function splitBlocks(diffText: string): string[][] {
   return blocks
 }
 
+/** The path of a `---` or `+++` line. Git ends the line with a tab when the path has a space in it. */
+const linePath = (line: string): string => line.slice(4).replace(/\t$/, '')
+
 function stripPrefix(p: string | null): string | null {
   if (p === null || p === '/dev/null') {
     return null
@@ -57,6 +60,7 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
   let oldRaw: string | null = null
   let newRaw: string | null = null
   let renameFrom: string | null = null
+  let renameTo: string | null = null
   let indexBlobs: string | null = null
   let isBinary = false
   for (const l of header) {
@@ -67,11 +71,13 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
     if (l.startsWith('Binary files ')) {
       isBinary = true
     } else if (l.startsWith('--- ')) {
-      oldRaw = l.slice(4).trim()
+      oldRaw = linePath(l)
     } else if (l.startsWith('+++ ')) {
-      newRaw = l.slice(4).trim()
+      newRaw = linePath(l)
     } else if (l.startsWith('rename from ')) {
       renameFrom = l.slice('rename from '.length)
+    } else if (l.startsWith('rename to ')) {
+      renameTo = l.slice('rename to '.length)
     } else if (indexBlobs === null) {
       const m = /^index ([0-9a-f]+\.\.[0-9a-f]+)(?: \d+)?$/.exec(l)
       if (m?.[1] !== undefined) {
@@ -84,10 +90,10 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
   let path = newPath ?? oldPath
 
   if (path === null) {
-    // No ---/+++ pair: a pure mode change, a rename without content change, or a binary file.
-    // Take the b-side of the "diff --git" line.
-    const m = /^diff --git a\/(.*) b\/(.*)$/.exec(lines[0] ?? '')
-    path = m?.[2] ?? null
+    // No ---/+++ pair: a pure mode change, a rename without content change, or a binary file. A
+    // rename has a line of its own; the others have the same path on both sides of "diff --git".
+    const m = /^diff --git a\/(.*) b\/\1$/.exec(lines[0] ?? '')
+    path = renameTo ?? m?.[1] ?? null
   }
   if (path === null) {
     return null

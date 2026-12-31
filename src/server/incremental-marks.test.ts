@@ -214,14 +214,18 @@ it("never shows it on the same commit's canvas generated again either (#241)", a
   expect((await open()).cards).toEqual(['run-path', APP, NEW_NAME, APP_TEST])
 })
 
-it('keeps the mark off a file that joins the layer under a path with the same key', async () => {
-  const [dash, underscore] = TWINS
-  push(addedDiff(dash))
-  const alone = { twins: { [dash]: [1] } }
-  await canvasArrives(undefined, alone)
-  await open()
-  await mark('twins', alone)
-  push(addedDiff(dash) + addedDiff(underscore))
-  await canvasArrives(undefined, { twins: { [dash]: [1], [underscore]: [1] } })
-  expect((await open()).cards).toEqual([`twins ${dash}`])
-})
+it.each([TWINS, ['src/a.ts', 'src/a.ts '] as const])(
+  'marks %j and %j apart, on one canvas and on the next',
+  async (first, second) => {
+    const [alone, both] = [{ pair: { [first]: [1] } }, { pair: { [first]: [1], [second]: [1] } }]
+    push(addedDiff(first))
+    await canvasArrives(undefined, alone)
+    await open()
+    await mark('pair', alone)
+    push(addedDiff(first) + addedDiff(second))
+    await canvasArrives(undefined, both)
+    expect((await open()).cards).toEqual([`pair ${first}`])
+    await mark(`pair ${second}`, both)
+    expect((await open()).cards).toEqual(['pair', `pair ${first}`, `pair ${second}`])
+  }
+)

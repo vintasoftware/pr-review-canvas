@@ -207,8 +207,20 @@ export function createGit(cwd: string, exec: GitExec = execGit): Git {
       return r.code === 0
     },
     countCommitsBetween: async (a, b) => Number(await run(['rev-list', '--count', `${a}..${b}`])),
+    // The prefixes are what the parser takes off each path, whatever `diff.noprefix` says.
     diff: (base, head) =>
-      run(['diff', '--no-color', '--no-ext-diff', '--full-index', '-M', '-U3', base, head]),
+      run([
+        'diff',
+        '--no-color',
+        '--no-ext-diff',
+        '--src-prefix=a/',
+        '--dst-prefix=b/',
+        '--full-index',
+        '-M',
+        '-U3',
+        base,
+        head,
+      ]),
     fetch: (remote, refspecs) => {
       // An empty --refmap stops git from also moving refs/remotes/origin/<branch> when a refspec
       // names a branch. That update raced any other fetch of the same branch, the person's or ours.
