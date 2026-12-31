@@ -1,6 +1,7 @@
 // @ts-check
 // @vitest-environment happy-dom
-import { cssEscape, findRow, jumpTo, keyFromPath, nearestRow } from './anchors.js'
+import { cssEscape, findRow, keyFromPath, nearestRow } from './anchors.js'
+import { followLink } from './deep-link.js'
 import { wireCardReveal } from './layers.js'
 
 function table() {
@@ -46,7 +47,7 @@ describe('findRow and nearestRow', () => {
   })
 })
 
-describe('jumpTo', () => {
+describe('followLink', () => {
   beforeEach(table)
 
   it('asks a card that has not drawn its diff to draw it, then jumps into it', () => {
@@ -65,26 +66,26 @@ describe('jumpTo', () => {
         return true
       },
     })
-    expect(jumpTo('#hunk:src/late.ts#1')).toBe(true)
+    expect(followLink('#hunk:src/late.ts#1')).toBe(true)
     expect(drawn).toBe(1)
   })
 
   it('jumps without a card element, and to a target that never appears', () => {
     document.body.innerHTML =
       '<article class="file" id="file-src_bare_ts" data-key="src_bare_ts" data-path="src/bare.ts"></article>'
-    expect(jumpTo('#file:src/bare.ts')).toBe(true)
-    expect(jumpTo('#hunk:src/bare.ts#2')).toBe(false)
+    expect(followLink('#file:src/bare.ts')).toBe(true)
+    expect(followLink('#hunk:src/bare.ts#2')).toBe(false)
   })
 
   it('scrolls to and flashes the link target, opening a collapsed card', () => {
     const stop = wireCardReveal(document.body)
-    expect(jumpTo('#line:src/app.ts:3')).toBe(true)
+    expect(followLink('#line:src/app.ts:3')).toBe(true)
     const row = findRow(document, 'src_app_ts', 'new', 3)
     expect(row?.classList.contains('is-target')).toBe(true)
     expect(document.querySelector('.file-body')?.hasAttribute('hidden')).toBe(false)
-    expect(jumpTo('#layer:auth')).toBe(true)
-    expect(jumpTo('#hunk:src/app.ts#1')).toBe(true)
-    expect(jumpTo('#file:src/app.ts')).toBe(true)
+    expect(followLink('#layer:auth')).toBe(true)
+    expect(followLink('#hunk:src/app.ts#1')).toBe(true)
+    expect(followLink('#file:src/app.ts')).toBe(true)
     stop()
   })
 
@@ -102,8 +103,8 @@ describe('jumpTo', () => {
   })
 
   it('returns false for unknown targets and malformed links', () => {
-    expect(jumpTo('#hunk:src/app.ts#9')).toBe(false)
-    expect(jumpTo('#nope')).toBe(false)
+    expect(followLink('#hunk:src/app.ts#9')).toBe(false)
+    expect(followLink('#nope')).toBe(false)
   })
 })
 
@@ -120,10 +121,10 @@ describe('keyFromPath', () => {
     // missing path already equals its sanitized key.
     expect(keyFromPath('src/a-b.ts')).toBeNull()
     expect(keyFromPath('foo_bar')).toBeNull()
-    expect(jumpTo('#file:src/a-b.ts')).toBe(false)
-    expect(jumpTo('#file:foo_bar')).toBe(false)
-    expect(jumpTo('#file:src/a_b.ts')).toBe(true)
-    expect(jumpTo('#file:foo-bar')).toBe(true)
+    expect(followLink('#file:src/a-b.ts')).toBe(false)
+    expect(followLink('#file:foo_bar')).toBe(false)
+    expect(followLink('#file:src/a_b.ts')).toBe(true)
+    expect(followLink('#file:foo-bar')).toBe(true)
   })
 })
 

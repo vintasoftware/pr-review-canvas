@@ -139,6 +139,7 @@ function renderLanding(error: string | null, which: string, form: boolean): void
 async function finishSignIn(auth: Auth, redirectUri: string): Promise<string | null> {
   const result = await auth.completeSignIn(new URL(location.href), redirectUri)
   if (result.status === 'none') return null
+  // oxlint-disable-next-line no-restricted-properties -- no canvas is drawn yet, so the reader has no place on it.
   history.replaceState(null, '', safeReturnTo(result.returnTo))
   return result.status === 'failed' ? result.error : null
 }

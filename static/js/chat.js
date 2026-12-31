@@ -40,13 +40,14 @@ import {
   unseenLabel,
 } from './chat-scroll.js'
 import { runCommand, toast } from './commands.js'
-import { esc, flash, focusLanding, qs, scrollIntoViewSafe, timeAgo } from './dom.js'
+import { esc, qs, timeAgo } from './dom.js'
 import { cssEscape } from './anchors.js'
 import { applyCapabilityGating } from './composer.js'
 import { getRenderContext } from './layers.js'
 import { lineLink } from './links.js'
 import { renderMarkdown, titleText } from './markdown.js'
 import { pendingComments } from './pending.js'
+import { jumpTo } from './place.js'
 import {
   isResolution,
   proposedCommentHtml,
@@ -1911,9 +1912,7 @@ export function wireChat(options) {
       case 'point': {
         const el = root.querySelector(`[data-point][data-fingerprint="${cssEscape(anchor.fingerprint)}"]`)
         if (el instanceof HTMLElement) {
-          scrollIntoViewSafe(el)
-          flash(el)
-          focusLanding(el)
+          jumpTo(el)
         }
         return
       }

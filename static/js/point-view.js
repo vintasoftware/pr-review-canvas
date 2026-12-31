@@ -4,7 +4,7 @@
 // point's stop shows the layer's heading, the point's card, and only the chunk of its file that
 // holds the point. Every card stays where the layers drew it, so links, keys and commands work on
 // it as they do in the layers. A bar over the stop leads back and on; after the last stop, to the
-// layers. One layer at a time puts the same bar around its layer. `one-layer.js` decides which
+// layers. One layer at a time puts the same bar around its layer. `place.js` decides which
 // stop or layer is on screen.
 /** @typedef {import('./contract-types.js').FileEntry} FileEntry */
 /** @typedef {import('./point-steps.js').Layer} Layer */

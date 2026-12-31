@@ -1,9 +1,7 @@
 // @ts-check
 // Ids and lookups for diff rows. The id builders live in keys.js (shared with the server);
-// this module adds the DOM side: finding a row, the nearest visible row, and jumping to a link.
-import { flash, focusLanding, scrollIntoViewSafe } from './dom.js'
+// this module adds the DOM side: finding a row, the nearest visible row, and a file's card.
 import { buildLineId, sanitizeKey } from './keys.js'
-import { linkTargetId, parseLink } from './links.js'
 
 export {
   buildLineId,
@@ -99,50 +97,6 @@ function isRowVisible(row) {
 }
 
 /**
- * Scrolls to the element a canvas link points at, highlights it and moves the focus to it. Returns
- * false when the link does not parse or its target is not on the page.
- * @param {string} href
- * @param {ParentNode} [root]
- * @returns {boolean}
- */
-export function jumpTo(href, root = document) {
-  const link = parseLink(href)
-  if (!link) {
-    return false
-  }
-  const key = link.kind === 'layer' ? '' : keyFromPath(link.path, root)
-  if (key === null) {
-    return false
-  }
-  const id = linkTargetId(link, () => key)
-  if (link.kind === 'hunk' || link.kind === 'line') {
-    drawCardsOf(root, link.path)
-  } else if (link.kind === 'file') {
-    drawCardOf(root, link.path)
-  }
-  const el = root.querySelector(`#${cssEscape(id)}`)
-  if (!(el instanceof HTMLElement)) {
-    return false
-  }
-  scrollIntoViewSafe(el, link.kind === 'file' || link.kind === 'layer' ? 'start' : 'center')
-  flash(el)
-  focusLanding(el)
-  return true
-}
-
-/**
- * Lands on a file card as a `#file:` link lands on a file's first card: draws its diff, scrolls to
- * it, highlights it and moves the focus to it.
- * @param {HTMLElement} card
- */
-export function jumpToCard(card) {
-  drawCard(card)
-  scrollIntoViewSafe(card, 'start')
-  flash(card)
-  focusLanding(card)
-}
-
-/**
  * A file's card, which is on the page whether or not its diff is drawn yet.
  * @param {ParentNode} root
  * @param {string} path
@@ -176,7 +130,7 @@ export function drawCardsOf(root, path) {
 }
 
 /** @param {Element | null} element */
-function drawCard(element) {
+export function drawCard(element) {
   const card = element?.closest('pr-file')
   const draw = /** @type {{ renderNow?: (force?: boolean) => boolean }} */ (card)?.renderNow
   if (typeof draw === 'function' && card !== null && card !== undefined) {

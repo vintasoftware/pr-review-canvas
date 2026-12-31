@@ -5,8 +5,9 @@
 import { emptyState } from '../../src/contract/state.js'
 import { toPatchMap } from '../../src/git/diff-collector.js'
 import { SYNTHETIC_FILES, syntheticArtifact } from '../../src/testing/synthetic.js'
-import { decodeHash, followLink, initDeepLinks } from './deep-link.js'
+import { followLink, initDeepLinks } from './deep-link.js'
 import { wireCardReveal } from './layers.js'
+import { decodeHash } from './links.js'
 import { renderMarkdown } from './markdown.js'
 
 const NOW = new Date('2026-09-10T12:00:00.000Z')
@@ -250,27 +251,19 @@ describe('initDeepLinks', () => {
     second.stop()
   })
 
-  it('keeps the jump when the view has no session history', () => {
+  it('keeps the jump when the page has no session history', () => {
     const root = page()
-    const view = /** @type {Window} */ (
-      /** @type {unknown} */ ({
-        location: { hash: '' },
-        history: {
-          pushState: () => {
-            throw new Error('no history')
-          },
-        },
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      })
-    )
-    const links = initDeepLinks(root, { view })
+    const pushState = vi.spyOn(window.history, 'pushState').mockImplementation(() => {
+      throw new Error('no history')
+    })
+    const links = initDeepLinks(root)
     const note = document.createElement('div')
     note.innerHTML = '<a href="#line:src/app.ts:3" data-link="#line:src/app.ts:3">l</a>'
     root.appendChild(note)
     expect(() => click(note.querySelector('a'))).not.toThrow()
     expect(document.querySelector('#L-src_app_ts-new-3')?.classList.contains('is-target')).toBe(true)
     links.stop()
+    pushState.mockRestore()
   })
 })
 

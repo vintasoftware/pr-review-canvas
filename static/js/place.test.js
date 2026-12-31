@@ -2,13 +2,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LAYER_VIEW, isLayerView, LAYER_VIEW_LABELS, LAYER_VIEWS } from './layer-views.js'
-import { elementForHash, initOneLayer, sectionOf, showOnly } from './one-layer.js'
+import { elementForHash, initPlace, sectionOf, showOnly } from './place.js'
 import { pageSections } from './scroll-spy.js'
 
 /** @type {HTMLElement} */
 let root
-/** @type {ReturnType<typeof initOneLayer> | undefined} */
-let oneLayer
+/** @type {ReturnType<typeof initPlace> | undefined} */
+let place
 
 const PAGE = `
     <header class="hdr"><button id="settings">settings</button></header>
@@ -33,8 +33,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  oneLayer?.stop()
-  oneLayer = undefined
+  place?.stop()
+  place = undefined
   window.location.hash = ''
   vi.restoreAllMocks()
   document.body.replaceChildren()
@@ -119,9 +119,9 @@ describe('the sections of the page', () => {
   })
 })
 
-describe('initOneLayer', () => {
+describe('initPlace', () => {
   it('leaves every section on the page in the all view', () => {
-    oneLayer = initOneLayer(root, { view: 'all' })
+    place = initPlace(root, { view: 'all' })
     expect(shownIds()).toHaveLength(4)
     // A target inside a layer changes nothing here.
     reveal(section('layer-auth'))
@@ -129,19 +129,19 @@ describe('initOneLayer', () => {
   })
 
   it('opens on the overview alone in the one view, and leaves the bar above the canvas', () => {
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     expect(shownIds()).toEqual(['overview'])
     expect(root.querySelector('.stale-bar')?.hasAttribute('hidden')).toBe(false)
   })
 
   it('opens on the layer the URL names', () => {
     window.location.hash = '#layer-storage'
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     expect(shownIds()).toEqual(['layer-storage'])
   })
 
   it('shows the layer that holds whatever is scrolled to', () => {
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     reveal(root.querySelector('#src_auth_ts-new-4'))
     expect(shownIds()).toEqual(['layer-auth'])
     // The overview again, the way `g o` gets there.
@@ -153,7 +153,7 @@ describe('initOneLayer', () => {
   })
 
   it('shows the layer a rail link or a "more chunks" link points at before the browser scrolls', () => {
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     click(root.querySelector('nav.rail a[href="#layer-storage"]'))
     expect(shownIds()).toEqual(['layer-storage'])
     click(root.querySelector('.more-hunks a'))
@@ -161,7 +161,7 @@ describe('initOneLayer', () => {
   })
 
   it('leaves a modified click, and one on no link, alone', () => {
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     root
       .querySelector('nav.rail a[href="#layer-storage"]')
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }))
@@ -171,7 +171,7 @@ describe('initOneLayer', () => {
   })
 
   it('follows a hash change to a hidden layer and scrolls to it, since the browser could not', () => {
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     const scrolled = vi.fn()
     section('layer-other').scrollIntoView = scrolled
     const pushState = vi.spyOn(window.history, 'pushState')
@@ -194,7 +194,7 @@ describe('initOneLayer', () => {
       if (event.target instanceof Element) revealed.push(event.target.id)
     })
     window.location.hash = '#layer-storage'
-    oneLayer = initOneLayer(root, { view: 'all' })
+    place = initPlace(root, { view: 'all' })
     expect(revealed).toEqual(['layer-storage'])
     click(root.querySelector('.more-hunks a'))
     expect(revealed).toEqual(['layer-storage', 'layer-auth'])
@@ -215,7 +215,7 @@ describe('initOneLayer', () => {
       '<ol class="findings"><li class="finding" id="point-a" data-point="a"></li><li class="finding is-handled" id="point-b" data-point="b"></li></ol>'
     )
     section('overview').insertAdjacentHTML('beforeend', '<a href="#point-a">a</a><a href="#point-b">b</a>')
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     const [open, acted] = [section('point-a'), section('point-b')]
     click(root.querySelector('#overview a[href="#point-a"]'))
     click(root.querySelector('#overview a[href="#point-b"]'))
@@ -234,7 +234,7 @@ describe('initOneLayer', () => {
   })
 
   it('goes to what back or forward names in the all view only for an entry a stop showed, whose scroll was the stop’s', () => {
-    oneLayer = initOneLayer(root, { view: 'all' })
+    place = initPlace(root, { view: 'all' })
     const scrolled = vi.fn()
     section('layer-other').scrollIntoView = scrolled
     // An entry of the layers, the section far off screen: the browser's own scroll stays.
@@ -249,10 +249,10 @@ describe('initOneLayer', () => {
   })
 
   it('switches views on the open page, keeping the section being read, whatever the rail lists', () => {
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     // The URL still names where the reader was sent, not where they scrolled to since.
     window.location.hash = '#overview'
-    oneLayer.setView('all')
+    place.setView('all')
     expect(shownIds()).toHaveLength(4)
     // The rail lists the files and no layer: the place is the section being read all the same.
     root.querySelector('nav.rail')?.replaceChildren()
@@ -260,22 +260,22 @@ describe('initOneLayer', () => {
     for (const [id, top] of Object.entries(tops)) {
       vi.spyOn(section(id), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, 100))
     }
-    oneLayer.setView('one')
+    place.setView('one')
     expect(shownIds()).toEqual(['layer-storage'])
     // Setting the view it already has changes nothing.
-    oneLayer.setView('one')
+    place.setView('one')
     expect(shownIds()).toEqual(['layer-storage'])
   })
 
   it('keeps the section on screen when the page is redrawn, whatever the URL says', () => {
     window.location.hash = '#layer-storage'
-    oneLayer = initOneLayer(root, { view: 'one' })
+    place = initPlace(root, { view: 'one' })
     expect(shownIds()).toEqual(['layer-storage'])
     // Revealing code moves on to another layer without writing the URL.
     reveal(root.querySelector('#src_auth_ts-new-4'))
     root.innerHTML = PAGE
     expect(shownIds()).toHaveLength(4)
-    oneLayer.redraw()
+    place.redraw()
     expect(shownIds()).toEqual(['layer-auth'])
     // The listeners are on the element, so the new content is served by the same ones.
     reveal(root.querySelector('#src_auth_ts-new-4'))
@@ -283,21 +283,28 @@ describe('initOneLayer', () => {
   })
 
   it('stops listening when told to', () => {
-    oneLayer = initOneLayer(root, { view: 'one' })
-    oneLayer.stop()
+    place = initPlace(root, { view: 'one' })
+    place.stop()
     reveal(section('layer-auth'))
     expect(shownIds()).toEqual(['overview'])
   })
 
   it('does nothing on a screen without sections', () => {
     root.innerHTML = '<main id="main"><div class="empty">no canvas</div></main>'
-    oneLayer = initOneLayer(root, { view: 'one' })
-    oneLayer.redraw()
+    place = initPlace(root, { view: 'one' })
+    place.redraw()
     expect(pageSections(root)).toEqual([])
     // A switch of view finds no section being read, and the URL names no place.
     window.location.hash = ''
-    oneLayer.switchView('all')
-    oneLayer.switchView('one')
+    place.switchView('all')
+    place.switchView('one')
     expect(window.location.hash).toBe('')
+    // Its keys act on nothing, so a link followed from the keyboard moves the focus and rings nothing.
+    root.innerHTML =
+      '<nav class="rail"><a href="#empty-state">Overview</a></nav><section id="empty-state"></section>'
+    click(root.querySelector('a'))
+    expect(document.activeElement?.id).toBe('empty-state')
+    expect(document.activeElement?.matches(':focus-visible')).toBe(true)
+    expect(root.querySelector('.is-focused')).toBeNull()
   })
 })
