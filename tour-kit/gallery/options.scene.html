@@ -1,0 +1,25 @@
+<div class="scene" data-technique="options">
+  <p class="small">What is left on the preload link once its stylesheet has loaded</p>
+  <div class="grid" style="--cols: 3; --cols-phone: 1; gap: 1rem">
+    <div class="op"><code>{ once: true }</code>
+      <div class="op-l"><s>load</s><b class="bad">error</b></div>
+      <span>only the listener that fired is removed, and the other keeps the memory</span></div>
+    <div class="op good hero"><strong>One handler for both</strong>
+      <div class="op-l"><s>load</s><s>error</s></div>
+      <span>either event removes both listeners</span><em>chosen</em></div>
+    <div class="op"><code>modulePreload: false</code>
+      <div class="op-l none">no preloaded CSS</div>
+      <span>pages lose the preload, and the leak is only hidden</span></div>
+  </div>
+  <p class="small">All three are the author's, under “Alternatives considered” in the description.</p>
+  <style>
+    .op { display: grid; grid-template-rows: auto auto 1fr auto; gap: 0.8rem; width: 100%; padding: 1rem 1.1rem; border: 1.5px dashed var(--edge); border-radius: 0.6rem; background: var(--card); color: var(--fg); line-height: 1.4; }
+    .op.good { border: 1.5px solid var(--good-line); background: var(--good-bg); }
+    .op > code { padding: 0; background: none; font: 600 1rem/1.4 var(--mono); }
+    .op-l { display: flex; gap: 0.5rem; }
+    .op-l > * { padding: 0.3rem 0.8rem; border: 1.5px solid var(--c-line, var(--edge)); border-radius: 0.4rem; background: var(--c-bg, none); font: 600 0.93rem var(--mono); }
+    .op-l s { border-style: dashed; color: var(--muted); font-weight: 400; }
+    .op-l.none { padding: 0.42rem 0; color: var(--muted); font-size: 0.93rem; }
+    .op em { font-style: normal; font-weight: 700; color: var(--c); }
+  </style>
+</div>

@@ -1,0 +1,36 @@
+<div class="scene" data-technique="exchange">
+  <p class="ex-q"><code>POST /v1/chat/completions</code><span>with more tokens than the model takes</span></p>
+  <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.4rem 1.8rem">
+    <div class="col"><span class="tag">Before</span>
+      <div class="ex"><p>400 Bad Request</p><pre>{
+<del>  <s>"object": "error",</s></del>
+  "message": "This model's maximum …",
+  "type": "BadRequestError",
+  "param": null,
+  "code": 400
+}</pre></div>
+      <span class="small">a client reads <code>body.message</code></span>
+    </div>
+    <div class="col"><span class="tag now">After</span>
+      <div class="ex"><p>400 Bad Request</p><pre>{
+<ins class="good hero">  "error": {</ins>
+    "message": "This model's maximum …",
+    "type": "BadRequestError",
+    "param": null,
+    "code": 400
+<ins class="good">  }</ins>
+}</pre></div>
+      <span class="small">a client reads <code>body.error.message</code></span>
+    </div>
+  </div>
+  <style>
+    .ex-q { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.3rem 0.8rem; margin: 0; color: var(--muted); font-size: 0.93rem; }
+    .ex-q code { font: 600 1rem var(--mono); color: var(--fg); }
+    .ex { width: 100%; min-height: 16.7rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--card); }
+    .ex p { margin: 0; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); font: 0.93rem var(--mono); color: var(--muted); }
+    .ex pre { margin: 0; padding: 0.7rem 1rem; font: 0.93rem/1.75 var(--mono); color: var(--fg); }
+    .ex :is(del, ins) { display: inline-block; min-width: 100%; line-height: 1.5; border-radius: 0.25rem; text-decoration: none; }
+    .ex del { background: var(--bad-bg); color: var(--bad); } .ex ins { background: var(--good-bg); color: var(--good); font-weight: 700; }
+    @media (max-width: 40rem) { .ex { min-height: 0; } .ex pre { font-size: 0.87rem; } }
+  </style>
+</div>

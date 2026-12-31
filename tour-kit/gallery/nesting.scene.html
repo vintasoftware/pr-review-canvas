@@ -1,0 +1,37 @@
+<div class="scene" data-technique="nesting">
+  <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.6rem 2.6rem">
+    <div class="col"><span class="tag">Before</span>
+      <div class="ne">
+        <div class="ne-b" data-name="Topic.transaction">
+          <code>topic = Topic.create(…)</code>
+          <code>NewTopicNotificationJob
+  .perform_later(topic)</code>
+          <b class="bad hero">the job joins the queue</b>
+        </div>
+      </div>
+      <span class="small">a worker can start the job before the commit, look for the topic, and get <code>RecordNotFound</code></span>
+    </div>
+    <div class="col"><span class="tag now">After</span>
+      <div class="ne">
+        <div class="ne-b" data-name="Topic.transaction">
+          <code>topic = Topic.create(…)</code>
+          <code>NewTopicNotificationJob
+  .perform_later(topic)</code>
+        </div>
+        <b class="good hero">the job joins the queue</b>
+      </div>
+      <span class="small">a worker finds the topic, and after a rollback there is no job to start</span>
+    </div>
+  </div>
+  <p class="small">With the defaults of Rails 7.2, and a queue outside the app's database, such as Sidekiq.</p>
+  <style>
+    .ne { display: grid; align-content: start; justify-items: center; gap: 2rem; width: 100%; min-height: 17.6rem; padding-top: 0.8rem; }
+    .ne-b { position: relative; display: grid; gap: 0.8rem; width: 100%; padding: 1.7rem 1.1rem; border: 2px solid var(--edge); border-radius: 0.8rem; background: var(--quiet); }
+    .ne-b::before, .ne-b::after { position: absolute; left: 1.1rem; padding: 0.1rem 0.7rem; border: 2px solid var(--edge); border-radius: 0.4rem; background: var(--card); font: 600 0.87rem/1.4 var(--mono); color: var(--fg); }
+    .ne-b::before { content: attr(data-name); top: -0.9rem; } .ne-b::after { content: 'commit'; bottom: -0.9rem; }
+    .ne-b code { padding: 0.45rem 0.8rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--card); font: 0.87rem/1.5 var(--mono); color: var(--muted); white-space: pre; }
+    .ne b { width: 100%; padding: 0.55rem 0.8rem; border: 1.5px solid var(--c-line); border-radius: 0.4rem; background: var(--c-bg); color: var(--fg); text-align: center; }
+    .ne > b { width: calc(100% - 2.4rem); }
+    @media (max-width: 40rem) { .ne { min-height: 0; padding-bottom: 1rem; } }
+  </style>
+</div>

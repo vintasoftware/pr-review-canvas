@@ -394,6 +394,199 @@ Copy the craft, never the content: your tour draws its own change.
 - One new branch, in green with the ring. The rest of the rule is gray.
 - A line of real code under the track shows what the branch lets through.
 
+### `options`
+
+`options.scene.html`
+
+[perf(build): remove preload link listeners on settle](https://github.com/vitejs/vite/pull/23922) (merged 2026-10-30, +37 −6)
+
+**What it does.** Vite adds two listeners to the `<link>` that preloads a stylesheet, and the link stays in the page. Neither listener was ever removed, so they kept the code around them in memory. Now one handler serves both events and removes both when either fires.
+
+**Why this technique.** The first thing a reviewer asks is why not `{ once: true }`. The description answers, and lists one more way that lost. Three cards side by side let the reader see the answer.
+
+**Craft notes**
+
+- Every option and every reason is written down in the pull request, and the caption says where. When nobody wrote an alternative down, there is no picture: an invented one is a straw man.
+- The same question on every card, "what is left on the link?", with the same two chips. Where the question does not apply, a few words stand in their place. The reader compares states, not sentences.
+- The chosen card stands in the middle with the ring and the word "chosen". The others are dashed and not red, since they were not in the code.
+- One short reason a card, in the author's meaning. Keep it to three options.
+
+### `sweep`
+
+`sweep.scene.html`
+
+[chore: replace deprecated datetime.utcnow()/utcfromtimestamp()](https://github.com/apache/superset/pull/41502) (merged 2026-07-20, +71 −38), and [the one that fixed what it missed](https://github.com/apache/superset/pull/45697) (merged 2026-10-25, +9 −9)
+
+**What it does.** The first pull request replaces `datetime.utcnow()`, which is deprecated, in 27 places. Three columns pass the function without calling it, `default=datetime.utcnow`, so a search for calls did not find them. The second one did.
+
+**Why this technique.** The diff has 27 lines that say the same thing, and a reader needs to read one. What the reader cannot see in a diff is a place that is not in it, and that is the part worth drawing.
+
+**Craft notes**
+
+- The edit once, at the top. The places are small gray chips with a count, since nobody needs to read them.
+- Three groups by what happened: got the edit, left on purpose, and missed. The last two say why in a few words.
+- The missed line is written out, because the reason is in it: it has no parentheses.
+- The missed places come from a search of the repository at the merge commit, not from the diff. The caption says where and for what. Open each hit before you call it missed: a wrong search gives false comfort.
+- Count the places in the diff. The description says "~29", and the diff has 27, and one `utcfromtimestamp` with an edit of its own, which is left to the prose.
+
+### `code-path`
+
+`code-path.scene.html`
+
+[fix(http-adapter): add allowAbsoluteUrls to path building](https://github.com/axios/axios/pull/6810) (merged 2025-03-07, +1 −1)
+
+**What it does.** An app could tell axios to keep every request on its own server, but the adapter for Node never handed that option to the function that checks it. A full URL still went to the other host.
+
+**Why this technique.** The diff is one argument on one line, and alone it says nothing. The app's call before it and the check after it say what the argument does.
+
+**Craft notes**
+
+- Three snippets in the order they run: where the value is set, the line that dropped it, and the line that needed it. The same value is marked in each.
+- Only one snippet is in the diff, and it says so. The check is read at the merge commit, with its file and line, so a reader can open it. The app's code is the example in the issue, and its label says that.
+- Skip the calls that only pass the whole config along. A path of seven snippets is a stack trace.
+- End with what comes out, before and after, for the input in the first snippet. Say where that holds: here only in Node, since the adapters for browsers were fixed three days later.
+- The same picture traces input to the line that now stops it. Say what makes the value safe there.
+
+### `cause-chain`
+
+`cause-chain.scene.html`
+
+[Roll back to savepoint on concurrency errors in nested transactions](https://github.com/laravel/framework/pull/62248) (merged 2026-10-30, +35 −0)
+
+**What it does.** When a nested transaction meets a lock wait timeout, Laravel now sends `ROLLBACK TO SAVEPOINT` before it throws. Before, it only counted one level down, so an app that caught the error went on to commit the writes made before the timeout.
+
+**Why this technique.** The timeout and the wrong stock are far apart, and neither is the bug. A chain from the first event to the last tells that story, and the fork shows the one link that the fix changes.
+
+**Craft notes**
+
+- Draw the shared steps once, in gray, and fork at the link the fix cuts. Both endings stand one above the other, so the reader compares two boxes and nothing else.
+- Every box has a fact from the pull request: the third item, the timeout, the SQL its test expects, what the commit keeps. A link that no code, test, or report backs is a guess, and one guess spoils the chain.
+- Four links are enough. The hero is the arrow into the new step, not the good ending: the ending follows from it.
+- Do not call the timeout the root cause. It is normal, and the missing rollback is the bug.
+
+### `nesting`
+
+`nesting.scene.html`
+
+[Automatically delay Active Job enqueues to after commit](https://github.com/rails/rails/pull/51426) (merged 2024-04-03, +237 −15)
+
+**What it does.** A job that is enqueued inside a database transaction now joins the queue after the commit. Before, a worker could pick it up while the record it needs was not saved yet. The pull request makes this the default for Rails 7.2, and a job or its queue can opt out.
+
+**Why this technique.** The app's code does not change, and the job still joins the queue once. What changed is on which side of the commit it does so. A box with an edge has two sides, and one thing crosses it.
+
+**Craft notes**
+
+- The box is the transaction, and its lower edge is the commit. Its name and the word "commit" sit on the edge itself.
+- The app's two lines stay in the box on both sides, in gray. Only the thing that moved has color, with the same words before and after.
+- Under each box, what follows from it, in the terms of the pull request: `RecordNotFound`, and what happens on a rollback. The caption names the case in which both are true: the defaults, and the kind of queue.
+- Two or three boxes deep is the limit. For more layers draw a list from the outside in, and mark the one that moved.
+- It also fits the order of middleware, and what a retry, a `try`, or a cache wraps.
+
+### `held`
+
+`held.scene.html`
+
+[Reduce lock held duration in ConcurrencyLimitingRequestThrottler](https://github.com/apache/cassandra-java-driver/pull/1957) (merged 2024-09-13, +206 −36)
+
+**What it does.** The driver called a request's callback while it held the throttler's lock, so a slow callback kept every other request from starting, or even from joining the queue. It now notes that the call is due, lets the lock go, and then makes it.
+
+**Why this technique.** The question about any lock is which lines run under it. A bar beside the code, from the line that takes the lock to the line that lets it go, answers that on the real listing.
+
+**Craft notes**
+
+- One bar with one name, "lock held", and the slow line tinted. The reader checks one thing: does the bar cover the line?
+- Trim the method to the branch that changed, and mark every cut with "…", even a log call, so that nobody takes the listing for the whole. The other branches, and the methods that changed the same way, are for the prose.
+- Every line that stays is the pull request's own, so the picture can be checked against the diff.
+- It fits anything taken and given back: a transaction, a connection, a file, a listener. For a missing release, let the bar run off the end of the listing.
+
+### `index-range`
+
+`index-range.scene.html`
+
+[Add a dag_run index on (dag_id, run_after)](https://github.com/apache/airflow/pull/74481) (merged 2026-10-27, +53 −2)
+
+**What it does.** The page of a Dag asks for its latest run. No index kept the runs of one Dag in time order, so Postgres often walked the index on `run_after` back through the newer runs of every other Dag. With an index on `dag_id` and then `run_after`, that run is the first one it reads.
+
+**Why this technique.** There is one query before and one after, so counting queries shows nothing. The saving is in the rows that one query reads, and the rows in the order of each index show it.
+
+**Craft notes**
+
+- The query stands above both lists. Tint the rows that are read, and put a bracket beside them with the count.
+- Sort each list by all the columns of its index, in the direction that the query reads. This one reads backward, so in the new index the names run backward too: `sync_users`, `old_report`, `mailer`.
+- Give the Dag three runs in the new index. With one run, nobody sees what the second column is for.
+- The rows are made up and the caption says so. The counts are the pull request's own, about 2.8 million and 1, for one of the cases it measured, and the caption names that case.
+- Say what the index allows. Give a time only when the pull request measured one, since the database may choose another plan.
+
+### `cells`
+
+`cells.scene.html`
+
+[fix: fetch blob with range off-by-one error](https://github.com/nodejs/undici/pull/4643) (merged 2025-10-26, +14 −1)
+
+**What it does.** Node's `fetch` of a `blob:` address with `Range: bytes=1-3` returned two bytes, not three. The last number of a range counts as part of it, and the last number of `slice` does not, so the code now adds 1.
+
+**Why this technique.** The whole change is `+ 1`. Written out, "inclusive" and "exclusive" make the reader stop and count. In a row of cells the bracket is one cell too short, and nobody has to count.
+
+**Craft notes**
+
+- The cells hold the value of the pull request's own test, `hello world`, with the index over each. The same row twice, and only the bracket differs.
+- The call is written with the numbers of the example, `slice(1, 3)`, not with the names of the variables, so the reader can check it against the cells.
+- The cell in question has the ring in both rows. Under it, one word: "lost" before, and after it the bracket covers it.
+- About ten cells fit half a desktop and a phone. Cut the middle of a longer row with "…".
+- It fits any position in a sequence: a page that a new row shifts, a queue that wraps, a cursor saved too early, a character cut in two.
+
+### `exchange`
+
+`exchange.scene.html`
+
+[Update OpenAI error response to upstream format](https://github.com/vllm-project/vllm/pull/22099) (merged 2025-08-07, +73 −67)
+
+**What it does.** vLLM copies OpenAI's API, and OpenAI had moved the fields of an error into an `error` object. vLLM now does the same, and `"object": "error"` is gone. The status stays 400.
+
+**Why this technique.** The diff edits a response class and every route that returns it. What a caller has to know is in the reply, so the picture is the reply, as a client gets it.
+
+**Craft notes**
+
+- The request once, at the top, then the two replies side by side. The status is on both, in gray, because it did not change.
+- Fields that only moved stay black: they are the same four lines, one level deeper. Red and green mark what went and what came, and nothing else.
+- Both bodies are the pull request's own example, with the long message cut by "…".
+- Under each reply, how a client reads the message. That is the line of code a caller has to change.
+- Fold the long parts that stay the same to `{…}`. When a reply feeds the next request, such as a cursor, show both requests and mark the value in each.
+
+### `decision-table`
+
+`decision-table.scene.html`
+
+[Remove Endpoints write access from aggregated edit role](https://github.com/kubernetes/kubernetes/pull/103704) (merged 2021-07-20, +1 −2)
+
+**What it does.** One word leaves a list of resources, and two roles lose a right: in new clusters, `edit` and `admin` still read `endpoints` but no longer write them.
+
+**Why this technique.** The answer depends on two things, the role and the resource. A grid with one on each side shows every answer, and that all but two stayed as they were.
+
+**Craft notes**
+
+- Show the right that results, not the rule that changed. The diff changes a rule that `edit` collects, and `admin` collects `edit`, so both cells were worked out from the rules at the merge commit.
+- Words in every cell, "read, write" or "nothing", so that color only repeats them. The lost right is struck where it was.
+- Choose rows that say something: one like the changed one (`services`), one that a role may not see at all (`secrets`), and one that only the strongest role has (`rolebindings`). Twenty more would say nothing new.
+- It fits any answer that depends on two lists: a version by a platform, an event by a state. Four by four is about the limit on a phone.
+
+### `focus-order`
+
+`focus-order.scene.html`
+
+[Put the mobile tab bar after the page content in focus order](https://github.com/home-assistant/frontend/pull/56002) (merged 2026-11-19, +20 −8)
+
+**What it does.** On a narrow screen the tab bar is at the bottom, but it came before the content in the page's markup. The Tab key went from the header down to the tabs and back up. The bar now comes last in the markup too.
+
+**Why this technique.** Its author writes "No visual change", so two screenshots would be the same picture. What changed is the path, so the path is drawn beside the screen.
+
+**Craft notes**
+
+- Draw the screen once, in gray and without detail, and use it on both sides. Everything in color is the thing that a sighted reader does not see.
+- Numbered stops beside the parts, joined in order. A path that jumps shows it with long red arrows that run past the parts in between, and a good one is a straight line.
+- Take the order from the markup, `tabindex`, and the focus calls in the diff, or press the Tab key in the running app.
+- The same picture fits names read aloud and hover zones: the plain screen, with the hidden part written over it. Show one kind of hidden thing at a time.
+
 ## Micro-worlds
 
 ### `swipe`

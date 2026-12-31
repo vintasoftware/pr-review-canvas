@@ -1,0 +1,34 @@
+<div class="scene" data-technique="index-range">
+  <p class="small"><code>WHERE dag_id = 'old_report' ORDER BY run_after DESC LIMIT 1</code> reads each index backward</p>
+  <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.6rem 2rem">
+    <div class="col ix"><div class="ix-h"><span class="tag">Before</span><span>an index on <code>run_after</code></span></div>
+      <div class="ix-l">
+        <div class="ix-r read">
+          <span>Oct 8, 22:10</span><span>etl_orders</span><span>Oct 8, 22:08</span><span>mailer</span><span>Oct 8, 22:05</span><span>sync_users</span><span class="dots">⋮</span><span class="dots">⋮</span><span>Aug 9, 4:00</span><b>old_report</b>
+        </div>
+        <div class="ix-b bad" style="--from: 1; --n: 5"><span><b>about 2.8 million</b> rows read</span></div>
+      </div>
+    </div>
+    <div class="col ix"><div class="ix-h"><span class="tag now">After</span><span>one on <code>dag_id</code>, <code>run_after</code></span></div>
+      <div class="ix-l">
+        <div class="ix-r">
+          <span>sync_users</span><span>May 2, 22:05</span><b class="good">old_report</b><b class="good">Aug 9, 4:00</b><span>old_report</span><span>Aug 8, 4:00</span><span>old_report</span><span>Aug 7, 4:00</span><span>mailer</span><span>Oct 8, 22:08</span><i class="good hero"></i>
+        </div>
+        <div class="ix-b good" style="--from: 2; --n: 1"><span><b>1</b> row read</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="small">The rows are examples. The counts are the pull request's, for a Dag that last ran 60 days ago.</p>
+  <style>
+    .ix-h { display: flex; align-items: center; gap: 0.7rem; font-size: 0.93rem; color: var(--muted); } .ix-h code { color: var(--fg); }
+    .ix-l { display: grid; grid-template-columns: 15.4rem 1fr; gap: 0.7rem; width: 100%; }
+    .ix-r { position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 2.1rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--card); color: var(--muted); }
+    .ix-r.read { background: var(--bad-bg); color: var(--fg); }
+    .ix-r > * { display: flex; align-items: center; padding: 0 0.7rem; font: 0.87rem var(--mono); border-top: 1px solid var(--line); white-space: nowrap; }
+    .ix-r > :nth-child(-n + 2) { border-top: 0; } .ix-r b { font-weight: 700; color: var(--fg); background: var(--c-bg, none); } .ix-r .dots { justify-content: center; }
+    .ix-r .hero { position: absolute; grid-area: 2 / 1 / 3 / 3; inset: -1px -3px -2px; border: 2px solid var(--c-line); border-radius: 0.3rem; }
+    .ix-b { position: relative; margin-top: calc((var(--from) - 1) * 2.1rem + 0.25rem); height: calc(var(--n) * 2.1rem - 0.4rem); display: flex; align-items: center; padding-left: 1.3rem; font-size: 0.93rem; line-height: 1.3; color: var(--c); }
+    .ix-b::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0.55rem; border: 2.5px solid var(--c-line); border-left: 0; }
+    @media (max-width: 40rem) { .ix-l { grid-template-columns: 14.6rem 1fr; } }
+  </style>
+</div>

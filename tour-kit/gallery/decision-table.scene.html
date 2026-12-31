@@ -1,0 +1,22 @@
+<div class="scene" data-technique="decision-table">
+  <table class="dt">
+    <tr><th></th><th>view</th><th>edit</th><th>admin</th></tr>
+    <tr><th>endpoints</th><td>read</td><td class="warn hero">read <s>write</s></td><td class="warn hero">read <s>write</s></td></tr>
+    <tr><th>services</th><td>read</td><td>read, write</td><td>read, write</td></tr>
+    <tr><th>secrets</th><td class="no">nothing</td><td>read, write</td><td>read, write</td></tr>
+    <tr><th>rolebindings</th><td class="no">nothing</td><td class="no">nothing</td><td>read, write</td></tr>
+  </table>
+  <p class="small">What each role may do once its rules add up, in clusters created with 1.22 or later.</p>
+  <style>
+    .dt { width: 100%; border: 0; border-collapse: separate; border-spacing: 0.45rem; table-layout: fixed; background: none; overflow: visible; }
+    .dt th { border: 0; background: none; color: var(--fg); font-size: 1rem; text-align: center; }
+    .dt th:first-child { font: 600 0.93rem var(--mono); text-align: left; }
+    .dt td { height: 3.1rem; border: 1px solid var(--line); border-radius: 0.45rem; background: var(--card); color: var(--muted); text-align: center; }
+    .dt tr:last-child td { border-bottom: 1px solid var(--line); } .dt td.no { background: var(--quiet); }
+    .dt td.warn { border-color: var(--warn-line); background: var(--warn-bg); color: var(--fg); font-weight: 600; }
+    .dt s { color: var(--bad); }
+    @media (max-width: 40rem) {
+      .dt { border-spacing: 0.3rem; } .dt th:first-child { width: 27%; padding: 0; font-size: 0.8rem; } .dt td { padding: 0.2rem; font-size: 0.87rem; }
+    }
+  </style>
+</div>

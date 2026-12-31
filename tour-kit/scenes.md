@@ -186,6 +186,15 @@ diagram of it whenever it can show the idea.
 - `storyboard`: the change as three to five steps of intent across files ("introduce the
   interface → move the callers → delete the old path"), a small picture per panel, numbered, left
   to right.
+- `options`: the designs that were weighed, side by side, the chosen one ringed, each with its
+  reason in a few words. Only options and reasons that somebody wrote down, in the description, a
+  review, or the issue, and say where.
+- `sweep`: one edit made in many places: the edit once, then every place as a small chip, with the
+  place that got something else and the place still on the old way set apart. Search the repository
+  for the old way and say what you searched for, since a diff cannot show a place it missed.
+- `code-path`: the lines that run for one value, from file to file, in order: three to five snippets
+  of a line or two, each with its file and line, the value marked in each. For a value that was
+  dropped halfway, or for input followed to the line that now stops it.
 - `file`: the caller's code before and after: the call site that must change (`file` with `del`
   and `add` lines), and how many call sites there are.
 - `code-map`: the changed function's own listing, a dozen lines, with numbered notes beside it on what
@@ -204,6 +213,14 @@ diagram of it whenever it can show the idea.
   `finally` that now always runs.
 - `state-machine`: states as nodes, transitions as labeled arrows; the state or transition the
   change adds is the hero, the one it removes is dashed red.
+- `cause-chain`: how a bug came about, from what set it off to what the user saw. Each box is a fact
+  from the code, a test, or a report, and the chain forks at the link the fix cuts, the old ending
+  beside the new one. For a fix that is far from the symptom.
+- `nesting`: what runs inside what, as boxes in boxes, with the one thing that the change moves
+  across a border. For the order of middleware, and for what a transaction, a retry, or a session
+  covers.
+- `held`: the real lines, with a bar beside them from where a lock, a connection, or a transaction
+  is taken to where it is let go, and the slow line tinted. Does the bar cover the line?
 - `timeline`: events on a time axis (the kit's `timeline`, or SVG): retries with backoff, a lock
   held, a token expiring mid-request, a deprecation window. Mark the moment the behavior differs.
 - `race`: two or three lanes on one clock, who arrives first, and what the user sees when the
@@ -226,8 +243,9 @@ diagram of it whenever it can show the idea.
 - `scenario-matrix`: representative inputs as rows, outcomes before and after as columns, the
   cells that differ tinted: `expired token: 500 → 401`, `valid token: 200 → 200`. The most honest
   picture of a behavior change, and often the best world landmark.
-- `decision-table`: the rule as a grid of conditions and the branch each combination takes, with
-  the combination the change adds or fixes marked.
+- `decision-table`: the rule as a grid of conditions and the branch each combination takes, with the
+  combination the change adds or fixes marked. Also the answer for every pair from two lists: what
+  each role may do with each resource.
 - `checks`: the cases handled or tested (the kit's `checks`), with the one gap open. Use it as the
   picture itself, never as a list appended under another picture.
 - `test-flips`: the existing tests whose expectations the change rewrote, each assertion before
@@ -248,6 +266,13 @@ diagram of it whenever it can show the idea.
 - `schema`: the tables or types before and after, the field that appears, the one that goes, the
   relation that splits, and what an existing row holds after the migration.
 - `rows`: a `table` of rows in and rows out: kept, dropped, changed, flagged, one tone each.
+- `index-range`: the same rows in the order each index keeps them, the ones that a query reads
+  tinted, with their count. For an index, a keyset page, or a binary search, where there is one
+  query before and after.
+- `cells`: a row of numbered cells (rows, messages, slots, bytes) with a pointer or a bracket that
+  moves. For pages and cursors, queues, buffers, slices, and an index that is off by one.
+- `exchange`: a request and its reply as the client sees them: the method, the path, the status, and
+  the JSON, with the fields that went struck, the new ones marked, and long parts folded to `{…}`.
 - `byte-layout`: an id, a packet, or a header as one bar, each field as wide as its bits, under a real
   value. For formats and wire protocols.
 - `unit-chart`: 120 dots, 3 red: how many users, tenants, or records the change touches.
@@ -260,6 +285,9 @@ diagram of it whenever it can show the idea.
   `pin` on each change and the old and new value beside the same number (`avatar 40 → 32 px`). A wide
   screen takes the app's narrow layout, so that two fit side by side, and a word the app sets under
   12 px is drawn at 12.
+- `focus-order`: the screen in gray, with what it does not show drawn on it or beside it: numbered
+  stops in the order of the Tab key, the names read aloud, the zone where a pointer counts. For
+  accessibility fixes, where before and after look the same.
 - `ui-journey`: screens as small frames connected by the actions between them, before and after:
   five steps becoming three, a new branch for an error.
 - `terminal`: the command and what it prints (`term`): a warning against an error, the exit code,
@@ -320,6 +348,24 @@ Scenes:
 - `dumbbell`: polars#30569, quantiles without a sort: seven timings, five no slower and two slower.
 - `byte-layout`: uuid#681, version 7 ids: 128 bits of v4 above 128 bits of v7.
 - `railroad`: cpython#111468, a type comment after `with (…):`: one track, one new branch.
+- `options`: vite#23922, listeners that kept memory: the chosen design between the two that lost.
+- `sweep`: superset#41502, a deprecated call replaced in 27 places: six files, and the three lines
+  it missed.
+- `code-path`: axios#6810, an option that never reached its check: three snippets in three places,
+  one line in the diff.
+- `cause-chain`: laravel#62248, a timeout that left a nested transaction's writes in place: one
+  chain that forks at the missing rollback.
+- `nesting`: rails#51426, jobs that wait for the commit: one box, and the step that moved out of it.
+- `held`: cassandra-java-driver#1957, a callback moved out from under a lock: one bar beside the
+  method, before and after.
+- `index-range`: airflow#74481, the latest run of one Dag: the same rows in the order of two
+  indexes, 2.8 million read or 1.
+- `cells`: undici#4643, a byte range that lost its last byte: eleven cells, and a bracket one cell
+  too short.
+- `exchange`: vllm#22099, an error body that follows OpenAI's: one request, two replies.
+- `decision-table`: kubernetes#103704, a right that two roles lose: three roles by four resources.
+- `focus-order`: home-assistant/frontend#56002, a tab bar that comes last for the keyboard too: one
+  screen, four stops, before and after.
 
 Micro-worlds:
 
