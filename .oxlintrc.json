@@ -10,8 +10,37 @@
     "import/no-cycle": "error",
     "no-var": "error",
     "prefer-const": "error",
-    "typescript/no-explicit-any": "error"
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    // `typeAware` also turns on these rules of the two categories, which the code does not follow.
+    "typescript/consistent-return": "off",
+    "typescript/no-base-to-string": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-implied-eval": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "typescript/no-misused-spread": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/no-unnecessary-boolean-literal-compare": "off",
+    "typescript/no-unnecessary-template-expression": "off",
+    "typescript/no-unnecessary-type-arguments": "off",
+    "typescript/no-unnecessary-type-assertion": "off",
+    "typescript/no-unnecessary-type-conversion": "off",
+    "typescript/no-unnecessary-type-parameters": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/require-array-sort-compare": "off",
+    "typescript/unbound-method": "off"
   },
+  "overrides": [
+    {
+      // An async timer or listener that rejects shows in the browser's console, as one that throws
+      // does. In Node it ends the process, so the rest of the code keeps the check.
+      "files": ["site/**", "static/**"],
+      "rules": {
+        "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "arguments": false } }]
+      }
+    }
+  ],
   "ignorePatterns": [
     "node_modules/**",
     "coverage/**",
@@ -20,6 +49,7 @@
     "static/vendor/**"
   ],
   "options": {
-    "reportUnusedDisableDirectives": "error"
+    "reportUnusedDisableDirectives": "error",
+    "typeAware": true
   }
 }
