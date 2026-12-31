@@ -6,8 +6,10 @@ import { emptyState } from '../../src/contract/state.js'
 import { toPatchMap } from '../../src/git/diff-collector.js'
 import { mapIssueComment, mapReviewComment } from '../../src/github/comments.js'
 import {
+  APP_MARK,
   GH_ISSUE_COMMENTS,
   GH_REVIEW_COMMENTS,
+  RUN_PATH_MARKS,
   SYNTHETIC_FILES,
   syntheticArtifact,
 } from '../../src/testing/synthetic.js'
@@ -34,6 +36,7 @@ import {
   setStartCollapsed,
 } from './layers.js'
 import { initPlace } from './place.js'
+import { withMarks } from './progress.js'
 import { renderRail } from './rail.js'
 import { renderOverview } from './overview.js'
 import { createReviewSession } from './review-session.js'
@@ -149,9 +152,9 @@ function setup(opts = {}) {
   let pendingSeq = 0
   /** @type {import('./review-session.js').SessionApi} */
   const api = {
-    putReviewed: async (_pr, id, reviewed) => {
-      calls.push(['reviewed', { id, reviewed }])
-      stored = applyReviewed(stored, id, reviewed)
+    putReviewed: async (_pr, marks, reviewed) => {
+      calls.push(['reviewed', { marks, reviewed }])
+      stored = { ...stored, reviewed: withMarks(stored.reviewed, marks, reviewed) }
       return { prNumber: 42, state: stored }
     },
     putDismissed: async (_pr, fingerprint, dismissed) => {
@@ -317,21 +320,6 @@ function setup(opts = {}) {
   return { root, session, calls, wiring }
 }
 
-/**
- * @param {import('./contract-types.js').PrState} state
- * @param {string} id
- * @param {boolean} reviewed
- */
-function applyReviewed(state, id, reviewed) {
-  const next = { ...state.reviewed }
-  if (reviewed) {
-    next[id] = true
-  } else {
-    delete next[id]
-  }
-  return { ...state, reviewed: next }
-}
-
 /** @param {import('./contract-types.js').PostCommentInput} input */
 function postedReviewComment(input) {
   const inReplyToId = input.kind === 'reply' ? input.inReplyToId : undefined
@@ -414,7 +402,7 @@ describe('card toggles', () => {
   it('collapses and opens a file card without touching anything else', () => {
     const { root } = setup()
     const card = root.querySelector('article.file#file-src_app_ts')
-    const checkbox = card?.querySelector('input[data-reviewed-id]')
+    const checkbox = card?.querySelector('input[data-reviewed]')
     const otherCard = root.querySelector('article.file#file-src_new_name_ts')
     click(root, 'article.file#file-src_app_ts .file-h .chev')
     expect(card?.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
@@ -499,14 +487,14 @@ describe('card toggles', () => {
 describe('reviewed state', () => {
   it('marks a file reviewed, collapses it, and counts it in the rail', async () => {
     const { root, calls } = setup()
-    const box = root.querySelector('article.file#file-src_app_ts input[data-reviewed-id]')
+    const box = root.querySelector('article.file#file-src_app_ts input[data-reviewed]')
     if (!(box instanceof HTMLInputElement)) {
       throw new Error('no checkbox')
     }
     box.checked = true
     box.dispatchEvent(new Event('change', { bubbles: true }))
     await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path/file:src_app_ts', reviewed: true }]])
+    expect(calls).toEqual([['reviewed', { marks: [APP_MARK], reviewed: true }]])
     expect(root.querySelector('article.file#file-src_app_ts .file-body')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('.tree .layers .m')?.textContent).toContain('1 of 3 files')
     expect(root.querySelector('.toast')?.textContent).toBe('file marked reviewed')
@@ -516,18 +504,18 @@ describe('reviewed state', () => {
     const { root, calls } = setup()
     click(root, '.layer-end [data-act="mark-layer"]')
     await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path', reviewed: true }]])
+    expect(calls).toEqual([['reviewed', { marks: RUN_PATH_MARKS, reviewed: true }]])
     expect(root.querySelector('.ptext')?.textContent).toBe('1 of 1 layers reviewed')
     expect(root.querySelector('.pline span')?.getAttribute('style')).toContain('100%')
     expect(root.querySelector('section.layer > .layer-body')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('#approve')?.hasAttribute('disabled')).toBe(false)
-    const box = root.querySelector('section.layer input[data-reviewed-id]')
+    const box = root.querySelector('section.layer input[data-reviewed]')
     expect(box instanceof HTMLInputElement && box.checked).toBe(true)
   })
 
   it('takes the mark back and says why when the server refuses', async () => {
     const { root } = setup({ api: { putReviewed: () => Promise.reject(new Error('offline')) } })
-    const box = root.querySelector('section.layer input[data-reviewed-id]')
+    const box = root.querySelector('section.layer input[data-reviewed]')
     if (!(box instanceof HTMLInputElement)) {
       throw new Error('no checkbox')
     }
@@ -546,10 +534,7 @@ describe('reviewed state', () => {
       const reviewed = {
         ...BASE,
         reviewedCanvasSha: artifact.pr.headSha,
-        reviewed: {
-          'layer:run-path': /** @type {const} */ (true),
-          'layer:run-path/file:src_app_ts': /** @type {const} */ (true),
-        },
+        reviewed: withMarks({}, RUN_PATH_MARKS, true),
       }
       const { root } = setup({
         state: reviewed,
@@ -560,7 +545,12 @@ describe('reviewed state', () => {
       })
       const card = root.querySelector('article.file#file-src_app_ts')
       expect(card?.classList.contains('is-reviewed')).toBe(true)
-      click(root, '.layer-end [data-act="mark-layer"]')
+      const box = root.querySelector('.layer-ctl input')
+      if (!(box instanceof HTMLInputElement)) {
+        throw new Error('no checkbox')
+      }
+      box.checked = false
+      box.dispatchEvent(new Event('change', { bubbles: true }))
       await flush()
       expect(root.querySelector('#layer-run-path > .layer-body')?.hasAttribute('hidden')).toBe(false)
       expect(card?.classList.contains('is-reviewed')).toBe(false)
@@ -572,11 +562,7 @@ describe('reviewed state', () => {
   it('leaves a layer that is reviewed through its files alone when something else changes', async () => {
     const byFiles = {
       ...BASE,
-      reviewed: {
-        'layer:run-path/file:src_app_ts': /** @type {const} */ (true),
-        'layer:run-path/file:src_new_name_ts': /** @type {const} */ (true),
-        'layer:run-path/file:src_app_test_ts': /** @type {const} */ (true),
-      },
+      reviewed: withMarks({}, RUN_PATH_MARKS, true),
     }
     const { root } = setup({ state: byFiles })
     const layer = root.querySelector('section.layer')
@@ -589,10 +575,10 @@ describe('reviewed state', () => {
   })
 
   it('opens a reviewed card again when it is unmarked', async () => {
-    const reviewed = { ...BASE, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const reviewed = { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     const { root } = setup({ state: reviewed })
     expect(root.querySelector('section.layer > .layer-body')?.hasAttribute('hidden')).toBe(true)
-    const box = root.querySelector('section.layer input[data-reviewed-id]')
+    const box = root.querySelector('section.layer input[data-reviewed]')
     if (!(box instanceof HTMLInputElement)) {
       throw new Error('no checkbox')
     }
@@ -615,7 +601,7 @@ describe('reviewed state', () => {
     const { root } = setup()
     const body = root.querySelector('#file-src_new_name_ts > .file-body')
     expect(body?.hasAttribute('hidden')).toBe(true)
-    const box = root.querySelector('#file-src_app_ts input[data-reviewed-id]')
+    const box = root.querySelector('#file-src_app_ts input[data-reviewed]')
     if (!(box instanceof HTMLInputElement)) {
       throw new Error('no checkbox')
     }
@@ -639,14 +625,11 @@ describe('reviewed state', () => {
   describe('the last open file of a layer', () => {
     const lastOpen = {
       ...BASE,
-      reviewed: {
-        'layer:run-path/file:src_app_ts': /** @type {const} */ (true),
-        'layer:run-path/file:src_new_name_ts': /** @type {const} */ (true),
-      },
+      reviewed: withMarks({}, RUN_PATH_MARKS.slice(0, 2), true),
     }
     /** @param {HTMLElement} root */
     const markLast = async root => {
-      const box = root.querySelector('#file-src_app_test_ts input[data-reviewed-id]')
+      const box = root.querySelector('#file-src_app_test_ts input[data-reviewed]')
       if (!(box instanceof HTMLInputElement)) {
         throw new Error('no checkbox')
       }
@@ -665,20 +648,62 @@ describe('reviewed state', () => {
       const { root, calls } = setup({ artifact: withSecondLayer(), state: lastOpen, view: 'one' })
       click(root, 'nav.rail a[href="#layer-run-path"]')
       await markLast(root)
-      expect(calls).toEqual([['reviewed', { id: 'layer:run-path/file:src_app_test_ts', reviewed: true }]])
+      expect(calls).toEqual([['reviewed', { marks: RUN_PATH_MARKS.slice(2), reviewed: true }]])
       expect(root.querySelector('.is-focused')?.id).toBe('layer-run-path')
       expect(root.querySelector('#layer-run-path')?.hasAttribute('hidden')).toBe(false)
       expect(root.querySelector('#layer-second')?.hasAttribute('hidden')).toBe(true)
     })
   })
 
-  it('unmarks a layer from the command under its files', async () => {
-    const { root, calls } = setup({ state: { ...BASE, reviewed: { 'layer:run-path': true } } })
-    click(root, '.layer-end [data-act="mark-layer"]')
+  it('reopens the layer when one of its files is unmarked, and keeps the others', async () => {
+    const { root, calls } = setup({ state: { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) } })
+    const box = root.querySelector('#file-src_app_ts input[data-reviewed]')
+    if (!(box instanceof HTMLInputElement)) {
+      throw new Error('no checkbox')
+    }
+    box.checked = false
+    box.dispatchEvent(new Event('change', { bubbles: true }))
     await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path', reviewed: false }]])
-    expect(root.querySelector('section.layer > .layer-body')?.hasAttribute('hidden')).toBe(false)
-    expect(root.querySelector('.toast')?.textContent).toBe('layer reopened')
+    expect(calls).toEqual([['reviewed', { marks: [APP_MARK], reviewed: false }]])
+    expect(root.querySelector('section.layer')?.classList.contains('is-reviewed')).toBe(false)
+    expect([...root.querySelectorAll('section.layer .is-reviewed')].map(f => f.id)).toEqual([
+      'file-src_new_name_ts',
+      'file-src_app_test_ts',
+    ])
+  })
+
+  it('marks two files of a layer apart whose paths have the same key', async () => {
+    const [runPath, ...rest] = artifact.layers
+    const [app] = artifact.files
+    if (runPath === undefined || app === undefined) {
+      throw new Error('fixture changed')
+    }
+    const twins = [
+      { path: 'src/a-b.ts', key: 'src_a_b_ts' },
+      { path: 'src/a_b.ts', key: 'src_a_b_ts_2' },
+    ].map(f => ({ ...app, ...f, hunks: app.hunks.map((h, i) => ({ ...h, id: `${f.key}#${i + 1}` })) }))
+    const cards = twins.map(f => ({
+      path: f.path,
+      hunks: f.hunks.map(h => h.id),
+      isTest: false,
+      annotations: [],
+    }))
+    const { root } = setup({
+      artifact: {
+        ...artifact,
+        files: [...artifact.files, ...twins],
+        layers: [{ ...runPath, files: [...runPath.files, ...cards] }, ...rest],
+      },
+    })
+    const box = root.querySelector('article.file[data-path="src/a-b.ts"] input[data-reviewed]')
+    if (!(box instanceof HTMLInputElement)) {
+      throw new Error('no checkbox')
+    }
+    box.checked = true
+    box.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    const reviewed = [...root.querySelectorAll('article.file.is-reviewed')]
+    expect(reviewed.map(f => f.getAttribute('data-path'))).toEqual(['src/a-b.ts'])
   })
 
   it('keeps working after the render context is gone', async () => {
@@ -686,7 +711,7 @@ describe('reviewed state', () => {
     setRenderContext(null)
     click(root, '.layer-end [data-act="mark-layer"]')
     await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path', reviewed: true }]])
+    expect(calls).toEqual([['reviewed', { marks: RUN_PATH_MARKS, reviewed: true }]])
   })
 })
 
@@ -1745,7 +1770,7 @@ describe('keyboard', () => {
     expect(root.querySelector('.is-focused')?.id).toBe('L-src_app_ts-new-4')
     key('r')
     await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path/file:src_app_ts', reviewed: true }]])
+    expect(calls).toEqual([['reviewed', { marks: [APP_MARK], reviewed: true }]])
   })
 
   it('shows no ring where a clicked link landed, and still acts on it', () => {
@@ -1781,7 +1806,7 @@ describe('keyboard', () => {
     expect(root.querySelector('.is-focused')?.id).toBe('file-src_new_ts')
     expect(second?.hasAttribute('hidden')).toBe(false)
 
-    const reviewed = { ...BASE, reviewed: { 'layer:second': /** @type {const} */ (true) } }
+    const reviewed = { ...BASE, reviewed: withMarks({}, ['src/new.ts:src_new_ts#1'], true) }
     wirings.splice(0).forEach(w => w.stop())
     const again = setup({ artifact: withSecondLayer(), state: reviewed })
     key('j')
@@ -1823,7 +1848,7 @@ describe('keyboard', () => {
     expect(root.querySelector('#point-p-1')?.classList.contains('is-focused')).toBe(true)
     key('r')
     await flush()
-    expect(calls.at(-1)).toEqual(['reviewed', { id: 'layer:run-path/file:src_app_ts', reviewed: true }])
+    expect(calls.at(-1)).toEqual(['reviewed', { marks: [APP_MARK], reviewed: true }])
   })
 
   it('leaves the scroll to a stop of the one-point view, which puts itself on screen', () => {
@@ -1941,10 +1966,28 @@ describe('keyboard', () => {
     key('R')
     await flush()
     expect(calls).toEqual([
-      ['reviewed', { id: 'layer:run-path/file:src_app_ts', reviewed: true }],
-      ['reviewed', { id: 'layer:run-path', reviewed: true }],
+      ['reviewed', { marks: [APP_MARK], reviewed: true }],
+      ['reviewed', { marks: RUN_PATH_MARKS, reviewed: true }],
     ])
     expect(root.querySelector('.ptext')?.textContent).toBe('1 of 1 layers reviewed')
+  })
+
+  it('reopens a layer and all its files with R, however they were marked, and marks it again', async () => {
+    const { root, calls } = setup({ state: { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) } })
+    key('j')
+    key('R')
+    await flush()
+    expect(calls).toEqual([['reviewed', { marks: RUN_PATH_MARKS, reviewed: false }]])
+    expect(root.querySelector('section.layer > .layer-body')?.hasAttribute('hidden')).toBe(false)
+    expect(root.querySelector('.toast')?.textContent).toBe('layer reopened')
+    expect(root.querySelectorAll('article.file.is-reviewed')).toHaveLength(0)
+    key('R')
+    await flush()
+    expect(calls.at(-1)).toEqual(['reviewed', { marks: RUN_PATH_MARKS, reviewed: true }])
+    // Its files are ticked with it, and folded.
+    const cards = [...root.querySelectorAll('section.layer article.file')]
+    expect(cards.map(f => f.classList.contains('is-reviewed'))).toEqual([true, true, true])
+    expect(cards.every(f => f.querySelector('.file-body')?.hasAttribute('hidden'))).toBe(true)
   })
 
   it('says the pane is off when a is pressed without it, and hands the keyboard to an open dialog', () => {
@@ -2015,7 +2058,7 @@ describe('keyboard', () => {
   })
 
   it('opens a reviewed layer to show a point in it', () => {
-    const { root } = setup({ state: { ...BASE, reviewed: { 'layer:run-path': true } } })
+    const { root } = setup({ state: { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) } })
     expect(root.querySelector('#layer-run-path .layer-body')?.hasAttribute('hidden')).toBe(true)
     key(']')
     expect(root.querySelector('#layer-run-path .layer-body')?.hasAttribute('hidden')).toBe(false)
@@ -2035,7 +2078,7 @@ describe('keyboard', () => {
     expect(root.querySelector('#layer-run-path .layer-body')?.hasAttribute('hidden')).toBe(false)
     key('R')
     await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path', reviewed: true }]])
+    expect(calls).toEqual([['reviewed', { marks: RUN_PATH_MARKS, reviewed: true }]])
   })
 
   it('steps from the card at the top of the screen once the focused one is scrolled away', () => {
@@ -2132,11 +2175,11 @@ describe('keyboard', () => {
     key('d')
     await flush()
     expect(root.querySelector('.composer-box')).toBeNull()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path', reviewed: true }]])
+    expect(calls).toEqual([['reviewed', { marks: RUN_PATH_MARKS, reviewed: true }]])
   })
 
   it('opens the collapsed card of a point to comment on its line with c', () => {
-    const { root } = setup({ state: { ...BASE, reviewed: { 'layer:run-path/file:src_app_ts': true } } })
+    const { root } = setup({ state: { ...BASE, reviewed: withMarks({}, [APP_MARK], true) } })
     expect(root.querySelector('#file-src_app_ts .file-body')?.hasAttribute('hidden')).toBe(true)
     key(']')
     key('c')
@@ -2234,7 +2277,7 @@ describe('capability gating and sign-off', () => {
       pending: 0,
     }
     const { root, calls } = setup({
-      state: { ...BASE, reviewed: { 'layer:run-path': true } },
+      state: { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) },
       fetchReviewBody: async () => preview,
     })
     click(root, '#approve')
@@ -2261,7 +2304,7 @@ describe('capability gating and sign-off', () => {
     /** @type {Array<string | undefined>} */
     const bodies = []
     const { root } = setup({
-      state: { ...BASE, reviewed: { 'layer:run-path': true } },
+      state: { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) },
       fetchReviewBody: async () => ({ headSha: HEAD, body: 'ship it', unreviewed: [], pending: 1 }),
       api: {
         postReview: async (_pr, input) => {
@@ -2307,7 +2350,7 @@ describe('capability gating and sign-off', () => {
     const warning = 'Comments published, but approval failed. Approve the merge request in GitLab.'
     let submissions = 0
     const { root, session } = setup({
-      state: { ...BASE, reviewed: { 'layer:run-path': true } },
+      state: { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) },
       fetchReviewBody: async () => ({ headSha: HEAD, body: 'ship it', unreviewed: [], pending: 1 }),
       api: {
         postReview: async (_pr, input) => {
@@ -2474,8 +2517,8 @@ describe('a page that lost the elements a command expects', () => {
       headSha: artifact.pr.headSha,
       mergeBaseSha: artifact.pr.mergeBaseSha,
       api: {
-        putReviewed: async (_pr, id, reviewed) => {
-          calls.push(['reviewed', { id, reviewed }])
+        putReviewed: async (_pr, marks, reviewed) => {
+          calls.push(['reviewed', { marks, reviewed }])
           return { prNumber: 42, state: BASE }
         },
         putDismissed: async () => {
@@ -2508,15 +2551,6 @@ describe('a page that lost the elements a command expects', () => {
     return { root, calls, wiring, session }
   }
 
-  it('marks a layer reviewed even when its card is gone from the page', async () => {
-    const { root, calls } = bare(
-      '<button data-act="mark-layer" data-reviewed-id="layer:run-path">mark</button>'
-    )
-    click(root, '[data-act="mark-layer"]')
-    await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path', reviewed: true }]])
-  })
-
   it('does nothing for commands whose target is missing', async () => {
     const { root, calls } = bare(
       '<button data-act="point-post" data-point="nope">post</button>' +
@@ -2534,17 +2568,18 @@ describe('a page that lost the elements a command expects', () => {
         '<button data-act="signoff-close">close</button>' +
         '<button data-act="pr-comment">comment</button>' +
         '<button data-act="nothing">x</button>' +
-        '<button disabled data-act="mark-layer" data-reviewed-id="layer:run-path">off</button>'
+        '<input type="checkbox" data-reviewed>'
     )
     for (const el of Array.from(root.querySelectorAll('button'))) {
       el.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     }
     await flush()
-    // Dismiss, restore, and the layer with no id reach the server; the rest find no target.
+    root.querySelector('input')?.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    // Dismiss and restore reach the server; the rest find no target, a mark without its card included.
     expect(calls).toEqual([
       ['dismissed', {}],
       ['dismissed', {}],
-      ['reviewed', { id: '', reviewed: true }],
     ])
     expect(root.querySelector('.composer-box')).toBeNull()
   })
@@ -2578,13 +2613,13 @@ describe('a page that lost the elements a command expects', () => {
 
   it('marks a reviewed checkbox that stands outside a label, and ignores other controls', async () => {
     const { root, calls } = bare(
-      '<input type="checkbox" id="a" data-reviewed-id="layer:run-path" checked><input type="checkbox" id="c"><select id="b"></select>'
+      '<section class="layer" id="layer-run-path"><input type="checkbox" id="a" data-reviewed checked><div class="layer-body"><input type="checkbox" id="c"><select id="b"></select></div></section>'
     )
     for (const el of Array.from(root.querySelectorAll('input, select'))) {
       el.dispatchEvent(new Event('change', { bubbles: true }))
     }
     await flush()
-    expect(calls).toEqual([['reviewed', { id: 'layer:run-path', reviewed: true }]])
+    expect(calls).toEqual([['reviewed', { marks: RUN_PATH_MARKS, reviewed: true }]])
   })
 
   it('ignores a click that lands on no command', () => {

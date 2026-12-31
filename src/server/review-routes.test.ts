@@ -33,7 +33,9 @@ import {
   HEAD_SHA,
   SYNTHETIC_DIFF,
   syntheticArtifact,
+  RUN_PATH_MARKS,
 } from '../testing/synthetic.js'
+import { withMarks } from '../../static/js/progress.js'
 import { createApp } from './app.js'
 import { postedFromPending } from './routes/review-routes.js'
 
@@ -127,42 +129,41 @@ describe('state routes', () => {
     const before = await json<StateResponse>(await app.request('/api/prs/42/state', { headers: LOCAL }))
     expect(before.prNumber).toBe(42)
     expect(before.state).toEqual(await t.ctx.state.read(42))
-    const res = await app.request(...put('/api/prs/42/reviewed/layer:run-path', { reviewed: true }))
+    const res = await app.request(...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true }))
     expect(res.status).toBe(200)
-    expect((await json<StateResponse>(res)).state.reviewed).toEqual({ 'layer:run-path': true })
+    expect((await json<StateResponse>(res)).state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
     const after = await json<StateResponse>(await app.request('/api/prs/42/state', { headers: LOCAL }))
-    expect(after.state.reviewed).toEqual({ 'layer:run-path': true })
+    expect(after.state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
   })
 
-  it('marks one file of a layer reviewed through the id with a slash', async () => {
+  it('keeps two files apart whose paths have the same key', async () => {
     const app = createApp(t.ctx)
-    const res = await app.request(
-      ...put('/api/prs/42/reviewed/layer:run-path/file:src_app_ts', { reviewed: true })
-    )
-    expect((await json<StateResponse>(res)).state.reviewed).toEqual({
-      'layer:run-path/file:src_app_ts': true,
-    })
+    const [dash, underscore] = ['src/a-b.ts:src_a_b_ts#1', 'src/a_b.ts:src_a_b_ts_2#1'] as const
+    const set = async (mark: string, reviewed: boolean) =>
+      (
+        await json<StateResponse>(
+          await app.request(...put('/api/prs/42/reviewed', { marks: [mark], reviewed }))
+        )
+      ).state.reviewed
+    expect(await set(dash, true)).toEqual({ [dash]: true })
+    expect(await set(underscore, true)).toEqual({ [dash]: true, [underscore]: true })
+    expect(await set(dash, false)).toEqual({ [underscore]: true })
   })
 
-  it('refuses a reviewed id that is not a layer or layer file', async () => {
+  it('refuses marks that name no chunk, and a request without marks', async () => {
     const app = createApp(t.ctx)
-    for (const id of [
-      'nope:layer-1',
-      'layer:run-path/file:a/b',
-      'layer:run-path/nope:x',
-      encodeURIComponent('../x'),
-    ]) {
-      const res = await app.request(...put(`/api/prs/42/reviewed/${id}`, { reviewed: true }))
-      expect([id, res.status]).toEqual([id, 400])
+    for (const marks of [['layer:run-path'], ['src/app.ts'], [...RUN_PATH_MARKS, '../x'], [], undefined]) {
+      const res = await app.request(...put('/api/prs/42/reviewed', { marks, reviewed: true }))
+      expect([marks, res.status]).toEqual([marks, 400])
       expect((await json<{ error: { code: string } }>(res)).error.code).toBe('BAD_REQUEST')
     }
   })
 
   it('refuses a body that is not the shape the route expects', async () => {
     const app = createApp(t.ctx)
-    const bad = await app.request(...put('/api/prs/42/reviewed/layer:run-path', { reviewed: 'yes' }))
+    const bad = await app.request(...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: 'yes' }))
     expect(bad.status).toBe(400)
-    const notJson = await app.request('/api/prs/42/reviewed/layer:run-path', {
+    const notJson = await app.request('/api/prs/42/reviewed', {
       method: 'PUT',
       headers: SAME_ORIGIN,
       body: 'nope',
@@ -196,18 +197,18 @@ describe('state routes', () => {
   it('keeps both changes when two state writes arrive together', async () => {
     const app = createApp(t.ctx)
     await Promise.all([
-      app.request(...put('/api/prs/42/reviewed/layer:run-path', { reviewed: true })),
+      app.request(...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true })),
       app.request(...put('/api/prs/42/points/fp-2/dismissed', { dismissed: true })),
     ])
     const after = await json<StateResponse>(await app.request('/api/prs/42/state', { headers: LOCAL }))
-    expect(after.state.reviewed).toEqual({ 'layer:run-path': true })
+    expect(after.state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
     expect(Object.keys(after.state.dismissed)).toEqual(['fp-2'])
   })
 
   it('rejects every state write that does not come from this page', async () => {
     const app = createApp(t.ctx)
     const paths: Array<[string, unknown]> = [
-      ['/api/prs/42/reviewed/layer:run-path', { reviewed: true }],
+      ['/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true }],
       ['/api/prs/42/points/fp-1/dismissed', { dismissed: true }],
       ['/api/prs/42/threads/1001/hidden', { hidden: true }],
     ]
@@ -574,7 +575,7 @@ describe('POST /api/prs/:n/review', () => {
     t = await contextWithCanvas(gh)
     const app = createApp(t.ctx)
     await app.request('/api/prs/42', { headers: LOCAL })
-    await app.request(...put('/api/prs/42/reviewed/layer:run-path', { reviewed: true }))
+    await app.request(...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true }))
     const res = await app.request(...post('/api/prs/42/review', { event: 'APPROVE' }))
     expect(res.status).toBe(201)
     const answer = await json<PostReviewResponse>(res)
@@ -648,7 +649,7 @@ describe('POST /api/prs/:n/review', () => {
     const gh = reviewerGh()
     t = await contextWithCanvas(gh)
     const app = createApp(t.ctx)
-    await app.request(...put('/api/prs/42/reviewed/layer:run-path', { reviewed: true }))
+    await app.request(...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true }))
     // The same marks, recorded against a commit this pull request has left behind.
     await t.ctx.state.update(42, state => ({ ...state, reviewedCanvasSha: 'c'.repeat(40) }))
     const res = await app.request(...post('/api/prs/42/review', { event: 'APPROVE' }))
@@ -664,7 +665,7 @@ describe('POST /api/prs/:n/review', () => {
     t = await contextWithCanvas(gh)
     const app = createApp(t.ctx)
     // A state file written before the tool recorded the commit of a mark.
-    await t.ctx.state.update(42, state => ({ ...state, reviewed: { 'layer:run-path': true } }))
+    await t.ctx.state.update(42, state => ({ ...state, reviewed: withMarks({}, RUN_PATH_MARKS, true) }))
     const res = await app.request(...post('/api/prs/42/review', { event: 'APPROVE' }))
     expect(res.status).toBe(409)
     expect(gh.calls.filter(c => c.kind === 'post')).toEqual([])
@@ -674,7 +675,7 @@ describe('POST /api/prs/:n/review', () => {
     t = await contextWithCanvas(reviewerGh())
     const app = createApp(t.ctx)
     const res = await app.request(
-      ...put('/api/prs/42/reviewed/layer:run-path', { reviewed: true, headSha: 'c'.repeat(40) })
+      ...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true, headSha: 'c'.repeat(40) })
     )
     expect(res.status).toBe(409)
     expect((await json<{ error: { code: string } }>(res)).error.code).toBe('CANVAS_STALE')
@@ -684,7 +685,7 @@ describe('POST /api/prs/:n/review', () => {
   it('hides marks of another commit from the page and from the review body', async () => {
     t = await contextWithCanvas(reviewerGh())
     const app = createApp(t.ctx)
-    await app.request(...put('/api/prs/42/reviewed/layer:run-path', { reviewed: true }))
+    await app.request(...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true }))
     await t.ctx.state.update(42, state => ({ ...state, reviewedCanvasSha: 'c'.repeat(40) }))
     const bundle = await json<{ state: { reviewed: Record<string, true> } }>(
       await app.request('/api/prs/42', { headers: LOCAL })
@@ -699,7 +700,7 @@ describe('POST /api/prs/:n/review', () => {
   it('records the commit the layers were read on', async () => {
     t = await contextWithCanvas(reviewerGh())
     const app = createApp(t.ctx)
-    await app.request(...put('/api/prs/42/reviewed/layer:run-path', { reviewed: true }))
+    await app.request(...put('/api/prs/42/reviewed', { marks: RUN_PATH_MARKS, reviewed: true }))
     expect((await t.ctx.state.read(42)).reviewedCanvasSha).toBe(HEAD_SHA)
   })
 

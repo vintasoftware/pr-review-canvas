@@ -1,5 +1,7 @@
 import { emptyState } from '../src/contract/state.js'
-import { browserState, hashedReviewedId, sha256 } from './review-state.js'
+import { RUN_PATH_MARKS, syntheticArtifact } from '../src/testing/synthetic.js'
+import { withMarks } from '../static/js/progress.js'
+import { browserState, sha256 } from './review-state.js'
 
 /** A Storage over a map, whose writes can be made to fail as a full or blocked storage's do. */
 function fakeStorage(opts: { failWrites?: boolean } = {}) {
@@ -26,18 +28,11 @@ const draft = {
 }
 const state = {
   ...emptyState('2026-11-24T00:00:00.000Z'),
-  reviewed: { 'layer:run-path': true as const, 'layer:run-path/file:src_app_ts': true as const },
+  reviewed: withMarks({}, RUN_PATH_MARKS, true),
   dismissed: { 'fp-1': { at: '2026-11-24T00:00:00.000Z' } },
   pending: [draft],
 }
 const KEY = 'github/acme/widgets/42@reviewer'
-const OLD = 'c'.repeat(40)
-const NEXT = 'd'.repeat(40)
-const BASE = 'b'.repeat(40)
-const canvas = {
-  pr: { headSha: OLD, mergeBaseSha: BASE },
-  layers: [{ key: 'run-path', files: [{ path: 'src/app.ts', hunks: ['src_app_ts#1'] }] }],
-}
 
 it('keeps the marks for a later visit and no comment text at all', async () => {
   const local = fakeStorage()
@@ -45,7 +40,7 @@ it('keeps the marks for a later visit and no comment text at all', async () => {
   // The drafts are GitHub's pending review: the browser keeps none of their text.
   expect(JSON.stringify([...local.items])).not.toContain('Why b?')
   const reader = browserState(local.storage)
-  await reader.learn(canvas)
+  await reader.learn(syntheticArtifact())
   expect(await reader.read(KEY)).toEqual({ ...state, pending: [] })
 })
 
@@ -75,14 +70,27 @@ it('reads a mark on a canvas it has not learned as its hash, and keeps it so', a
   const local = fakeStorage()
   const kept = browserState(local.storage)
   await kept.write(KEY, state)
-  const hashed = await hashedReviewedId('layer:run-path')
-  expect(hashed).toMatch(/^layer:[0-9a-f]{64}$/)
-  expect(await hashedReviewedId(hashed)).toBe(hashed)
   const read = await kept.read(KEY)
-  expect(Object.keys(read!.reviewed)).toContain(hashed)
+  expect(Object.keys(read!.reviewed)).toEqual(await Promise.all(RUN_PATH_MARKS.map(sha256)))
   await kept.write(KEY, read!)
-  await kept.learn(canvas)
+  await kept.learn(syntheticArtifact())
   expect((await kept.read(KEY))!.reviewed).toEqual(state.reviewed)
+})
+
+it('opens what an older viewer kept, without its marks', async () => {
+  const local = fakeStorage()
+  const older = {
+    ...state,
+    // Each name of a layer and a file as its hash, and the canvas they were on.
+    reviewed: { [`layer:${await sha256('run-path')}/file:${await sha256('src_app_ts')}`]: true },
+    marked: { sha: 'c'.repeat(40), mergeBaseSha: 'b'.repeat(40), layers: {} },
+  }
+  local.items.set(`pr-review-viewer:state:${await sha256(KEY)}`, JSON.stringify(older))
+  const kept = browserState(local.storage)
+  await kept.learn(syntheticArtifact())
+  const read = await kept.read(KEY)
+  expect(read!.dismissed).toEqual(state.dismissed)
+  expect(RUN_PATH_MARKS.filter(mark => read!.reviewed[mark] === true)).toEqual([])
 })
 
 it('reads back only a state that matches the schema', async () => {
@@ -100,31 +108,4 @@ it('keeps the state in memory for this page when the browser refuses to store it
   const none = browserState(null)
   await none.write('k', state)
   expect(await none.read('k')).toEqual({ ...state, pending: [] })
-})
-
-it('keeps the canvas the marks were made on, hashed', async () => {
-  const local = fakeStorage()
-  const first = browserState(local.storage)
-  const gone = { key: 'gone', files: [{ path: 'src/gone.ts', hunks: ['src_gone_ts#1'] }] }
-  await first.learn({ ...canvas, layers: [...canvas.layers, gone] })
-  await first.write(KEY, { ...state, reviewedCanvasSha: OLD, reviewedMergeBaseSha: BASE })
-
-  // A later visit, on another canvas.
-  const later = browserState(local.storage)
-  await later.learn({ ...canvas, pr: { headSha: NEXT, mergeBaseSha: BASE } })
-  // Names this canvas no longer has read back as their hashes.
-  const hashedGone = { path: await sha256('src/gone.ts'), hunks: [await sha256('src_gone_ts#1')] }
-  expect(await later.markedCanvas(KEY, OLD)).toEqual({
-    artifact: { layers: [...canvas.layers, { key: await sha256('gone'), files: [hashedGone] }] },
-    manifest: { headSha: OLD, mergeBaseSha: BASE },
-  })
-  expect(await later.markedCanvas(KEY, NEXT)).toBeNull()
-  // A later write that leaves the marks where they were keeps that canvas with them.
-  await later.write(KEY, { ...state, reviewedCanvasSha: OLD, reviewedMergeBaseSha: BASE, dismissed: {} })
-  expect(await browserState(local.storage).markedCanvas(KEY, OLD)).not.toBeNull()
-
-  const written = JSON.stringify([...local.items])
-  for (const name of ['acme', 'widgets', 'reviewer', 'run-path', 'gone', 'src/app.ts', 'src_app_ts']) {
-    expect(written).not.toContain(name)
-  }
 })

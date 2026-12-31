@@ -43,14 +43,13 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   layout, and the inline switch), and every field of the settings dialog's Reading tab stay in
   `localStorage`. The dialog draws only that tab: the viewer reads no project config. No name a
   reader could read is written there: the storage key holds the SHA-256 of the repository, the
-  pull request number, and the login, and a mark holds the SHA-256 of its layer key and file. The
+  pull request number, and the login, and a mark holds the SHA-256 of its file and chunk id. The
   viewer reads marks back through the canvas on screen. Commit SHAs, point fingerprints, and
   comment ids are opaque and stay as they are. The browser keeps no comment text.
 - Marks made on a canvas follow onto a later one by the local app's
   [rules](../docs/reference.md#incremental-canvases) (`marksFrom` in `src/review/carry-marks.ts`).
-  With the marks, the browser keeps the layer keys, paths, and chunk ids of the canvas they were made
-  on, hashed; the diff of that canvas comes from GitHub's compare. The state follows the local app's
-  own rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
+  The diff of the canvas they were made on comes from GitHub's compare. The state follows the local
+  app's own rules (`src/store/state-store.ts`); only the storage differs (`review-state.ts`).
 - A signed-in reader posts comments (on a line, as a reply, or on the pull request) and submits
   reviews with the server's own GitHub code (`src/github/post-comment.ts`,
   `src/github/post-review.ts`). The same checks run first: the line must be in the diff, the page

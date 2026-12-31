@@ -183,7 +183,7 @@ describe('refreshPendingBar', () => {
       '1 pending comment waiting in your review, 1 written on an earlier diff.'
     )
     expect(bar?.querySelector('[data-act="pending-delete"]')).toBeNull()
-    refreshPendingBar(document.body, { ...state, reviewed: { 'layer:x': true } }, head)
+    refreshPendingBar(document.body, { ...state, reviewed: { 'src/app.ts:src_app_ts#1': true } }, head)
     expect(document.querySelector('.pending-bar')).toBe(bar)
     refreshPendingBar(document.body, state, on(draft().headSha))
     expect(document.querySelector('.pending-bar')?.textContent).not.toContain('earlier diff')

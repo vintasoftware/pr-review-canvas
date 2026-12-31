@@ -1,9 +1,48 @@
 // @ts-check
-// Reviewed state per layer. Other changes never count.
+// What a reader has reviewed: chunks. A card, a layer's or a file's, is reviewed when every chunk it
+// shows is marked, so a mark counts wherever its chunk is shown, and a card that gains a chunk nobody
+// read opens again. Other changes never count for progress.
 /** @typedef {import('./contract-types.js').Layer} Layer */
 /** @typedef {import('./contract-types.js').PrState} PrState */
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
-import { reviewedId } from './keys.js'
+
+/** A file of a layer, with the chunks of it that the layer shows. @typedef {{ path: string, hunks: ReadonlyArray<string> }} ShownFile */
+
+/**
+ * The marks of files' cards: one for each chunk they show, as `<path>:<hunk id>`. The exact path is in
+ * it because a hunk id holds only the path's key, which two paths can share. `MARK_RE` in the state
+ * store validates this grammar at the route.
+ * @param {ReadonlyArray<ShownFile>} files
+ * @returns {string[]}
+ */
+export function marksOf(files) {
+  return files.flatMap(f => f.hunks.map(chunk => `${f.path}:${chunk}`))
+}
+
+/**
+ * Whether all of `marks` are made. A card without marks is not reviewed.
+ * @param {ReadonlyArray<string>} marks
+ * @param {Pick<PrState, 'reviewed'>} state
+ */
+export function isReviewed(marks, state) {
+  return marks.length > 0 && marks.every(mark => state.reviewed[mark] === true)
+}
+
+/**
+ * `reviewed` with `marks` made, or taken back.
+ * @param {PrState['reviewed']} reviewed
+ * @param {ReadonlyArray<string>} marks
+ * @param {boolean} made
+ * @returns {PrState['reviewed']}
+ */
+export function withMarks(reviewed, marks, made) {
+  const next = { ...reviewed }
+  for (const mark of marks) {
+    if (made) next[mark] = true
+    else delete next[mark]
+  }
+  return next
+}
 
 /**
  * @param {Layer} layer
@@ -11,20 +50,8 @@ import { reviewedId } from './keys.js'
  * @returns {'done' | 'partial' | 'none'}
  */
 export function layerProgress(layer, state) {
-  if (state.reviewed[reviewedId(layer.key)] === true) {
-    return 'done'
-  }
-  const files = layer.files.length
-  let reviewedFiles = 0
-  for (const f of layer.files) {
-    if (state.reviewed[reviewedId(layer.key, f.path)] === true) {
-      reviewedFiles++
-    }
-  }
-  if (files > 0 && reviewedFiles === files) {
-    return 'done'
-  }
-  return reviewedFiles > 0 ? 'partial' : 'none'
+  const reviewed = filesReviewed(layer, state)
+  return reviewed === 0 ? 'none' : reviewed === layer.files.length ? 'done' : 'partial'
 }
 
 /**
@@ -45,5 +72,5 @@ export function progressSummary(artifact, state) {
  * @param {PrState} state
  */
 export function filesReviewed(layer, state) {
-  return layer.files.filter(f => state.reviewed[reviewedId(layer.key, f.path)] === true).length
+  return layer.files.filter(f => isReviewed(marksOf([f]), state)).length
 }

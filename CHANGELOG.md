@@ -2,12 +2,17 @@
 
 ## Unreleased
 
-- Code you never read could show as reviewed: when the canvas of a new commit moved another chunk of a
-  file into a layer where you had marked that file, your mark covered the new chunk too. Such a mark is
-  now dropped.
+- Marks made before this update are gone. A review now remembers each chunk you read, so mark again what
+  you had read. Dismissals, drafts and the rest stay.
+- Marking a layer reviewed marks its files, which show as reviewed when you open the layer again. When a
+  new canvas changes one of them, only that file opens again. A layer that only loses a file stays
+  reviewed.
+- Code you never read could show as reviewed: when a new canvas moved another chunk of a file into a
+  layer you had marked, your mark covered the new chunk too, and two files of a layer such as `a-b.ts` and
+  `a_b.ts` shared one mark. Each chunk now needs its own.
 - Review marks no longer disappear when the author generated canvases that your machine never had, used
-  `--force` on a new commit, or rebased. A file keeps its mark while its diff stays the same and its
-  layer shows no new chunk of it.
+  `--force`, rebased, or moved the pull request to another base, nor when a new canvas renames a layer or
+  moves a file to another one. A file keeps its marks while its diff stays the same.
 - `d`, `r`, `R`, `o`, `c` and `a` no longer act on an item that is scrolled off screen or hidden. With no
   item in focus on screen, they act on the card at the top of the screen, where the step keys already
   started: `r` marks that file reviewed, and `d` does nothing.

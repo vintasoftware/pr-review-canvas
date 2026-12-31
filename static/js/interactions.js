@@ -36,7 +36,7 @@ import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayou
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
 import { refreshProgress } from './header.js'
 import { keyAction, openHelpDialog } from './keyboard.js'
-import { pointAnchorId, reviewedId } from './keys.js'
+import { pointAnchorId } from './keys.js'
 import {
   canvasHiddenLines,
   cardOf,
@@ -84,7 +84,7 @@ import {
   setPointsDensity,
 } from './points.js'
 import { openSettleBox, resolvePoint, selfReviewActions, setSettled } from './self-review.js'
-import { layerProgress } from './progress.js'
+import { isReviewed } from './progress.js'
 import { stepRailFiles } from './rail.js'
 import {
   getInlineHide,
@@ -175,16 +175,6 @@ export function rowFrom(doc, html) {
 }
 
 /**
- * The layer or file card a reviewed id belongs to.
- * @param {ParentNode} root
- * @param {string} id
- */
-export function cardForReviewedId(root, id) {
-  const input = root.querySelector(`input[data-reviewed-id="${cssEscape(id)}"]`)
-  return input === null ? null : cardOf(input)
-}
-
-/**
  * Where the reader goes after marking something reviewed: the first layer or file that is still
  * open, after the one they just finished. One layer at a time, that card must be on screen: the
  * reader leaves a layer by the rail or the keys, never by finishing it.
@@ -201,8 +191,7 @@ export function nextUnreviewedTarget(root, session, fromId, kind) {
     if (item === undefined || item.kind !== kind || item.other) {
       continue
     }
-    const id = item.kind === 'file' ? reviewedId(item.layerKey, item.path) : reviewedId(item.layerKey)
-    if (!session.isReviewed(id)) {
+    if (!isReviewed(item.marks, session.state)) {
       const card = root.querySelector(`#${cssEscape(item.id)}`)
       // The one-point view's lens shows no other card than the one marked.
       return card !== null && (inHiddenSection(card) || card.closest('[data-lens]') !== null) ? null : card
@@ -309,19 +298,10 @@ export function wireReview(root, session, opts) {
       level
     )
 
-  /**
-   * Whether a card counts as reviewed, read the same way the page was first drawn: a layer is
-   * reviewed when its own mark is set or when every one of its files is.
-   * @param {string} id
-   * @param {PrState} state
-   */
-  const isCardReviewed = (id, state) => {
-    if (id.includes('/file:')) {
-      return state.reviewed[id] === true
-    }
-    const layer = session.artifact.layers.find(l => reviewedId(l.key) === id)
-    return layer === undefined ? state.reviewed[id] === true : layerProgress(layer, state) === 'done'
-  }
+  /** The layer and file cards, by their ids. */
+  const cards = new Map(
+    buildNavOrder(session.artifact).flatMap(item => (item.kind === 'overview' ? [] : [[item.id, item]]))
+  )
 
   /** Whether a comment on a line can only join a review: one kept here, or one GitHub holds. */
   const reviewOpen = () => pendingCount(session.state) > 0 || isPendingOnHost()
@@ -386,18 +366,18 @@ export function wireReview(root, session, opts) {
       layers: session.artifact.layers,
       posted: postedUrls(state, getRenderContext()?.comments ?? []),
     })
-    for (const input of Array.from(root.querySelectorAll('input[data-reviewed-id]'))) {
-      const id = input.getAttribute('data-reviewed-id')
-      if (!(input instanceof HTMLInputElement) || id === null) {
+    for (const input of Array.from(root.querySelectorAll('input[data-reviewed]'))) {
+      const parts = cardOf(input)
+      const marks = cards.get(parts?.card.id ?? '')?.marks
+      if (!(input instanceof HTMLInputElement) || parts === null || marks === undefined) {
         continue
       }
-      const reviewed = isCardReviewed(id, state)
+      const reviewed = isReviewed(marks, state)
       input.checked = reviewed
-      // A card marked reviewed closes, and one the server reopened (unmarking a layer reopens its
-      // files) opens. With startCollapsed it stays closed like every file at first; markReviewed
-      // opens the card whose box the reader unticked.
-      const parts = cardOf(input)
-      if (parts !== null && parts.card.classList.contains('is-reviewed') !== reviewed) {
+      // Marking a layer marks its files, and its card is reviewed once they all are. A card that is
+      // reviewed now closes, and one that no longer is opens. With startCollapsed it stays closed
+      // like every file at first; markReviewed opens the card whose box the reader unticked.
+      if (parts.card.classList.contains('is-reviewed') !== reviewed) {
         parts.card.classList.toggle('is-reviewed', reviewed)
         if (reviewed || !getStartCollapsed()) setCardCollapsed(parts.card, reviewed)
       }
@@ -679,25 +659,27 @@ export function wireReview(root, session, opts) {
   }
 
   /**
+   * Marks the layer or file card around `button`, or takes its marks back.
    * @param {HTMLElement} button
-   * @param {string} id
    * @param {boolean} reviewed
-   * @param {'layer' | 'file'} kind
    * @param {{ quiet?: boolean }} [reviewOptions] `quiet` keeps a checkbox label intact while it runs
    */
-  const markReviewed = (button, id, reviewed, kind, reviewOptions = {}) => {
+  const markReviewed = (button, reviewed, reviewOptions = {}) => {
+    const parts = cardOf(button)
+    const item = cards.get(parts?.card.id ?? '')
+    if (parts === null || item === undefined) {
+      return
+    }
+    const { kind } = item
     const run = async () => {
-      await session.setReviewed(id, reviewed)
-      const parts = cardForReviewedId(root, id)
-      if (parts !== null) {
-        setCardCollapsed(parts.card, reviewed)
-        parts.card.classList.toggle('is-reviewed', reviewed)
-        if (reviewed) {
-          const next = nextUnreviewedTarget(root, session, parts.card.id, kind)
-          if (next instanceof HTMLElement) {
-            // The next card opens, but not a file that the reading level hides whole.
-            stepTo(root, next, 'start', { openTarget: !hiddenByLevel(next) })
-          }
+      await session.setReviewed(item.marks, reviewed)
+      setCardCollapsed(parts.card, reviewed)
+      parts.card.classList.toggle('is-reviewed', reviewed)
+      if (reviewed) {
+        const next = nextUnreviewedTarget(root, session, item.id, kind)
+        if (next instanceof HTMLElement) {
+          // The next card opens, but not a file that the reading level hides whole.
+          stepTo(root, next, 'start', { openTarget: !hiddenByLevel(next) })
         }
       }
       toast(root, reviewed ? `${kind} marked reviewed` : `${kind} reopened`)
@@ -1154,10 +1136,7 @@ export function wireReview(root, session, opts) {
     'diff-layout': toggleDiffLayout,
     'rich-diff': el => void switchCardView(el, getRenderContext()),
     'toggle-card': (el, event) => toggleFromTitle(el, event, () => setCardCollapsed(el)),
-    'mark-layer': el => {
-      const id = el.getAttribute('data-reviewed-id') ?? ''
-      markReviewed(el, id, !session.isReviewed(id), 'layer')
-    },
+    'mark-layer': el => markReviewed(el, true),
     'point-dismiss': el => setDismissed(el, el.getAttribute('data-fingerprint') ?? '', true),
     'point-restore': el => setDismissed(el, el.getAttribute('data-fingerprint') ?? '', false),
     'point-expand': (el, event) => {
@@ -1446,13 +1425,11 @@ export function wireReview(root, session, opts) {
     if (!(input instanceof HTMLInputElement)) {
       return
     }
-    const id = input.getAttribute('data-reviewed-id')
-    if (id === null) {
+    if (!input.hasAttribute('data-reviewed')) {
       return
     }
-    const kind = id.includes('/file:') ? 'file' : 'layer'
     const label = input.closest('label')
-    markReviewed(label instanceof HTMLElement ? label : input, id, input.checked, kind, { quiet: true })
+    markReviewed(label instanceof HTMLElement ? label : input, input.checked, { quiet: true })
   }
 
   /** @param {PointerEvent} event */
@@ -1570,11 +1547,12 @@ export function wireReview(root, session, opts) {
         if (found === null || found === undefined || found.kind === 'overview') {
           break
         }
-        const id = found.kind === 'file' ? reviewedId(found.layerKey, found.path) : reviewedId(found.layerKey)
-        const parts = cardForReviewedId(root, id)
-        const box = parts?.card.querySelector('input[data-reviewed-id]')
+        // Other changes has no box of its own, only its files' ones.
+        const box = root.querySelector(
+          `:is(section.layer, article.file)#${cssEscape(found.id)} input[data-reviewed]`
+        )
         if (box instanceof HTMLElement) {
-          markReviewed(box, id, !session.isReviewed(id), found.kind, { quiet: true })
+          markReviewed(box, !isReviewed(found.marks, session.state), { quiet: true })
         }
         break
       }

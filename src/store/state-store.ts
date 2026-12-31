@@ -6,6 +6,7 @@ import type { ReviewKey } from '../contract/review-key.js'
 import { emptyState, type PrState } from '../contract/state.js'
 import type { AddPendingInput, EditPendingInput, PendingComment } from '../contract/pending.js'
 import { marksOn } from '../../static/js/diff-identity.js'
+import { withMarks } from '../../static/js/progress.js'
 import type { DiffedCommit } from './derived-store.js'
 
 /** What the canvas posted to GitHub, so the sign-off body can list it. */
@@ -34,12 +35,17 @@ export interface StateStore<K = ReviewKey> {
    */
   update(key: K, mutate: (state: PrState) => PrState): Promise<PrState>
   /**
-   * Marks one layer or file. `canvas` is the diff of the canvas the page was showing: when it
-   * differs from the one the marks describe, by its commit or by its merge base, the old marks are
-   * dropped, because they were about other code, and `carried` takes their place: the ones the
-   * caller worked out may follow onto that canvas.
+   * Makes `marks`, the ones of a layer or a file, or takes them back. `canvas` is the diff of the
+   * canvas the page was showing: when it differs from the one the marks describe, by its commit or
+   * by its merge base, the old marks are dropped, because they were about other code, and `carried`
+   * takes their place: the ones the caller worked out may follow onto that canvas.
    */
-  setReviewed(key: K, id: string, reviewed: boolean, opts?: SetReviewedOptions): Promise<PrState>
+  setReviewed(
+    key: K,
+    marks: readonly string[],
+    reviewed: boolean,
+    opts?: SetReviewedOptions
+  ): Promise<PrState>
   setDismissed(key: K, fingerprint: string, dismissed: boolean, reason?: string): Promise<PrState>
   setThreadHidden(key: K, rootCommentId: number, hidden: boolean): Promise<PrState>
   addPosted(key: K, entries: readonly PostedEntry[]): Promise<PrState>
@@ -70,18 +76,8 @@ export interface SetReviewedOptions {
   carried?: Readonly<Record<string, true>> | undefined
 }
 
-/** `layer:<id>` or `layer:<id>/file:<key>`, with the ids and keys the artifact uses. */
-const REVIEWED_ID_RE = /^layer:[A-Za-z0-9_-]+(?:\/file:[A-Za-z0-9_]+)?$/
-
-export function isReviewedId(id: string): boolean {
-  return REVIEWED_ID_RE.test(id)
-}
-
-/** `layer:<id>` for both a layer id and one of its file ids. */
-function layerOf(id: string): string {
-  const at = id.indexOf('/file:')
-  return at === -1 ? id : id.slice(0, at)
-}
+/** `<path>:<hunk id>`, as `marksOf` writes it. */
+export const MARK_RE = /^[^]+:\w+#\d+$/
 
 /** Ids only have to be unique inside one state file; the clock and the counter make them so. */
 function pendingId(now: () => Date, seq: number): string {
@@ -134,23 +130,12 @@ export function createStateStore<K = ReviewKey>(
   return {
     read,
     update,
-    setReviewed: (key, id, reviewed, opts) =>
+    setReviewed: (key, marks, reviewed, opts) =>
       update(key, state => {
         const canvas = opts?.canvas
         const sameCanvas =
           canvas === undefined || state.reviewedCanvasSha === undefined || marksOn(state, canvas)
-        const next = sameCanvas ? { ...state.reviewed } : { ...opts?.carried }
-        if (reviewed) {
-          next[id] = true
-        } else {
-          for (const marked of Object.keys(next)) {
-            // Reopening a layer reopens its files, and reopening a file reopens its layer:
-            // both readings of "reviewed" have to agree.
-            if (marked === id || marked.startsWith(`${id}/`) || marked === layerOf(id)) {
-              delete next[marked]
-            }
-          }
-        }
+        const next = withMarks(sameCanvas ? state.reviewed : (opts?.carried ?? {}), marks, reviewed)
         return canvas === undefined
           ? { ...state, reviewed: next }
           : {

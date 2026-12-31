@@ -1,3 +1,4 @@
+import { RUN_PATH_MARKS } from '../src/testing/synthetic.js'
 import { expect, test } from './fixtures.js'
 
 test('adds a draft to the review begun on GitHub and sends both together', async ({ page, githubReview }) => {
@@ -236,7 +237,7 @@ test('keeps a layer open when a draft is added or deleted, whatever marks an old
   // A mark made on another canvas does not count for this one, so the layer is drawn unread.
   const { url } = await chatServer({
     setup: async t => {
-      await t.ctx.state.setReviewed(42, 'layer:run-path', true, {
+      await t.ctx.state.setReviewed(42, RUN_PATH_MARKS, true, {
         canvas: { headSha: 'f'.repeat(40), mergeBaseSha: 'b'.repeat(40) },
       })
     },
@@ -260,9 +261,8 @@ test('opens a layer the reader unchecks while a point is still posting', async (
   await page.goto(reviewUrl)
   const layer = page.locator('section.layer[data-layer="run-path"]')
   const body = layer.locator(':scope > .layer-body')
-  // Every file ticked reads the layer as reviewed; unticking the layer reopens its files on the
-  // server, which the page learns only from an answer.
-  const boxes = layer.locator('article.file input[data-reviewed-id]')
+  // Every file ticked reads the layer as reviewed; unticking the layer reopens its files.
+  const boxes = layer.locator('article.file input[data-reviewed]')
   await expect(boxes).toHaveCount(3)
   for (const box of await boxes.all()) {
     await box.check()
@@ -270,6 +270,9 @@ test('opens a layer the reader unchecks while a point is still posting', async (
   await expect(layer).toHaveClass(/is-reviewed/)
   await layer.locator('.layer-h [data-act="toggle-card"]').click()
   await expect(body).toBeVisible()
+  // Its files stay folded, and the command under them has nothing left to mark.
+  await expect(layer.locator('.file-body:visible')).toHaveCount(0)
+  await expect(layer.locator('[data-act="mark-layer"]')).toBeHidden()
 
   let releasePost = () => {}
   const postReleased = new Promise<void>(resolve => {
@@ -280,10 +283,10 @@ test('opens a layer the reader unchecks while a point is still posting', async (
     await route.continue()
   })
   await layer.locator('li.finding[data-fingerprint="fp-1"] [data-act="point-post"]').click()
-  await layer.locator('.layer-ctl input[data-reviewed-id="layer:run-path"]').click()
+  await layer.locator('.layer-ctl input[data-reviewed]').click()
   releasePost()
   await expect(layer.locator('li.finding[data-fingerprint="fp-1"]')).toHaveAttribute('data-status', 'posted')
   await expect(layer).not.toHaveClass(/is-reviewed/)
-  await expect(layer.locator('article.file input[data-reviewed-id]:checked')).toHaveCount(0)
+  await expect(layer.locator('article.file input[data-reviewed]:checked')).toHaveCount(0)
   await expect(body).toBeVisible()
 })

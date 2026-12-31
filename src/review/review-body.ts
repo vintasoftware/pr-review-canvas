@@ -50,9 +50,9 @@ export function stateForCanvas(state: PrState, canvas: DiffedCommit): PrState {
  * The diff the marks on this page describe: the canvas on the page, whether it is current, carried
  * over, or read as outdated, diffed from the merge base it was generated against, since that diff is
  * what the reviewer looked at. The head's own diff only when there is no canvas. Keyed this way, a
- * carried-over canvas keeps its marks however often the head moves, and marks never credit a canvas
- * generated again for the same commit on a new base. The page sends this canvas back with every mark
- * it makes, as `bundle.canvas`.
+ * carried-over canvas keeps its marks however often the head moves, and a canvas generated again for
+ * the same commit on a new base takes only the marks whose code is the same there. The page sends this
+ * canvas back with every mark it makes, as `bundle.canvas`.
  */
 export function reviewedDiff(found: CanvasLookup, pr: Pr, manifest: CanvasManifest | null): DiffedCommit {
   return found.status === 'missing'

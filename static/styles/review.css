@@ -652,6 +652,10 @@ details[open] > summary .chev,
 .layer-end {
   padding: 4px 16px 16px;
 }
+/* Its command marks the layer; a reviewed one is reopened from the box in its header. */
+.layer.is-reviewed .layer-end {
+  display: none;
+}
 
 /* file cards sit flush left under the layer's "Files" sub-header: a hairline between files and the
    chevron before each path show the nesting; only the layer section carries the panel border and shadow.
@@ -749,7 +753,9 @@ img.av {
   /* Over every skin's own layout, as the hidden attribute is. */
   display: none !important;
 }
-/* A stop hides the closing row that pads a layer's foot, so it pads its own; Other's too. */
+/* A stop and a reviewed layer hide the closing row that pads a layer's foot, so they pad their own;
+   Other's stop too. */
+.layer.is-reviewed > .layer-body,
 [data-lens] > :is(.layer-body, details) {
   padding-bottom: 12px;
 }

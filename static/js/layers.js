@@ -20,13 +20,13 @@ import { renderDiff } from './diff-renderer.js'
 import { chevronHtml, detailsSummaryHtml, esc, scrollIntoViewSafe } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
 import { hunkForLine } from './hunks.js'
-import { layerAnchorId, pointAnchorId, reviewedId, sanitizeKey } from './keys.js'
+import { layerAnchorId, pointAnchorId, sanitizeKey } from './keys.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
 import { cardIds } from './nav.js'
 import { writtenOn } from './diff-identity.js'
 import { pendingForPath } from './pending.js'
 import { openPoints, pointCardHtml, pointCountText, pointsDensityToggleHtml, postedUrls } from './points.js'
-import { layerProgress } from './progress.js'
+import { isReviewed, layerProgress, marksOf } from './progress.js'
 import { foldCountText } from './reading-level.js'
 import { hasRenderedView, showView, viewSwitchHtml } from './rich-diff.js'
 import { anchorKey, buildThreads } from './threads.js'
@@ -469,8 +469,7 @@ export function wireCardReveal(root) {
  */
 export function renderFileCard(lf, entry, layer, ctx) {
   const key = entry?.key ?? sanitizeKey(lf.path)
-  const cardReviewedId = reviewedId(layer.key, lf.path)
-  const cardReviewed = ctx.state?.reviewed[cardReviewedId] === true
+  const cardReviewed = ctx.state !== undefined && isReviewed(marksOf([lf]), ctx.state)
   const collapsed = startCollapsed || cardReviewed || (collapsesAt(lf, foldLevel) && ctx.keepOpen !== true)
   const id = ctx.cardId
   const pills = entry
@@ -493,7 +492,7 @@ export function renderFileCard(lf, entry, layer, ctx) {
   return (
     `<pr-file><article class="file${lf.isTest ? ' test' : ''}${cardReviewed ? ' is-reviewed' : ''}" id="${esc(id)}" data-key="${esc(key)}" data-path="${esc(lf.path)}" data-layer="${esc(layer.id)}" aria-labelledby="${esc(id)}-h">` +
     `<div class="file-h">${chevronHtml(chevronLabel('file', collapsed), !collapsed, { act: 'toggle-card' })}<h3 id="${esc(id)}-h" class="path" data-act="toggle-card">${path}${testTag}</h3>${status}${pills}${views}` +
-    `<label class="chk"><input type="checkbox" data-reviewed-id="${esc(cardReviewedId)}"${cardReviewed ? ' checked' : ''}> reviewed</label>` +
+    `<label class="chk"><input type="checkbox" data-reviewed${cardReviewed ? ' checked' : ''}> reviewed</label>` +
     `<span class="tbtns">${copyPath}${askButtonHtml({ kind: 'file', path: lf.path }, { title: 'Ask AI Chat about this file' })}</span></div>` +
     `<div class="file-body"${collapsed ? ' hidden' : ''}>${note}<div class="diff-host" data-key="${esc(key)}" data-hunks="${esc(lf.hunks.join(','))}"><div class="loading">Loading diff…</div></div>${elsewhere}</div></article></pr-file>`
   )
@@ -581,18 +580,17 @@ export function renderLayerSection(layer, index, artifact, files, state, ctx) {
   const reviewed = layerProgress(layer, state) === 'done'
   // A reviewed layer starts closed; with startCollapsed, so does every layer after the first.
   const collapsed = reviewed || (startCollapsed && semanticIndex > 0)
-  const layerReviewedId = reviewedId(layer.key)
   return (
     `<pr-layer><section class="layer${reviewed ? ' is-reviewed' : ''}" id="${esc(id)}" data-layer="${esc(layer.id)}" aria-labelledby="${esc(id)}-h">` +
     `<div class="panel-h layer-h">${chevronHtml(chevronLabel('layer', collapsed), !collapsed, { act: 'toggle-card' })}<h2 id="${esc(id)}-h"><span class="lbl">Layer ${semanticIndex + 1} of ${total}</span>${titleHtml(layer.title)}${risks}</h2>` +
-    `<div class="layer-ctl"><label class="chk"><input type="checkbox" data-reviewed-id="${esc(layerReviewedId)}"${reviewed ? ' checked' : ''}> reviewed</label>` +
+    `<div class="layer-ctl"><label class="chk"><input type="checkbox" data-reviewed${reviewed ? ' checked' : ''}> reviewed</label>` +
     `${askButtonHtml({ kind: 'layer', layerId: layer.id }, { label: 'ask about this layer', title: 'Ask AI Chat about this layer' })}</div></div>` +
     `<div class="layer-body"${collapsed ? ' hidden' : ''}>` +
     `<div class="body"><div class="rationale prose">${renderMarkdown(layer.rationale, { paths: ctx.paths, diagrams: true })}</div>${layerDiagramHtml(layer)}${judgmentHtml(layer, ctx.paths)}</div>` +
     testMapHtml(layer, artifact.points, ctx.paths) +
     layerPointsHtml(layer, artifact.points, ctx.paths, state, ctx.posted) +
     `<h3 class="lbl sub">Files · ${layer.files.length}<span class="fold-count" data-layer="${esc(layer.id)}">${esc(foldCountText(layerHiddenLines(layer, { artifact, files, comments: ctx.comments, state, headSha: ctx.headSha, mergeBaseSha: ctx.mergeBaseSha }, foldLevel)))}</span></h3><div class="files">${cards}</div>` +
-    `<div class="layer-end"><button class="cmd" type="button" data-act="mark-layer" data-reviewed-id="${esc(layerReviewedId)}">mark layer as reviewed</button></div>` +
+    `<div class="layer-end"><button class="cmd" type="button" data-act="mark-layer">mark layer as reviewed</button></div>` +
     '</div></section></pr-layer>'
   )
 }

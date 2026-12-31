@@ -341,9 +341,9 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await page.locator('article.file[data-path="src/app.ts"]').first().scrollIntoViewIfNeeded()
   await page.locator('[data-act="thread-hide"]').first().click()
   await expect(page.getByText('1 hidden thread')).toBeVisible()
-  const testFile = page.locator('input[data-reviewed-id="layer:run-path/file:src_app_test_ts"]')
+  const testFile = page.locator('#file-src_app_test_ts input[data-reviewed]')
   await testFile.check()
-  await page.locator('[data-act="mark-layer"][data-reviewed-id="layer:run-path"]').first().click()
+  await page.locator('#layer-run-path [data-act="mark-layer"]').first().click()
   await expect(page.getByText(reviewed('1 of 1'))).toBeVisible()
   // The header counts the mark at once; the toast comes once it is stored.
   await expect(page.locator('.toast')).toHaveText('layer marked reviewed')
@@ -377,7 +377,7 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   await expect(testFile).toBeChecked()
   await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
   // A mark made on the new canvas joins the ones that followed.
-  await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  await page.locator('#file-src_app_ts input[data-reviewed]').check()
   await expect(page.locator('.toast')).toHaveText('file marked reviewed')
   await expect(testFile).toBeChecked()
   const carried = await localStorageText(page)

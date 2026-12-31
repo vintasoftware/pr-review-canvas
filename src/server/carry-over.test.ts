@@ -29,7 +29,9 @@ import {
   SYNTHETIC_DIFF,
   SYNTHETIC_DIFF_MOVED_BY_BASE,
   syntheticArtifact,
+  RUN_PATH_MARKS,
 } from '../testing/synthetic.js'
+import { withMarks } from '../../static/js/progress.js'
 import { createApp } from './app.js'
 
 const LOCAL = { host: 'localhost:3010' }
@@ -154,10 +156,10 @@ function prNowAt(sha: string): void {
 
 /** A mark on the one layer of the synthetic canvas, with whatever body the test wants to send. */
 async function markLayer1(body: Record<string, unknown>): Promise<Response> {
-  return createApp(t.ctx).request('/api/prs/42/reviewed/layer:run-path', {
+  return createApp(t.ctx).request('/api/prs/42/reviewed', {
     method: 'PUT',
     headers: JSON_POST,
-    body: JSON.stringify(body),
+    body: JSON.stringify({ marks: RUN_PATH_MARKS, ...body }),
   })
 }
 
@@ -243,7 +245,7 @@ describe('a canvas whose head moved on with the identical diff', () => {
     const res = await markLayer1({ reviewed: true, headSha: HEAD_SHA, canvasSha: OLD_SHA })
     expect(res.status).toBe(200)
     expect((await t.ctx.state.read(42)).reviewedCanvasSha).toBe(OLD_SHA)
-    expect((await bundle()).state.reviewed).toEqual({ 'layer:run-path': true })
+    expect((await bundle()).state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
     // The head moves again with the identical diff: the canvas and its marks still apply.
     headMovedTo('c'.repeat(40))
     const b = await bundle(true)
@@ -253,7 +255,7 @@ describe('a canvas whose head moved on with the identical diff', () => {
       currentHeadSha: 'c'.repeat(40),
       commitsBehind: 5,
     })
-    expect(b.state.reviewed).toEqual({ 'layer:run-path': true })
+    expect(b.state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
     const body = await json<ReviewBodyResponse>(
       await createApp(t.ctx).request('/api/prs/42/review/body', { headers: LOCAL })
     )
@@ -289,12 +291,12 @@ describe('a canvas whose head moved on with the identical diff', () => {
     expect((await t.ctx.state.read(42)).reviewedCanvasSha).toBe(OLD_SHA)
     const outdated = await bundle()
     expect(outdated.status).toBe('stale')
-    expect(outdated.state.reviewed).toEqual({ 'layer:run-path': true })
+    expect(outdated.state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
     // The head's own canvas shows the identical diff, so the mark follows, and the page says from where.
     await t.ctx.canvases.write(HEAD_SHA, artifactFor(HEAD_SHA), manifest(HEAD_SHA), 42)
     const current = await bundle()
     expect(current.status).toBe('ready')
-    expect(current.state.reviewed).toEqual({ 'layer:run-path': true })
+    expect(current.state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
     expect(current.marksCarriedFrom).toBe(OLD_SHA)
     // The next head changes every file, so its canvas starts unreviewed.
     const pushed = 'c'.repeat(40)
@@ -356,7 +358,7 @@ describe('a canvas whose head moved on with the identical diff', () => {
 
   it('lets the sign-off routes use the canvas and the carried-over marks without a page load first', async () => {
     await withOldCanvas()
-    await t.ctx.state.setReviewed(42, 'layer:run-path', true, { canvas: on(OLD_SHA) })
+    await t.ctx.state.setReviewed(42, RUN_PATH_MARKS, true, { canvas: on(OLD_SHA) })
     const app = createApp(t.ctx)
     const body = await json<ReviewBodyResponse>(
       await app.request('/api/prs/42/review/body', { headers: LOCAL })
@@ -405,12 +407,12 @@ describe('a pull request moved to another base under the same head', () => {
   }
 
   /** GitHub now says the pull request merges into `release`, whose merge base with the head is RELEASE. */
-  function retargeted(): void {
+  function retargeted(diff = SYNTHETIC_DIFF_MOVED_BY_BASE): void {
     Object.assign(git.options.refs ?? {}, { 'refs/heads/release': RELEASE })
     moveFakeHead(git, {
       headSha: HEAD_SHA,
       mergeBaseSha: RELEASE,
-      diff: SYNTHETIC_DIFF_MOVED_BY_BASE,
+      diff,
     })
     t.ctx.gh = ghFor42({
       routes: {
@@ -474,45 +476,54 @@ describe('a pull request moved to another base under the same head', () => {
     expect(await t.ctx.derived.read(on(HEAD_SHA))).not.toEqual(fresh)
   })
 
-  it('drops the marks of the canvas a regeneration for the new base replaced, and keeps the next ones', async () => {
-    const { app, load } = await withHeadCanvas()
-    const mark = (id: string, body: Record<string, unknown>) =>
-      app.request(`/api/prs/42/reviewed/${id}`, {
-        method: 'PUT',
-        headers: JSON_POST,
-        body: JSON.stringify(body),
-      })
-    await load()
-    const page = { reviewed: true, headSha: HEAD_SHA, mergeBaseSha: BASE_SHA, canvasSha: HEAD_SHA }
-    expect((await mark('layer:run-path', { ...page, canvasMergeBaseSha: BASE_SHA })).status).toBe(200)
-    retargeted()
-    // The outdated canvas is still the one these marks were made on.
-    expect((await load()).state.reviewed).toEqual({ 'layer:run-path': true })
-    // A write from a page drawn before the move names the old base, and is refused.
-    const late = await mark('layer:run-path', { ...page, reviewed: false })
-    expect(late.status).toBe(409)
-    expect((await json<ErrorEnvelope>(late)).error.code).toBe('CANVAS_STALE')
-    // The canvas generated for the new base replaces it under the same commit.
-    await t.ctx.canvases.write(
+  /** The canvas generated for the new base replaces the old one under the same commit. */
+  const regenerated = () =>
+    t.ctx.canvases.write(
       HEAD_SHA,
       artifactFor(HEAD_SHA),
       { ...manifest(HEAD_SHA), mergeBaseSha: RELEASE },
       42
     )
-    const regenerated = await load()
-    expect(regenerated.status).toBe('ready')
-    expect(regenerated.state.reviewed).toEqual({})
+
+  it('keeps the marks on the files whose diff the new base left alone, through the next mark too', async () => {
+    const { load } = await withHeadCanvas()
+    await load()
+    const page = { reviewed: true, headSha: HEAD_SHA, mergeBaseSha: BASE_SHA, canvasSha: HEAD_SHA }
+    await markLayer1({ ...page, canvasMergeBaseSha: BASE_SHA })
+    retargeted(SYNTHETIC_DIFF.replace('+  const y = 2', '+  const y = 3'))
+    await regenerated()
+    const [app, ...rest] = RUN_PATH_MARKS
+    const moved = await load()
+    expect(moved.status).toBe('ready')
+    expect(moved.state.reviewed).toEqual(withMarks({}, rest, true))
+    const next = { ...page, mergeBaseSha: RELEASE, canvasMergeBaseSha: RELEASE }
+    expect((await markLayer1({ ...next, marks: [app] })).status).toBe(200)
+    expect((await load()).state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
+  })
+
+  it("starts the marks again when the new base moved every file's diff, and keeps the next ones", async () => {
+    const { load } = await withHeadCanvas()
+    await load()
+    const page = { reviewed: true, headSha: HEAD_SHA, mergeBaseSha: BASE_SHA, canvasSha: HEAD_SHA }
+    expect((await markLayer1({ ...page, canvasMergeBaseSha: BASE_SHA })).status).toBe(200)
+    retargeted()
+    // The outdated canvas is still the one these marks were made on.
+    expect((await load()).state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
+    // A write from a page drawn before the move names the old base, and is refused.
+    const late = await markLayer1({ ...page, reviewed: false })
+    expect(late.status).toBe(409)
+    expect((await json<ErrorEnvelope>(late)).error.code).toBe('CANVAS_STALE')
+    await regenerated()
+    const fresh = await load()
+    expect(fresh.status).toBe('ready')
+    expect(fresh.state.reviewed).toEqual({})
     // The old page's canvas is gone, so its marks are refused too.
-    const old = await mark('layer:run-path', { ...page, mergeBaseSha: RELEASE, canvasMergeBaseSha: BASE_SHA })
+    const old = await markLayer1({ ...page, mergeBaseSha: RELEASE, canvasMergeBaseSha: BASE_SHA })
     expect(old.status).toBe(409)
     // Marks made on the new canvas stand, on this load and the next.
     const next = { ...page, mergeBaseSha: RELEASE, canvasMergeBaseSha: RELEASE }
-    expect((await mark('layer:run-path', next)).status).toBe(200)
-    expect((await mark('layer:run-path/file:src_app_ts', next)).status).toBe(200)
-    expect((await load()).state.reviewed).toEqual({
-      'layer:run-path': true,
-      'layer:run-path/file:src_app_ts': true,
-    })
+    expect((await markLayer1(next)).status).toBe(200)
+    expect((await load()).state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
     expect((await t.ctx.state.read(42)).reviewedMergeBaseSha).toBe(RELEASE)
   })
 

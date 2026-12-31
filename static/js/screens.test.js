@@ -4,7 +4,13 @@
 import { emptyState } from '../../src/contract/state.js'
 import { UNKNOWN_CAPABILITIES } from '../../src/host/capabilities.js'
 import { mapReviewComment } from '../../src/github/comments.js'
-import { GH_ISSUE_COMMENTS, GH_REVIEW_COMMENTS, syntheticArtifact } from '../../src/testing/synthetic.js'
+import {
+  GH_ISSUE_COMMENTS,
+  GH_REVIEW_COMMENTS,
+  RUN_PATH_MARKS,
+  syntheticArtifact,
+} from '../../src/testing/synthetic.js'
+import { withMarks } from './progress.js'
 import { opensBackground } from './background-mode.js'
 import { renderChatShell } from './chat.js'
 import { fullDate } from './dom.js'
@@ -359,7 +365,7 @@ describe('header', () => {
     expect(riskLineHtml([{ label: 'auth', source: 'model', reason: 'touches tokens' }])).toBe(
       '<p class="touches"><span>touches:</span><span class="pill risk model" title="touches tokens">auth</span></p>'
     )
-    const state = { ...emptyState('x'), reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const state = { ...emptyState('x'), reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     document.body.innerHTML = renderHeader(bundle({ state }), {
       host: 'h',
       theme: 'auto',
@@ -387,7 +393,7 @@ describe('header', () => {
       throw new Error('no root')
     }
     expect(root.querySelector('#approve')?.hasAttribute('disabled')).toBe(true)
-    const done = { ...base, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const done = { ...base, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     expect(refreshProgress(root, artifact, done)).toEqual({ done: 1, total: 1, percent: 100 })
     expect(root.querySelector('.ptext')?.textContent).toBe('1 of 1 layers reviewed')
     expect(root.querySelector('.pline')?.getAttribute('aria-valuenow')).toBe('1')
@@ -436,7 +442,7 @@ describe('header', () => {
       const artifact = syntheticArtifact()
       const base = emptyState('x')
       const root = drawProgress(base)
-      const done = { ...base, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+      const done = { ...base, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
       refreshProgress(root, artifact, done)
       expect(root.querySelector('#approve')?.getAttribute('data-disabled-reason')).toBe(REASON)
       expect(root.querySelector('#approve')?.hasAttribute('disabled')).toBe(true)

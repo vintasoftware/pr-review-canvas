@@ -2,7 +2,8 @@
 // The body of the sign-off review, and the check that decides whether approve is allowed.
 import type { CommentsPayload } from '../contract/comments.js'
 import { emptyState, type PrState } from '../contract/state.js'
-import { HEAD_SHA, syntheticArtifact } from '../testing/synthetic.js'
+import { HEAD_SHA, RUN_PATH_MARKS, syntheticArtifact } from '../testing/synthetic.js'
+import { withMarks } from '../../static/js/progress.js'
 import {
   buildReviewBody,
   inlineText,
@@ -43,7 +44,7 @@ describe('stateForCanvas', () => {
     const canvas = { headSha: HEAD_SHA, mergeBaseSha: 'b'.repeat(40) }
     const marked = {
       ...emptyState('2026-09-10T12:00:00.000Z'),
-      reviewed: { 'layer:x': true as const },
+      reviewed: withMarks({}, ['x.ts:x_ts#1'], true),
       reviewedCanvasSha: HEAD_SHA,
     }
     expect(stateForCanvas({ ...marked, reviewedMergeBaseSha: canvas.mergeBaseSha }, canvas)).toEqual({
@@ -58,15 +59,15 @@ describe('unreviewedLayers', () => {
   it('counts only the layers that are not Other', () => {
     const artifact = syntheticArtifact()
     expect(unreviewedLayers(artifact, emptyState('x')).map(l => l.id)).toEqual(['run-path'])
-    expect(unreviewedLayers(artifact, stateWith({ reviewed: { 'layer:run-path': true } }))).toEqual([])
+    expect(unreviewedLayers(artifact, stateWith({ reviewed: withMarks({}, RUN_PATH_MARKS, true) }))).toEqual(
+      []
+    )
   })
 
   it('counts a layer as reviewed when every one of its files is', () => {
     const artifact = syntheticArtifact()
     const reviewed = {
-      'layer:run-path/file:src_app_ts': true,
-      'layer:run-path/file:src_new_name_ts': true,
-      'layer:run-path/file:src_app_test_ts': true,
+      ...withMarks({}, RUN_PATH_MARKS, true),
     } as const
     expect(unreviewedLayers(artifact, stateWith({ reviewed: { ...reviewed } }))).toEqual([])
   })
@@ -89,7 +90,7 @@ describe('buildReviewBody', () => {
   it('lists the layers read, the points set aside, and the comments posted', () => {
     const artifact = syntheticArtifact()
     const state = stateWith({
-      reviewed: { 'layer:run-path': true },
+      reviewed: withMarks({}, RUN_PATH_MARKS, true),
       dismissed: { 'fp-3': { at: '2026-09-10T12:00:00.000Z' } },
       posted: [{ commentId: 5001, at: '2026-09-10T12:00:00.000Z' }],
     })
@@ -150,7 +151,7 @@ describe('buildReviewBody', () => {
   it('leaves the body empty for the reviewer to write when mentionCanvas is off', () => {
     const artifact = syntheticArtifact()
     const state = stateWith({
-      reviewed: { 'layer:run-path': true },
+      reviewed: withMarks({}, RUN_PATH_MARKS, true),
       posted: [{ commentId: 5001, at: '2026-09-10T12:00:00.000Z' }],
     })
     expect(

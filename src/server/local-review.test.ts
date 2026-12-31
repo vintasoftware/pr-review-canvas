@@ -10,7 +10,14 @@ import { artifactToModelOutput } from '../review/normalize.js'
 import { writeTextAtomic } from '../store/atomic-json.js'
 import { createFakeRunner } from '../testing/fake-runner.js'
 import { makeTestContext, type TestContext } from '../testing/fakes.js'
-import { BASE_SHA, ghFor42, gitForLocal, HEAD_SHA, syntheticArtifact } from '../testing/synthetic.js'
+import {
+  APP_MARK as MARK,
+  BASE_SHA,
+  ghFor42,
+  gitForLocal,
+  HEAD_SHA,
+  syntheticArtifact,
+} from '../testing/synthetic.js'
 import { createApp } from './app.js'
 import { createPrLoader, resolveLocalBundle } from './bundle.js'
 
@@ -299,14 +306,14 @@ describe('the local reviews', () => {
     t = await makeTestContext({ git: gitForLocal(), gh: ghFor42() })
     await publishLocal(t, 'uncommitted')
     const app = createApp(t.ctx)
-    const put = await app.request('/api/prs/uncommitted/reviewed/layer:l1', {
+    const put = await app.request('/api/prs/uncommitted/reviewed', {
       method: 'PUT',
       headers: POST,
-      body: JSON.stringify({ reviewed: true, headSha: HEAD_SHA }),
+      body: JSON.stringify({ marks: [MARK], reviewed: true, headSha: HEAD_SHA }),
     })
     expect(put.status).toBe(200)
     expect(await json(put)).toMatchObject({ prNumber: 'uncommitted' })
-    expect((await t.ctx.state.read('uncommitted')).reviewed).toEqual({ 'layer:l1': true })
+    expect((await t.ctx.state.read('uncommitted')).reviewed).toEqual({ [MARK]: true })
     expect((await t.ctx.state.read('branch')).reviewed).toEqual({})
     expect((await t.ctx.state.read(42)).reviewed).toEqual({})
   })
@@ -329,10 +336,10 @@ describe('the local reviews', () => {
     await prepare(t.ctx, target('branch'), quiet)
     // The snapshot's canvas is the uncommitted review's alone: marking against it from the branch
     // review would key that review's marks to a commit its own lookup never returns.
-    const put = await createApp(t.ctx).request('/api/prs/branch/reviewed/layer:l1', {
+    const put = await createApp(t.ctx).request('/api/prs/branch/reviewed', {
       method: 'PUT',
       headers: POST,
-      body: JSON.stringify({ reviewed: true, canvasSha: HEAD_SHA }),
+      body: JSON.stringify({ marks: [MARK], reviewed: true, canvasSha: HEAD_SHA }),
     })
     expect(put.status).toBe(404)
     expect(await json<{ error: { code: string } }>(put)).toMatchObject({

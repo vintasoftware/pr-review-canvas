@@ -7,9 +7,12 @@ import { mapReviewComment } from '../../src/github/comments.js'
 import {
   GH_REVIEW_COMMENTS,
   SYNTHETIC_FILES,
+  APP_MARK,
+  RUN_PATH_MARKS,
   syntheticArtifact,
   withMarkdownTitles,
 } from '../../src/testing/synthetic.js'
+import { withMarks } from './progress.js'
 import { setRenderContext } from './layers.js'
 import { dotColor, fileNameHtml, refreshRail, renderRail, stepRailFiles } from './rail.js'
 
@@ -53,13 +56,13 @@ describe('rail', () => {
   })
 
   it('shows partial and done dots and the active item', () => {
-    const partial = { ...state, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
+    const partial = { ...state, reviewed: withMarks({}, [APP_MARK], true) }
     document.body.innerHTML = renderRail(artifact, partial, { activeId: 'layer-run-path' })
     const a = document.querySelector('a[href="#layer-run-path"]')
     expect(a?.getAttribute('aria-current')).toBe('location')
     expect(a?.querySelector('.dot')?.className).toBe('dot half')
     expect(a?.querySelector('.m')?.textContent).toBe('1 of 3 files · schema')
-    const done = { ...state, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const done = { ...state, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     document.body.innerHTML = renderRail(artifact, done)
     expect(document.querySelector('a[href="#layer-run-path"] .dot')?.className).toBe('dot on')
     document.body.innerHTML = renderRail(
@@ -83,7 +86,7 @@ describe('rail', () => {
       '3 files · +5 −3 (code +3 −2 · tests +2 −1) · schema'
     )
     expect(document.querySelector('li.other .m')?.textContent).toBe('3 files, ignored')
-    const partial = { ...state, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
+    const partial = { ...state, reviewed: withMarks({}, [APP_MARK], true) }
     expect(refreshRail(document, artifact, partial)).toBe(true)
     expect(document.querySelector('a[href="#layer-run-path"] .m')?.textContent).toBe(
       '1 of 3 files · +5 −3 (code +3 −2 · tests +2 −1) · schema'
@@ -314,7 +317,7 @@ describe('rail', () => {
     document.body.innerHTML = renderRail(artifact, state, { list: 'files' })
     const app = () => document.querySelector('a[href="#file:src/app.ts"]')?.closest('li')
     expect(app()?.className).toBe('file-row')
-    const reviewed = { ...state, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
+    const reviewed = { ...state, reviewed: withMarks({}, [APP_MARK], true) }
     expect(refreshRail(document, artifact, reviewed)).toBe(true)
     expect(app()?.className).toBe('file-row is-reviewed')
     expect(app()?.querySelector('.fl > .sr')?.textContent).toBe(', reviewed')

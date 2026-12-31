@@ -1,8 +1,8 @@
 // @ts-check
 // @vitest-environment node
 import { emptyState } from '../../src/contract/state.js'
-import { syntheticArtifact } from '../../src/testing/synthetic.js'
-import { filesReviewed, layerProgress, progressSummary } from './progress.js'
+import { APP_MARK, RUN_PATH_MARKS, syntheticArtifact } from '../../src/testing/synthetic.js'
+import { filesReviewed, isReviewed, layerProgress, marksOf, progressSummary, withMarks } from './progress.js'
 
 describe('progress', () => {
   const artifact = syntheticArtifact()
@@ -11,36 +11,32 @@ describe('progress', () => {
     throw new Error('no layer')
   }
 
-  it('reports none, partial, and done from layer and file marks', () => {
+  it('marks two files apart whose paths have the same key, and nothing for an empty card', () => {
+    const files = [
+      { path: 'src/a-b.ts', hunks: ['src_a_b_ts#1'] },
+      { path: 'src/a_b.ts', hunks: ['src_a_b_ts#1'] },
+    ]
+    const state = { reviewed: withMarks({}, marksOf(files.slice(0, 1)), true) }
+    expect(files.map(f => isReviewed(marksOf([f]), state))).toEqual([true, false])
+    expect(isReviewed(marksOf(files), state)).toBe(false)
+    expect(isReviewed(marksOf([]), state)).toBe(false)
+  })
+
+  it('reports none, partial, and done from the marks of its files', () => {
     const none = emptyState('x')
     expect(layerProgress(layer, none)).toBe('none')
     expect(filesReviewed(layer, none)).toBe(0)
-    const partial = { ...none, reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) } }
+    const partial = { ...none, reviewed: withMarks({}, [APP_MARK], true) }
     expect(layerProgress(layer, partial)).toBe('partial')
     expect(filesReviewed(layer, partial)).toBe(1)
-    const allFiles = {
-      ...none,
-      reviewed: {
-        'layer:run-path/file:src_app_ts': /** @type {const} */ (true),
-        'layer:run-path/file:src_new_name_ts': /** @type {const} */ (true),
-        'layer:run-path/file:src_app_test_ts': /** @type {const} */ (true),
-      },
-    }
-    expect(layerProgress(layer, allFiles)).toBe('done')
-    const whole = { ...none, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
-    expect(layerProgress(layer, whole)).toBe('done')
+    expect(layerProgress(layer, { ...none, reviewed: withMarks({}, RUN_PATH_MARKS, true) })).toBe('done')
   })
 
   it('counts only non-Other layers in the summary', () => {
     const none = emptyState('x')
     expect(progressSummary(artifact, none)).toEqual({ done: 0, total: 1, percent: 0 })
-    const done = {
-      ...none,
-      reviewed: {
-        'layer:run-path': /** @type {const} */ (true),
-        'layer:other': /** @type {const} */ (true),
-      },
-    }
+    const every = marksOf(artifact.layers.flatMap(l => l.files))
+    const done = { ...none, reviewed: withMarks({}, every, true) }
     expect(progressSummary(artifact, done)).toEqual({ done: 1, total: 1, percent: 100 })
     expect(
       progressSummary({ ...artifact, layers: artifact.layers.filter(l => l.kind === 'other') }, none)
