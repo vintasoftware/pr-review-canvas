@@ -717,6 +717,9 @@ export function initPlace(root, opts) {
     get view() {
       return view
     },
+    get inStops() {
+      return inStops()
+    },
     get layersView() {
       return layersView
     },

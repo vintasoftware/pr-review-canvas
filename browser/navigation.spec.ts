@@ -219,6 +219,7 @@ test.describe('a canvas with no attention points, one point at a time', () => {
       await expect(page).toHaveURL(new RegExp(`#${id}$`))
       await expect(page.locator(`#${id}`)).toBeVisible()
       await expect(sections.filter({ visible: true })).toHaveCount(1)
+      await expect(railLink(page, id)).toHaveAttribute('aria-current', 'location')
     }
     await page.goto(server.url + '#overview')
     await shows('overview')
