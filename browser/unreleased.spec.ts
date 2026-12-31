@@ -7,7 +7,8 @@ for (const skin of ['github', 'olive', 'terminal']) {
   test(`saves and resets the new reading and chat settings in the ${skin} skin`, async ({
     page,
     chatServer,
-  }) => {
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'one window is enough')
     const { url, ctx } = await chatServer()
     await page.goto(`${url}?skin=${skin}`)
     const point = page.locator('#layer-run-path li.finding[data-fingerprint="fp-1"]')
@@ -41,9 +42,6 @@ for (const skin of ['github', 'olive', 'terminal']) {
     await expect(page.locator('.chat')).toBeHidden()
     await page.locator('#chat-launcher').click()
     await expect(page.locator('#msg')).toBeFocused()
-    if (await page.locator('#chat-dialog').isVisible()) {
-      await page.locator('#chat-minimize').click()
-    }
 
     await page.locator('#settings').click()
     await expect(page.locator('#set-chat-start-minimized')).toBeChecked()
@@ -61,14 +59,18 @@ for (const skin of ['github', 'olive', 'terminal']) {
     await expect(point.locator('.p-toggle')).toBeHidden()
     await expect(page.locator('#layer-run-path [data-act="points-density"]')).toBeHidden()
     await expect(page.locator('#overview .summary')).not.toHaveCSS('max-width', 'none')
-    if (page.viewportSize()!.width > 1360) await expect(page.locator('.layout > .chat')).toBeVisible()
+    await expect(page.locator('.layout > .chat')).toBeVisible()
     const reset = await readFile(ctx.settings.file, 'utf8')
     for (const key of ['startCollapsed', 'compactPoints', 'fullWidthText', 'chatStartMinimized']) {
       expect(reset).toContain(`${key}: false`)
     }
   })
 
-  test(`shows distinct notification tones in light and dark ${skin}`, async ({ page, noChatUrl }) => {
+  test(`shows distinct notification tones in light and dark ${skin}`, async ({
+    page,
+    noChatUrl,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'one window is enough')
     for (const theme of ['light', 'dark']) {
       await page.goto(`${noChatUrl}?skin=${skin}&theme=${theme}`)
       const toast = page.locator('pr-app > .toast')

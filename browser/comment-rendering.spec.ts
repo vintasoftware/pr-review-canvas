@@ -268,7 +268,6 @@ test.describe('on a touch phone', () => {
       expect(wrapped && wrapped.firstRight > wrapped.cmdsLeft).toBe(true)
       const box = await wrap.boundingBox()
       expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     })
   }
 })

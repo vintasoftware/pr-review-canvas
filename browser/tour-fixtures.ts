@@ -4,12 +4,13 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { type Page, test as base } from '@playwright/test'
+import { expect, type Page, test as base } from '@playwright/test'
 import { TourArtifactSchema, type TourArtifact, type TourContext } from '../src/contract/tour.js'
 import { GITHUB_HOST } from '../src/host/host.js'
 import { installRuntime, READER, type RuntimeOptions, type Store } from '../src/testing/artifact-runtime.js'
 import { TOUR_DB_RULES, writeTourPage } from '../src/tour/page.js'
 import { servePage } from '../src/tour/preview.js'
+import { sideways } from './fixtures.js'
 
 /** The session's side: it reads the database and writes to it, as the artifact tools let it. */
 export class Session {
@@ -131,9 +132,11 @@ export const test = base.extend<{ openTour: OpenTour }>({
       await page.locator('#nav button').first().waitFor()
       return new Session(page)
     })
+    const wider = await sideways(page)
     await page.close()
     for (const close of closers) await close()
     await rm(dir, { recursive: true, force: true })
+    expect(wider, 'the page is wider than its window').toBe(0)
   },
 })
 export { expect } from '@playwright/test'
