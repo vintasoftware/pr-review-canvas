@@ -44,8 +44,10 @@ const STOP_ENTRY = { stop: true }
 
 /**
  * Writes the history entry of the place the reader goes to. When the address names that place already,
- * the entry on screen is replaced, as the browser does for a link, so Back has nothing extra to undo.
- * A plain entry is written before the page scrolls, so Back restores the position being left.
+ * the entry on screen is replaced, as the browser does for a link, so Back has nothing extra to undo. It
+ * is not left as it was, since the view can have changed since, and `state` says whether Back to it
+ * restores its scroll. A plain entry is written before the page scrolls, so Back restores the position
+ * being left.
  * @param {string} fragment
  * @param {typeof STOP_ENTRY | null} [state]
  */
@@ -305,6 +307,9 @@ export function initPlace(root, opts) {
     return ctx === null ? [] : stopsOf(ctx.artifact)
   }
 
+  /** True while the page reads stop by stop. A canvas with no stops shows one section at a time, as `one` does. */
+  const inStops = () => view === 'points' && stops().length > 0
+
   /** @param {ReadonlyArray<Stop>} all @param {string} fragment */
   const stopNamed = (all, fragment) => all.find(stop => stop.id === decodeHash(fragment.replace(/^#/, '')))
 
@@ -539,8 +544,7 @@ export function initPlace(root, opts) {
   root.addEventListener(
     'reveal-code',
     event => {
-      // A canvas with no stops shows its sections one at a time, as `one` does.
-      if (view === 'points' && event.target instanceof Element && stops().length > 0) {
+      if (inStops() && event.target instanceof Element) {
         revealInPoints(event.target)
       } else {
         show(sectionOf(root, event.target))
@@ -567,7 +571,7 @@ export function initPlace(root, opts) {
       const target = targetFor(href)
       if (openAtTop(target)) {
         event.preventDefault()
-      } else if (view !== 'points') {
+      } else if (!inStops()) {
         revealFragment(href)
       } else if (followInPoints(href)) {
         event.preventDefault()
@@ -591,7 +595,7 @@ export function initPlace(root, opts) {
     'hashchange',
     () => {
       const fragment = window.location.hash || '#overview'
-      const wasPoints = view === 'points'
+      const wasPoints = inStops()
       if (wasPoints && followInPoints(fragment)) {
         return
       }
@@ -615,7 +619,7 @@ export function initPlace(root, opts) {
   window.addEventListener(
     'popstate',
     () => {
-      const el = view === 'points' ? null : targetFor(window.location.hash || '#overview')
+      const el = inStops() ? null : targetFor(window.location.hash || '#overview')
       if (el !== null) landOn(el)
     },
     { signal: listeners.signal }
@@ -694,7 +698,7 @@ export function initPlace(root, opts) {
      */
     openSection(el) {
       const fragment = `#${el.id}`
-      if (view === 'points' && stops().length > 0) {
+      if (inStops()) {
         followInPoints(fragment)
         writeEntry(fragment, STOP_ENTRY)
         focusOn(el, true)

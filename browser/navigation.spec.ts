@@ -202,6 +202,54 @@ test('j and k back to the layer the address names leave nothing for Back to undo
   await expect(page).toHaveURL(reviewUrl)
 })
 
+test.describe('a canvas with no attention points, one point at a time', () => {
+  test.use({ settings: { readByPoints: true } })
+
+  test('shows the overview and the layers one at a time, for the keys, the rail, Back and Forward', async ({
+    page,
+    chatServer,
+  }) => {
+    const server = await chatServer({
+      setup: async ({ ctx }) => {
+        ctx.fixtureArtifact = { ...syntheticArtifact(), points: [] }
+      },
+    })
+    const sections = page.locator('#overview, pr-layer > section')
+    const shows = async (id: string) => {
+      await expect(page).toHaveURL(new RegExp(`#${id}$`))
+      await expect(page.locator(`#${id}`)).toBeVisible()
+      await expect(sections.filter({ visible: true })).toHaveCount(1)
+    }
+    await page.goto(server.url + '#overview')
+    await shows('overview')
+    await page.keyboard.press('j')
+    await shows('layer-run-path')
+    await page.keyboard.press('j')
+    await shows('layer-other')
+    await page.goBack()
+    await shows('layer-run-path')
+    await page.keyboard.press('g')
+    await page.keyboard.press('o')
+    await shows('overview')
+    await page.goBack()
+    await shows('layer-run-path')
+
+    await railLink(page, 'layer-other').click()
+    await shows('layer-other')
+    await railLink(page, 'overview').click()
+    await shows('overview')
+    await page.goBack()
+    await shows('layer-other')
+    await page.goBack()
+    await shows('layer-run-path')
+    await page.goForward()
+    await page.goForward()
+    await shows('overview')
+    // The page never left the view, so no note says it did.
+    await expect(page.locator('.toast')).toHaveCount(0)
+  })
+})
+
 test.describe('one layer at a time, then all the layers', () => {
   test.use({ settings: { layerView: 'one' } })
 
