@@ -35,7 +35,7 @@ import {
   readPendingReview,
   submitReview as submitPending,
 } from '../src/github/pending-review.js'
-import { type MarkSources, marksFrom } from '../src/review/carry-marks.js'
+import { type MarksForCanvas, marksFrom } from '../src/review/carry-marks.js'
 import {
   buildReviewBody,
   type ReviewBodyInput,
@@ -234,8 +234,8 @@ export function createViewerApi(
     state: StateStore<string>
     /** Lets the marks the browser keeps on a canvas read back under its names (review-state.ts). */
     learn?: (artifact: ReviewArtifact) => Promise<void>
-    /** What the browser keeps of earlier canvases, for marks to follow a later one (review-state.ts). */
-    carry?: (key: string) => Pick<MarkSources, 'basisOf' | 'markedCanvas'>
+    /** The canvas the reader's marks were made on, for them to follow onto another (review-state.ts). */
+    markedCanvas?: BrowserState['markedCanvas']
     now?: () => Date
     /** Where an owner installs the GitHub App, to name in a not-found answer to a signed-in reader. */
     installUrl?: string
@@ -534,6 +534,18 @@ export function createViewerApi(
     return { ...base, relation: 'unrelated' }
   }
 
+  /** The marks that count on the shared canvas, by the local app's rules. */
+  const marksOnCanvas = (key: string, canvas: SharedCanvas, stored: PrState): Promise<MarksForCanvas> =>
+    marksFrom(
+      {
+        markedCanvas: async sha => (await deps.markedCanvas?.(key, sha)) ?? null,
+        diffOf: commit => diffOf(commit.mergeBaseSha, commit.headSha).catch(() => null),
+      },
+      canvas.artifact,
+      canvas.manifest,
+      stored
+    )
+
   async function bundle(refresh: boolean, reader: string | null): Promise<PrBundle> {
     const { pr, comments, canvas, warnings: loadWarnings } = await loaded(refresh)
     const key = keyOf(reader)
@@ -607,19 +619,7 @@ export function createViewerApi(
     // from one tab of this browser at a time.
     const selfReview =
       status === 'ready' && isAuthor(reader, pr) && ((await deps.resolving?.(manifest.headSha)) ?? true)
-    // Marks made on a canvas this one descends from follow it where the diff is untouched, by the
-    // local app's rules; the browser keeps the line of canvases and the one the marks were made on.
-    const marks = await marksFrom(
-      {
-        basisOf: () => Promise.resolve(undefined),
-        markedCanvas: () => Promise.resolve(null),
-        ...deps.carry?.(keyOf(reader)),
-        diffOf: commit => diffOf(commit.mergeBaseSha, commit.headSha).catch(() => null),
-      },
-      artifact,
-      manifest,
-      stored
-    )
+    const marks = await marksOnCanvas(key, canvas, stored)
     return {
       ...common,
       selfReview,
@@ -1008,7 +1008,13 @@ export function createViewerApi(
         headSha: input['canvasSha'] as string,
         mergeBaseSha: input['canvasMergeBaseSha'] as string,
       }
-      return stateBody(key, await store.setReviewed(key, id, input['reviewed'] === true, { canvas }))
+      // As in the local app, the first mark on a canvas keeps the ones that followed onto it.
+      const shown = (await loaded(false)).canvas
+      const carried =
+        shown !== null && sameDiff(shown.manifest, canvas)
+          ? (await marksOnCanvas(key, shown, await store.read(key))).state.reviewed
+          : undefined
+      return stateBody(key, await store.setReviewed(key, id, input['reviewed'] === true, { canvas, carried }))
     }
     if (method === 'PUT' && rest[0] === 'points' && rest[2] === 'dismissed') {
       // The page sends no reason with a dismissal, so the browser keeps no text the reader typed.

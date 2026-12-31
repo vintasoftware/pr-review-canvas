@@ -274,7 +274,7 @@ export function marksCarriedBarHtml(markedCanvasSha, canvasSha) {
     `marks-carried:${markedCanvasSha}:${canvasSha}`,
     '<strong>Review progress carried over.</strong> ' +
       esc(
-        `You marked these on the canvas of ${markedCanvasSha.slice(0, 7)}; a file whose diff has not changed since keeps its mark, and a layer keeps its own when it still holds exactly those files.`
+        `You marked these on the canvas of ${markedCanvasSha.slice(0, 7)}; a file whose diff has not changed since keeps its mark unless its layer shows more of it now, and a layer keeps its own when it still holds exactly those files.`
       )
   )
 }

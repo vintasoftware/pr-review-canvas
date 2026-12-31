@@ -358,7 +358,7 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   // The dismissal reads back too: one point fewer is open.
   await expect(page.getByText('2 open attention points')).toBeVisible()
 
-  // A push that changes src/app.ts only, and a canvas generated from the one the marks are on.
+  // A push that changes src/app.ts only, and a canvas generated from one this browser never opened.
   const pushed = 'd'.repeat(40)
   github.routes['repos/acme/widgets/pulls/42'] = { ...GH_PULL, head: { ...GH_PULL.head, sha: pushed } }
   github.routes[`repos/acme/widgets/compare/main...${pushed}`] = { merge_base_commit: { sha: BASE_SHA } }
@@ -368,7 +368,7 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
     canvasComment({
       id: 3002,
       headSha: pushed,
-      artifact: { ...artifact, pr: { ...artifact.pr, headSha: pushed }, basisCanvasSha: HEAD_SHA },
+      artifact: { ...artifact, pr: { ...artifact.pr, headSha: pushed }, basisCanvasSha: 'c'.repeat(40) },
     })
   )
   await page.locator('#refresh').click()
@@ -376,6 +376,10 @@ test('keeps review marks in this browser across a reload and a new canvas, namin
   // The test file's diff did not change, so its mark followed; the layer's src/app.ts did.
   await expect(testFile).toBeChecked()
   await expect(page.getByText(reviewed('0 of 1'))).toBeVisible()
+  // A mark made on the new canvas joins the ones that followed.
+  await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  await expect(page.locator('.toast')).toHaveText('file marked reviewed')
+  await expect(testFile).toBeChecked()
   const carried = await localStorageText(page)
   for (const name of READABLE_NAMES) expect(carried).not.toContain(name)
 })

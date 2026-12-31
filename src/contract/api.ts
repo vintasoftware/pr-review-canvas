@@ -142,9 +142,8 @@ export interface PrBundle {
   /** Set on a ready bundle whose canvas was generated for another commit with an identical diff. */
   carriedOver?: CarriedOverInfo
   /**
-   * The canvas the reviewed marks on this page were made on, when they followed a line of descent
-   * onto this one; absent when none did. Not necessarily this canvas's own basis: the reviewer may
-   * have marked nothing on the canvases in between.
+   * The canvas the reviewed marks on this page were made on, when they followed onto this one from
+   * another; absent when none did.
    */
   marksCarriedFrom?: string
   sharedCanvas?: SharedCanvasInfo

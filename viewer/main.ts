@@ -271,7 +271,7 @@ async function main(): Promise<void> {
     gh,
     state: createStateStore(kept, () => new Date()),
     learn: artifact => kept.learn(artifact),
-    carry: key => kept.carry(key),
+    markedCanvas: (key, sha) => kept.markedCanvas(key, sha),
     links: kept,
     ...(config?.installUrl === undefined ? {} : { installUrl: config.installUrl }),
     resolving: resolvingIn(target),
