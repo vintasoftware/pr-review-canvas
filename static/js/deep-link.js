@@ -7,7 +7,7 @@ import { cssEscape, drawCard, drawCardOf, drawCardsOf, keyFromPath, nearestRow }
 import { plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { decodeHash, linkTargetId, parseLink } from './links.js'
-import { jumpTo } from './place.js'
+import { jumpTo, pushEntry } from './place.js'
 import { markRailCurrent } from './scroll-spy.js'
 
 /**
@@ -30,19 +30,18 @@ export function followLink(href, root = document) {
 }
 
 /**
- * Records an activated canvas link before scrolling, so Back restores the position being left.
- * Initial loads and history replay use followLink without adding an entry.
+ * Follows an activated canvas link and writes its history entry. Initial loads and history replay use
+ * followLink without adding an entry.
  * @param {string} href
  * @param {ParentNode} [root]
- * @param {Window} [view]
  */
-export function navigateLink(href, root = document, view = window) {
+export function navigateLink(href, root = document) {
   try {
-    if (view.location.hash !== href) {
-      view.history.pushState(null, '', href)
+    if (window.location.hash !== href) {
+      pushEntry(href)
     }
   } catch {
-    // A view without session history can still follow the link.
+    // A page without session history can still follow the link.
   }
   return followLink(href, root)
 }
@@ -123,14 +122,13 @@ export function clickedCanvasLink(event) {
  * a diagram, the fragment the page was opened with, and every later `hashchange`. `stop` removes all
  * of it, so a re-render never leaves two sets of listeners behind.
  * @param {HTMLElement | Document} root
- * @param {{ view?: Window, jumpOnInit?: boolean }} [opts]
+ * @param {{ jumpOnInit?: boolean }} [opts]
  * @returns {{ stop: () => void, follow: (href: string) => boolean, followHash: () => boolean }}
  */
 export function initDeepLinks(root, opts = {}) {
-  const view = opts.view ?? window
   const listeners = new AbortController()
 
-  const followHash = () => followLink(view.location.hash, root)
+  const followHash = () => followLink(window.location.hash, root)
 
   /**
    * Follows the link of the diagram node under an event. A node is no anchor, so Enter comes here too.
@@ -141,7 +139,7 @@ export function initDeepLinks(root, opts = {}) {
     const href = node?.getAttribute('data-link') ?? null
     if (href !== null) {
       event.preventDefault()
-      navigateLink(href, root, view)
+      navigateLink(href, root)
     }
   }
   root.addEventListener('click', followNode, { signal: listeners.signal })
@@ -172,12 +170,12 @@ export function initDeepLinks(root, opts = {}) {
         return
       }
       event.preventDefault()
-      navigateLink(href, root, view)
+      navigateLink(href, root)
     },
     { signal: listeners.signal }
   )
 
-  view.addEventListener('hashchange', () => void followHash(), { signal: listeners.signal })
+  window.addEventListener('hashchange', () => void followHash(), { signal: listeners.signal })
   if (opts.jumpOnInit !== false) {
     followHash()
   }

@@ -266,19 +266,18 @@ export function padUnderStickyBar(doc, bar) {
  * @param {HTMLElement} root
  * @param {ReviewSession} session
  * @param {{
+ *   place: Pick<ReturnType<typeof import('./place.js').initPlace>, 'step' | 'openSection'>,
  *   document?: Document,
  *   fetchReviewBody?: typeof fetchReviewBody,
  *   chat?: () => ChatHandle | null,
  *   openSettings?: (el: HTMLElement) => void,
  *   setLayerView?: (view: string, place?: string) => void,
  *   foldDir?: (dir: string, folded: boolean) => void,
- *   stepStop?: (direction: 1 | -1, fits: (stop: import('./point-steps.js').Stop) => boolean, here?: boolean) => HTMLElement | null | undefined,
- *   openAtTop?: (el: Element | null) => boolean,
  *   openReview?: () => void,
  *   uncover?: () => void,
- * }} [opts]
+ * }} opts
  */
-export function wireReview(root, session, opts = {}) {
+export function wireReview(root, session, opts) {
   const doc = opts.document ?? document
   const readReviewBody = opts.fetchReviewBody ?? fetchReviewBody
   /** @type {Selection | null} */
@@ -436,10 +435,7 @@ export function wireReview(root, session, opts = {}) {
 
   const stopPaddingUnderBar = padUnderStickyBar(doc, root.querySelector('.outdated-bar'))
 
-  /**
-   * @param {string} id
-   * @returns {HTMLElement | null}
-   */
+  /** @type {(id: string) => HTMLElement | null} */
   const byId = id => qs(`#${cssEscape(id)}`, root)
 
   /**
@@ -1517,18 +1513,13 @@ export function wireReview(root, session, opts = {}) {
       case 'prev-file': {
         const [kind, direction] = STEPS[decided.action]
         // The one-point view walks its stops: j and k the layers' openings, n and p every stop.
-        const stop = opts.stepStop?.(direction, s => kind !== 'layer' || s.kind === 'layer')
-        if (stop !== undefined) {
-          if (stop !== null) focusOn(stop, true)
+        if (opts.place.step(direction, s => kind !== 'layer' || s.kind === 'layer')) {
           break
         }
         const item = step(order, itemAround(order, keyTarget(root, order)), kind, direction, isCardShown)
         const el = item === null ? null : byId(item.id)
         if (el !== null) {
-          // openAtTop writes the history entry itself.
-          const opened = kind === 'layer' && opts.openAtTop?.(el) === true
-          if (kind === 'layer' && !opened) window.history.pushState(null, '', `#${el.id}`)
-          if (opened) focusOn(el, true)
+          if (kind === 'layer') opts.place.openSection(el)
           else stepTo(root, el)
         }
         break
@@ -1541,11 +1532,8 @@ export function wireReview(root, session, opts = {}) {
         // The section, or a line a link landed on, is not the point: a point shown there is still
         // the next one.
         const onPoint = (lastFocused()?.closest('[data-point]') ?? null) !== null
-        const stop = opts.stepStop?.(direction, s => s.kind === 'point' && open.has(s.point.id), !onPoint)
-        if (stop === undefined) {
+        if (!opts.place.step(direction, s => s.kind === 'point' && open.has(s.point.id), !onPoint)) {
           stepPoint(order, points, direction)
-        } else if (stop !== null) {
-          focusOn(stop, true)
         }
         break
       }
@@ -1633,9 +1621,7 @@ export function wireReview(root, session, opts = {}) {
         break
       case 'overview': {
         const el = byId('overview')
-        if (el === null) break
-        if (opts.openAtTop?.(el) === true) focusOn(el, true)
-        else stepTo(root, el)
+        if (el !== null) opts.place.openSection(el, false)
         break
       }
       case 'help':

@@ -316,8 +316,8 @@ export class PrAppElement extends HTMLElement {
    * @param {Promise<Record<string, string> | null>} [patchesPromise]
    */
   async render(bundle, patchesPromise) {
-    const boot = this.bootstrap
-    if (!boot) {
+    const { bootstrap: boot, place } = this
+    if (!boot || !place) {
       return
     }
     this.stopPolling()
@@ -411,7 +411,7 @@ export class PrAppElement extends HTMLElement {
       this.innerHTML =
         header +
         bannerHtml(bundle.warnings) +
-        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, list: this.railList(this.place?.view), folded: this.railFolded })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
+        `<div class="layout${chatEnabled && !chatMinimized ? '' : ' no-chat'}">${renderRail(artifact, bundle.state, { switchable: this.readByPoints, list: this.railList(place.view), folded: this.railFolded })}<main id="main">${staleBar}${marksBar}${renderOverview(bundle, { paths, now, backgroundOpen })}${renderLayers(artifact, files, bundle.state, bundle.comments.reviewComments, on)}</main>${chatEnabled ? renderChatShell({ enabled: true, width: readChatWidth(storage), minimized: chatMinimized }) : reviewPaneHtml()}</div>` +
         footerHtml(boot.version, bundle)
       // A bar the reader dismissed goes before the review wiring measures the outdated bar.
       wireBarDismissal(this, storage)
@@ -444,15 +444,14 @@ export class PrAppElement extends HTMLElement {
       })
       this.session = session
       const interactions = wireReview(this, session, {
+        place,
         chat: () => this.chat,
         openReview: () => (this.chat ?? this.reviewPane)?.openReview(),
         uncover: () => (this.chat ?? this.reviewPane)?.uncover(),
         openSettings: el =>
           void openSettingsDialog(this, el, { onSaved: data => this.settingsSaved(data, bundle) }),
-        setLayerView: (view, place) => this.switchLayerView(view, place),
+        setLayerView: (view, at) => this.switchLayerView(view, at),
         foldDir: (dir, folded) => void (folded ? this.railFolded.add(dir) : this.railFolded.delete(dir)),
-        stepStop: (direction, fits, here) => this.place?.step(direction, fits, here),
-        openAtTop: el => this.place?.openAtTop(el) ?? false,
       })
       this.interactions = interactions
       if (chatEnabled) {
@@ -529,7 +528,7 @@ export class PrAppElement extends HTMLElement {
     this.diagrams = initDiagrams(this)
     // One layer or one point at a time hides the rest before the URL is followed, so a link into a
     // layer lands on a layer that is showing.
-    this.place?.redraw()
+    place.redraw()
     // The cards are in the page now, so a link in the URL has something to land on.
     this.deepLinks = initDeepLinks(this)
     this.followRail()

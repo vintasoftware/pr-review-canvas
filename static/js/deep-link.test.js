@@ -251,27 +251,19 @@ describe('initDeepLinks', () => {
     second.stop()
   })
 
-  it('keeps the jump when the view has no session history', () => {
+  it('keeps the jump when the page has no session history', () => {
     const root = page()
-    const view = /** @type {Window} */ (
-      /** @type {unknown} */ ({
-        location: { hash: '' },
-        history: {
-          pushState: () => {
-            throw new Error('no history')
-          },
-        },
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      })
-    )
-    const links = initDeepLinks(root, { view })
+    const pushState = vi.spyOn(window.history, 'pushState').mockImplementation(() => {
+      throw new Error('no history')
+    })
+    const links = initDeepLinks(root)
     const note = document.createElement('div')
     note.innerHTML = '<a href="#line:src/app.ts:3" data-link="#line:src/app.ts:3">l</a>'
     root.appendChild(note)
     expect(() => click(note.querySelector('a'))).not.toThrow()
     expect(document.querySelector('#L-src_app_ts-new-3')?.classList.contains('is-target')).toBe(true)
     links.stop()
+    pushState.mockRestore()
   })
 })
 

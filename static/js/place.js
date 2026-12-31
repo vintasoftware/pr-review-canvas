@@ -1,13 +1,15 @@
 // @ts-check
-// One layer, or one attention point, at a time. With `layerView: one` the page shows the overview
-// or a single layer section and hides the rest. The reader moves between layers by the rail and by
-// the bar over and under each section, and the page scrolls through one layer only. Whatever brings
-// something on screen (a rail link, a bar link,
-// the j/k and n/p keys, a canvas link) shows the section that holds it first, so nothing the
-// reader is sent to stays hidden. A review mark is the exception: it moves on to the next card
-// only inside the layer on screen. With `points` the page shows one stop of the one-point view
-// (`point-view.js`) the same way, under a page at its top, and a target no stop shows takes the
-// page to its layers, with a note that says so. With `all` this module does nothing.
+// Where the reader is, and the one way to move them: the section on screen, what the keys act on, and
+// what the address says. A link or a command goes to its target with `jumpTo`, a key with `stepTo`,
+// `step` or `openSection`, and `initPlace` follows the rail, the bars, back and forward, and a switch of
+// view. Each shows the section that holds the target first, so nothing the reader is sent to stays hidden.
+//
+// With `layerView: one` the page shows the overview or a single layer section and hides the rest. The
+// reader moves between layers by the rail and by the bar over and under each section, and the page
+// scrolls through one layer only. A review mark moves on to the next card only inside the layer on
+// screen. With `points` the page shows one stop of the one-point view (`point-view.js`) the same way,
+// under a page at its top, and a target no stop shows takes the page to its layers, with a note that
+// says so. With `all` every section shows.
 import { cssEscape } from './anchors.js'
 import { toast } from './commands.js'
 import { flash, plainClick, scrollIntoViewSafe } from './dom.js'
@@ -39,6 +41,16 @@ import { markRailCurrent, pageSections, SECTION_SELECTOR, sectionRead } from './
  * other entry keeps the scroll the browser brings back.
  */
 const STOP_ENTRY = { stop: true }
+
+/**
+ * Writes the history entry of the place the reader goes to. A plain one is written before the page
+ * scrolls there, so Back restores the position being left.
+ * @param {string} fragment
+ * @param {typeof STOP_ENTRY | null} [state]
+ */
+export function pushEntry(fragment, state = null) {
+  window.history.pushState(state, '', fragment)
+}
 
 /** How far below the top of the screen a card's top may sit and still be the one being read. */
 const READING_SLACK = 16
@@ -270,11 +282,10 @@ export function elementForHash(root, hash) {
  * It owns the view on screen, and the layer view the settings choose, which the rail's switch
  * goes to from the one-point view; `onView` hears of every change of view.
  * @param {HTMLElement} root
- * @param {{ view: PageView, layersView?: LayerView, win?: Window, onView?: (view: PageView) => void }} opts
+ * @param {{ view: PageView, layersView?: LayerView, onView?: (view: PageView) => void }} opts
  *   `layersView` defaults to `view` when that is a layer view
  */
 export function initPlace(root, opts) {
-  const win = opts.win ?? window
   let view = opts.view
   /** @type {LayerView} */
   let layersView = opts.layersView ?? (view === 'points' ? 'all' : view)
@@ -352,7 +363,7 @@ export function initPlace(root, opts) {
     shownHash = stop === undefined ? '#overview' : `#${stop.id}`
     showStop(root, section, stops(), stop, ctx.files, ctx.artifact)
     markRailCurrent(root, shownHash.slice(1))
-    win.history.replaceState(STOP_ENTRY, '', win.location.href)
+    window.history.replaceState(STOP_ENTRY, '', window.location.href)
   }
 
   /** @param {HTMLElement | null} section */
@@ -395,8 +406,8 @@ export function initPlace(root, opts) {
    * @param {HTMLElement | null} target what the stop's fragment names
    */
   const showFromTop = target => {
-    win.scrollTo({ top: 0 })
-    if (target !== null && target.getBoundingClientRect().top >= win.innerHeight) {
+    window.scrollTo({ top: 0 })
+    if (target !== null && target.getBoundingClientRect().top >= window.innerHeight) {
       target.scrollIntoView({ block: 'center' })
     }
   }
@@ -427,8 +438,8 @@ export function initPlace(root, opts) {
       return false
     }
     const fragment = `#${el.id}`
-    if (fragment !== win.location.hash) {
-      win.history.pushState(STOP_ENTRY, '', fragment)
+    if (fragment !== window.location.hash) {
+      pushEntry(fragment, STOP_ENTRY)
     }
     return true
   }
@@ -468,7 +479,7 @@ export function initPlace(root, opts) {
     const all = view === 'points' ? stops() : []
     if (all.length > 0) {
       // The one-point view opens where the URL points, else on its first stop.
-      const fragment = shownHash || win.location.hash
+      const fragment = shownHash || window.location.hash
       const el = targetFor(fragment)
       const ctx = getRenderContext()
       const stop = el === null || ctx === null ? undefined : stopShowing(all, el, ctx.files)
@@ -478,14 +489,14 @@ export function initPlace(root, opts) {
     clearStop(root)
     // The other views show no bar. One layer at a time replaces the bars when it shows the section.
     if (view !== 'one') removeStepBars(root)
-    revealFragment(win.location.hash)
+    revealFragment(window.location.hash)
     if (view === 'all') {
       for (const section of pageSections(root)) {
         section.hidden = false
       }
       return
     }
-    const section = sectionFor(shownHash) ?? sectionFor(win.location.hash) ?? pageSections(root)[0] ?? null
+    const section = sectionFor(shownHash) ?? sectionFor(window.location.hash) ?? pageSections(root)[0] ?? null
     if (section !== null) {
       showSection(section)
     }
@@ -497,9 +508,9 @@ export function initPlace(root, opts) {
    * a reader back from that stop.
    */
   const placeNow = () => {
-    const read = view === 'all' ? sectionRead(pageSections(root), win.innerHeight) : undefined
+    const read = view === 'all' ? sectionRead(pageSections(root), window.innerHeight) : undefined
     const at = view === 'all' ? (read === undefined ? '' : `#${read.id}`) : shownHash
-    const named = view === 'points' ? undefined : stopNamed(stops(), win.location.hash)
+    const named = view === 'points' ? undefined : stopNamed(stops(), window.location.hash)
     return named !== undefined && `#${layerAnchorId(named.layer.key)}` === at ? `#${named.id}` : at
   }
 
@@ -516,7 +527,7 @@ export function initPlace(root, opts) {
     // From the overview the points open on the stop the URL names, else on the first stop. On a
     // narrow screen a reader scrolls up past the overview to reach the switch.
     const all = stops()
-    const top = stopNamed(all, win.location.hash) ?? all[0]
+    const top = stopNamed(all, window.location.hash) ?? all[0]
     shownHash = place ?? (next === 'points' && here === '#overview' ? `#${top?.id ?? 'overview'}` : here)
     view = next
     // The rail is drawn for the new view first, so the stop the redraw shows is the one it marks.
@@ -561,7 +572,7 @@ export function initPlace(root, opts) {
         revealFragment(href)
       } else if (followInPoints(href)) {
         event.preventDefault()
-        win.history.pushState(STOP_ENTRY, '', href)
+        pushEntry(href, STOP_ENTRY)
         return
       }
       // The focus goes to the target, as the browser moves it for a fragment. After a bar link, it
@@ -577,10 +588,10 @@ export function initPlace(root, opts) {
   // repeated here when the browser could not scroll to it, its section hidden, or when it brought
   // back a stop's scroll, which means nothing in the layers. In the one-layer view a section opens
   // under its bar at the top of the screen, as from its link.
-  win.addEventListener(
+  window.addEventListener(
     'hashchange',
     () => {
-      const fragment = win.location.hash || '#overview'
+      const fragment = window.location.hash || '#overview'
       const wasPoints = view === 'points'
       if (wasPoints && followInPoints(fragment)) {
         return
@@ -592,8 +603,8 @@ export function initPlace(root, opts) {
         goTo(el)
         return
       }
-      revealFragment(win.location.hash)
-      if (win.history.state?.stop === true) {
+      revealFragment(window.location.hash)
+      if (window.history.state?.stop === true) {
         el.scrollIntoView({ block: 'start' })
       }
     },
@@ -602,10 +613,10 @@ export function initPlace(root, opts) {
 
   // The reader lands where back and forward go. `hashchange` comes too late for it: it follows a
   // clicked link as well, after a key pressed right behind the click. A stop lands as it shows.
-  win.addEventListener(
+  window.addEventListener(
     'popstate',
     () => {
-      const el = view === 'points' ? null : targetFor(win.location.hash || '#overview')
+      const el = view === 'points' ? null : targetFor(window.location.hash || '#overview')
       if (el !== null) landOn(el)
     },
     { signal: listeners.signal }
@@ -631,59 +642,66 @@ export function initPlace(root, opts) {
       // Out of the stops the URL keeps the stop, which the layers show as its card or layer.
       const here = view === 'points' ? shownHash : from
       if (here !== undefined && here !== '') {
-        win.history.replaceState(
+        window.history.replaceState(
           view === 'points' ? STOP_ENTRY : null,
           '',
-          `${win.location.pathname}${win.location.search}${here}`
+          `${window.location.pathname}${window.location.search}${here}`
         )
       }
       const target = view === 'points' || here === undefined ? null : targetFor(here)
       if (view === 'one' && (target === null || isPageSection(target))) {
         const section = sectionFor(shownHash)
-        if (section === null || !showAtTop(section)) win.scrollTo({ top: 0 })
+        if (section === null || !showAtTop(section)) window.scrollTo({ top: 0 })
       } else if (target !== null) {
         goTo(target)
       } else {
-        win.scrollTo({ top: 0 })
+        window.scrollTo({ top: 0 })
         const top = view === 'all' ? elementForHash(root, '#overview') : null
         if (top !== null) landOn(top)
       }
     },
     /**
-     * In the one-point view, shows the next or previous stop that `fits`, as its links do, and
-     * returns what it shows to take the focus: null at either end, undefined in the other views,
-     * whose keys walk the layers. With `here`, the stop on screen comes first when it fits, for a
-     * reader not on it yet.
+     * A key's step in the one-point view: goes to the next or previous stop that `fits`, as its links
+     * do, or stays where it is at either end. False in the other views, whose keys walk the layers.
+     * With `current`, the stop on screen comes first when it fits, for a reader not on it yet.
      * @param {1 | -1} direction
      * @param {(stop: Stop) => boolean} fits
-     * @param {boolean} [here]
-     * @returns {HTMLElement | null | undefined}
+     * @param {boolean} [current]
      */
-    step(direction, fits, here = false) {
+    step(direction, fits, current = false) {
       const all = view === 'points' ? stops() : []
-      if (all.length === 0) {
-        return undefined
-      }
       const at = all.findIndex(stop => `#${stop.id}` === shownHash)
       const shown = all[at]
       const next =
-        here && shown !== undefined && fits(shown)
+        current && shown !== undefined && fits(shown)
           ? shown
           : direction === 1
             ? all.find((stop, index) => index > at && fits(stop))
             : all.findLast((stop, index) => at >= 0 && index < at && fits(stop))
-      if (next === undefined) {
-        return null
+      if (next !== undefined) {
+        if (next !== shown) {
+          showPointStop(next)
+          pushEntry(`#${next.id}`, STOP_ENTRY)
+        }
+        const target = stopTarget(root, next)
+        showFromTop(target)
+        if (target !== null) focusOn(target, true)
       }
-      if (next !== shown) {
-        showPointStop(next)
-        win.history.pushState(STOP_ENTRY, '', `#${next.id}`)
-      }
-      const target = stopTarget(root, next)
-      showFromTop(target)
-      return target
+      return all.length > 0
     },
-    openAtTop,
+    /**
+     * A key's step to a section, which one layer at a time opens as its link does.
+     * @param {HTMLElement} el
+     * @param {boolean} [entry] whether the step writes a history entry in the other views too
+     */
+    openSection(el, entry = true) {
+      if (openAtTop(el)) {
+        focusOn(el, true)
+        return
+      }
+      if (entry) pushEntry(`#${el.id}`)
+      stepTo(root, el)
+    },
     redraw,
     /** The layer view the settings now choose, which the rail's switch goes to. */
     setLayersView(/** @type {LayerView} */ next) {

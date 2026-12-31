@@ -283,11 +283,12 @@ describe('the one-point view on a rendered page', () => {
     expect(document.activeElement).toBe(document.querySelector('#stop-nav a[data-way="on"]'))
   })
 
-  it('leaves the focus where it is after a step that no bar made', () => {
+  it('leaves the focus where it is after a link that is on no bar', () => {
     const rail = document.querySelector('nav.rail a[href="#point-p-1"]')
     if (!(rail instanceof HTMLElement)) throw new Error('no rail link')
     rail.focus()
-    view?.step(1, () => true)
+    rail.click()
+    expect(window.location.hash).toBe('#point-p-1')
     expect(document.activeElement).toBe(rail)
   })
 
@@ -347,10 +348,11 @@ describe('the one-point view on a rendered page', () => {
     row.scrollIntoView = centered
     // A key on the same stop, with the row on screen and then below the fold.
     vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 100, 30))
-    expect(view?.step(1, () => true, true)).toBe(row)
+    view?.step(1, () => true, true)
+    expect(document.activeElement).toBe(row)
     expect(centered).not.toHaveBeenCalled()
     vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, window.innerHeight + 200, 100, 30))
-    expect(view?.step(1, () => true, true)).toBe(row)
+    view?.step(1, () => true, true)
     expect(scrolled).toHaveBeenLastCalledWith({ top: 0 })
     expect(centered).toHaveBeenCalledWith({ block: 'center' })
     scrolled.mockRestore()
@@ -360,15 +362,27 @@ describe('the one-point view on a rendered page', () => {
     const any = () => true
     const layers = (/** @type {import('./point-steps.js').Stop} */ s) => s.kind === 'layer'
     const points = (/** @type {import('./point-steps.js').Stop} */ s) => s.kind === 'point'
-    expect(view?.step(-1, any)).toBeNull()
-    expect(view?.step(1, any)?.id).toBe('point-p-1')
+    // What a step goes to has the ring and the focus, which stay where they are at either end.
+    const on = () => {
+      const ringed = document.querySelector('.is-focused')
+      if (ringed !== null) expect(document.activeElement).toBe(ringed)
+      return ringed?.id || ringed?.getAttribute('data-fingerprint')
+    }
+    expect(view?.step(-1, any)).toBe(true)
+    expect(on()).toBeUndefined()
+    view?.step(1, any)
+    expect(on()).toBe('point-p-1')
     expect(window.location.hash).toBe('#point-p-1')
-    expect(view?.step(1, points, true)?.id).toBe('point-p-1')
-    expect(view?.step(1, points)?.getAttribute('data-fingerprint')).toBe('fp-2')
-    expect(view?.step(1, layers)).toBeNull()
-    expect(view?.step(-1, layers)?.id).toBe('layer-other')
+    view?.step(1, points, true)
+    expect(on()).toBe('point-p-1')
+    view?.step(1, points)
+    expect(on()).toBe('fp-2')
+    expect(view?.step(1, layers)).toBe(true)
+    expect(on()).toBe('fp-2')
+    view?.step(-1, layers)
+    expect(on()).toBe('layer-other')
     view?.setView('all')
-    expect(view?.step(1, any)).toBeUndefined()
+    expect(view?.step(1, any)).toBe(false)
   })
 
   it('switches from a point of the Other layer, which has no card, to its layer', () => {
@@ -555,19 +569,25 @@ describe('the one-layer view on a rendered page', () => {
   it('opens a section at the top for the keys only in this view, and takes the bar off in the others', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const pushState = vi.spyOn(window.history, 'pushState')
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
     const other = document.querySelector('#layer-other')
-    expect(view?.openAtTop(other)).toBe(true)
-    expect(other?.hasAttribute('hidden')).toBe(false)
+    if (!(other instanceof HTMLElement)) throw new Error('no layer')
+    view?.openSection(other)
+    expect(other.hasAttribute('hidden')).toBe(false)
+    expect(scrolled.mock.contexts).toEqual([document.querySelector('#stop-nav')])
+    expect(document.activeElement).toBe(other)
     // A key writes the history entry a link to the section writes.
     expect(pushState).toHaveBeenCalledWith({ stop: true }, '', '#layer-other')
     // A step to the section the URL names writes no second entry, as the browser writes none.
-    expect(view?.openAtTop(other)).toBe(true)
-    expect(view?.openAtTop(document.querySelector('#layer-other article.file'))).toBe(false)
+    view?.openSection(other)
     expect(pushState).toHaveBeenCalledTimes(1)
-    expect(view?.openAtTop(null)).toBe(false)
     view?.switchView('all')
     expect(bars()).toHaveLength(0)
-    expect(view?.openAtTop(other)).toBe(false)
+    view?.openSection(other)
+    expect(scrolled.mock.contexts.at(-1)).toBe(other)
+    expect(pushState).toHaveBeenLastCalledWith(null, '', '#layer-other')
+    view?.openSection(other, false)
+    expect(pushState).toHaveBeenCalledTimes(2)
   })
 
   it('takes the bar off for the attention points of a canvas with none, which show no bar', () => {

@@ -97,7 +97,7 @@ function bundleFor(state, canvas = artifact) {
 
 /**
  * The whole review screen, hydrated and wired, with a fake API in place of the server.
- * @param {{ selfReview?: boolean, state?: import('./contract-types.js').PrState, api?: Partial<import('./review-session.js').SessionApi>, capabilities?: import('./contract-types.js').Capabilities, comments?: ReadonlyArray<import('./contract-types.js').ReviewComment>, fetchReviewBody?: (n: import('./contract-types.js').ReviewKey) => Promise<import('./contract-types.js').ReviewBodyResponse>, chat?: () => ReturnType<typeof import('./chat.js').wireChat>, openSettings?: (el: HTMLElement) => void, uncover?: () => void, artifact?: import('./contract-types.js').ReviewArtifact, drawn?: boolean, stepStop?: (direction: 1 | -1, fits: (stop: import('./point-steps.js').Stop) => boolean, here?: boolean) => HTMLElement | null | undefined, openAtTop?: (el: Element | null) => boolean }} [opts]
+ * @param {{ selfReview?: boolean, state?: import('./contract-types.js').PrState, api?: Partial<import('./review-session.js').SessionApi>, capabilities?: import('./contract-types.js').Capabilities, comments?: ReadonlyArray<import('./contract-types.js').ReviewComment>, fetchReviewBody?: (n: import('./contract-types.js').ReviewKey) => Promise<import('./contract-types.js').ReviewBodyResponse>, chat?: () => ReturnType<typeof import('./chat.js').wireChat>, openSettings?: (el: HTMLElement) => void, uncover?: () => void, artifact?: import('./contract-types.js').ReviewArtifact, drawn?: boolean, view?: import('./layer-views.js').PageView }} [opts]
  *   `drawn: false` leaves every diff waiting to be seen, as cards below the fold do in a browser.
  */
 function setup(opts = {}) {
@@ -305,15 +305,15 @@ function setup(opts = {}) {
     mergeBaseSha: artifact.pr.mergeBaseSha,
     api,
   })
+  const place = initPlace(root, { view: opts.view ?? 'all' })
   const wiring = wireReview(root, session, {
+    place,
     ...(opts.fetchReviewBody ? { fetchReviewBody: opts.fetchReviewBody } : {}),
     ...(opts.chat ? { chat: opts.chat } : {}),
     ...(opts.openSettings ? { openSettings: opts.openSettings } : {}),
     ...(opts.uncover ? { uncover: opts.uncover } : {}),
-    ...(opts.stepStop ? { stepStop: opts.stepStop } : {}),
-    ...(opts.openAtTop ? { openAtTop: opts.openAtTop } : {}),
   })
-  wirings.push(wiring)
+  wirings.push(place, wiring)
   return { root, session, calls, wiring }
 }
 
@@ -662,8 +662,7 @@ describe('reviewed state', () => {
     })
 
     it('stays in its layer when one layer shows at a time', async () => {
-      const { root, calls } = setup({ artifact: withSecondLayer(), state: lastOpen })
-      wirings.push(initPlace(root, { view: 'one' }))
+      const { root, calls } = setup({ artifact: withSecondLayer(), state: lastOpen, view: 'one' })
       click(root, 'nav.rail a[href="#layer-run-path"]')
       await markLast(root)
       expect(calls).toEqual([['reviewed', { id: 'layer:run-path/file:src_app_test_ts', reviewed: true }]])
@@ -1027,7 +1026,8 @@ describe('attention points', () => {
         },
       },
     })
-    wirings.push(wireReview(root, session))
+    const place = initPlace(root, { view: 'all' })
+    wirings.push(place, wireReview(root, session, { place }))
     click(root, '[data-act="point-post"]')
     await flush()
     expect(sent).toEqual([
@@ -1828,49 +1828,45 @@ describe('keyboard', () => {
 
   it('leaves the scroll to a stop of the one-point view, which puts itself on screen', () => {
     const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    /** @type {HTMLElement | null} */
-    let target = null
-    const { root } = setup({ stepStop: () => target })
+    const { root } = setup({ view: 'points' })
     const card = root.querySelector('#point-p-1')
     if (!(card instanceof HTMLElement)) throw new Error('no point')
     const moved = vi.fn()
     card.scrollIntoView = moved
-    target = card
-    for (const press of ['n', ']']) {
-      key(press)
-      expect(document.activeElement).toBe(card)
-      expect(card.classList.contains('is-focused')).toBe(true)
-    }
-    expect(scrolled).not.toHaveBeenCalled()
+    // n goes to the point, ] on to the next one, and [ back.
+    for (const press of ['n', ']', '[']) key(press)
+    expect(document.activeElement).toBe(card)
+    expect(card.classList.contains('is-focused')).toBe(true)
+    expect(scrolled).toHaveBeenLastCalledWith({ top: 0 })
     expect(moved).not.toHaveBeenCalled()
     scrolled.mockRestore()
   })
 
   it('leaves the scroll of a layer to one layer at a time, which opens it under its bar', () => {
-    const opened = vi.fn(() => true)
-    const { root } = setup({ openAtTop: opened })
+    const { root } = setup({ view: 'one' })
     const layer = root.querySelector('#layer-run-path')
     if (!(layer instanceof HTMLElement)) throw new Error('no layer')
     const moved = vi.fn()
     layer.scrollIntoView = moved
     const pushed = vi.spyOn(window.history, 'pushState')
     key('j')
-    expect(opened).toHaveBeenCalledWith(layer)
     expect(document.activeElement).toBe(layer)
     expect(moved).not.toHaveBeenCalled()
-    // openAtTop writes the history entry, so the key writes none.
-    expect(pushed).not.toHaveBeenCalled()
-    // n steps to a file, not a layer, so it scrolls to the file itself.
+    expect(pushed.mock.calls).toEqual([[{ stop: true }, '', '#layer-run-path']])
+    // n steps to a file, not a layer, so it scrolls to the file itself and writes no entry.
+    const file = root.querySelector('#file-src_app_ts')
+    if (!(file instanceof HTMLElement)) throw new Error('no file')
+    file.scrollIntoView = moved
     key('n')
-    expect(opened).toHaveBeenCalledTimes(1)
+    expect(moved).toHaveBeenCalledOnce()
+    expect(pushed).toHaveBeenCalledOnce()
     const overview = root.querySelector('#overview')
     if (!(overview instanceof HTMLElement)) throw new Error('no overview')
     overview.scrollIntoView = moved
     key('g')
     key('o')
-    expect(opened).toHaveBeenLastCalledWith(overview)
     expect(document.activeElement).toBe(overview)
-    expect(moved).not.toHaveBeenCalled()
+    expect(moved).toHaveBeenCalledOnce()
     pushed.mockRestore()
   })
 
@@ -2506,8 +2502,9 @@ describe('a page that lost the elements a command expects', () => {
         },
       },
     })
-    const wiring = wireReview(root, session)
-    wirings.push(wiring)
+    const place = initPlace(root, { view: 'all' })
+    const wiring = wireReview(root, session, { place })
+    wirings.push(place, wiring)
     return { root, calls, wiring, session }
   }
 
