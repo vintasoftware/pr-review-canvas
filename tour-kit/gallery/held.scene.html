@@ -2,25 +2,31 @@
   <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.6rem 2.4rem">
     <div class="col"><span class="tag">Before</span>
       <div class="hd">
-        <span class="hd-n bad">lock held</span><i class="hd-b bad hero"></i>
-        <span>lock.lock();</span><span>try {</span><span>  … else if (queue.isEmpty() &amp;&amp; …) {</span><span>    concurrentRequests += 1;</span><span class="slow">    request.onThrottleReady(false);</span><span>  } …</span><span>} finally {</span><span>  lock.unlock();</span><span>}</span>
+        <div class="bad"><b>lock held</b><i class="hero"></i>
+          <span>lock.lock();</span><span>try {</span><span>  … else if (queue.isEmpty() …) { …</span><span>    concurrentRequests += 1;</span><span class="slow">    request.onThrottleReady(false);</span><span>  } …</span><span>} finally {</span><span>  lock.unlock();</span>
+        </div>
+        <span>}</span>
       </div>
       <span class="small">the callback runs inside, and every other request waits</span>
     </div>
     <div class="col"><span class="tag now">After</span>
       <div class="hd">
-        <span class="hd-n good">lock held</span><i class="hd-b good hero"></i>
-        <span>lock.lock();</span><span>try {</span><span>  … else if (queue.isEmpty() &amp;&amp; …) {</span><span>    concurrentRequests += 1;</span><span>    notifyReadyRequired = true;</span><span>  } …</span><span>} finally {</span><span>  lock.unlock();</span><span>}</span><span>if (notifyReadyRequired) {</span><span class="slow">  request.onThrottleReady(false);</span><span>}</span>
+        <span>boolean notifyReadyRequired = false;</span>
+        <div class="good"><b>lock held</b><i class="hero"></i>
+          <span>lock.lock();</span><span>try {</span><span>  … else if (queue.isEmpty() …) { …</span><span>    concurrentRequests += 1;</span><span>    notifyReadyRequired = true;</span><span>  } …</span><span>} finally {</span><span>  lock.unlock();</span>
+        </div>
+        <span>} …</span><span>if (notifyReadyRequired) {</span><span class="slow">  request.onThrottleReady(false);</span><span>}</span>
       </div>
       <span class="small">the callback runs outside, and the others go on</span>
     </div>
   </div>
   <style>
-    .hd { display: grid; grid-template-columns: 1.7rem 1fr; grid-auto-rows: 1.65rem; align-content: start; width: 100%; min-height: 22.9rem; padding: 0.7rem 0.6rem 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--card); }
-    .hd > span { grid-column: 2; padding: 0 0.5rem; font: 0.87rem/1.65rem var(--mono); white-space: pre; }
-    .hd > .slow { border-radius: 0.3rem; background: var(--warn-bg); font-weight: 700; }
-    .hd > .hd-n { grid-column: 1 / 3; padding: 0; font: 600 0.93rem/1.4rem var(--sans); color: var(--c); }
-    .hd-b { grid-column: 1; grid-row: 2 / 10; width: 0.6rem; margin: 0.3rem 0; border-radius: 0.3rem; background: var(--c-line); }
-    @media (max-width: 40rem) { .hd { min-height: 0; } }
+    .hd { flex: 1; width: 100%; padding: 0.7rem 0.6rem 0.7rem 2.5rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--card); }
+    .hd span { display: block; padding: 0 0.5rem; font: 0.87rem/1.65rem var(--mono); white-space: pre; }
+    .hd .slow { border-radius: 0.3rem; background: var(--warn-bg); font-weight: 700; }
+    .hd div { position: relative; }
+    .hd b { display: block; margin-left: -1.7rem; font: 600 0.93rem/1.65rem var(--sans); color: var(--c); }
+    .hd i { position: absolute; left: -1.7rem; top: 1.95rem; bottom: 0.3rem; width: 0.6rem; border-radius: 0.3rem; background: var(--c-line); }
+    @media (min-width: 40.01rem) { .hd .bad { margin-top: 1.65rem; } }
   </style>
 </div>

@@ -1,5 +1,5 @@
 <div class="scene" data-technique="index-range">
-  <p class="small"><code>WHERE dag_id = 'old_report' ORDER BY run_after DESC LIMIT 1</code></p>
+  <p class="small"><code>WHERE dag_id = 'old_report' ORDER BY run_after DESC LIMIT 1</code> reads each index backward</p>
   <div class="grid" style="--cols: 2; --cols-phone: 1; gap: 1.6rem 2rem">
     <div class="col ix"><div class="ix-h"><span class="tag">Before</span><span>an index on <code>run_after</code></span></div>
       <div class="ix-l">
@@ -12,7 +12,7 @@
     <div class="col ix"><div class="ix-h"><span class="tag now">After</span><span>one on <code>dag_id</code>, <code>run_after</code></span></div>
       <div class="ix-l">
         <div class="ix-r">
-          <span>mailer</span><span>May 2, 22:08</span><b class="good">old_report</b><b class="good">Aug 9, 4:00</b><span>old_report</span><span>Aug 8, 4:00</span><span>old_report</span><span>Aug 7, 4:00</span><span>sync_users</span><span>Oct 8, 22:05</span><i class="good hero"></i>
+          <span>sync_users</span><span>May 2, 22:05</span><b class="good">old_report</b><b class="good">Aug 9, 4:00</b><span>old_report</span><span>Aug 8, 4:00</span><span>old_report</span><span>Aug 7, 4:00</span><span>mailer</span><span>Oct 8, 22:08</span><i class="good hero"></i>
         </div>
         <div class="ix-b good" style="--from: 2; --n: 1"><span><b>1</b> row read</span></div>
       </div>

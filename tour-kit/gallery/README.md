@@ -495,7 +495,7 @@ Copy the craft, never the content: your tour draws its own change.
 **Craft notes**
 
 - One bar with one name, "lock held", and the slow line tinted. The reader checks one thing: does the bar cover the line?
-- Trim the method to the branch that changed, and mark every cut with "…", so that nobody takes the listing for the whole. The other branches, and the methods that changed the same way, are for the prose.
+- Trim the method to the branch that changed, and mark every cut with "…", even a log call, so that nobody takes the listing for the whole. The other branches, and the methods that changed the same way, are for the prose.
 - Every line that stays is the pull request's own, so the picture can be checked against the diff.
 - It fits anything taken and given back: a transaction, a connection, a file, a listener. For a missing release, let the bar run off the end of the listing.
 
@@ -505,14 +505,15 @@ Copy the craft, never the content: your tour draws its own change.
 
 [Add a dag_run index on (dag_id, run_after)](https://github.com/apache/airflow/pull/74481) (merged 2026-10-27, +53 −2)
 
-**What it does.** The page of a Dag asks for its latest run. No index kept the runs of one Dag in time order, so Postgres often walked the index on `run_after` back through the newer runs of every other Dag. An index on `dag_id` and then `run_after` has that run first.
+**What it does.** The page of a Dag asks for its latest run. No index kept the runs of one Dag in time order, so Postgres often walked the index on `run_after` back through the newer runs of every other Dag. With an index on `dag_id` and then `run_after`, that run is the first one it reads.
 
 **Why this technique.** There is one query before and one after, so counting queries shows nothing. The saving is in the rows that one query reads, and the rows in the order of each index show it.
 
 **Craft notes**
 
 - The query stands above both lists. Tint the rows that are read, and put a bracket beside them with the count.
-- Give the Dag three runs in the new index, side by side and newest first. With one run, nobody sees what the second column is for.
+- Sort each list by all the columns of its index, in the direction that the query reads. This one reads backward, so in the new index the names run backward too: `sync_users`, `old_report`, `mailer`.
+- Give the Dag three runs in the new index. With one run, nobody sees what the second column is for.
 - The rows are made up and the caption says so. The counts are the pull request's own, about 2.8 million and 1, for one of the cases it measured, and the caption names that case.
 - Say what the index allows. Give a time only when the pull request measured one, since the database may choose another plan.
 

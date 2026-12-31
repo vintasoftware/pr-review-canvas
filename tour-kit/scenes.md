@@ -356,8 +356,8 @@ Scenes:
 - `cause-chain`: laravel#62248, a timeout that left a nested transaction's writes in place: one
   chain that forks at the missing rollback.
 - `nesting`: rails#51426, jobs that wait for the commit: one box, and the step that moved out of it.
-- `held`: cassandra-java-driver#1957, a callback moved out from under a lock: one bar beside twelve
-  lines.
+- `held`: cassandra-java-driver#1957, a callback moved out from under a lock: one bar beside the
+  method, before and after.
 - `index-range`: airflow#74481, the latest run of one Dag: the same rows in the order of two
   indexes, 2.8 million read or 1.
 - `cells`: undici#4643, a byte range that lost its last byte: eleven cells, and a bracket one cell
