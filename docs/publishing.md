@@ -6,6 +6,10 @@ OIDC trusted publishing, as in `vintasoftware/fhirpath-ts`. No npm token secret 
 
 ## Release a version
 
+The `release` skill (`.claude/skills/release/`) runs a release with an agent: what goes in it, the QA
+of the packed build before the tag, and the checks after it. The steps below are the ones it follows
+for the version and the tag.
+
 Open a PR with the version change in `package.json` and release notes and upgrade
 instructions in `CHANGELOG.md`. Stamp each `ADDED_TOKENS` entry in `src/prompt-tokens.ts` this
 release adds with its version; CI fails a release whose version is older than an entry's. Use `npm version minor --no-git-tag-version`
@@ -26,6 +30,8 @@ Watch **Actions → Release**. After it succeeds, check npm:
 ```bash
 npm view "@vintasoftware/pr-review-canvas@${release_version}" version dist.integrity
 ```
+
+npm can take a few minutes after the workflow passes to list the version.
 
 The tag must match `package.json`. Stable versions use npm's `latest` channel;
 prereleases use `next` and create a GitHub prerelease. The workflow generates GitHub

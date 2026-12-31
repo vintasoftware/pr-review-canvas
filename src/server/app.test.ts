@@ -732,6 +732,18 @@ describe('createApp', () => {
       await writeFile(t.ctx.settings.file, 'mentionCanvas: true\n')
       expect(await read()).toBe(true)
     })
+
+    it('opens with a settings file another version wrote, and says what it skipped', async () => {
+      t = await makeTestContext({ git: gitFor42(), gh: ghFor42() })
+      await writeFile(t.ctx.settings.file, 'tourComment: null\ntheme: sepia\n')
+      const app = createApp(t.ctx)
+      expect((await app.request('/review/42', { headers: LOCAL })).status).toBe(200)
+      const { warnings } = await json<PrBundle>(await app.request('/api/prs/42', { headers: LOCAL }))
+      expect(warnings.filter(warning => warning.startsWith('settings.yml: '))).toEqual([
+        'settings.yml: this version has no setting "tourComment", so it is skipped',
+        expect.stringContaining('settings.yml: the value of "theme" is skipped: '),
+      ])
+    })
   })
 
   describe('/api/prs/:n/patches, /comments, /context', () => {

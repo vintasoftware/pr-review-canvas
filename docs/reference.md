@@ -342,6 +342,9 @@ the skill check, even if the other copy is current. The hint is `pr-review upgra
 refresh; `--force` replaces every copy. `doctor` checks the two default directories only: refresh a
 copy in a custom one with `install-skill` and the same directory flags.
 
+`doctor`'s `settings` check reads your [`settings.yml`](#local-settings-and-storage). It fails when
+the file is not YAML, and names each key or value that this version skips or that has a new name.
+
 `doctor`'s `config` check (`prompts` in `--json`) fails when `pr-review.config.yml` is invalid, or
 when one of the project's own prompt templates lacks a token any release up to the running one
 added to the bundled template, or its [base line](#prompt-templates) names another version of the
@@ -609,10 +612,21 @@ placed in Other while its source is in a regular layer.
 
 ## Local settings and storage
 
-The data directory's `settings.yml` accepts these keys and values. A file that is not YAML, holds
-a key not listed here, or a value that does not fit stops every command and page that reads it with
-an error naming the problem, as an invalid `pr-review.config.yml` does; fix the file by hand. An
-empty file reads as the defaults.
+The data directory's `settings.yml` accepts these keys and values. An empty file reads as the
+defaults.
+
+pr-review writes this file, and another version may have written it last. So a key not listed here,
+or a value that does not fit, is skipped: that setting has its default, and the review page, each
+command, and `doctor` say so. A save changes only the settings you changed, and leaves what was
+skipped for the version that knows it.
+
+A skipped line may be a mistyped `canvasComment: false`. So canvases are not shared, and what you
+post does not name one, while the file has a value for `canvasComment` or `mentionCanvas` that does
+not fit, or a key not listed here with any value but `null`. Fix or remove the line to share again.
+A `canvasComment` or `mentionCanvas` that is `true` or `false` in the file still applies.
+
+A file that is not YAML, or not a list of keys and values, stops every command and page that reads
+it with an error; fix it by hand.
 
 | Key                    | Default     | Accepted values                                                                  |
 | ---------------------- | ----------- | -------------------------------------------------------------------------------- |

@@ -406,7 +406,7 @@ test.describe('reading by attention points', () => {
   test('reads the canvas one attention point at a time, on this page and after a reload', async ({
     page,
     reviewUrl,
-  }) => {
+  }, testInfo) => {
     await page.goto(reviewUrl)
     const layer = page.locator('#layer-run-path')
     const nav = page.locator('#stop-nav')
@@ -428,13 +428,15 @@ test.describe('reading by attention points', () => {
     await expect(layer.locator('tr.ifind[data-fingerprint="fp-1"]')).toBeVisible()
     await expect(nav.locator('.step-n')).toHaveText('Point 1 of 3')
 
-    // The rail lists the stops; one takes the place of the one before, under a page at its top.
+    // The rail lists the stops; one takes the place of the one before, under a page at its top. On a
+    // phone the row of a point of Other changes starts below the fold, so the page goes down to it.
     await page.mouse.wheel(0, 600)
     await page.locator('nav.rail a[href="#point-p-2"]').click()
     await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', 'point')
     await expect(layer).toBeHidden()
     await expect(page.locator('nav.rail a[href="#point-p-2"]')).toHaveAttribute('aria-current', 'location')
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toBeInViewport()
+    if (testInfo.project.name !== 'mobile') expect(await page.evaluate(() => window.scrollY)).toBe(0)
 
     // Back and forward move between stops; the URL names the stop, so a reload opens on it.
     await page.goBack()
@@ -760,13 +762,17 @@ test.describe('reading by attention points', () => {
   test('the step keys leave the page at its top, and a layer’s stop gives its tests back closed', async ({
     page,
     reviewUrl,
-  }) => {
+  }, testInfo) => {
     await page.goto(reviewUrl)
     const tests = page.locator('#layer-run-path details.test-map')
     await expect(tests).toHaveAttribute('open', '')
+    // The last stop's row starts below a phone's fold, so the page goes down to it.
+    const phone = testInfo.project.name === 'mobile'
     for (const key of ['n', 'n', ']']) {
       await page.keyboard.press(key)
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      if (phone && key === ']')
+        await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toBeInViewport()
+      else await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     }
     await expect(page).toHaveURL(/#point-p-2$/)
     await page.locator('nav.rail .rail-view [data-view="layers"]').click()

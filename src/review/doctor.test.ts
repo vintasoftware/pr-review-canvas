@@ -108,9 +108,30 @@ describe('runDoctorChecks', () => {
         gh: { ok: true, detail: 'Logged in to github.com' },
         ghAuth: { ok: true, detail: 'Logged in to github.com' },
         dataDir: { ok: true, detail: dataDir },
+        settings: { ok: true, detail: path.join(dataDir, 'settings.yml') },
         skill: { ok: true, detail: allIn(CLAUDE_SKILLS_DIR) },
         prompts: { ok: true, detail: 'bundled templates' },
       },
+    })
+  })
+
+  it('fails on what the server would skip in settings.yml, and on a file it cannot read', async () => {
+    const dataDir = await makeTempDir()
+    const file = path.join(dataDir, 'settings.yml')
+    await writeFile(file, 'tourComment: null\n')
+    const skipped = await runDoctorChecks(deps({ dataDirOverride: dataDir }))
+    expect(skipped.ok).toBe(false)
+    expect(skipped.checks.settings).toEqual({
+      ok: false,
+      detail: 'settings.yml: this version has no setting "tourComment", so it is skipped',
+      hint: `edit ${file}`,
+    })
+    await writeFile(file, 'theme: [dark\n')
+    const broken = await runDoctorChecks(deps({ dataDirOverride: dataDir }))
+    expect(broken.checks.settings).toEqual({
+      ok: false,
+      detail: expect.stringContaining('settings.yml is not valid YAML: '),
+      hint: `fix ${file}`,
     })
   })
 
@@ -258,6 +279,8 @@ describe('runDoctorChecks', () => {
     expect(report.checks.ghAuth.hint).toBe('run `gh auth login`')
     expect(report.checks.dataDir.ok).toBe(false)
     expect(report.checks.dataDir.hint).toBe('pass --data-dir <dir> to a writable place')
+    // Nor one to read settings from, which the data directory's own failure says.
+    expect(report.checks.settings).toEqual({ ok: true, detail: 'no data directory, so no settings file' })
     // Without a repository there is no place to look for the skill.
     expect(report.checks.skill).toEqual({
       ok: false,

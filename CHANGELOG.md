@@ -12,7 +12,17 @@
   the rows that an index reads, what each role may do, the order of the Tab key, one edit in many places,
   the designs that were weighed, cells with a pointer, what runs inside what, the lines that run under a
   lock, a request and its reply, and one value followed through several files.
+- After **go to code** on an attention point's thread, or **line N** on moved code, the keys act on the
+  place the page went to. Before, they stayed on the item you had left, so `d` or `r` could dismiss or
+  mark something off screen.
 - A new sign-off on a tour shows at once even when its reader's name cannot be loaded, as "Someone".
+- A `settings.yml` that another version of pr-review wrote no longer stops the review page and the
+  commands. A key or value this version does not know is skipped, with a warning on the page, in the
+  commands, and in a new `settings` check of `pr-review doctor`. While a skipped line may be a mistyped
+  `canvasComment: false`, canvases are not shared. Since 0.12.1, one such key stopped every page.
+- Saving a setting writes only that setting to `settings.yml`. Before, it wrote every setting that
+  version had, which 0.12.1 to 0.14.0 refuse to read when one of them is new. Those versions still refuse
+  a file where you chose a setting that they do not have.
 
 ## 0.14.0
 
