@@ -124,8 +124,14 @@ describe('createGit (real adapter)', () => {
     ['a backslash', 'a\\b'],
     ['a percent sign next to an accent', '100%é'],
     ['letters outside Latin', '面试题03. 数组'],
-    // It stays as git writes it.
+    // These stay as git writes them.
     ['a control character', 'a\nb c', (prefix: string) => `"${prefix}a\\nb c"`],
+    ['a line separator', 'a\u2028b', (prefix: string) => `"${prefix}a\\342\\200\\250b"`],
+    [
+      'a character that reverses the text',
+      'safe\u202egnp.ts',
+      (prefix: string) => `"${prefix}safe\\342\\200\\256gnp.ts"`,
+    ],
   ])(
     'reads a name with %s, whatever the change to its file',
     async (_what, name, shown = (prefix: string) => prefix + name) => {
