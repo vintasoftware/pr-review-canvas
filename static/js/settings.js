@@ -331,8 +331,10 @@ export async function openSettingsDialog(root, opener, opts = {}) {
   if (!(dialog instanceof HTMLDialogElement)) {
     return null
   }
-  dialog.addEventListener('close', () => opener.focus({ preventScroll: true }), { once: true })
   wireSettingsDialog(dialog, api, opts.onSaved)
+  // Closing the dialog gives the focus back to what has it here. A `close` listener would do so
+  // later, and take it from where a key had just put it.
+  opener.focus({ preventScroll: true })
   if (typeof dialog.showModal === 'function') {
     dialog.showModal()
   } else {
