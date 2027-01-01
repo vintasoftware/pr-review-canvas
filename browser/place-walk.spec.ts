@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'
-import { longCanvas, nextFrame, settle } from './long-canvas.js'
+import { longCanvas, settle, wheel } from './long-canvas.js'
 
 // Random walks over a canvas whose long files are not drawn yet, that check two rules. What goes somewhere (a
 // link, a key, an address) puts its target on screen. Anything else that changes the page leaves the line being
@@ -8,7 +8,7 @@ import { longCanvas, nextFrame, settle } from './long-canvas.js'
 
 const STEPS = 40
 const SEEDS: Record<string, number[]> = {
-  desktop: [1, 2, 4, 6],
+  desktop: [1, 2, 4, 6, 10],
   tablet: [3],
   mobile: [4],
   firefox: [3],
@@ -143,7 +143,7 @@ for (const [view, settings] of Object.entries({
   test.describe(view, () => {
     // Split needs a wide column.
     test.use({ settings })
-    for (const seed of [1, 2, 3, 4, 6]) {
+    for (const seed of [1, 2, 3, 4, 6, 10]) {
       test(`the place holds, seed ${seed}`, async ({ page, chatServer }, testInfo) => {
         test.skip(!SEEDS[testInfo.project.name]!.includes(seed), 'another seed walks here')
         test.slow()
@@ -336,11 +336,7 @@ for (const [view, settings] of Object.entries({
             wheel: async () => {
               const by = pick([-2500, -700, 400, 900, 3000])
               named(`wheel ${by}`)
-              await page.mouse.move(page.viewportSize()!.width * 0.4, 400)
-              for (let left = Math.abs(by); left > 0; left -= 100) {
-                await page.mouse.wheel(0, Math.sign(by) * 100)
-                await nextFrame(page)
-              }
+              await wheel(page, by)
               return { by }
             },
             comment: async () => {
@@ -462,7 +458,6 @@ for (const [view, settings] of Object.entries({
             ).toBe(true)
           }
           if (by !== undefined && before !== null && before.top !== null) {
-            // Playwright can lose a turn of the wheel, on any page.
             const now = (await where(page, before.selector)).top
             const went = now === null ? Number.NaN : (before.top - now) * Math.sign(by)
             expect(

@@ -639,11 +639,12 @@ export function initPlace(root, opts) {
    *   after one of a bar the focus stays on the bar.
    */
   const follow = (fragment, focus = 'focus') => {
+    // First, since `find` draws the target's file, which can move the line being left.
+    if (due !== 0) saveSpot()
     const target = find(fragment)
     if (target === null) {
       return null
     }
-    if (due !== 0) saveSpot()
     const { el } = target
     land(target)
     writeEntry(fragment)
@@ -826,6 +827,14 @@ export function initPlace(root, opts) {
     },
     { passive: true, signal: listeners.signal }
   )
+  // A reload can come before the save is due. In Chromium and Firefox `pagehide` is too late to write the entry.
+  window.addEventListener(
+    'beforeunload',
+    () => {
+      if (due !== 0) saveSpot()
+    },
+    { signal: listeners.signal }
+  )
   sizes.observe(document.body)
 
   redraw()
@@ -848,11 +857,12 @@ export function initPlace(root, opts) {
      * @param {string} [place]
      */
     switchView(next, place) {
-      const spot = place === undefined && view === 'one' && next === 'all' ? spotOf() : null
+      if (place === undefined && view === 'one' && next === 'all') {
+        return keepPlace(root, () => setView(next))
+      }
       // Out of the stops, the stop on screen; into them, where `setView` finds the reader.
       const from = place ?? (view === 'points' ? shownHash : undefined)
       setView(next, from)
-      if (restore(root, spot)) return
       const here = view === 'points' ? shownHash : from
       if (here !== undefined && here !== '') {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${here}`)
@@ -902,7 +912,6 @@ export function initPlace(root, opts) {
       openByHand(root, (left ?? window.history.state)?.open ?? {})
       if (restore(root, left?.spot)) return
       if (window.location.hash !== '' || window.history.state?.spot) arrive()
-      else saveSoon()
     },
     redraw,
     /** The layer view the settings now choose, which the rail's switch goes to. */

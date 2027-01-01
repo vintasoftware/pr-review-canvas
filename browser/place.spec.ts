@@ -132,6 +132,31 @@ test.describe('with all the layers', () => {
     await staysAt(page, further.selector, further.top)
   })
 
+  test('a reload right after a press keeps what it did, and Back the line left right after one', async ({
+    page,
+    chatServer,
+  }) => {
+    const { url } = await chatServer({ setup: longCanvas })
+    await open(page, `${url}#layer-other`)
+    const file = page.locator('#file-src_new_ts')
+    await file.locator('.file-h .chev').click()
+    await page.reload()
+    await expect(page.locator('#layer-other')).toBeAttached()
+    await settle(page)
+    await expect(file.locator('.file-body')).toBeHidden()
+
+    // The link draws its file, which is above the line that the reader leaves.
+    await page.locator('nav.rail [data-view="files"]').click()
+    await settle(page)
+    await file.locator('.file-h .chev').click()
+    const { selector, top } = await middleLine(page)
+    await page.locator('nav.rail a[href="#file:src/aa.ts"]').click()
+    await settle(page)
+    await page.goBack()
+    await settle(page)
+    await staysAt(page, selector, top)
+  })
+
   test('scrolling up over files that are not drawn yet moves the page by what the reader scrolled', async ({
     page,
     chatServer,
@@ -140,7 +165,7 @@ test.describe('with all the layers', () => {
     test.skip(testInfo.project.name === 'no-anchoring')
     const { url } = await chatServer({ setup: longCanvas })
     await open(page, `${url}#layer-other`)
-    await page.mouse.move(700, 450)
+    await page.mouse.move(20, 450)
     let scrolled = 0
     for (let turn = 0; turn < 40; turn++) {
       const line = await middleLine(page)
