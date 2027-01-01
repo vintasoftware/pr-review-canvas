@@ -17,7 +17,7 @@ import { runCommand } from './commands.js'
 import { diagramPlaceholderHtml } from './diagram.js'
 import { applyDecorations, holdDecorations, refreshPendingRows, insertThreadRow } from './diff-decorations.js'
 import { renderDiff } from './diff-renderer.js'
-import { chevronHtml, detailsSummaryHtml, esc, scrollIntoViewSafe } from './dom.js'
+import { chevronHtml, detailsSummaryHtml, esc } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
 import { hunkForLine } from './hunks.js'
 import { layerAnchorId, pointAnchorId, reviewedId, sanitizeKey } from './keys.js'
@@ -422,7 +422,7 @@ export function openCard(target) {
 }
 
 /**
- * Opens the collapsed cards and closed details around whatever `scrollIntoViewSafe` scrolls to,
+ * Opens the collapsed cards and closed details around whatever `scrollToDrawn` scrolls to,
  * so a key or a link never lands on something hidden. Returns the function that stops it.
  * @param {HTMLElement} root
  */
@@ -917,31 +917,32 @@ export function drawCardsOnScreen(root) {
     if (!(el instanceof PrFileElement) || el.rendered) {
       continue
     }
+    // A card in a closed details keeps its size, so its box alone can look like it is on screen.
     const box = el.getBoundingClientRect()
-    if (box.bottom > 0 && box.top < window.innerHeight && el.renderNow()) {
+    if (box.bottom > 0 && box.top < window.innerHeight && el.checkVisibility() && el.renderNow()) {
       drawn++
     }
   }
   return drawn
 }
 
-/** How many times a scroll repeats while it brings undrawn cards on screen. */
-const MAX_DRAW_ROUNDS = 10
-
 /**
- * Scrolls `el` into view, as `scrollIntoViewSafe` does, and draws the cards that come on screen. A
- * drawn card grows, so it can move `el` or let a short page scroll further. The scroll repeats until
- * no card on screen is left to draw.
+ * Scrolls `el` into view, and draws the cards that come on screen. A drawn card grows, so it can move
+ * `el` or let a short page scroll further. The scroll repeats until no card on screen is left to draw.
+ * `reveal-code` goes up first, so whatever hides `el`, a code fold around it or a layer the page is not
+ * showing, opens before the scroll. `start` suits a card, which can be taller than the screen: centering
+ * one would hide its heading above the fold.
  * @param {ParentNode} root
  * @param {Element} el
- * @param {ScrollLogicalPosition} block
- * @param {{ openTarget?: boolean }} [reveal] what the first scroll opens, as `scrollIntoViewSafe` takes it
+ * @param {ScrollLogicalPosition} [block]
+ * @param {{ openTarget?: boolean }} [opts] `openTarget: false` opens what is around the element, but not
+ *   the element itself
  */
-export function scrollToDrawn(root, el, block, reveal = {}) {
-  scrollIntoViewSafe(el, block, reveal)
-  for (let i = 0; i < MAX_DRAW_ROUNDS && drawCardsOnScreen(root) > 0; i++) {
+export function scrollToDrawn(root, el, block = 'center', { openTarget = true } = {}) {
+  el.dispatchEvent(new CustomEvent('reveal-code', { bubbles: true, detail: { openTarget } }))
+  do {
     el.scrollIntoView({ block })
-  }
+  } while (drawCardsOnScreen(root) > 0)
 }
 
 /**

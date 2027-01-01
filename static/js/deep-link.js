@@ -7,7 +7,7 @@ import { cssEscape, drawCard, drawCardOf, drawCardsOf, keyFromPath, nearestRow }
 import { plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { decodeHash, linkTargetId, parseLink } from './links.js'
-import { jumpTo, writeEntry } from './place.js'
+import { inHiddenSection, jumpTo, writeEntry } from './place.js'
 import { markRailCurrent } from './scroll-spy.js'
 
 /**
@@ -19,14 +19,27 @@ import { markRailCurrent } from './scroll-spy.js'
  * with its escapes resolved, which is how the same link comes back out of the URL bar.
  * @param {string} href
  * @param {ParentNode} [root]
+ * @param {(el: HTMLElement, block?: ScrollLogicalPosition) => void} [jump] what it does with the target
  * @returns {boolean}
  */
-export function followLink(href, root = document) {
-  if (jumpToTarget(href, root)) {
+export function followLink(href, root = document, jump = jumpTo) {
+  if (jumpToTarget(href, root, jump)) {
     return true
   }
   const decoded = decodeHash(href)
-  return decoded !== href && jumpToTarget(decoded, root)
+  return decoded !== href && jumpToTarget(decoded, root, jump)
+}
+
+/**
+ * Opens what hides a link's target, in place of a jump to it: a refresh draws the canvas closed again, which
+ * would move what the reader was on. A section the page is not showing is one they went on from, and a stop
+ * opens what it shows itself.
+ * @param {HTMLElement} el
+ */
+function openTarget(el) {
+  if (!inHiddenSection(el) && el.closest('[data-lens]') === null) {
+    el.dispatchEvent(new Event('reveal-code', { bubbles: true }))
+  }
 }
 
 /**
@@ -47,15 +60,16 @@ export function navigateLink(href, root = document) {
 /**
  * @param {string} target
  * @param {ParentNode} root
+ * @param {(el: HTMLElement, block?: ScrollLogicalPosition) => void} jump
  * @returns {boolean}
  */
-function jumpToTarget(target, root) {
+function jumpToTarget(target, root, jump) {
   const link = parseLink(target)
   if (link === null) {
     return false
   }
   if (link.kind === 'line') {
-    return jumpToLine(root, link)
+    return jumpToLine(root, link, jump)
   }
   const key = link.kind === 'layer' ? '' : keyFromPath(link.path, root)
   if (key === null) {
@@ -70,7 +84,7 @@ function jumpToTarget(target, root) {
   if (!(el instanceof HTMLElement)) {
     return false
   }
-  jumpTo(el, link.kind === 'hunk' ? 'center' : 'start')
+  jump(el, link.kind === 'hunk' ? 'center' : 'start')
   if (link.kind === 'layer') {
     markRailCurrent(root, layerAnchorId(link.layerKey))
   }
@@ -82,9 +96,10 @@ function jumpToTarget(target, root) {
  * among the rows on screen.
  * @param {ParentNode} root
  * @param {{ path: string, start: number, side: 'new' | 'old' }} link
+ * @param {(el: HTMLElement) => void} jump
  * @returns {boolean}
  */
-function jumpToLine(root, link) {
+function jumpToLine(root, link, jump) {
   const key = keyFromPath(link.path, root)
   if (key === null) {
     return false
@@ -97,7 +112,7 @@ function jumpToLine(root, link) {
   if (near.approx) {
     near.row.classList.add('is-approx')
   }
-  jumpTo(near.row)
+  jump(near.row)
   return true
 }
 
@@ -120,7 +135,8 @@ export function clickedCanvasLink(event) {
  * a diagram, the fragment the page was opened with, and every later `hashchange`. `stop` removes all
  * of it, so a re-render never leaves two sets of listeners behind.
  * @param {HTMLElement | Document} root
- * @param {{ jumpOnInit?: boolean }} [opts]
+ * @param {{ jumpOnInit?: boolean }} [opts] `jumpOnInit: false` opens the target of the page's fragment, and
+ *   leaves the scroll and the focus as they are
  * @returns {{ stop: () => void, follow: (href: string) => boolean, followHash: () => boolean }}
  */
 export function initDeepLinks(root, opts = {}) {
@@ -157,11 +173,13 @@ export function initDeepLinks(root, opts = {}) {
       const href = clickedCanvasLink(/** @type {MouseEvent} */ (event))
       if (href === null) {
         // A mark in the Files index names one layer's card of a file, which no canvas link
-        // names: it lands there as a `#file:` link does, and the browser keeps its fragment.
+        // names: it lands there as a `#file:` link does, under its own fragment.
         const mark = event.target instanceof Element ? event.target.closest('nav.rail a.mk') : null
         const card = mark?.getAttribute('href')?.slice(1)
         const el = card === undefined ? null : root.querySelector(`#${cssEscape(card)}`)
         if (el instanceof HTMLElement && plainClick(/** @type {MouseEvent} */ (event))) {
+          event.preventDefault()
+          writeEntry(`#${card}`)
           drawCard(el)
           jumpTo(el, 'start')
         }
@@ -174,9 +192,7 @@ export function initDeepLinks(root, opts = {}) {
   )
 
   window.addEventListener('hashchange', () => void followHash(), { signal: listeners.signal })
-  if (opts.jumpOnInit !== false) {
-    followHash()
-  }
+  followLink(window.location.hash, root, opts.jumpOnInit === false ? openTarget : jumpTo)
 
   return {
     stop: () => listeners.abort(),

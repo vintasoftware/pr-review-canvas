@@ -120,25 +120,6 @@ export function plainClick(event) {
 }
 
 /**
- * scrollIntoView without throwing in environments that lack it. `reveal-code` goes up first, so
- * whatever hides the target, a code fold around it or a layer the page is not showing, opens it
- * before the scroll. `start` suits a card, which can be taller than the screen: centering one
- * would hide its heading above the fold.
- * @param {Element} el
- * @param {ScrollLogicalPosition} [block]
- * @param {{ openTarget?: boolean }} [opts] `openTarget: false` opens what is around the element,
- *   but not the element itself
- */
-export function scrollIntoViewSafe(el, block = 'center', opts = {}) {
-  el.dispatchEvent(
-    new CustomEvent('reveal-code', { bubbles: true, detail: { openTarget: opts.openTarget !== false } })
-  )
-  if (typeof el.scrollIntoView === 'function') {
-    el.scrollIntoView({ block })
-  }
-}
-
-/**
  * "3 min ago" style text for a timestamp.
  * @param {string} iso
  * @param {Date} [now]

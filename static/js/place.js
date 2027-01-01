@@ -13,7 +13,7 @@
 // says so. With `all` every section shows.
 import { cssEscape } from './anchors.js'
 import { toast } from './commands.js'
-import { flash, plainClick, scrollIntoViewSafe } from './dom.js'
+import { flash, plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
 import { getRenderContext, openCard, scrollToDrawn } from './layers.js'
 import { decodeHash } from './links.js'
@@ -108,29 +108,19 @@ export function focusOn(el, ringed) {
 }
 
 /**
- * Brings the section that holds `el` on screen, scrolls to `el` and lands on it.
- * @param {HTMLElement} el
- */
-function goTo(el) {
-  scrollIntoViewSafe(el, 'start')
-  // After the scroll: showing its section landed on the section.
-  landOn(el)
-}
-
-/**
  * Goes to `el` as a link does, with the focus, and highlights it.
  * @param {HTMLElement} el
  * @param {ScrollLogicalPosition} [block]
  */
 export function jumpTo(el, block) {
-  scrollIntoViewSafe(el, block)
+  scrollToDrawn(document, el, block)
   flash(el)
   focusOn(el)
 }
 
 /**
- * Goes to `el` with the ring, as a key does and as a canvas opens on its address. The scroll comes first,
- * since it opens what hides `el`: a hidden element cannot take the focus.
+ * Goes to `el` with the ring, as a key does. The scroll comes first, since it opens what hides `el`: a
+ * hidden element cannot take the focus.
  * @param {HTMLElement} root
  * @param {HTMLElement} el
  * @param {ScrollLogicalPosition} [block] `start` for a card, `center` for a point
@@ -437,29 +427,16 @@ export function initPlace(root, opts) {
   }
 
   /**
-   * A step to a section shown on its own, from a link or a key: shows it as `showAtTop` does
-   * and writes its history entry. False where `showAtTop` is false.
-   * @param {Element | null} el
+   * In the one-point view, puts `el` on screen, under a page at its top. False in the other views, and
+   * for an element that took the page to its layers.
+   * @param {HTMLElement} el
    */
-  const openAtTop = el => {
-    if (el === null || !showAtTop(el)) {
+  const showInPoints = el => {
+    if (!inStops()) {
       return false
     }
-    writeEntry(`#${el.id}`, STOP_ENTRY)
-    return true
-  }
-
-  /**
-   * In the one-point view, puts on screen what `fragment` names, under a page at its top. False
-   * when it names nothing, or something that took the page to its layers.
-   * @param {string} fragment
-   */
-  const followInPoints = fragment => {
-    const el = targetFor(fragment)
-    if (el !== null) {
-      revealInPoints(el)
-    }
-    if (el === null || view !== 'points') {
+    revealInPoints(el)
+    if (view !== 'points') {
       return false
     }
     showFromTop(el)
@@ -467,10 +444,38 @@ export function initPlace(root, opts) {
   }
 
   /**
-   * A plain fragment, such as a rail link or the `#layer-…` that `j` and `k` leave in the URL, is
-   * one the browser scrolls to on its own, so nothing raises `reveal-code` on its target: it is
-   * raised here, which shows the target's section and opens the layer or file it names. An open
-   * point it names shows whole, in a compact list too.
+   * Scrolls to the element a fragment names, and shows an open point whole, in a compact list too. A row
+   * goes to the middle, clear of its file's header, which sticks to the top of the screen.
+   * @param {HTMLElement} el
+   */
+  const scrollToTarget = el => {
+    expandOpenPoint(el)
+    scrollToDrawn(root, el, el.matches('tr') ? 'center' : 'start')
+  }
+
+  /**
+   * Goes to what a plain fragment names, as from a link or a key, and writes its history entry. The
+   * browser's own scroll would stop at a place that the cards it brings on screen then push away as they
+   * draw. Null when the fragment names nothing.
+   * @param {string} fragment
+   */
+  const follow = fragment => {
+    const el = targetFor(fragment)
+    if (el === null) {
+      return null
+    }
+    if (showInPoints(el) || showAtTop(el)) {
+      writeEntry(fragment, STOP_ENTRY)
+    } else {
+      writeEntry(fragment)
+      scrollToTarget(el)
+    }
+    return el
+  }
+
+  /**
+   * Opens what the address names, and leaves the scroll as it is, such as the one the browser brings
+   * back: shows the section of its target, and opens the layer, the file or the point it names.
    * @param {string} fragment
    */
   const revealFragment = fragment => {
@@ -554,34 +559,28 @@ export function initPlace(root, opts) {
     { signal: listeners.signal }
   )
 
-  // A rail link or a "more chunks in layer 4" link is a plain fragment: what it names opens here,
-  // before the browser's own scroll runs. In the one-point view a stop takes the place of the one
-  // before, under a page that stays at the top. In the one-layer view a section does, under its
-  // bar at the top of the screen.
+  // A rail link or a "more chunks in layer 4" link is a plain fragment, followed here. In the
+  // one-point view a stop takes the place of the one before, under a page that stays at the top. In
+  // the one-layer view a section does, under its bar at the top of the screen. A mark in the Files
+  // index is deep-link.js's to follow.
   root.addEventListener(
     'click',
     event => {
       const link =
-        event.target instanceof Element ? event.target.closest('a[href^="#"]:not([data-act])') : null
+        event.target instanceof Element ? event.target.closest('a[href^="#"]:not([data-act], .mk)') : null
       // A modified click opens the link in a new tab and leaves this page where it is.
       if (link === null || !plainClick(/** @type {MouseEvent} */ (event))) {
         return
       }
-      const href = link.getAttribute('href') ?? ''
       const fromBar = link.closest('nav.step-nav') !== null
-      const target = targetFor(href)
-      if (openAtTop(target)) {
-        event.preventDefault()
-      } else if (!inStops()) {
-        revealFragment(href)
-      } else if (followInPoints(href)) {
-        event.preventDefault()
-        writeEntry(href, STOP_ENTRY)
+      const target = follow(link.getAttribute('href') ?? '')
+      if (target === null) {
         return
       }
+      event.preventDefault()
       // The focus goes to the target, as the browser moves it for a fragment. After a bar link, it
-      // stays on the new bar.
-      if (!fromBar && target !== null) {
+      // stays on the new bar, and a stop lands as it shows.
+      if (!fromBar && !inStops()) {
         focusOn(target)
       }
     },
@@ -595,28 +594,22 @@ export function initPlace(root, opts) {
   window.addEventListener(
     'hashchange',
     () => {
-      const fragment = window.location.hash || '#overview'
+      const el = targetFor(window.location.hash || '#overview')
       const wasPoints = inStops()
-      if (wasPoints && followInPoints(fragment)) {
-        return
-      }
-      const el = targetFor(fragment)
-      if (el === null || (!wasPoints && showAtTop(el))) return
-      if (wasPoints || sectionOf(root, el)?.hidden === true) {
-        expandOpenPoint(el)
-        goTo(el)
-        return
-      }
-      revealFragment(window.location.hash)
-      if (window.history.state?.stop === true) {
-        el.scrollIntoView({ block: 'start' })
+      if (el === null || showInPoints(el) || showAtTop(el)) return
+      if (wasPoints || sectionOf(root, el)?.hidden === true || window.history.state?.stop === true) {
+        scrollToTarget(el)
+        // After the scroll: showing its section landed on the section.
+        landOn(el)
+      } else {
+        revealFragment(window.location.hash)
       }
     },
     { signal: listeners.signal }
   )
 
-  // The reader lands where back and forward go. `hashchange` comes too late for it: it follows a
-  // clicked link as well, after a key pressed right behind the click. A stop lands as it shows.
+  // The reader lands where back and forward go. `hashchange` comes too late for it, after a key
+  // pressed right behind them. A stop lands as it shows.
   window.addEventListener(
     'popstate',
     () => {
@@ -657,7 +650,8 @@ export function initPlace(root, opts) {
         const section = sectionFor(shownHash)
         if (section === null || !showAtTop(section)) window.scrollTo({ top: 0 })
       } else if (target !== null) {
-        goTo(target)
+        scrollToTarget(target)
+        landOn(target)
       } else {
         window.scrollTo({ top: 0 })
         const top = view === 'all' ? elementForHash(root, '#overview') : null
@@ -698,17 +692,8 @@ export function initPlace(root, opts) {
      * @param {HTMLElement} el
      */
     openSection(el) {
-      const fragment = `#${el.id}`
-      if (inStops()) {
-        followInPoints(fragment)
-        writeEntry(fragment, STOP_ENTRY)
-        focusOn(el, true)
-      } else if (openAtTop(el)) {
-        focusOn(el, true)
-      } else {
-        writeEntry(fragment)
-        stepTo(root, el)
-      }
+      follow(`#${el.id}`)
+      focusOn(el, true)
     },
     /**
      * Goes to what the address names on a canvas that was just opened: the browser looked for it before
@@ -723,8 +708,8 @@ export function initPlace(root, opts) {
       if (inStops()) {
         showFromTop(el)
       } else if (view === 'all' || !isPageSection(el)) {
-        // A row goes to the middle, clear of its file's header, which sticks to the top of the screen.
-        stepTo(root, el, el.matches('tr') ? 'center' : 'start')
+        scrollToTarget(el)
+        focusOn(el, true)
       }
     },
     redraw,

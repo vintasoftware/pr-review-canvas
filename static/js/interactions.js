@@ -30,7 +30,7 @@ import {
 } from './composer.js'
 import { commentHtml, setThreadCollapsed, threadRowHtml } from './diff-decorations.js'
 import { conversationHtml } from './overview.js'
-import { qs, scrollIntoViewSafe } from './dom.js'
+import { qs } from './dom.js'
 import { currentHost, hostLabel, isPendingOnHost, isViewer, setPendingOnHost } from './host.js'
 import { drawnDiffLayout, nextDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { isFoldLevel, nextFoldLevel } from './fold-levels.js'
@@ -50,6 +50,7 @@ import {
   setCardCollapsed,
   setCardRenderedHook,
   redrawDiffs,
+  scrollToDrawn,
   setFoldLevel,
   wireCardReveal,
   setRenderContext,
@@ -1592,7 +1593,7 @@ export function wireReview(root, session, opts) {
           drawCardOf(root, point.path, point.layerId)
           const row = findRow(root, key, target.side, target.line)
           if (row !== null) {
-            scrollIntoViewSafe(row)
+            scrollToDrawn(root, row)
           }
           openLineComposer(target)
         }
@@ -1699,7 +1700,7 @@ export function wireReview(root, session, opts) {
       }
       // Scrolling first opens a collapsed card or a hidden layer around the point, so the box can
       // take the focus.
-      scrollIntoViewSafe(command)
+      scrollToDrawn(root, command)
       openSettleBox(command, point, session, resolution.reason)
     },
     /**
@@ -1743,7 +1744,7 @@ export function wireReview(root, session, opts) {
         }
         opts.uncover?.()
         // Brings the line on screen: its layer, or the stop that shows it.
-        scrollIntoViewSafe(row)
+        scrollToDrawn(root, row)
         openComposer(row, options, 'row')
         return
       }

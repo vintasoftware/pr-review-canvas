@@ -884,7 +884,8 @@ Marking the last open file of a layer reviewed keeps you on that layer. The choi
 changed.
 
 Both ways, the address names the layer, point or file that a link or a layer key led you to. A reload,
-a copied address, and Back from another page open the canvas there, also when you had scrolled on.
+a copied address, and Back from another page open the canvas there, also when you had scrolled on. The
+page's own **refresh** leaves the scroll as it is.
 
 A bar over and under the layer leads back and on, as in [One point at a time](#one-point-at-a-time):
 back to the previous layer by its title, or to the overview from the first layer, and on to the
