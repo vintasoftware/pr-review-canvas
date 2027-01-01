@@ -93,26 +93,45 @@ export const topOf = (page: Page, selector: string): Promise<number> =>
 export const nextFrame = (page: Page): Promise<void> =>
   page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done))))
 
-/** Waits until the entry on screen holds the place that is on screen: the page writes it once it is at rest. */
-export const placeKept = (page: Page): Promise<void> =>
-  expect
-    .poll(() =>
-      page.evaluate(() => {
-        const { id = '', top = 0 } = (history.state?.spot ?? {}) as { id?: string; top?: number }
-        const now = document.getElementById(id)?.getBoundingClientRect().top ?? Number.NaN
-        return Math.abs(now - top) < 2
+/**
+ * Waits until the page is at rest: nothing loads, and for a few frames nothing moves and the history entry does
+ * not change. An entry that holds the place on screen needs fewer frames, since the page has written it.
+ */
+export const settle = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done, fail) => {
+        const looks: string[] = []
+        let still = 0
+        const look = () => {
+          const spot = (history.state as { spot?: { id: string; top: number } } | null)?.spot
+          const top = spot && document.getElementById(spot.id)?.getBoundingClientRect().top
+          const kept = top !== undefined && Math.abs(top - spot!.top) < 2
+          const busy =
+            document.querySelector('[aria-busy]') !== null ||
+            [...document.querySelectorAll('.diagram:not([data-state="failed"]) .diagram-body')].some(
+              d => d.checkVisibility() && d.querySelector('svg') === null
+            )
+          const now = `scroll ${scrollY} of ${document.documentElement.scrollHeight}, ${JSON.stringify(history.state)}`
+          still = !busy && now === looks.at(-1) ? still + 1 : 0
+          looks.push(now)
+          if (still > (kept ? 4 : 15)) done()
+          else if (looks.length > 900)
+            fail(new Error(`the page never rests: ${[...new Set(looks.slice(-40))].join(' | ')}`))
+          else requestAnimationFrame(look)
+        }
+        look()
       })
-    )
-    .toBe(true)
+  )
 
-/** Turns the wheel over the page by `by` pixels, a hundred at a time, as a reader does, until the place is kept. */
+/** Turns the wheel over the page by `by` pixels, a hundred at a time, as a reader does. */
 export async function wheel(page: Page, by: number): Promise<void> {
   await page.mouse.move(page.viewportSize()!.width / 2, 300)
   for (let left = Math.abs(by); left > 0; left -= 100) {
     await page.mouse.wheel(0, Math.sign(by) * 100)
     await nextFrame(page)
   }
-  await placeKept(page)
+  await settle(page)
 }
 
 /** The line that starts nearest the middle of the window, found without the page's own code. */

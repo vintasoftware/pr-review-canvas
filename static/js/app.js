@@ -51,7 +51,7 @@ import {
   setStartCollapsed,
 } from './layers.js'
 import { renderOverview } from './overview.js'
-import { initPlace } from './place.js'
+import { initPlace, keepPlace } from './place.js'
 import { refreshRail, renderRail } from './rail.js'
 import { wireQuickQuestions } from './quick-questions.js'
 import { createGeneration } from './generate.js'
@@ -344,7 +344,7 @@ export class PrAppElement extends HTMLElement {
       return
     }
     // A refresh in place draws over a canvas, and keeps the reader on their line.
-    const spot = this.session === null ? undefined : place.spot()
+    const left = this.session === null ? undefined : place.left()
     this.session = null
     this.diagrams?.stop()
     this.diagrams = null
@@ -530,7 +530,7 @@ export class PrAppElement extends HTMLElement {
     // One layer or one point at a time hides the rest before the URL is followed, so a link into a
     // layer lands on a layer that is showing.
     place.redraw()
-    place.open(spot)
+    place.open(left)
     this.followRail()
     this.wireCommands(bundle)
   }
@@ -727,7 +727,7 @@ export class PrAppElement extends HTMLElement {
     applyPointColors(data.settings.pointColors, document.documentElement)
     document.documentElement.toggleAttribute('data-full-width-text', data.settings.fullWidthText)
     // The dialog fine-tunes the switch; the header button and the i key own on and off.
-    setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this)
+    keepPlace(this, () => setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this))
     applyToastCorner(data.settings.toastCorner)
     setChosenDiffLayout(data.settings.diffLayout)
     this.interactions?.applyDiffLayout()

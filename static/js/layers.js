@@ -11,6 +11,7 @@
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
 /** @typedef {import('./contract-types.js').ReviewComment} ReviewComment */
 /** @typedef {import('./threads.js').Thread} Thread */
+import { cssEscape } from './anchors.js'
 import { askButtonHtml } from './ask.js'
 import { applyCodeFolds, holdFolds, setCodeFoldLevel, wireFoldReveal } from './code-folds.js'
 import { runCommand } from './commands.js'
@@ -379,10 +380,33 @@ export function cardOf(el) {
 }
 
 /**
+ * The layers and files that the reader opened or closed, by a press, a key, or a link into them, by id. A page
+ * drawn again keeps them so. A mark or a reading level that folds a card takes it out.
+ * @type {Map<string, boolean>}
+ */
+const openedByHand = new Map()
+
+/** What `openByHand` takes, as plain data for the history entry. */
+export const handOpened = () => Object.fromEntries(openedByHand)
+
+/**
+ * Opens and closes the cards of a page just drawn as the reader left them.
+ * @param {ParentNode} root
+ * @param {Record<string, boolean>} left
+ */
+export function openByHand(root, left) {
+  for (const [id, open] of Object.entries(left)) {
+    const card = root.querySelector(`#${cssEscape(id)}`)
+    if (card !== null) setCardOpen(card, open)
+  }
+}
+
+/**
  * Opens or collapses one card. Nothing else on the card changes, so clicking the chevron never
  * touches the reviewed box and the other way round.
  * @param {Element} el an element inside the card
- * @param {boolean} [collapsed] the state to set; the opposite of the current one when omitted
+ * @param {boolean} [collapsed] the state to set; the opposite of the current one when omitted, as the reader's
+ *   own press or key does
  */
 export function setCardCollapsed(el, collapsed) {
   const parts = cardOf(el)
@@ -390,6 +414,8 @@ export function setCardCollapsed(el, collapsed) {
     return null
   }
   const next = collapsed ?? !parts.body.hidden
+  if (collapsed === undefined) openedByHand.set(parts.card.id, !next)
+  else openedByHand.delete(parts.card.id)
   parts.body.toggleAttribute('hidden', next)
   parts.chevron?.setAttribute('aria-expanded', next ? 'false' : 'true')
   parts.chevron?.setAttribute(
@@ -409,17 +435,20 @@ function chevronLabel(kind, collapsed) {
 }
 
 /**
- * Opens a layer or file the reader navigated to. The Other layer wraps its body in a disclosure.
+ * Opens or closes a layer or a file as the reader does. The Other layer wraps its body in a disclosure.
  * @param {Element} target
+ * @param {boolean} open
  */
-export function openCard(target) {
-  if (target.matches('section.layer, article.file')) {
-    setCardCollapsed(target, false)
-  } else if (target.matches('pr-layer > section')) {
-    const details = target.querySelector(':scope > details')
-    if (details instanceof HTMLDetailsElement) details.open = true
-  }
+function setCardOpen(target, open) {
+  const details = target.matches('pr-layer > section') ? target.querySelector(':scope > details') : null
+  if (target.matches('section.layer, article.file')) setCardCollapsed(target, !open)
+  else if (details instanceof HTMLDetailsElement) details.open = open
+  else return
+  openedByHand.set(target.id, open)
 }
+
+/** Opens a layer or file the reader navigated to. @param {Element} target */
+export const openCard = target => setCardOpen(target, true)
 
 /**
  * Opens the collapsed cards and closed details around whatever the page goes to,
@@ -447,7 +476,7 @@ export function wireCardReveal(root) {
       if (node instanceof HTMLDetailsElement) {
         node.open = true
       } else if (node instanceof HTMLElement && node.hidden && node.matches('.file-body, .layer-body')) {
-        setCardCollapsed(node, false)
+        if (node.parentElement !== null) openCard(node.parentElement)
       } else if (node instanceof HTMLElement && node.hidden && node.matches('.diff-host')) {
         // A card on its rendered view hides the code the link points into.
         const card = node.closest('article.file')
@@ -455,8 +484,18 @@ export function wireCardReveal(root) {
       }
     }
   }
+  // The browser opens and closes the disclosure of Other changes, and tells of it after.
+  const disclosed = (/** @type {Event} */ { target }) => {
+    if (target instanceof HTMLDetailsElement && target.matches('pr-layer > section > details')) {
+      openedByHand.set(/** @type {Element} */ (target.parentElement).id, target.open)
+    }
+  }
   root.addEventListener('reveal-code', reveal)
-  return () => root.removeEventListener('reveal-code', reveal)
+  root.addEventListener('toggle', disclosed, true)
+  return () => {
+    root.removeEventListener('reveal-code', reveal)
+    root.removeEventListener('toggle', disclosed, true)
+  }
 }
 
 /**

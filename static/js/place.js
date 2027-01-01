@@ -7,6 +7,7 @@
 // A place is an element and its distance from the top of the window, never a scroll in pixels: a file draws its
 // diff when it comes on screen, which moves everything after it. `go` holds the element it went to at its height
 // until the reader moves. The history entry keeps the place of the line being read, for Back, Forward and a reload.
+// `keepPlace` keeps it through a change that folds, hides or draws again what is around it.
 //
 // With `layerView: one` the page shows the overview or a single layer section and hides the rest. The
 // reader moves between layers by the rail and by the bar over and under each section, and the page
@@ -14,12 +15,12 @@
 // screen. With `points` the page shows one stop of the one-point view (`point-view.js`) the same way,
 // under a page at its top, and a target no stop shows takes the page to its layers, with a note that
 // says so. With `all` every section shows.
-import { cssEscape, drawCard, nearestRow, parseLineId } from './anchors.js'
+import { cssEscape, drawCard, findRow, nearestRow, parseLineId } from './anchors.js'
 import { toast } from './commands.js'
 import { linkTarget } from './deep-link.js'
 import { flash, plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
-import { drawCardsOnScreen, getRenderContext, openCard } from './layers.js'
+import { drawCardsOnScreen, getRenderContext, handOpened, openByHand, openCard } from './layers.js'
 import { decodeHash } from './links.js'
 import { readingItem } from './nav.js'
 import {
@@ -44,6 +45,9 @@ import { markRailCurrent, pageSections, SECTION_SELECTOR, sectionRead } from './
  * @typedef {{ id: string, top: number }} Spot
  */
 
+/** What a history entry keeps: the reader's place, and what they opened and closed. */
+const leftNow = () => ({ spot: spotOf(), open: handOpened() })
+
 /**
  * Writes the history entry of the place the reader went to. When the address names that place already,
  * the entry on screen is replaced, as the browser does for a link, so Back has nothing extra to undo.
@@ -53,7 +57,7 @@ function writeEntry(fragment) {
   const { history, location } = window
   const named = new URL(fragment, location.href).href === location.href
   cancelSave()
-  history[named ? 'replaceState' : 'pushState']({ spot: spotOf() }, '', fragment)
+  history[named ? 'replaceState' : 'pushState'](leftNow(), '', fragment)
 }
 
 /** How far below the top of the screen a card's top may sit and still be the one being read. */
@@ -197,8 +201,8 @@ function cancelSave() {
 /** Keeps the reader's place in the entry on screen. A page with no canvas has none. */
 function saveSpot() {
   cancelSave()
-  const spot = spotOf()
-  if (spot !== null) window.history.replaceState({ spot }, '')
+  const left = leftNow()
+  if (left.spot !== null) window.history.replaceState(left, '')
 }
 
 /**
@@ -262,6 +266,43 @@ function restore(root, spot) {
   const target = el
   go(target, () => putAt(target, spot.top), { openTarget: false, top: spot.top })
   return true
+}
+
+/**
+ * Runs `change`, then puts the line being read back at its height, or `title` when it is on screen, so what the
+ * reader pressed stays under the pointer. A line that the change folded away stands for the one shown before it,
+ * or for its file or its layer, which then starts at the top of the window at the highest.
+ * @template T
+ * @param {ParentNode} root
+ * @param {() => T} change
+ * @param {Element | null} [title]
+ * @returns {T}
+ */
+export function keepPlace(root, change, title = null) {
+  const topNow = (/** @type {Element | null | undefined} */ el) => el?.getBoundingClientRect().top ?? 0
+  const seen = title !== null && topNow(title) >= 0 && topNow(title) < window.innerHeight
+  const at = seen ? title : readingElement()
+  const top = topNow(at)
+  const around = ['article.file', 'pr-layer > section'].map(holder => {
+    const el = at?.closest(holder)
+    return { el, top: Math.max(0, topNow(el)) }
+  })
+  const spot = spotOf(at)
+  const result = change()
+  // The layouts draw every line anew, and share rows in their own way, so it is looked up by its number.
+  const line = spot === null ? null : parseLineId(spot.id)
+  /** @type {Element | null} */
+  let row = line === null ? null : findRow(root, line.key, line.side, line.line)
+  while (row !== null && drawnTop(row) === null) row = row.previousElementSibling
+  for (const place of [{ el: at, top }, { el: row, top: spot?.top ?? 0 }, ...around]) {
+    const { el } = place
+    if (el === undefined || el === null || drawnTop(el) === null) continue
+    do putAt(el, place.top)
+    while (drawCardsOnScreen(document) > 0)
+    break
+  }
+  saveSoon()
+  return result
 }
 
 /**
@@ -495,10 +536,11 @@ export function initPlace(root, opts) {
    * Shows `section`, or a stop in it, in place of what showed before, which the keys then no longer
    * act on. The first draw replaces nothing.
    * @param {HTMLElement} section
+   * @param {boolean} [open] false leaves a section closed that the reader closed
    */
-  const showSection = section => {
+  const showSection = (section, open = true) => {
     showOnly(root, section)
-    openCard(section)
+    if (open) openCard(section)
     if (shownHash !== '') landOn(section)
     shownHash = `#${section.id}`
     showLayerBars(section)
@@ -521,10 +563,10 @@ export function initPlace(root, opts) {
     markRailCurrent(root, shownHash.slice(1))
   }
 
-  /** @param {HTMLElement | null} section */
-  const show = section => {
+  /** @param {HTMLElement | null} section @param {boolean} open */
+  const show = (section, open) => {
     if (view !== 'all' && section !== null && section.hidden) {
-      showSection(section)
+      showSection(section, open)
     }
   }
 
@@ -695,7 +737,10 @@ export function initPlace(root, opts) {
       if (inStops() && event.target instanceof Element) {
         revealInPoints(event.target)
       } else {
-        show(sectionOf(root, event.target))
+        show(
+          sectionOf(root, event.target),
+          !(event instanceof CustomEvent && event.detail?.openTarget === false)
+        )
       }
     },
     { signal: listeners.signal }
@@ -728,15 +773,41 @@ export function initPlace(root, opts) {
     { signal: listeners.signal }
   )
 
-  // The browser raises `popstate` for Back, Forward and an address typed in, and `hashchange` after it. Chromium
-  // scrolls to the fragment in between, and the hold puts that right. To arrive again there would be wrong in
-  // Firefox: it then takes back what its own anchoring does when a card above draws next.
+  // The browser raises `popstate` for Back, Forward and an address typed in, and `hashchange` after it. In between
+  // Chromium scrolls to the fragment, which can end the hold as the reader's own scroll does, so what the reader
+  // arrived at is held again there. To arrive twice instead would be wrong in Firefox: it then takes back what its
+  // own anchoring does when a card above draws next.
+  /** @type {typeof held} */
+  let arrived = null
   window.history.scrollRestoration = 'manual'
-  window.addEventListener('popstate', arrive, { signal: listeners.signal })
-  window.addEventListener('hashchange', keepHeld, { signal: listeners.signal })
+  window.addEventListener(
+    'popstate',
+    () => {
+      arrive()
+      arrived = held
+    },
+    { signal: listeners.signal }
+  )
+  window.addEventListener(
+    'hashchange',
+    () => {
+      if (arrived === null) return
+      held = arrived
+      telling = false
+      keepHeld()
+    },
+    { signal: listeners.signal }
+  )
   // What the reader does lets go before it takes effect, so what they act on does not move.
   for (const type of ['pointerdown', 'keydown', 'wheel']) {
-    window.addEventListener(type, letGo, { capture: true, passive: true, signal: listeners.signal })
+    window.addEventListener(
+      type,
+      () => {
+        letGo()
+        arrived = null
+      },
+      { capture: true, passive: true, signal: listeners.signal }
+    )
   }
   // Any other scroll is the scrollbar, a search in the page or a screen reader, or the browser's own after a change
   // of height, for which the observer runs later in the same frame. Reading the layout here instead would stop
@@ -767,8 +838,8 @@ export function initPlace(root, opts) {
       cancelSave()
     },
     setView,
-    /** The reader's place, for a refresh, which draws the page again. */
-    spot: () => spotOf(),
+    /** Where the reader is, for a refresh, which draws the page again. */
+    left: leftNow,
     /**
      * A switch of view, from the rail, the settings or a bar. From one layer at a time to all of them the reader
      * stays on their line. Any other switch goes to the stop or the section they were on, or to `place`, as its
@@ -823,12 +894,13 @@ export function initPlace(root, opts) {
     },
     follow,
     /**
-     * Puts the reader on a canvas that was just drawn: after a refresh at `spot`, where they were, else where the
-     * address leads. Without one the page opens at its top, or on the first stop.
-     * @param {Spot | null} [spot]
+     * Puts the reader on a canvas that was just drawn: after a refresh where they were, which is `left`, else where
+     * the address leads. Without one the page opens at its top, or on the first stop.
+     * @param {ReturnType<typeof leftNow>} [left]
      */
-    open(spot) {
-      if (restore(root, spot)) return
+    open(left) {
+      openByHand(root, (left ?? window.history.state)?.open ?? {})
+      if (restore(root, left?.spot)) return
       if (window.location.hash !== '' || window.history.state?.spot) arrive()
       else saveSoon()
     },

@@ -8,7 +8,7 @@ import { toggleMarkdownPreview } from './composer.js'
 /** @typedef {import('./contract-types.js').ReviewComment} ReviewComment */
 /** @typedef {import('./review-session.js').ReviewSession} ReviewSession */
 /** @typedef {import('./selection.js').Selection} Selection */
-import { cssEscape, drawCardOf, drawCardsOf, fileCardOf, findRow, parseLineId } from './anchors.js'
+import { cssEscape, drawCardOf, drawCardsOf, fileCardOf, findRow } from './anchors.js'
 import { fetchReviewBody, saveSettings } from './api.js'
 import { chatContextFromElement, WHOLE_PR } from './chat-context.js'
 import { setFoldShown } from './code-folds.js'
@@ -65,11 +65,11 @@ import {
   inHiddenSection,
   isPageSection,
   jumpTo,
+  keepPlace,
   keyTarget,
   lastFocused,
   readingCard,
   stepTo,
-  stickyTop,
 } from './place.js'
 import { refreshReviewPanel } from './review-panel.js'
 import {
@@ -113,8 +113,6 @@ import {
 
 const NO_CHAT_NOTE = 'the AI Chat pane is off; press ? for the key map'
 
-/** Pixels left above a card scrolled to the top, so its focus ring shows: its `scroll-margin-top`. */
-const FOCUS_GAP = 8
 /** The card kind and direction each step key moves by. */
 /** @type {Record<'next-layer' | 'prev-layer' | 'next-file' | 'prev-file', ['layer' | 'file', 1 | -1]>} */
 const STEPS = {
@@ -674,7 +672,8 @@ export function wireReview(root, session, opts) {
     }
     const { kind } = item
     const run = async () => {
-      await session.setReviewed(item.marks, reviewed)
+      // The page shows the mark, and folds the cards it covers, before the server answers.
+      await keepPlace(root, () => session.setReviewed(item.marks, reviewed), parts.chevron)
       setCardCollapsed(parts.card, reviewed)
       parts.card.classList.toggle('is-reviewed', reviewed)
       if (reviewed) {
@@ -828,14 +827,16 @@ export function wireReview(root, session, opts) {
     if (!isFoldLevel(value) || value === getFoldLevel()) {
       return
     }
-    setFoldLevel(root, value)
-    refreshFoldLevel(root, value, hiddenAt(value))
+    keepPlace(root, () => {
+      setFoldLevel(root, value)
+      refreshFoldLevel(root, value, hiddenAt(value))
+    })
     toast(root, `hiding code: ${value}`, { tone: 'note' })
   }
 
   /** @param {boolean} on */
   const switchInline = on => {
-    setInlineHide({ ...getInlineHide(), hideInline: on }, root)
+    keepPlace(root, () => setInlineHide({ ...getInlineHide(), hideInline: on }, root))
     toast(root, `${inlineKindsText(getInlineHide().hideInlineKinds)} ${on ? 'hidden' : 'shown'}`)
     saveSettings({ hideInline: on }).catch(() => {
       toast(root, 'could not save the inline switch; it holds for this page only')
@@ -889,52 +890,22 @@ export function wireReview(root, session, opts) {
   }
 
   /**
-   * Draws every diff again in `layout`, keeping the line at the top of the screen where it was, and
+   * Draws every diff again in `layout`, keeping the line being read where it was on screen, and
    * the open composer, the selection, and the keys' ring on their lines.
    * @param {import('./diff-layouts.js').DiffLayout} layout
    */
   const relayout = layout => {
-    const keepPlace = holdReadingPlace()
-    const restoreComposer = liftComposer(root)
     const ringed = lastFocused()?.closest('tr.ifind')?.getAttribute('data-fingerprint') ?? null
-    setDrawnDiffLayout(layout)
-    redrawDiffs(root)
-    restoreComposer()
+    keepPlace(root, () => {
+      const restoreComposer = liftComposer(root)
+      setDrawnDiffLayout(layout)
+      redrawDiffs(root)
+      restoreComposer()
+    })
     markSelection(root, selection)
     const row =
       ringed === null ? null : root.querySelector(`tr.ifind[data-fingerprint="${cssEscape(ringed)}"]`)
     if (row instanceof HTMLElement) focusOn(row, true)
-    keepPlace()
-  }
-
-  /**
-   * The line row, or else the card or the element, at the top of the canvas column, and what
-   * scrolls it back to the same height once the diffs are drawn again.
-   */
-  const holdReadingPlace = () => {
-    const box = root.querySelector('main')?.getBoundingClientRect()
-    if (box === undefined) {
-      return () => {}
-    }
-    const x = box.left + box.width / 2
-    const edge = Math.max(box.top, stickyTop(root))
-    // Mid-file the file's header sticks over the top of the column and never moves, so the
-    // reader's first line is the one under it.
-    const header = doc.elementFromPoint(x, edge + FOCUS_GAP)?.closest('.file-h')
-    const hit = doc.elementFromPoint(x, (header?.getBoundingClientRect().bottom ?? edge) + FOCUS_GAP)
-    let row = hit?.closest('table.diff tr') ?? null
-    while (row !== null && row.id === '') row = row.previousElementSibling
-    const line = row === null ? null : parseLineId(row.id)
-    const held = line === null ? (hit?.closest('article.file') ?? hit) : row
-    if (held === null || held === undefined) {
-      return () => {}
-    }
-    const top = held.getBoundingClientRect().top
-    return () => {
-      const now = line === null ? held : findRow(root, line.key, line.side, line.line)
-      // A card, or anything outside the cards, outlives the redraw; a line may not be drawn again.
-      if (now !== null) doc.defaultView?.scrollBy(0, now.getBoundingClientRect().top - top)
-    }
   }
 
   const layoutSwitch = initLayoutSwitch(root, relayout)
@@ -1099,6 +1070,7 @@ export function wireReview(root, session, opts) {
    * A click on a file's or a point's title, or its toggle, flips what it heads. A double or triple
    * click selects the title to copy it: its first click already flipped it, so the second flips it
    * back and the third does nothing. The click that ends a drag selecting the title flips nothing.
+   * The title stays where it was, or the second click would land on whatever moved under the pointer.
    * @param {HTMLElement} el the title or toggle clicked
    * @param {MouseEvent} event
    * @param {() => void} flip
@@ -1106,7 +1078,7 @@ export function wireReview(root, session, opts) {
   const toggleFromTitle = (el, event, flip) => {
     if (event.detail > 1) {
       if (event.detail === 2 && toggledByClick === el) {
-        flipInPlace(el, flip)
+        keepPlace(root, flip, el)
       }
       toggledByClick = null
       return
@@ -1116,25 +1088,8 @@ export function wireReview(root, session, opts) {
       toggledByClick = null
       return
     }
-    flipInPlace(el, flip)
+    keepPlace(root, flip, el)
     toggledByClick = el
-  }
-
-  /**
-   * Flips what a title heads and keeps the title where it was on screen. Near the end of the page
-   * the browser's scroll anchoring would otherwise move it as the body opens or closes: the reader
-   * would see the end of a file instead of its start, and the second click of a double click would
-   * land on whatever moved under the pointer.
-   * @param {HTMLElement} el the title or toggle clicked
-   * @param {() => void} flip
-   */
-  const flipInPlace = (el, flip) => {
-    const before = el.getBoundingClientRect().top
-    flip()
-    const moved = el.getBoundingClientRect().top - before
-    if (moved !== 0) {
-      window.scrollBy(0, moved)
-    }
   }
 
   /** @type {Record<string, (el: HTMLElement, event: MouseEvent) => void>} */
@@ -1532,7 +1487,7 @@ export function wireReview(root, session, opts) {
         const point = pointAround(points, at)
         const el = point === undefined ? at : fileCardOf(root, point.path, point.layerId)
         if (el !== null) {
-          setCardCollapsed(el)
+          keepPlace(root, () => setCardCollapsed(el), cardOf(el)?.chevron)
         }
         break
       }

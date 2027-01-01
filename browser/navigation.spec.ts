@@ -4,7 +4,7 @@ import type { FakeGit, TestContext } from '../src/testing/fakes.js'
 import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from '../src/testing/synthetic.js'
 import { marksOf } from '../static/js/progress.js'
 import { expect, test } from './fixtures.js'
-import { placeKept, topOf } from './long-canvas.js'
+import { settle, topOf } from './long-canvas.js'
 
 const summary =
   '[File start](#file:src/app.ts) · [Later line](#line:src/app.ts:13) · [Later hunk](#hunk:src/app.ts#2)'
@@ -266,7 +266,7 @@ test.describe('the page opens where the address says', () => {
   /** Refreshes the page in place, scrolled to `y`, and waits until the canvas is drawn again. */
   const refreshAt = async (page: Page, y: number) => {
     await page.evaluate(top => window.scrollTo(0, top), y)
-    await placeKept(page)
+    await settle(page)
     await page.evaluate(() => {
       document.querySelector('main')?.setAttribute('data-before-refresh', '')
       // A click of the mouse would scroll to the button first.
@@ -296,7 +296,7 @@ test.describe('the page opens where the address says', () => {
         await startsInSight(page, target)
         // Then a reload stays where the reader is.
         await page.evaluate(() => window.scrollTo(0, 0))
-        await placeKept(page)
+        await settle(page)
         await page.reload()
         await expect(page.locator(target)).toBeAttached()
         await expect(page.locator(target)).not.toBeInViewport()

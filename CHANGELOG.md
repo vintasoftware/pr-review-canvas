@@ -13,7 +13,11 @@
 - The page keeps the line you are reading. A reload, **refresh**, Back and Forward return to it, at the same
   height on screen. So does the settings switch from one layer at a time to all of them. Before, they kept a
   scroll in pixels, or went to what the address names, so a file that drew its diff above could leave you
-  thousands of pixels away.
+  thousands of pixels away. Switching the diff layout keeps the line in the middle of the screen, also a
+  removed one.
+- A layer or a file that you opened or closed stays so through a reload and **refresh**. Before, only the one
+  that the address names stayed open.
+- `o`, and a mark that closes a file, keep the file's title in place.
 - An address that names a layer, a point or a file opens the canvas there, also from a copied address. With
   all the layers showing, the page stayed at its top. One layer at a time, a point or a file inside the layer
   stayed out of sight, and a layer now opens under its bar, as its link opens it.

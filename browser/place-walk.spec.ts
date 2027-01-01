@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'
-import { longCanvas, nextFrame } from './long-canvas.js'
+import { longCanvas, nextFrame, settle } from './long-canvas.js'
 
 // Random walks over a canvas whose long files are not drawn yet, that check two rules. What goes somewhere (a
 // link, a key, an address) puts its target on screen. Anything else that changes the page leaves the line being
@@ -103,6 +103,19 @@ const shown = (page: Page) =>
     }
   })
 
+/** The layers and files that are open. */
+const openCards = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('section.layer, article.file, #layer-other')]
+      .filter(card => {
+        const details = card.querySelector<HTMLDetailsElement>(':scope > details')
+        return card.matches('#layer-other')
+          ? details!.open
+          : !card.querySelector<HTMLElement>(':scope > :is(.file-body, .layer-body)')!.hidden
+      })
+      .map(card => card.id)
+  )
+
 /** What a reader can press now: the elements whose middle is on screen with nothing over it. */
 const pressable = (page: Page, selector: string) =>
   page.evaluate(
@@ -114,41 +127,9 @@ const pressable = (page: Page, selector: string) =>
         const href = el.getAttribute('data-link') ?? el.getAttribute('href') ?? ''
         const view = el.getAttribute('data-view') ?? ''
         const card = el.closest('article.file')?.id ?? ''
-        const line = el.closest('tr')?.id ?? ''
-        return hit !== null && el.contains(hit) ? [{ x, y, href, view, card, line }] : []
+        return hit !== null && el.contains(hit) ? [{ x, y, top, href, view, card }] : []
       }),
     selector
-  )
-
-/**
- * Waits until the page is at rest: nothing loads, and for a few frames nothing moves and the history entry does
- * not change. An entry that holds the place on screen needs fewer frames, since the page has written it.
- */
-const settle = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((done, fail) => {
-        const looks: string[] = []
-        let still = 0
-        const look = () => {
-          const spot = (history.state as { spot?: { id: string; top: number } } | null)?.spot
-          const top = spot && document.getElementById(spot.id)?.getBoundingClientRect().top
-          const kept = top !== undefined && Math.abs(top - spot!.top) < 2
-          const busy =
-            document.querySelector('[aria-busy]') !== null ||
-            [...document.querySelectorAll('.diagram:not([data-state="failed"]) .diagram-body')].some(
-              d => d.checkVisibility() && d.querySelector('svg') === null
-            )
-          const now = `scroll ${scrollY} of ${document.documentElement.scrollHeight}, ${JSON.stringify(history.state)}`
-          still = !busy && now === looks.at(-1) ? still + 1 : 0
-          looks.push(now)
-          if (still > (kept ? 4 : 15)) done()
-          else if (looks.length > 900)
-            fail(new Error(`the page never rests: ${[...new Set(looks.slice(-40))].join(' | ')}`))
-          else requestAnimationFrame(look)
-        }
-        look()
-      })
   )
 
 for (const [view, settings] of Object.entries({
@@ -176,14 +157,15 @@ for (const [view, settings] of Object.entries({
         const trail: string[] = []
         const named = (name: string) => void trail.push(name)
         /** The entries of the tab, each with its place and what showed when the reader left it. */
-        const entries: { url: string; left: Seen | null; shown: string }[] = []
+        const entries: { url: string; left: Seen | null; shown: Awaited<ReturnType<typeof shown>> | null }[] =
+          []
         let at = 0
         let reads: string | null = null
         const open = async (address: string) => {
           await page.goto('about:blank')
           await page.goto(url + address)
           await expect(page.locator('#layer-run-path')).toBeAttached()
-          entries.splice(0, entries.length, { url: page.url(), left: null, shown: '' })
+          entries.splice(0, entries.length, { url: page.url(), left: null, shown: null })
           at = 0
         }
         /** Presses the mouse on one of the elements that `selector` finds on screen, or says there is none. */
@@ -196,17 +178,37 @@ for (const [view, settings] of Object.entries({
         const move = async (by: 1 | -1) => {
           at += by
           const entry = entries[at]!
+          const wasOpen = await openCards(page)
           await (by === 1 ? page.goForward() : page.goBack())
           await settle(page)
           expect(page.url(), trail.join(' | ')).toBe(entry.url)
-          const now = JSON.stringify(await shown(page))
+          const now = await shown(page)
           const element = entry.left?.selector ?? null
           // In another view than the entry was left in, other sections show, so nothing can be at the same height.
-          const sameView =
-            entry.shown.includes('"points":true') === now.includes('"points":true') &&
-            entry.shown.includes(',"') === now.includes(',"')
-          if (!sameView) return { sees: element, reads: element }
-          expect(now, trail.join(' | ')).toBe(entry.shown)
+          const was = entry.shown
+          const many = (sections: string[]) => sections.length > 1
+          if (was === null || was.points !== now.points || many(was.sections) !== many(now.sections)) {
+            return { sees: element, reads: element }
+          }
+          expect(now, trail.join(' | ')).toEqual(was)
+          // A layer or a file stays as the reader left it, and only what hides the place opens. A stop is always open.
+          if (!now.points) {
+            const around = await page.evaluate(
+              place =>
+                [...document.querySelectorAll('section.layer, article.file, #layer-other')]
+                  .filter(card => place !== null && card.querySelector(place) !== null)
+                  .map(card => card.id),
+              element
+            )
+            const isOpen = await openCards(page)
+            const changed = [...wasOpen, ...isOpen].filter(
+              id => !wasOpen.includes(id) || !isOpen.includes(id)
+            )
+            expect(
+              changed.filter(id => !isOpen.includes(id) || !around.includes(id)),
+              trail.join(' | ')
+            ).toEqual([])
+          }
           return { keeps: entry.left, reads: element }
         }
 
@@ -271,11 +273,17 @@ for (const [view, settings] of Object.entries({
             },
             reload: async (_before, reading) => {
               named('reload')
+              const wasOpen = (await shown(page)).points ? null : await openCards(page)
               await page.reload()
               await expect(page.locator('#layer-run-path')).toBeAttached()
+              await settle(page)
+              if (wasOpen !== null && !(await shown(page)).points) {
+                expect(await openCards(page), trail.join(' | ')).toEqual(wasOpen)
+              }
               return { keeps: reading, reads: reading?.selector ?? null }
             },
             refresh: async (before, reading) => {
+              const wasOpen = (await shown(page)).points ? null : await openCards(page)
               await page.evaluate(() => document.querySelector('main')!.setAttribute('data-old', ''))
               // The button is at the top of the page. The page also refreshes by itself, such as for a new canvas.
               const pressed = (await press('#refresh')) !== null
@@ -289,6 +297,10 @@ for (const [view, settings] of Object.entries({
                 })
               }
               await expect(page.locator('main[data-old]')).toHaveCount(0)
+              await settle(page)
+              if (wasOpen !== null && !(await shown(page)).points) {
+                expect(await openCards(page), trail.join(' | ')).toEqual(wasOpen)
+              }
               const kept = pressed ? before : reading
               return { keeps: kept, reads: kept?.selector ?? null }
             },
@@ -345,6 +357,54 @@ for (const [view, settings] of Object.entries({
               named(`comment on ${line}`)
               return { keeps: { selector: line, top } }
             },
+            // A switch that hides, folds or draws the lines again.
+            fold: async before => {
+              const key = pick(['i', 's', 's', 'f'])
+              named(`key ${key}`)
+              await page.keyboard.press(key)
+              return { keeps: before }
+            },
+            // Other changes starts folded. Its title opens and folds it, as its link opens it.
+            other: async () => {
+              const title = await press('#layer-other > details > summary')
+              if (title === null) return null
+              named('title of Other changes')
+              return {}
+            },
+            // A file folds and opens by its chevron, and by `o` when it has the focus.
+            title: async () => {
+              const title = await press('article.file .file-h .chev')
+              if (title === null) return null
+              named(`chevron of ${title.card}`)
+              return { keeps: { selector: `[id="${title.card}"] .file-h .chev`, top: title.top } }
+            },
+            open: async () => {
+              const card = await page.evaluate(
+                () => document.querySelector('.is-focused')?.closest('article.file')?.id
+              )
+              if (card === undefined) return null
+              const chevron = `[id="${card}"] .file-h .chev`
+              const { top, onScreen } = await where(page, chevron)
+              if (!onScreen) return null
+              named(`key o on ${card}`)
+              await page.keyboard.press('o')
+              return { keeps: { selector: chevron, top } }
+            },
+            mark: async () => {
+              const box = await press('article.file:not(.is-reviewed) .file-h input[data-reviewed]')
+              if (box === null) return null
+              named(`mark ${box.card}`)
+              await expect(page.locator(`[id="${box.card}"]`)).toHaveClass(/is-reviewed/)
+              await settle(page)
+              // The ring goes on to the next file that is not reviewed, when there is one.
+              const next = await page.evaluate(() => document.querySelector('.is-focused')?.id ?? '')
+              if (next.startsWith('file-') && next !== box.card) return { sees: `[id="${next}"]` }
+              // The last mark of a layer folds the layer.
+              const pressed = `[id="${box.card}"] .file-h input[data-reviewed]`
+              if (await page.locator(pressed).isVisible())
+                return { keeps: { selector: pressed, top: box.top } }
+              return { sees: `pr-layer > section:has([id="${box.card}"])` }
+            },
             write: async () => {
               named('key c')
               await page.keyboard.press('c')
@@ -352,7 +412,19 @@ for (const [view, settings] of Object.entries({
               return (await page.locator('.composer-box').count()) === 0 ? {} : { sees: '.composer-box' }
             },
           }
-        const often = ['link', 'link', 'step', 'step', 'address', 'back', 'back', 'refresh', 'wheel', 'wheel']
+        const often = [
+          'link',
+          'link',
+          'step',
+          'step',
+          'address',
+          'back',
+          'back',
+          'refresh',
+          'wheel',
+          'wheel',
+          'fold',
+        ]
         const kinds = [...often, ...Object.keys(steps)]
 
         await open('')
@@ -360,7 +432,7 @@ for (const [view, settings] of Object.entries({
         while (trail.length < STEPS) {
           const before = await middle(page)
           const reading = reads === null ? before : { selector: reads, top: (await where(page, reads)).top }
-          Object.assign(entries[at]!, { left: reading, shown: JSON.stringify(await shown(page)) })
+          Object.assign(entries[at]!, { left: reading, shown: await shown(page) })
           const from = page.url()
           const kind = pick(kinds)
           const promised = await steps[kind]!(before, reading)
@@ -372,7 +444,7 @@ for (const [view, settings] of Object.entries({
           // A switch of view writes the stop over the address. A link, a key or an address adds an entry.
           if (kind === 'switch') entries[at]!.url = page.url()
           else if (!['back', 'forward', 'visit'].includes(kind) && page.url() !== from) {
-            entries.splice(++at, entries.length, { url: page.url(), left: null, shown: '' })
+            entries.splice(++at, entries.length, { url: page.url(), left: null, shown: null })
           }
           const { sees = null, keeps = null } = promised
           if (sees !== null) {

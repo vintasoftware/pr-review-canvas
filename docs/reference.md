@@ -754,9 +754,10 @@ closed under its name, its counts, and its **reviewed** box: click the name or t
 press `o` on it, to read its diff. The rail, the keys that step through layers and files (`j`,
 `k`, `n`, `p`), and any link into a layer or a file open what they land on. When you mark a file
 reviewed, the focus moves to the next file that is not reviewed. That file opens too, unless the
-reading level hides it whole. A click that opens or closes a file or a point keeps its title where
-you clicked it, so the file reads from its start; only closing one at the very end of the page
-moves it, as the page gets shorter than the scroll.
+reading level hides it whole. A click or an `o` that opens or closes a file or a point, and a mark that
+closes a file, keep its title where it is on screen, so the file reads from its start; only closing one at
+the very end of the page moves it, as the page gets shorter than the scroll. What you, or a link, opened or
+closed stays so through a reload and **refresh**, until you mark it reviewed or change the reading level.
 
 Import-only changes, whitespace changes, moved code, and ranges selected by the generator may
 start collapsed. Click the summary to expand them. Moves are detected within a file; moves
@@ -886,8 +887,9 @@ changed.
 
 Both ways, the address names the layer, point or file that a link or a layer key led you to, and a copied
 address opens the canvas there. Once you scroll, a reload, **refresh**, Back and Forward return to the line
-you were reading, at the same height on screen, also when a file above it draws its diff. Back and
-Forward leave closed what you closed. When a new canvas no longer has the line, the nearest one of its file stands for it.
+you were reading, at the same height on screen, also when a file above it draws its diff. When a new
+canvas no longer has the line, the nearest one of its file stands for it. A switch of the diff layout, of
+the reading level or of **Hide comments** keeps the line too.
 Your browser keeps the place with the tab's history, as an id made from the file's path and the line number.
 
 A bar over and under the layer leads back and on, as in [One point at a time](#one-point-at-a-time):

@@ -46,8 +46,8 @@ the page's `/api` calls, and `viewer-api.ts` answers them in the browser:
   pull request number, and the login, and a mark is the SHA-256 of a file's path and status with a
   chunk's number. The viewer reads marks back through the canvas on screen. Commit SHAs, point
   fingerprints, and comment ids are opaque and stay as they are. The browser keeps no comment text.
-  The line being read is kept in the tab's history, next to the address, as an id made from the file's
-  path and the line number.
+  The line being read, and the files that the reader opened or closed, are kept in the tab's history, next
+  to the address, as ids made from the file's path and the line number.
 - Marks made on a canvas follow onto a later one by the local app's
   [rules](../docs/reference.md#incremental-canvases) (`marksFrom` in `src/review/carry-marks.ts`).
   The diff of the canvas they were made on comes from GitHub's compare. The state follows the local

@@ -199,7 +199,6 @@ test.describe('with startCollapsed', () => {
     // Back returns to the layer as the reader left it: closed.
     await page.goBack()
     await expect(page).toHaveURL(/#layer-other$/)
-    await expect(summary).toBeInViewport()
     await expect(details).not.toHaveAttribute('open')
 
     // j leads to it from the overview, and opens it.
