@@ -791,6 +791,16 @@ export function initPlace(root, opts) {
   /** @type {typeof held} */
   let arrived = null
   window.history.scrollRestoration = 'manual'
+  // A page that the browser kept in memory comes back with its own scroll. Left with `manual`, Safari 26 and 27 move
+  // it a moment later to where it stood when its address opened. Only a real Safari shows this.
+  for (const [type, mode] of /** @type {const} */ ([
+    ['pagehide', 'auto'],
+    ['pageshow', 'manual'],
+  ])) {
+    window.addEventListener(type, () => (window.history.scrollRestoration = mode), {
+      signal: listeners.signal,
+    })
+  }
   window.addEventListener(
     'popstate',
     () => {
