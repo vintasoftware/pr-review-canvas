@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'
-import { longCanvas, middleLine, nextFrame, settle, staysAt, topOf, wheel } from './long-canvas.js'
+import { longCanvas, middleLine, settle, staysAt, topOf, wheel } from './long-canvas.js'
 
 // The reader's place is a line and its height on screen. A link or an address moves it; a refresh, a reload,
 // Back, Forward and a change above it do not. place-walk.spec.ts mixes these steps at random.
@@ -62,14 +62,19 @@ test.describe('with all the layers', () => {
     ]) {
       await go()
       await staysAt(page, '#layer-other', 8)
-      await page.evaluate(() => {
+      // Where it is after each paint: the reader must not see it move and come back.
+      const painted = await page.evaluate(async () => {
         const box = document.createElement('div')
         box.style.height = '300px'
         document.querySelector('#overview')!.prepend(box)
+        const tops: number[] = []
+        for (let frame = 0; frame < 10; frame++) {
+          await new Promise(done => requestAnimationFrame(() => setTimeout(done)))
+          tops.push(document.querySelector('#layer-other')!.getBoundingClientRect().top)
+        }
+        return tops
       })
-      await nextFrame(page)
-      await nextFrame(page)
-      await staysAt(page, '#layer-other', 8)
+      for (const top of painted) expect(Math.abs(top - 8)).toBeLessThan(4)
     }
   })
 

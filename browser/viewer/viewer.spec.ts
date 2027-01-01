@@ -11,6 +11,7 @@ import {
   SYNTHETIC_DIFF,
 } from '../../src/testing/synthetic.js'
 import type { Page } from '@playwright/test'
+import { LONG_DIFF, longArtifact, middleLine, settle as atRest, staysAt, wheel } from '../long-canvas.js'
 import { canvasComment, expect, ghStatus, test, VIEWER_BUILD_DIRS } from './fixtures.js'
 
 const reviewed = (text: string) => `${text} layers reviewed`
@@ -127,6 +128,32 @@ test('renders a Markdown file whole, read from GitHub at both commits of its dif
     'repos/acme/widgets/contents/docs/guide.md',
     'repos/acme/widgets/contents/docs/guide.md',
   ])
+})
+
+test('keeps the line being read through a refresh and a reload, and returns to it with Back', async ({
+  page,
+  open,
+  github,
+}) => {
+  github.comment(canvasComment({ artifact: longArtifact(publishedSyntheticArtifact()) }))
+  github.routes[`diff:${BASE_SHA}...${HEAD_SHA}`] = LONG_DIFF
+  await open('acme/widgets#42')
+  await page.locator('nav.rail a[href="#layer-second"]').click()
+  await atRest(page)
+  await wheel(page, 1500)
+  const { selector, top } = await middleLine(page)
+  await page.evaluate(() => document.querySelector<HTMLElement>('#refresh')!.click())
+  await atRest(page)
+  await staysAt(page, selector, top)
+  await page.reload()
+  await expect(page.locator(selector)).toBeInViewport()
+  await atRest(page)
+  await staysAt(page, selector, top)
+  await page.locator('nav.rail a[href="#layer-other"]').click()
+  await atRest(page)
+  await page.goBack()
+  await atRest(page)
+  await staysAt(page, selector, top)
 })
 
 test('links an image uploaded to the description, without fetching it', async ({ page, open, github }) => {

@@ -2,8 +2,24 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LAYER_VIEW, isLayerView, LAYER_VIEW_LABELS, LAYER_VIEWS } from './layer-views.js'
-import { elementForHash, initPlace, sectionOf, showOnly } from './place.js'
+import { elementForHash, initPlace, keepPlace, sectionOf, showOnly } from './place.js'
 import { pageSections } from './scroll-spy.js'
+
+/** The page's watch on its own height, which place.js makes once: the test DOM lays nothing out. */
+const resized = vi.hoisted(() => {
+  /** @type {{ tell: () => void }} */
+  const watch = { tell: () => {} }
+  globalThis.ResizeObserver = class {
+    /** @param {ResizeObserverCallback} tell */
+    constructor(tell) {
+      watch.tell = () => tell([], this)
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  return watch
+})
 
 /** @type {HTMLElement} */
 let root
@@ -68,6 +84,17 @@ const reveal = el => el?.dispatchEvent(new Event('reveal-code', { bubbles: true 
 const arriveAt = (hash, state = null) => {
   window.history.replaceState(state, '', hash === '' ? window.location.pathname : hash)
   window.dispatchEvent(new PopStateEvent('popstate', { state }))
+}
+
+/**
+ * Puts an element at `at.top`, which a scroll of the page changes.
+ * @param {HTMLElement} el
+ * @param {{ top: number }} at
+ */
+const layOut = (el, at) => {
+  el.scrollIntoView = vi.fn()
+  vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, at.top, 100, 20))
+  vi.spyOn(window, 'scrollBy').mockImplementation((...args) => void (at.top -= Number(args[1])))
 }
 
 describe('the layer views', () => {
@@ -241,6 +268,69 @@ describe('initPlace', () => {
     // What the page no longer holds.
     arriveAt('#layer-other', { spot: { id: 'layer-gone', top: 40 } })
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
+  })
+
+  it('puts what it went to back at its height when the page grows above it, until the reader moves', async () => {
+    place = initPlace(root, { view: 'all' })
+    const at = { top: 8 }
+    layOut(section('layer-other'), at)
+    const grow = () => {
+      at.top += 300
+      resized.tell()
+    }
+    place.follow('#layer-other')
+    grow()
+    expect(at.top).toBe(8)
+    // A press lets go before its own handler runs.
+    window.dispatchEvent(new Event('pointerdown'))
+    grow()
+    expect(at.top).toBe(308)
+
+    // The browser's own scroll leaves the element where it is, and the page goes on holding it.
+    at.top = 8
+    place.follow('#layer-other')
+    const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300)
+    window.dispatchEvent(new Event('scroll'))
+    resized.tell()
+    grow()
+    expect(at.top).toBe(8)
+    // The scrollbar moves it, and the hold ends.
+    at.top = -492
+    scrollY.mockReturnValue(800)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise(done => setTimeout(done))
+    grow()
+    expect(at.top).toBe(-192)
+  })
+
+  it('keeps the line through a change, or what the change left of it', () => {
+    place = initPlace(root, { view: 'all' })
+    const layer = section('layer-auth')
+    layer.innerHTML =
+      '<article class="file" id="file-a" data-key="a"><div class="file-h"><i></i></div><table data-key="a"><tr id="L-a-new-1"></tr><tr id="L-a-new-2"></tr></table></article>'
+    const file = section('file-a')
+    vi.spyOn(file, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 900))
+    const line = section('L-a-new-2')
+    const at = { top: 400 }
+    layOut(line, at)
+    keepPlace(root, () => (at.top = 100))
+    expect(at.top).toBe(400)
+    // The line before one that is folded away stands for it.
+    const before = { top: 340 }
+    window.dispatchEvent(new Event('keydown'))
+    layOut(section('L-a-new-1'), before)
+    vi.spyOn(line, 'checkVisibility').mockImplementation(() => at.top === 400)
+    keepPlace(root, () => {
+      at.top = 0
+      before.top = 50
+    })
+    expect(before.top).toBe(400)
+    // What the reader pressed stays under the pointer.
+    const title = /** @type {HTMLElement} */ (layer.querySelector('i'))
+    const pressed = { top: 20 }
+    layOut(title, pressed)
+    expect(keepPlace(root, () => (pressed.top = 90), title)).toBe(90)
+    expect(pressed.top).toBe(20)
   })
 
   it('switches views on the open page, keeping the section being read, whatever the rail lists', () => {

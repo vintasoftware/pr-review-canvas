@@ -36,18 +36,18 @@ const FILES = {
   ff: added('ff', 8),
 }
 
+const LONG_FILES = Object.entries(FILES)
+  .map(([name, lines]) => [`diff --git a/src/${name}.ts b/src/${name}.ts`, ...lines, ''].join('\n'))
+  .join('')
+/** The diff of the long canvas. */
+export const LONG_DIFF = SYNTHETIC_DIFF + LONG_FILES
+
 /**
  * PR 42 with long files at the end of Run path, in a second layer and in Other changes, a short file after
  * each, a diagram in the first layer, and the point `p-9` after the long files of the second.
  */
-export async function longCanvas({ ctx }: TestContext): Promise<void> {
-  const diff = Object.entries(FILES)
-    .map(([name, lines]) => [`diff --git a/src/${name}.ts b/src/${name}.ts`, ...lines, ''].join('\n'))
-    .join('')
-  const git = ctx.git as FakeGit
-  git.options.diffs![`${BASE_SHA}..${HEAD_SHA}`] = SYNTHETIC_DIFF + diff
-  const artifact = syntheticArtifact()
-  artifact.files.push(...parseUnifiedDiff(diff).map(toFileEntry))
+export function longArtifact(artifact = syntheticArtifact()) {
+  artifact.files.push(...parseUnifiedDiff(LONG_FILES).map(toFileEntry))
   const part = (name: keyof typeof FILES) => ({
     path: `src/${name}.ts`,
     hunks: [`src_${name}_ts#1`],
@@ -82,7 +82,13 @@ export async function longCanvas({ ctx }: TestContext): Promise<void> {
   })
   artifact.summary =
     '[hunk](#hunk:src/app.ts#2) [line](#line:src/bb.ts:90) [file](#file:src/ee.ts) [layer](#layer:other) [edited](#line:src/ed.ts:81)'
-  ctx.fixtureArtifact = artifact
+  return artifact
+}
+
+/** Serves that canvas from a local server. */
+export async function longCanvas({ ctx }: TestContext): Promise<void> {
+  ;(ctx.git as FakeGit).options.diffs![`${BASE_SHA}..${HEAD_SHA}`] = LONG_DIFF
+  ctx.fixtureArtifact = longArtifact()
 }
 
 /** Where an element starts on screen. */
