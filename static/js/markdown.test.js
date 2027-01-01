@@ -166,6 +166,10 @@ describe('renderMarkdown', () => {
     expect(html).toContain('<code>src/app.ts:1</code>')
     const bare = renderMarkdown('[](#file:src/app.ts)')
     expect(bare).toContain('>src/app.ts</a>')
+    const accented = { paths: new Set(['docs/relatório.md']) }
+    const named = renderMarkdown('[](#file:docs/relatório.md) and docs/relatório.md:1', accented)
+    expect(named).toContain('>docs/relatório.md</a> and ')
+    expect(named).toContain('>docs/relatório.md:1</a>')
   })
 
   it('does not linkify when there are no paths and handles empty input', () => {

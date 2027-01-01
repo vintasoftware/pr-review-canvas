@@ -94,6 +94,9 @@ describe('createGit (real adapter)', () => {
     const [text, binary] = [await blob('x\n'), await blob('\0')]
     // In the index only, since not every file system takes these names.
     const files = {
+      // This name spells what git writes for the next one, which has a line break.
+      '"a\\nb.ts"': text,
+      'a\nb.ts': text,
       'a.ts': text,
       'a.ts ': text,
       'a/x.ts': text,
@@ -109,7 +112,9 @@ describe('createGit (real adapter)', () => {
     }
     await g(own.dir, 'commit', '-q', '-m', 'names')
     const diff = await createGit(own.dir).diff(own.sha2, 'HEAD')
-    expect(parseUnifiedDiff(diff).map(f => f.path)).toEqual(Object.keys(files))
+    // The first two stay as git writes them, in quotes and escaped.
+    const paths = Object.keys(files).map((name, i) => (i < 2 ? JSON.stringify(name) : name))
+    expect(parseUnifiedDiff(diff).map(f => f.path)).toEqual(paths)
   })
 
   it.each([
@@ -119,7 +124,7 @@ describe('createGit (real adapter)', () => {
     ['a backslash', 'a\\b'],
     ['a percent sign next to an accent', '100%é'],
     ['letters outside Latin', '面试题03. 数组'],
-    // It stays as git writes it, still apart from every other name.
+    // It stays as git writes it.
     ['a control character', 'a\nb c', (prefix: string) => `"${prefix}a\\nb c"`],
   ])(
     'reads a name with %s, whatever the change to its file',
@@ -155,7 +160,8 @@ describe('createGit (real adapter)', () => {
         [`b/renamed ${name}`]: [lines('p')],
         [`renamed ${name}`]: [`${lines('x')}more\n`],
       })
-      const files = parseUnifiedDiff(await createGit(own.dir).diff(before, after))
+      const diff = await createGit(own.dir).diff(before, after)
+      const files = parseUnifiedDiff(diff)
       expect(files.map(f => [f.status, f.path, f.oldPath])).toEqual([
         ['added', shown('added '), undefined],
         ['renamed', shown('b/renamed '), shown('old pure ')],
@@ -165,6 +171,8 @@ describe('createGit (real adapter)', () => {
         ['modified', shown('mode '), undefined],
         ['renamed', shown('renamed '), shown('old edited ')],
       ])
+      await g(own.dir, 'config', 'core.quotePath', 'false')
+      expect(await createGit(own.dir).diff(before, after)).toBe(diff)
     }
   )
 

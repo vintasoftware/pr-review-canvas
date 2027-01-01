@@ -7,7 +7,7 @@ import { Marked } from 'marked'
 import { diagramPlaceholderHtml } from './diagram.js'
 import { codeWrapped } from './commands.js'
 import { esc } from './dom.js'
-import { linkLabel, parseLink } from './links.js'
+import { decodeHash, linkLabel, parseLink } from './links.js'
 import { splitMermaid } from './mermaid-fences.js'
 
 const ALLOWED_TAGS = [
@@ -90,7 +90,7 @@ function linkifyPaths(root, paths) {
   if (paths.size === 0) {
     return
   }
-  const re = /((?:[\w@.-]+\/)+[\w@.-]+\.[\w-]+):(\d+)(?:-(\d+))?/g
+  const re = /((?:[\p{L}\p{M}\p{N}_@.-]+\/)+[\p{L}\p{M}\p{N}_@.-]+\.[\w-]+):(\d+)(?:-(\d+))?/gu
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   /** @type {Text[]} */
   const texts = []
@@ -134,7 +134,8 @@ function linkifyPaths(root, paths) {
 function decorateLinks(root) {
   for (const a of Array.from(root.querySelectorAll('a'))) {
     const href = a.getAttribute('href') ?? ''
-    const link = parseLink(href)
+    // The Markdown renderer encodes the address; the label shows the name.
+    const link = parseLink(decodeHash(href))
     if (link) {
       a.classList.add('loc')
       a.setAttribute('data-link', href)

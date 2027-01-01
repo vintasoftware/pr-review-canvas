@@ -43,9 +43,10 @@ export function splitBlocks(diffText: string): string[][] {
 
 /**
  * A name as git or GitHub writes it in a diff, read back. Git puts a name in quotes, and escapes it, when
- * it has a quote, a backslash, a control character or, unless `core.quotePath` is off, a byte outside
- * ASCII. Two kinds stay as git writes them: one that is not UTF-8, which has no text of its own, and one
- * with a control character, since a line break in it would start a new line in a prompt or a comment.
+ * it has a quote, a backslash, a control character or a byte outside ASCII. Three kinds stay as git
+ * writes them: one that is not UTF-8, which has no text of its own; one with a control character, since
+ * a line break in it would start a new line in a prompt or a comment; and one with a quote before a
+ * backslash, as every name that stays has, so that no name read back can pass for another file's.
  */
 function unquoted(name: string): string {
   if (!name.startsWith('"')) {
@@ -59,7 +60,7 @@ function unquoted(name: string): string {
   })
   try {
     const text = decodeURIComponent(encoded)
-    return /\p{Cc}/u.test(text) ? name : text
+    return /\p{Cc}|".*\\/su.test(text) ? name : text
   } catch {
     return name
   }
