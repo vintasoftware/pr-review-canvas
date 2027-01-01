@@ -15,6 +15,8 @@
   scroll in pixels, or went to what the address names, so a file that drew its diff above could leave you
   thousands of pixels away. Switching the diff layout keeps the line in the middle of the screen, also a
   removed one.
+- Scrolling up over a long file that is not drawn yet, such as after a link, no longer jumps to the start of
+  that file.
 - A layer or a file that you opened or closed stays so through a reload and **refresh**. Before, only the one
   that the address names stayed open.
 - `o`, and a mark that closes a file, keep the file's title in place.

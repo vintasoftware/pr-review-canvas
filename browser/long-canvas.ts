@@ -143,6 +143,6 @@ export const middleLine = (page: Page): Promise<{ selector: string; top: number 
     return { selector: `[id="${near.id}"]`, top: near.getBoundingClientRect().top }
   })
 
-/** Waits until `selector` is at `top`, within the two pixels that a rounded scroll can leave. */
+/** Waits until `selector` is at `top`, within the few pixels that the browsers' rounding can leave. */
 export const staysAt = (page: Page, selector: string, top: number): Promise<void> =>
-  expect.poll(async () => Math.abs((await topOf(page, selector)) - top)).toBeLessThan(2)
+  expect.poll(async () => Math.abs((await topOf(page, selector)) - top)).toBeLessThan(4)

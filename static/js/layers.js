@@ -846,7 +846,7 @@ export function threadsForHunks(comments, entry, hunkIds) {
 }
 
 /**
- * Light-DOM element: renders its diff once, when it first becomes visible (at once without
+ * Light-DOM element: renders its diff once, when it is about to become visible (at once without
  * IntersectionObserver). The render context must be set before the element connects.
  */
 export class PrFileElement extends HTMLElement {
@@ -890,12 +890,17 @@ export class PrFileElement extends HTMLElement {
     }
     // Moving the element re-runs this callback; the watcher of the previous run is dropped first.
     this.stopObserving()
-    const io = new IntersectionObserver(entries => {
-      if (entries.some(e => e.isIntersecting)) {
-        this.stopObserving()
-        this.renderNow()
-      }
-    })
+    // A card draws one window before it comes on screen from below it, so it grows where the browser makes up for
+    // it. One that grows at the top of the window takes a reader who scrolls up to its start.
+    const io = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting)) {
+          this.stopObserving()
+          this.renderNow()
+        }
+      },
+      { rootMargin: '100% 0px 0px 0px' }
+    )
     this.observer = io
     io.observe(this)
   }

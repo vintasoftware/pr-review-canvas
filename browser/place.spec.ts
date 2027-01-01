@@ -127,6 +127,29 @@ test.describe('with all the layers', () => {
     await staysAt(page, further.selector, further.top)
   })
 
+  test('scrolling up over files that are not drawn yet moves the page by what the reader scrolled', async ({
+    page,
+    chatServer,
+  }, testInfo) => {
+    // Only the browser can make up for a file that grows while the reader scrolls.
+    test.skip(testInfo.project.name === 'no-anchoring')
+    const { url } = await chatServer({ setup: longCanvas })
+    await open(page, `${url}#layer-other`)
+    await page.mouse.move(700, 450)
+    let scrolled = 0
+    for (let turn = 0; turn < 40; turn++) {
+      const line = await middleLine(page)
+      await page.mouse.wheel(0, -100)
+      await settle(page)
+      const moved = (await topOf(page, line.selector)) - line.top
+      expect(moved, `turn ${turn}`).toBeGreaterThan(-2)
+      expect(moved, `turn ${turn}`).toBeLessThan(102)
+      scrolled += moved
+    }
+    // Every turn counts: no file that drew swallowed one.
+    expect(scrolled).toBeGreaterThan(3500)
+  })
+
   test('a file folded with o, or by its mark, keeps its title in place', async ({ page, chatServer }) => {
     const { url } = await chatServer({ setup: longCanvas })
     const title = '#file-src_cc_ts .file-h'
@@ -190,6 +213,22 @@ test.describe('with all the layers', () => {
     await settle(page)
     const seen = await page.evaluate(line => document.querySelector(line)!.checkVisibility(), selector)
     await staysAt(page, seen ? selector : `article.file:has(${selector}) .file-h`, seen ? top : 0)
+  })
+
+  test('two keys pressed fast both land, after files above have drawn', async ({ page, chatServer }) => {
+    const { url } = await chatServer({ setup: longCanvas })
+    await open(page, url)
+    for (const keys of [
+      ['j', 'j'],
+      ['j', 'k'],
+      [']', ']'],
+    ]) {
+      for (const key of keys) await page.keyboard.press(key)
+      await settle(page)
+      const ring = await topOf(page, '.is-focused')
+      expect(ring).toBeGreaterThan(-2)
+      expect(ring).toBeLessThan(890)
+    }
   })
 
   test('an address typed in goes to what it names, once', async ({ page, chatServer }) => {

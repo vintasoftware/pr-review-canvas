@@ -26,6 +26,8 @@ interface Promised {
   sees?: string | null
   /** This is where it was. */
   keeps?: Seen | null
+  /** The wheel turned by this, and the line in the middle moved by no more. */
+  by?: number
   /** What the page now holds: its target, or what it kept. Null when the reader pressed or scrolled. */
   reads?: string | null
 }
@@ -339,7 +341,7 @@ for (const [view, settings] of Object.entries({
                 await page.mouse.wheel(0, Math.sign(by) * 100)
                 await nextFrame(page)
               }
-              return {}
+              return { by }
             },
             comment: async () => {
               const lines = await page.evaluate(() =>
@@ -446,7 +448,7 @@ for (const [view, settings] of Object.entries({
           else if (!['back', 'forward', 'visit'].includes(kind) && page.url() !== from) {
             entries.splice(++at, entries.length, { url: page.url(), left: null, shown: null })
           }
-          const { sees = null, keeps = null } = promised
+          const { sees = null, keeps = null, by } = promised
           if (sees !== null) {
             const now = await where(page, sees)
             expect(now.onScreen, `${told}: ${sees} is at ${now.top}`).toBe(true)
@@ -457,6 +459,15 @@ for (const [view, settings] of Object.entries({
             expect(
               now.atEnd || off < 4,
               `${told}: ${keeps.selector} was at ${keeps.top} and is at ${now.top}`
+            ).toBe(true)
+          }
+          if (by !== undefined && before !== null && before.top !== null) {
+            // Playwright can lose a turn of the wheel, on any page.
+            const now = (await where(page, before.selector)).top
+            const went = now === null ? Number.NaN : (before.top - now) * Math.sign(by)
+            expect(
+              went > -4 && went < Math.abs(by) + 4,
+              `${told}: ${before.selector} went from ${before.top} to ${now}`
             ).toBe(true)
           }
           reads = promised.reads ?? sees

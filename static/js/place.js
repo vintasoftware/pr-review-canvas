@@ -294,14 +294,14 @@ export function keepPlace(root, change, title = null) {
   /** @type {Element | null} */
   let row = line === null ? null : findRow(root, line.key, line.side, line.line)
   while (row !== null && drawnTop(row) === null) row = row.previousElementSibling
-  for (const place of [{ el: at, top }, { el: row, top: spot?.top ?? 0 }, ...around]) {
-    const { el } = place
-    if (el === undefined || el === null || drawnTop(el) === null) continue
-    do putAt(el, place.top)
-    while (drawCardsOnScreen(document) > 0)
-    break
+  const places = [{ el: at, top }, { el: row, top: spot?.top ?? 0 }, ...around]
+  const kept = places.find(({ el }) => el !== undefined && el !== null && drawnTop(el) !== null)
+  if (kept?.el) {
+    const { el, top: height } = kept
+    go(el, () => putAt(el, height), { openTarget: false, top: height })
+    // A section that starts above the window can grow there, between its start and what the reader sees.
+    if (height < 0) letGo()
   }
-  saveSoon()
   return result
 }
 
