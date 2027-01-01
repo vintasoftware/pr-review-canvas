@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, userInfo } from 'node:os'
 import { defineConfig, firefox, webkit, type BrowserType } from '@playwright/test'
 
 const viewport = { width: 1440, height: 900 }
@@ -9,6 +9,9 @@ const has = (browser: BrowserType) => !!process.env['CI'] || existsSync(browser.
 
 /** Each browser scrolls to an address, and makes up for a change above the window, in its own way. */
 const PLACE = ['place.spec.ts', 'place-walk.spec.ts']
+
+/** Root's Firefox starts only with a home folder that is root's, and the one of CI's container is not. */
+const env = { ...process.env, HOME: userInfo().homedir }
 
 export default defineConfig({
   testDir: './browser',
@@ -35,7 +38,11 @@ export default defineConfig({
       : []),
     ...(has(firefox)
       ? [
-          { name: 'firefox', testMatch: PLACE, use: { browserName: 'firefox' as const, viewport } },
+          {
+            name: 'firefox',
+            testMatch: PLACE,
+            use: { browserName: 'firefox' as const, viewport, launchOptions: { env } },
+          },
           // With no help from the browser, so that the page's own hold is what keeps a place.
           {
             name: 'no-anchoring',
@@ -43,7 +50,7 @@ export default defineConfig({
             use: {
               browserName: 'firefox' as const,
               viewport,
-              launchOptions: { firefoxUserPrefs: { 'layout.css.scroll-anchoring.enabled': false } },
+              launchOptions: { env, firefoxUserPrefs: { 'layout.css.scroll-anchoring.enabled': false } },
             },
           },
         ]

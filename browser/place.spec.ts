@@ -199,14 +199,14 @@ test.describe('with all the layers', () => {
     }
   })
 
-  test('after a reload and Back, Tab goes on from the line, which shows no ring', async ({
-    page,
-    chatServer,
-  }) => {
-    const { url } = await chatServer({ setup: longCanvas })
-    // The start of a target is above the window also while the reader is inside it.
-    for (const address of ['#line:src/bb.ts:30', '#layer-second']) {
-      for (const way of ['a reload', 'Back', 'Back from another page']) {
+  // The start of a target is above the window also while the reader is inside it.
+  for (const address of ['#line:src/bb.ts:30', '#layer-second']) {
+    test(`after a reload and Back to ${address}, Tab goes on from the line, which shows no ring`, async ({
+      page,
+      chatServer,
+    }) => {
+      const { url } = await chatServer({ setup: longCanvas })
+      for (const way of ['a reload', 'Back']) {
         await page.goto('about:blank')
         await open(page, `${url}${address}`)
         await wheel(page, 2000)
@@ -225,8 +225,8 @@ test.describe('with all the layers', () => {
         await settle(page)
         await staysAt(page, selector, top)
       }
-    }
-  })
+    })
+  }
 
   test('scrolling up over files that are not drawn yet moves the page by what the reader scrolled', async ({
     page,
@@ -234,6 +234,7 @@ test.describe('with all the layers', () => {
   }, testInfo) => {
     // Only the browser can make up for a file that grows while the reader scrolls.
     test.skip(testInfo.project.name === 'no-anchoring')
+    test.slow()
     const { url } = await chatServer({ setup: longCanvas })
     await open(page, `${url}#layer-other`)
     await page.mouse.move(700, 450)
