@@ -157,6 +157,26 @@ test.describe('with all the layers', () => {
     await staysAt(page, selector, top)
   })
 
+  test('after a reload, r marks the file at the top of the window, as before it', async ({
+    page,
+    chatServer,
+  }) => {
+    const { url } = await chatServer({ setup: longCanvas })
+    await open(page, `${url}#layer-second`)
+    // The next file goes across the middle of the window, where the line being read is.
+    await page.locator('#file-src_ed_ts').evaluate(el => {
+      window.scrollBy(0, Math.round(el.getBoundingClientRect().top - window.innerHeight / 2 + 50))
+    })
+    await settle(page)
+    await staysAt(page, '#file-src_ed_ts', page.viewportSize()!.height / 2 - 50)
+    await page.reload()
+    await expect(page.locator('#layer-other')).toBeAttached()
+    await settle(page)
+    await page.keyboard.press('r')
+    await expect(page.locator('#file-src_cc_ts')).toHaveClass(/is-reviewed/)
+    await expect(page.locator('#file-src_ed_ts')).not.toHaveClass(/is-reviewed/)
+  })
+
   test('the keys that scroll move the page at the first press, with a line of code in focus', async ({
     page,
     chatServer,

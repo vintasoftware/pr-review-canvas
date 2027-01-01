@@ -673,8 +673,11 @@ export function initPlace(root, opts) {
     // One point at a time a plain link lands on its stop.
     if (inStops() && linkTarget(window.location.hash, root) === null) return
     const { top } = el.getBoundingClientRect()
-    if (back === null || (top > -SAME && top < window.innerHeight)) focusOn(el)
-    else focusOn(back, false)
+    if (back === null || (top > -SAME && top < window.innerHeight)) return focusOn(el)
+    focusOn(back, false)
+    // The line shows no ring, so `r` and the other keys must not act on its file: they go on from the target, or
+    // from the card at the top of the screen while the target is off it.
+    landOn(el, false)
   }
 
   const redraw = () => {
