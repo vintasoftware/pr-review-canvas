@@ -90,7 +90,7 @@ function linkifyPaths(root, paths) {
   if (paths.size === 0) {
     return
   }
-  const re = /((?:[\p{L}\p{M}\p{N}_@.-]+\/)+[\p{L}\p{M}\p{N}_@.-]+\.[\w-]+):(\d+)(?:-(\d+))?/gu
+  const re = /((?:[\w@.-]+\/)+[\w@.-]+\.[\w-]+):(\d+)(?:-(\d+))?/g
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   /** @type {Text[]} */
   const texts = []
