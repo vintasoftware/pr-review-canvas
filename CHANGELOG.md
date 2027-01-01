@@ -18,7 +18,7 @@
 - Scrolling up over a long file that is not drawn yet, such as after a link, no longer jumps to the start of
   that file.
 - The wheel, Page Down, Space and the arrow keys scroll the page at once while the pointer or the focus is on
-  code. In Firefox they did nothing there.
+  code. In Firefox the keys did nothing there, and the wheel started late.
 - A layer or a file that you opened or closed stays so through a reload and **refresh**. Before, only the one
   that the address names stayed open.
 - `o`, and a mark that closes a file, keep the file's title in place.
