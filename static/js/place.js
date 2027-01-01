@@ -105,7 +105,9 @@ export function focusOn(el, ringed) {
   if (!el.hasAttribute('tabindex')) {
     el.tabIndex = -1
   }
-  el.focus({ preventScroll: true })
+  /** @type {FocusOptions & { focusVisible: boolean | undefined }} TypeScript does not list `focusVisible` yet. */
+  const options = { preventScroll: true, focusVisible: ringed }
+  el.focus(options)
   landOn(el, ringed)
 }
 
@@ -246,12 +248,12 @@ function spotOf(el = readingElement()) {
 /**
  * Puts the element of a spot back at its height. A line is looked up by its number: in the split layout a removed
  * line shares the row, and the id, of the line that replaced it. When the line is gone, the nearest one of its
- * file stands for it, or the file's card. False when the page has none of them.
+ * file stands for it, or the file's card. Returns what it put back, or null when the page has none of them.
  * @param {ParentNode} root
  * @param {Spot | null | undefined} spot
  */
 function restore(root, spot) {
-  if (spot === null || spot === undefined) return false
+  if (spot === null || spot === undefined) return null
   const line = parseLineId(spot.id)
   /** @type {Element | null | undefined} */
   let el
@@ -262,10 +264,10 @@ function restore(root, spot) {
     cards.forEach(drawCard)
     el = nearestRow(root, line.key, line.side, line.line)?.row ?? cards[0]
   }
-  if (el === null || el === undefined) return false
+  if (!(el instanceof HTMLElement)) return null
   const target = el
   go(target, () => putAt(target, spot.top), { openTarget: false, top: spot.top })
-  return true
+  return target
 }
 
 /**
@@ -655,7 +657,8 @@ export function initPlace(root, opts) {
 
   /**
    * Back, Forward, an address typed in, and a canvas that just opened: goes where the entry was left, or on a
-   * first visit to what its address names. Either way that is highlighted and takes the focus.
+   * first visit to what its address names. Either way that is highlighted. It takes the focus too, unless the
+   * reader had scrolled on from it: then their line does, with no ring, or the next `Tab` would leave it.
    */
   const arrive = () => {
     letGo()
@@ -663,12 +666,15 @@ export function initPlace(root, opts) {
     const el = target !== null && sectionOf(root, target.el) !== null ? target.el : null
     // One point at a time the address names the stop, which shows before the place in it is found.
     if (inStops() && el !== null) revealInPoints(el)
-    const left = restore(root, window.history.state?.spot)
+    const back = restore(root, window.history.state?.spot)
     if (target === null || el === null) return
-    if (!left) land(target)
+    if (back === null) land(target)
     flash(el)
     // One point at a time a plain link lands on its stop.
-    if (!inStops() || linkTarget(window.location.hash, root) !== null) focusOn(el)
+    if (inStops() && linkTarget(window.location.hash, root) === null) return
+    const { top } = el.getBoundingClientRect()
+    if (back === null || (top > -SAME && top < window.innerHeight)) focusOn(el)
+    else focusOn(back, false)
   }
 
   const redraw = () => {
@@ -910,7 +916,7 @@ export function initPlace(root, opts) {
      */
     open(left) {
       openByHand(root, (left ?? window.history.state)?.open ?? {})
-      if (restore(root, left?.spot)) return
+      if (restore(root, left?.spot) !== null) return
       if (window.location.hash !== '' || window.history.state?.spot) arrive()
     },
     redraw,

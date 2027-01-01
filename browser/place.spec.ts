@@ -157,6 +157,35 @@ test.describe('with all the layers', () => {
     await staysAt(page, selector, top)
   })
 
+  test('after a reload and Back, Tab goes on from the line, which shows no ring', async ({
+    page,
+    chatServer,
+  }) => {
+    const { url } = await chatServer({ setup: longCanvas })
+    // The start of a target is above the window also while the reader is inside it.
+    for (const address of ['#line:src/bb.ts:30', '#layer-second']) {
+      for (const way of ['a reload', 'Back', 'Back from another page']) {
+        await page.goto('about:blank')
+        await open(page, `${url}${address}`)
+        await wheel(page, 2000)
+        const { selector, top } = await middleLine(page)
+        await COMES_BACK[way]!(page)
+        await settle(page)
+        await staysAt(page, selector, top)
+        const line = page.locator(selector)
+        await expect(line).toBeFocused()
+        // Only code can focus it: it is no stop of its own for Tab.
+        await expect(line).toHaveAttribute('tabindex', '-1')
+        await expect(line).toHaveCSS('outline-style', 'none')
+        await expect(page.locator('.is-focused')).toHaveCount(0)
+        await expect(line).not.toHaveClass(/is-target/)
+        await page.keyboard.press('Tab')
+        await settle(page)
+        await staysAt(page, selector, top)
+      }
+    }
+  })
+
   test('scrolling up over files that are not drawn yet moves the page by what the reader scrolled', async ({
     page,
     chatServer,
