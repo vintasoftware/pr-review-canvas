@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { emptyState } from '../../src/contract/state.js'
 import { PACKAGE_ROOT } from '../../src/server/context.js'
-import { syntheticArtifact } from '../../src/testing/synthetic.js'
+import { RUN_PATH_MARKS, syntheticArtifact } from '../../src/testing/synthetic.js'
 import { followLink } from './deep-link.js'
 import { renderLayers } from './layers.js'
 import { buildNavOrder, layerOf, readingItem, step } from './nav.js'
@@ -24,6 +24,7 @@ describe('buildNavOrder', () => {
         layerKey: 'run-path',
         key: 'run-path',
         other: false,
+        marks: RUN_PATH_MARKS,
       },
       {
         kind: 'file',
@@ -34,6 +35,7 @@ describe('buildNavOrder', () => {
         path: 'src/app.ts',
         isTest: false,
         other: false,
+        marks: RUN_PATH_MARKS.slice(0, 1),
       },
       {
         kind: 'file',
@@ -44,6 +46,7 @@ describe('buildNavOrder', () => {
         path: 'src/new-name.ts',
         isTest: false,
         other: false,
+        marks: RUN_PATH_MARKS.slice(1, 2),
       },
       {
         kind: 'file',
@@ -54,8 +57,17 @@ describe('buildNavOrder', () => {
         path: 'src/app.test.ts',
         isTest: true,
         other: false,
+        marks: RUN_PATH_MARKS.slice(2, 3),
       },
-      { kind: 'layer', id: 'layer-other', layerId: 'other', layerKey: 'other', key: 'other', other: true },
+      {
+        kind: 'layer',
+        id: 'layer-other',
+        layerId: 'other',
+        layerKey: 'other',
+        key: 'other',
+        other: true,
+        marks: ['src/app.ts:modified#2', 'src/new.ts:added#1', 'src/gone.ts:deleted#1'],
+      },
       {
         kind: 'file',
         id: 'file-src_app_ts-other',
@@ -65,6 +77,7 @@ describe('buildNavOrder', () => {
         path: 'src/app.ts',
         isTest: false,
         other: true,
+        marks: ['src/app.ts:modified#2'],
       },
       {
         kind: 'file',
@@ -75,6 +88,7 @@ describe('buildNavOrder', () => {
         path: 'src/new.ts',
         isTest: false,
         other: true,
+        marks: ['src/new.ts:added#1'],
       },
       {
         kind: 'file',
@@ -85,6 +99,7 @@ describe('buildNavOrder', () => {
         path: 'src/gone.ts',
         isTest: false,
         other: true,
+        marks: ['src/gone.ts:deleted#1'],
       },
     ])
   })

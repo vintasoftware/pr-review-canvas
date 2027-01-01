@@ -17,8 +17,10 @@ import {
   HEAD_SHA,
   MARKDOWN_BLOBS,
   publishedSyntheticArtifact,
+  RUN_PATH_MARKS,
   SYNTHETIC_DIFF,
 } from '../src/testing/synthetic.js'
+import { withMarks } from '../static/js/progress.js'
 import type { BrowserGithub } from './github-client.js'
 import { browserState } from './review-state.js'
 import { createViewerApi } from './viewer-api.js'
@@ -390,31 +392,33 @@ it('keeps review marks per canvas, and dismissals and hidden threads, in the bro
   const { call } = viewer({ comments: [canvasComment(manifest())] })
   // Each mark names the canvas on the page, as the page sends it.
   const marked = (
-    await call('PUT', '/api/prs/42/reviewed/layer:run-path', {
+    await call('PUT', '/api/prs/42/reviewed', {
+      marks: RUN_PATH_MARKS,
       reviewed: true,
       canvasSha: HEAD_SHA,
       canvasMergeBaseSha: BASE_SHA,
     })
   ).body as StateResponse
-  expect(marked.state.reviewed).toEqual({ 'layer:run-path': true })
+  expect(marked.state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
   expect(marked.state.reviewedCanvasSha).toBe(HEAD_SHA)
 
   await call('PUT', '/api/prs/42/points/fp-1/dismissed', { dismissed: true })
   await call('PUT', '/api/prs/42/threads/1001/hidden', { hidden: true })
   const { state } = (await call('GET', '/api/prs/42')).body as PrBundle
-  expect(state.reviewed).toEqual({ 'layer:run-path': true })
+  expect(state.reviewed).toEqual(withMarks({}, RUN_PATH_MARKS, true))
   expect(state.dismissed).toEqual({ 'fp-1': { at: now().toISOString() } })
   expect(state.hiddenThreads).toEqual({ '1001': { at: now().toISOString() } })
 
   // A mark made on another canvas starts the marks again.
   const other = (
-    await call('PUT', '/api/prs/42/reviewed/layer:tests', {
+    await call('PUT', '/api/prs/42/reviewed', {
+      marks: ['src/new.ts:added#1'],
       reviewed: true,
       canvasSha: OLD_HEAD,
       canvasMergeBaseSha: BASE_SHA,
     })
   ).body as StateResponse
-  expect(other.state.reviewed).toEqual({ 'layer:tests': true })
+  expect(other.state.reviewed).toEqual({ 'src/new.ts:added#1': true })
 })
 
 it("asks GitHub a signed-in reader's login once per token, so a mark waits on no request", async () => {
@@ -423,7 +427,8 @@ it("asks GitHub a signed-in reader's login once per token, so a mark waits on no
   const asked = () => calls.filter(c => c === 'user').length
   expect(asked()).toBe(1)
   const before = calls.length
-  await call('PUT', '/api/prs/42/reviewed/layer:run-path', {
+  await call('PUT', '/api/prs/42/reviewed', {
+    marks: RUN_PATH_MARKS,
     reviewed: true,
     canvasSha: HEAD_SHA,
     canvasMergeBaseSha: BASE_SHA,
@@ -724,22 +729,12 @@ it('puts a verdict on the head in a second review when the pending review began 
   await call('POST', '/api/prs/42/pending', { path: 'src/app.ts', line: 2, side: 'new', body: 'Why b?' })
   // A push after the review began: GitHub moved the draft, the review keeps its first commit.
   pending.github.headSha = HEAD_SHA
-  await call('PUT', '/api/prs/42/reviewed/layer:run-path', {
+  await call('PUT', '/api/prs/42/reviewed', {
+    marks: RUN_PATH_MARKS,
     reviewed: true,
     canvasSha: HEAD_SHA,
     canvasMergeBaseSha: BASE_SHA,
   })
-  const layers = (((await call('GET', '/api/prs/42')).body as PrBundle).artifact?.layers ?? []).map(
-    l => l.key
-  )
-  for (const layer of layers) {
-    await call('PUT', `/api/prs/42/reviewed/layer:${layer}`, {
-      reviewed: true,
-      canvasSha: HEAD_SHA,
-      canvasMergeBaseSha: BASE_SHA,
-    })
-  }
-
   expect(((await call('GET', '/api/prs/42')).body as PrBundle).comments.pendingReview).toBe(true)
   const sent = await call('POST', '/api/prs/42/review', { event: 'REQUEST_CHANGES', body: 'Not yet.' })
   // The drafts went out as a comment, as GitHub held them; the verdict did not.
@@ -1355,8 +1350,7 @@ it('keeps the marks across canvases the reader never opened, and through a mark 
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
   } as unknown as Storage
-  const APP = 'layer:run-path/file:src_app_ts'
-  const APP_TEST = 'layer:run-path/file:src_app_test_ts'
+  const [APP, , APP_TEST] = RUN_PATH_MARKS as [string, string, string]
   /** A visit in this browser while the pull request's head is `sha`, whose diff is `diff`. */
   const visit = (sha: string, diff: string, diffs: Record<string, Error> = {}) => {
     const { gh, calls } = fakeGithub({
@@ -1372,7 +1366,6 @@ it('keeps the marks across canvases the reader never opened, and through a mark 
       gh,
       state: createStateStore(kept, now),
       learn: artifact => kept.learn(artifact),
-      markedCanvas: (key, marked) => kept.markedCanvas(key, marked),
       now,
     })
     const call = (method: string, path: string, body: unknown = null) =>
@@ -1381,9 +1374,9 @@ it('keeps the marks across canvases the reader never opened, and through a mark 
       calls,
       call,
       open: async () => (await call('GET', '/api/prs/42')).body as PrBundle,
-      mark: async (id: string) => {
-        const mark = { reviewed: true, canvasSha: sha, canvasMergeBaseSha: BASE_SHA }
-        return ((await call('PUT', `/api/prs/42/reviewed/${id}`, mark)).body as StateResponse).state.reviewed
+      mark: async (mark: string) => {
+        const body = { marks: [mark], reviewed: true, canvasSha: sha, canvasMergeBaseSha: BASE_SHA }
+        return ((await call('PUT', '/api/prs/42/reviewed', body)).body as StateResponse).state.reviewed
       },
     }
   }
@@ -1399,8 +1392,8 @@ it('keeps the marks across canvases the reader never opened, and through a mark 
   const limited = visit(...pushed, { [markedDiff]: new Error('HTTP 403: rate limit used up') })
   const refusal = { status: 502, body: { error: { message: 'HTTP 403: rate limit used up' } } }
   expect(await limited.call('GET', '/api/prs/42')).toMatchObject(refusal)
-  const mark = { reviewed: true, canvasSha: pushed[0], canvasMergeBaseSha: BASE_SHA }
-  expect(await limited.call('PUT', `/api/prs/42/reviewed/${APP}`, mark)).toMatchObject(refusal)
+  const mark = { marks: [APP], reviewed: true, canvasSha: pushed[0], canvasMergeBaseSha: BASE_SHA }
+  expect(await limited.call('PUT', '/api/prs/42/reviewed', mark)).toMatchObject(refusal)
   // When GitHub no longer has it, the page opens without them.
   const gone = visit(...pushed, { [markedDiff]: new Error('HTTP 404: Not Found') })
   expect((await gone.open()).state.reviewed).toEqual({})

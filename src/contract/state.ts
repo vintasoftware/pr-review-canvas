@@ -35,11 +35,9 @@ export const ChatThreadSchema = z.object({
 export type ChatThread = z.infer<typeof ChatThreadSchema>
 
 /**
- * Version 1 keyed a reviewed mark by the layer's position in the canvas (`layer:layer-2`). Marks
- * are keyed by the layer's own key now, so a regenerated canvas that reorders its layers keeps
- * them straight, and the old positional marks cannot be translated without the canvas they were
- * made on. They are dropped; the rest of the file (dismissals, posted comments, chat threads)
- * carries over untouched.
+ * Version 1 keyed a reviewed mark by the layer's position in the canvas (`layer:layer-2`), which
+ * says nothing without the canvas it was made on. Those marks are dropped; the rest of the file
+ * (dismissals, posted comments, chat threads) carries over untouched.
  */
 const dropPositionalMarks = (raw: unknown): unknown => {
   if (raw === null || typeof raw !== 'object') {
@@ -61,6 +59,10 @@ export const PrStateSchema = z.preprocess(
      * when two of its requests overlap. Absent in state files of older tool versions.
      */
     rev: z.number().int().nonnegative().optional(),
+    /**
+     * The chunks the reviewer read, each as `<path>:<status>#<n>` (`marksOf` in `progress.js`). Older
+     * tool versions wrote ids of layers and files here, which no chunk has, so they count for nothing.
+     */
     reviewed: z.record(z.string(), z.literal(true)),
     /**
      * The commit of the canvas the reviewed marks were made on: the head, or the commit a carried-over
@@ -69,9 +71,8 @@ export const PrStateSchema = z.preprocess(
      */
     reviewedCanvasSha: z.string().optional(),
     /**
-     * The merge base that canvas's diff ran from. A canvas generated again for its commit after the
-     * pull request moved to another base describes another diff, so the marks start again. Absent
-     * in state files of older tool versions, whose marks count for the canvas's diff, whichever it is.
+     * The merge base that canvas's diff ran from: the same commit from another one is another diff.
+     * Absent in state files of older tool versions.
      */
     reviewedMergeBaseSha: z.string().optional(),
     hiddenThreads: z.record(z.string(), z.object({ at: z.string() })),

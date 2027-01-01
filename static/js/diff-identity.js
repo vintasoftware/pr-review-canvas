@@ -69,19 +69,12 @@ export function draftsByCommit(pending, on) {
 }
 
 /**
- * Whether the stored review marks were made on this canvas diff. Marks of an older tool version
- * name no merge base, and count for the canvas's diff, whichever it is.
+ * Whether the stored review marks were made on this canvas diff.
  * @param {Pick<PrState, 'reviewedCanvasSha' | 'reviewedMergeBaseSha'>} state
  * @param {Diff} canvas
  */
 export function marksOn(state, canvas) {
-  return (
-    state.reviewedCanvasSha !== undefined &&
-    sameDiff(
-      { headSha: state.reviewedCanvasSha, mergeBaseSha: state.reviewedMergeBaseSha ?? canvas.mergeBaseSha },
-      canvas
-    )
-  )
+  return state.reviewedCanvasSha === canvas.headSha && state.reviewedMergeBaseSha === canvas.mergeBaseSha
 }
 
 /**

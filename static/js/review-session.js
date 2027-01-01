@@ -12,6 +12,7 @@
 /** @typedef {import('./contract-types.js').ReviewComment} ReviewComment */
 import { marksOn } from './diff-identity.js'
 import { setPendingOnHost } from './host.js'
+import { withMarks } from './progress.js'
 import {
   addPending,
   deletePending,
@@ -72,8 +73,6 @@ function withDefaults(overrides) {
     ...overrides,
   }
 }
-
-export { reviewedId } from './keys.js'
 
 /** @param {SessionOptions} options */
 export function createReviewSession(options) {
@@ -209,9 +208,9 @@ export function createReviewSession(options) {
 
   /**
    * @param {PrState} current
-   * @param {'reviewed' | 'dismissed' | 'hiddenThreads'} field
+   * @param {'dismissed' | 'hiddenThreads'} field
    * @param {string} key
-   * @param {{ at: string, reason?: string | undefined } | true | undefined} value undefined removes the key
+   * @param {{ at: string, reason?: string | undefined } | undefined} value undefined removes the key
    */
   const withEntry = (current, field, key, value) => {
     const next = { ...current[field] }
@@ -261,21 +260,18 @@ export function createReviewSession(options) {
     pathForKey(key) {
       return keyToPath.get(key)
     },
-    /** @param {string} id */
-    isReviewed(id) {
-      return state.reviewed[id] === true
-    },
     /**
-     * @param {string} id
+     * Makes or takes back the marks of one card, in one request.
+     * @param {string[]} marks
      * @param {boolean} reviewed
      */
-    setReviewed(id, reviewed) {
-      const before = state.reviewed[id]
+    setReviewed(marks, reviewed) {
+      const changed = marks.filter(mark => (state.reviewed[mark] === true) !== reviewed)
       return change(
-        current => withEntry(current, 'reviewed', id, reviewed ? true : undefined),
-        current => withEntry(current, 'reviewed', id, before),
+        current => ({ ...current, reviewed: withMarks(current.reviewed, changed, reviewed) }),
+        current => ({ ...current, reviewed: withMarks(current.reviewed, changed, !reviewed) }),
         () =>
-          api.putReviewed(options.prNumber, id, reviewed, {
+          api.putReviewed(options.prNumber, marks, reviewed, {
             headSha: options.headSha,
             mergeBaseSha: options.mergeBaseSha,
             ...(options.canvasSha === undefined ? {} : { canvasSha: options.canvasSha }),

@@ -1,7 +1,8 @@
 // @ts-check
 import { describe, expect, it } from 'vitest'
 import { emptyState } from '../../src/contract/state.js'
-import { syntheticArtifact } from '../../src/testing/synthetic.js'
+import { APP_MARK, RUN_PATH_MARKS, syntheticArtifact } from '../../src/testing/synthetic.js'
+import { withMarks } from './progress.js'
 import { changedFiles, fileReviewed, fileTree, sharedFolders } from './file-tree.js'
 
 const artifact = syntheticArtifact()
@@ -47,16 +48,16 @@ describe('changedFiles', () => {
     expect(byPath.get('assets/logo.png')?.parts).toEqual([])
   })
 
-  it('reads the reviewed marks of a card or of its whole layer, and drops the points acted on', () => {
+  it('reads the reviewed marks of each part, and drops the points acted on', () => {
     const marked = {
       ...state,
-      reviewed: { 'layer:other/file:src_app_ts': /** @type {const} */ (true) },
+      reviewed: withMarks({}, ['src/app.ts:modified#2'], true),
       dismissed: { 'fp-1': { at: 'x' } },
     }
     const app = changedFiles(artifact, artifact.files, marked).find(f => f.path === 'src/app.ts')
     expect(app?.parts.map(p => p.reviewed)).toEqual([false, true])
     expect(app?.points.map(p => p.id)).toEqual(['p-2'])
-    const layer = { ...state, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const layer = { ...state, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     const again = changedFiles(artifact, artifact.files, layer).find(f => f.path === 'src/app.ts')
     expect(again?.parts.map(p => p.reviewed)).toEqual([true, false])
   })
@@ -76,20 +77,20 @@ describe('changedFiles', () => {
 })
 
 describe('fileReviewed', () => {
-  /** @param {Record<string, true>} reviewed */
-  const reviewedOf = (reviewed, path = 'src/app.ts') => {
+  /** @param {string[]} marks */
+  const reviewedOf = (marks, path = 'src/app.ts') => {
+    const reviewed = withMarks({}, marks, true)
     const file = changedFiles(artifact, artifact.files, { ...state, reviewed }).find(f => f.path === path)
     return file === undefined ? undefined : fileReviewed(file)
   }
 
   it('counts the parts in semantic layers, never the Other layer', () => {
-    expect(reviewedOf({})).toBe(false)
-    expect(reviewedOf({ 'layer:other/file:src_app_ts': true })).toBe(false)
-    expect(reviewedOf({ 'layer:run-path/file:src_app_ts': true })).toBe(true)
-    expect(reviewedOf({ 'layer:run-path': true })).toBe(true)
+    expect(reviewedOf([])).toBe(false)
+    expect(reviewedOf(['src/app.ts:modified#2'])).toBe(false)
+    expect(reviewedOf([APP_MARK])).toBe(true)
     // A file held only by the Other layer, or by none, is neither reviewed nor not.
-    expect(reviewedOf({ 'layer:other/file:src_gone_ts': true }, 'src/gone.ts')).toBeNull()
-    expect(reviewedOf({}, 'assets/logo.png')).toBeNull()
+    expect(reviewedOf(['src/gone.ts:deleted#1'], 'src/gone.ts')).toBeNull()
+    expect(reviewedOf([], 'assets/logo.png')).toBeNull()
   })
 
   it('waits for every part of a file split across semantic layers', () => {
@@ -107,16 +108,18 @@ describe('fileReviewed', () => {
         },
       ],
     }
-    /** @param {Record<string, true>} reviewed */
-    const app = reviewed =>
-      changedFiles(split, split.files, { ...state, reviewed }).find(f => f.path === 'src/app.ts')
-    expect(app({})?.parts.map(p => [p.layer.key, p.index, p.cardId])).toEqual([
+    /** @param {string[]} marks */
+    const app = (...marks) =>
+      changedFiles(split, split.files, { ...state, reviewed: withMarks({}, marks, true) }).find(
+        f => f.path === 'src/app.ts'
+      )
+    expect(app()?.parts.map(p => [p.layer.key, p.index, p.cardId])).toEqual([
       ['run-path', 0, 'file-src_app_ts'],
       ['more', 1, 'file-src_app_ts-more'],
     ])
-    const half = app({ 'layer:more/file:src_app_ts': true })
+    const half = app('src/app.ts:modified#2')
     expect(half === undefined ? undefined : fileReviewed(half)).toBe(false)
-    const both = app({ 'layer:more/file:src_app_ts': true, 'layer:run-path': true })
+    const both = app('src/app.ts:modified#2', APP_MARK)
     expect(both === undefined ? undefined : fileReviewed(both)).toBe(true)
   })
 })

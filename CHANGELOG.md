@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Marks made before this update are gone. A review now remembers each chunk you read, so mark again what
+  you had read. Dismissals, drafts and the rest stay.
+- Marking a layer reviewed marks its files, which show as reviewed when you open the layer again. When a
+  new canvas changes one of them, only that file opens again. A layer that only loses a file stays
+  reviewed. The button under its files shows only while it is not reviewed.
+- Code you never read could show as reviewed: when a new canvas moved another chunk of a file into a
+  layer you had marked, your mark covered the new chunk too, and two files of a layer such as `a-b.ts` and
+  `a_b.ts` shared one mark. Each chunk now needs its own.
 - An address that names a layer, a point or a file opens the canvas there: after a reload, from a copied
   address, or with Back from another page. With all the layers showing, the page stayed at its top. One
   layer at a time, a point or a file inside the layer stayed out of sight.
@@ -17,12 +25,13 @@
   undo. Before, Back could seem to do nothing.
 - On a canvas with no attention points, **Read by attention points** keeps showing one section at a time
   after a click in the rail, Back or Forward. Before, the page switched to the layers.
-- Code you never read could show as reviewed: when the canvas of a new commit moved another chunk of a
-  file into a layer where you had marked that file, your mark covered the new chunk too. Such a mark is
-  now dropped.
+- A file whose name ends in a space was listed under the name without it, so it was mixed up with a file
+  of that name. The same happened to a binary, renamed or mode-only file in a folder whose name ends in
+  ` b`, and, with `diff.noprefix` in your git settings, to files in a folder with a one-letter name. Generate
+  the canvas again to see such a file under its own name.
 - Review marks no longer disappear when the author generated canvases that your machine never had, used
-  `--force` on a new commit, or rebased. A file keeps its mark while its diff stays the same and its
-  layer shows no new chunk of it.
+  `--force`, rebased, or moved the pull request to another base, nor when a new canvas renames a layer or
+  moves a file to another one. A file keeps its marks while its diff stays the same.
 - `d`, `r`, `R`, `o`, `c` and `a` no longer act on an item that is scrolled off screen or hidden. With no
   item in focus on screen, they act on the card at the top of the screen, where the step keys already
   started: `r` marks that file reviewed, and `d` does nothing.

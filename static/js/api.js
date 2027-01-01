@@ -143,20 +143,21 @@ export function fetchState(prNumber, opts = {}) {
 
 /**
  * @param {ReviewKey} prNumber
- * @param {string} id `layer:<id>` or `layer:<id>/file:<key>`
+ * @param {string[]} marks
  * @param {boolean} reviewed
  * @param {{ headSha?: string, mergeBaseSha?: string, canvasSha?: string, canvasMergeBaseSha?: string, fetchImpl?: typeof fetch }} [opts]
  * @returns {Promise<import('./contract-types.js').StateResponse>}
  */
-export function putReviewed(prNumber, id, reviewed, opts = {}) {
+export function putReviewed(prNumber, marks, reviewed, opts = {}) {
   const body = {
+    marks,
     reviewed,
     ...(opts.headSha === undefined ? {} : { headSha: opts.headSha }),
     ...(opts.mergeBaseSha === undefined ? {} : { mergeBaseSha: opts.mergeBaseSha }),
     ...(opts.canvasSha === undefined ? {} : { canvasSha: opts.canvasSha }),
     ...(opts.canvasMergeBaseSha === undefined ? {} : { canvasMergeBaseSha: opts.canvasMergeBaseSha }),
   }
-  return fetchJson(`/api/prs/${prNumber}/reviewed/${id}`, {
+  return fetchJson(`/api/prs/${prNumber}/reviewed`, {
     method: 'PUT',
     body,
     fetchImpl: opts.fetchImpl,

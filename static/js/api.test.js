@@ -294,20 +294,20 @@ describe('the review routes', () => {
   it('builds the url, the method, and the body of every state call', async () => {
     const f = fakeFetch(200, { prNumber: 42, state: {} })
     await fetchState(42, { fetchImpl: f.impl })
-    await putReviewed(42, 'layer:layer-1/file:src_app_ts', true, { fetchImpl: f.impl })
+    await putReviewed(42, ['src/app.ts:modified#1'], true, { fetchImpl: f.impl })
     await putDismissed(42, 'fp/1', true, { fetchImpl: f.impl })
     await putDismissed(42, 'fp-2', false, { reason: 'fine', fetchImpl: f.impl })
     await putThreadHidden(42, 1001, true, { fetchImpl: f.impl })
     expect(f.calls.map(c => [c.init?.method, c.url])).toEqual([
       ['GET', '/api/prs/42/state'],
-      ['PUT', '/api/prs/42/reviewed/layer:layer-1/file:src_app_ts'],
+      ['PUT', '/api/prs/42/reviewed'],
       ['PUT', '/api/prs/42/points/fp%2F1/dismissed'],
       ['PUT', '/api/prs/42/points/fp-2/dismissed'],
       ['PUT', '/api/prs/42/threads/1001/hidden'],
     ])
     expect(f.calls.map(c => c.init?.body)).toEqual([
       undefined,
-      '{"reviewed":true}',
+      '{"marks":["src/app.ts:modified#1"],"reviewed":true}',
       '{"dismissed":true}',
       '{"dismissed":false,"reason":"fine"}',
       '{"hidden":true}',
@@ -512,11 +512,17 @@ describe('streamChat', () => {
 
 it('pins reviewed-state writes to the selected canvas commit', async () => {
   const f = fakeFetch(200, {})
-  await putReviewed(42, 'layer:1', true, { headSha: 'abc123', fetchImpl: f.impl })
-  expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({ reviewed: true, headSha: 'abc123' })
+  const marks = ['src/app.ts:modified#1']
+  await putReviewed(42, marks, true, { headSha: 'abc123', fetchImpl: f.impl })
+  expect(JSON.parse(String(f.calls[0]?.init?.body))).toEqual({ marks, reviewed: true, headSha: 'abc123' })
   const diff = { mergeBaseSha: 'b'.repeat(40), canvasSha: 'c'.repeat(40), canvasMergeBaseSha: 'd'.repeat(40) }
-  await putReviewed(42, 'layer:1', true, { headSha: 'abc123', ...diff, fetchImpl: f.impl })
-  expect(JSON.parse(String(f.calls[1]?.init?.body))).toEqual({ reviewed: true, headSha: 'abc123', ...diff })
+  await putReviewed(42, marks, true, { headSha: 'abc123', ...diff, fetchImpl: f.impl })
+  expect(JSON.parse(String(f.calls[1]?.init?.body))).toEqual({
+    marks,
+    reviewed: true,
+    headSha: 'abc123',
+    ...diff,
+  })
 })
 
 it('streams chat using the browser fetch when no override is supplied', async () => {
@@ -544,7 +550,7 @@ it('sends a pending-review lifecycle and resolution through the default fetch wi
     const answer = await api.putSettled(42, 'point/one', { settled: true, reason: 'covered', comment: false })
     expect(answer.issueComments).toEqual([])
     await api.fetchCheckouts()
-    await api.putReviewed(42, 'layer:run', true, { canvasSha: 'basis' })
+    await api.putReviewed(42, ['a.ts:modified#1'], true, { canvasSha: 'basis' })
     expect(f.calls.map(c => [c.url, c.init?.method])).toEqual([
       ['/api/prs/42/pending', 'POST'],
       ['/api/prs/42/pending/id%2Fwith%20spaces', 'PATCH'],
@@ -552,10 +558,14 @@ it('sends a pending-review lifecycle and resolution through the default fetch wi
       ['/api/prs/42/pending', 'DELETE'],
       ['/api/prs/42/points/point%2Fone/settled', 'PUT'],
       ['/api/checkouts', 'GET'],
-      ['/api/prs/42/reviewed/layer:run', 'PUT'],
+      ['/api/prs/42/reviewed', 'PUT'],
     ])
     expect(JSON.parse(String(f.calls[1]?.init?.body))).toEqual({ body: 'edited' })
-    expect(JSON.parse(String(f.calls.at(-1)?.init?.body))).toEqual({ reviewed: true, canvasSha: 'basis' })
+    expect(JSON.parse(String(f.calls.at(-1)?.init?.body))).toEqual({
+      marks: ['a.ts:modified#1'],
+      reviewed: true,
+      canvasSha: 'basis',
+    })
   } finally {
     vi.unstubAllGlobals()
   }

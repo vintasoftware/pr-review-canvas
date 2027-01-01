@@ -28,7 +28,7 @@ import {
   requireSameDiff,
   signOffOnStaleCanvas,
 } from '../../review/sign-off-guards.js'
-import { isReviewedId } from '../../store/state-store.js'
+import { MARK_RE } from '../../store/state-store.js'
 import { draftsByCommit, marksOn } from '../../../static/js/diff-identity.js'
 import type { Derived, DiffedCommit } from '../../store/derived-store.js'
 import { LOCAL_CAPABILITIES, type PrLoader } from '../bundle.js'
@@ -37,6 +37,8 @@ import { AppError } from '../errors.js'
 import { parseTargetKey, requirePrNumber } from './params.js'
 
 const ReviewedBodySchema = z.object({
+  /** The marks of one card: a file's, or those of every file of a layer. */
+  marks: z.array(z.string().regex(MARK_RE)).min(1),
   reviewed: z.boolean(),
   ...PageDiffShape,
   /**
@@ -235,18 +237,13 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     return c.json(stateBody(key, await ctx.state.read(key)))
   })
 
-  api.put('/prs/:n/reviewed/:id{.+}', async c => {
+  api.put('/prs/:n/reviewed', async c => {
     const key = parseTargetKey(c.req.param('n'))
-    const id = c.req.param('id')
-    if (!isReviewedId(id)) {
-      throw new AppError(
-        'BAD_REQUEST',
-        `not a reviewed id: ${id}`,
-        400,
-        'use layer:<id> or layer:<id>/file:<key>'
-      )
-    }
-    const body = await readBody(c.req.raw, ReviewedBodySchema, '{ "reviewed": true }')
+    const body = await readBody(
+      c.req.raw,
+      ReviewedBodySchema,
+      '{ "marks": ["<path>:<status>#<n>"], "reviewed": true }'
+    )
     // A mark is made against the canvas on screen, which for a local review is the snapshot the
     // page was drawn from, not whatever the working tree holds a keystroke later.
     const pr = await loader.currentTarget(key)
@@ -273,7 +270,8 @@ export function reviewRoutes(ctx: AppContext, loader: PrLoader): Hono {
     // The first mark on a canvas adopts the marks that followed onto it, so the page's carried ticks
     // survive the write instead of being replaced.
     const carried = await adoptedMarks(ctx, key, canvas)
-    return c.json(stateBody(key, await ctx.state.setReviewed(key, id, body.reviewed, { canvas, carried })))
+    const { marks, reviewed } = body
+    return c.json(stateBody(key, await ctx.state.setReviewed(key, marks, reviewed, { canvas, carried })))
   })
 
   api.put('/prs/:n/points/:fingerprint/dismissed', async c => {

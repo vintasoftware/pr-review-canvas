@@ -294,11 +294,11 @@ function railLayersHtml(artifact, state, head, current) {
   const other = artifact.layers.find(l => l.kind === 'other')
   const items = semantic
     .map((layer, i) => {
-      const progress = layerProgress(layer, state)
+      const progress = layerProgress(layer, artifact.files, state)
       const dotClass = progress === 'done' ? 'dot on' : progress === 'partial' ? 'dot half' : 'dot'
       const dotLabel =
         progress === 'done' ? 'reviewed' : progress === 'partial' ? 'in progress' : 'not started'
-      const reviewed = filesReviewed(layer, state)
+      const reviewed = filesReviewed(layer, artifact.files, state)
       const files = layer.files.length
       const meta = reviewed > 0 && reviewed < files ? `${reviewed} of ${files} files` : fileCount(files)
       const changes = ctx === null ? null : layerChanges(layer, ctx.files, ctx.patches)

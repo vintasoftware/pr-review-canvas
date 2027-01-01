@@ -72,11 +72,11 @@ test('the Files index lists the changed files over the same layers, and goes to 
 
   // Marking a part reviewed shows on the file's mark, and the file is reviewed once every part
   // in a semantic layer is.
-  await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  await page.locator('#file-src_app_ts input[data-reviewed]').check()
   await expect(fileRow(page, 'src/app.ts')).toHaveClass('file-row is-reviewed')
   await expect(fileRow(page, 'src/app.ts').locator('a.mk').first()).toHaveClass('mk on')
   // A part in Other changes marked reviewed is filled too, as its name says.
-  await page.locator('input[data-reviewed-id="layer:other/file:src_app_ts"]').check()
+  await page.locator('#file-src_app_ts-other input[data-reviewed]').check()
   const other = fileRow(page, 'src/app.ts').locator('a.mk.other')
   await expect(other).toHaveAttribute('aria-label', 'src/app.ts, Other changes, ignored, reviewed')
   await expect(other).toHaveCSS('background-image', /^radial-gradient\(circle, rgb\(/)
@@ -108,7 +108,7 @@ test('a folder in the Files index folds its files, and stays folded as the revie
   await expect(src).toHaveCSS('box-shadow', /inset/)
   // A mark of progress draws the rail again; the folder stays folded, and keeps the keyboard.
   await src.focus()
-  await page.locator('input[data-reviewed-id="layer:run-path/file:src_app_ts"]').check()
+  await page.locator('#file-src_app_ts input[data-reviewed]').check()
   // Once it is saved, the focus goes on to the next file, which would take the Enter key below.
   await expect(page.locator('#file-src_new_name_ts')).toBeFocused()
   await expect(src).toHaveAttribute('aria-expanded', 'false')

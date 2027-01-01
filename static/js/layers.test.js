@@ -12,6 +12,8 @@ import {
   GH_REVIEW_COMMENTS,
   publishedSyntheticArtifact,
   SYNTHETIC_FILES,
+  APP_MARK,
+  RUN_PATH_MARKS,
   syntheticArtifact,
   withMarkdownTitles,
 } from '../../src/testing/synthetic.js'
@@ -59,7 +61,7 @@ import {
 import { cardIds } from './nav.js'
 import { hiddenLabel } from './reading-level.js'
 import { renderRail } from './rail.js'
-import { progressSummary } from './progress.js'
+import { progressSummary, withMarks } from './progress.js'
 import { buildThreads } from './threads.js'
 
 const NOW = new Date('2026-09-10T12:00:00.000Z')
@@ -170,7 +172,7 @@ describe('layer sections', () => {
   it('renders a file card that was already reviewed as checked and folded away', () => {
     const reviewed = {
       ...state,
-      reviewed: { 'layer:run-path/file:src_app_ts': /** @type {const} */ (true) },
+      reviewed: withMarks({}, [APP_MARK], true),
     }
     document.body.innerHTML = renderLayers(artifact, files, reviewed)
     const card = document.querySelector('article.file#file-src_app_ts')
@@ -185,9 +187,7 @@ describe('layer sections', () => {
     if (layer instanceof HTMLElement) setCardCollapsed(layer, true)
     expect(layer?.querySelector('.layer-h > .chev')?.getAttribute('aria-label')).toBe('Expand layer')
     if (card instanceof HTMLElement) setCardCollapsed(card, true)
-    const box = card?.querySelector('input[data-reviewed-id]')
-    expect(box?.hasAttribute('checked')).toBe(true)
-    expect(box?.getAttribute('data-reviewed-id')).toBe('layer:run-path/file:src_app_ts')
+    expect(card?.querySelector('input[data-reviewed]')?.hasAttribute('checked')).toBe(true)
   })
 
   it('renders a semantic layer with header bar, controls outside any toggle, rationale, cards, and the reviewed command', () => {
@@ -204,9 +204,7 @@ describe('layer sections', () => {
     expect(layerChevron?.nextElementSibling?.tagName).toBe('H2')
     // The pane is off in this render, so the layer carries no way to ask about it.
     expect([...(section?.querySelectorAll('.layer-ctl .cmd') ?? [])].map(b => b.textContent)).toEqual([])
-    expect(section?.querySelector('.layer-ctl input')?.getAttribute('data-reviewed-id')).toBe(
-      'layer:run-path'
-    )
+    expect(section?.querySelector('.layer-ctl input[data-reviewed]')?.hasAttribute('checked')).toBe(false)
     expect(section?.querySelector('.layer-end .cmd')?.getAttribute('data-act')).toBe('mark-layer')
     expect(section?.querySelector('.rationale a[href="#line:src/app.ts:4"]')?.textContent).toBe('line 4')
     expect([...(section?.querySelectorAll('.judgment .lbl') ?? [])].map(h => h.textContent)).toEqual([
@@ -371,7 +369,7 @@ describe('layer sections', () => {
     expect(
       elsewhereHtml({ path: entry.path, hunks: [], isTest: false, annotations: [] }, entry, layer, new Map())
     ).toBe('')
-    const done = { ...state, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const done = { ...state, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     document.body.innerHTML = renderLayerSection(layer, 0, artifact, files, done, cctx)
     expect(document.querySelector('.layer-ctl input')?.hasAttribute('checked')).toBe(true)
     // The heading renders the title's Markdown.
@@ -480,7 +478,7 @@ describe('layer sections', () => {
     const openFiles = () =>
       [...document.querySelectorAll('article.file > .file-body')].filter(b => !b.hasAttribute('hidden'))
         .length
-    const done = { ...state, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const done = { ...state, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     expect(openLayers(state)).toEqual([
       { id: 'layer-run-path', open: true, expanded: 'true' },
       { id: 'layer-second', open: true, expanded: 'true' },

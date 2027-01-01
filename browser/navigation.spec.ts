@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { parseUnifiedDiff, toFileEntry } from '../src/git/diff-collector.js'
 import type { FakeGit, TestContext } from '../src/testing/fakes.js'
 import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from '../src/testing/synthetic.js'
+import { marksOf } from '../static/js/progress.js'
 import { expect, test } from './fixtures.js'
 
 const summary =
@@ -416,6 +417,45 @@ test.describe('the page opens where the address says', () => {
       await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toBeInViewport()
     })
   })
+})
+
+test.describe('the address names something inside a reviewed layer, which opens folded', () => {
+  for (const [view, settings] of Object.entries({
+    'all the layers': { layerView: 'all' },
+    'one layer at a time': { layerView: 'one' },
+    'one point at a time': { readByPoints: true },
+  } as const)) {
+    test(view, async ({ page, chatServer }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
+      await page.setViewportSize({ width: 1440, height: 500 })
+      const { files, layers } = syntheticArtifact()
+      const every = marksOf(
+        layers.flatMap(l => l.files),
+        files
+      )
+      const { url } = await chatServer({
+        setup: async ({ ctx }) => {
+          await ctx.settings.write(settings)
+          const canvas = { headSha: HEAD_SHA, mergeBaseSha: BASE_SHA }
+          await ctx.state.setReviewed(42, every, true, { canvas })
+        },
+      })
+      for (const [hash, target] of [
+        ['#point-p-1', '#point-p-1'],
+        ['#point-p-2', 'tr.ifind[data-fingerprint="fp-2"]'],
+        ['#file-src_new_name_ts', '#file-src_new_name_ts .diff-host table'],
+        ['#file:src/new-name.ts', '#file-src_new_name_ts .diff-host table'],
+        ['#line:src/app.ts:4', '#L-src_app_ts-new-4'],
+      ] as const) {
+        // One point at a time, a card's own address opens its layer's stop, reviewed or not.
+        if (view === 'one point at a time' && hash.startsWith('#file-')) continue
+        await page.goto('about:blank')
+        await page.goto(url + hash)
+        await expect(page.locator(target), hash).toBeInViewport()
+        await expect(page.locator('#layer-run-path')).toHaveClass(/is-reviewed/)
+      }
+    })
+  }
 })
 
 test.describe('a canvas with no attention points, one point at a time', () => {

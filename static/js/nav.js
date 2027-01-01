@@ -5,13 +5,13 @@
 // it names (`cardIds`), so the rail, its Files index and the keys go to the cards the page draws.
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
 import { fileAnchorId, layerAnchorId, sanitizeKey } from './keys.js'
+import { marksOf } from './progress.js'
 
 /**
- * `layerId` names the layer for chat targets; `layerKey` is what a reviewed mark is keyed by, and
- * a file item carries its layer's key so it can name the layer's mark without looking the layer up.
+ * `layerId` names the layer for chat targets; `marks` are the reviewed marks its card stands for.
  * @typedef {{ kind: 'overview', id: 'overview' }
- *   | { kind: 'layer', id: string, layerId: string, layerKey: string, key: string, other: boolean }
- *   | { kind: 'file', id: string, layerId: string, layerKey: string, key: string, path: string, isTest: boolean, other: boolean }} NavItem
+ *   | { kind: 'layer', id: string, layerId: string, layerKey: string, key: string, other: boolean, marks: string[] }
+ *   | { kind: 'file', id: string, layerId: string, layerKey: string, key: string, path: string, isTest: boolean, other: boolean, marks: string[] }} NavItem
  */
 
 /**
@@ -39,6 +39,7 @@ export function buildNavOrder(artifact) {
       layerKey: layer.key,
       key: layer.key,
       other,
+      marks: marksOf(layer.files, artifact.files),
     })
     for (const f of layer.files) {
       const key = keys.get(f.path) ?? sanitizeKey(f.path)
@@ -55,6 +56,7 @@ export function buildNavOrder(artifact) {
         path: f.path,
         isTest: f.isTest,
         other,
+        marks: marksOf([f], artifact.files),
       })
     }
   }

@@ -266,15 +266,16 @@ export function carriedOverBarHtml(carried) {
  * be several generations back when the reviewer marked nothing on the canvases in between.
  * @param {string} markedCanvasSha
  * @param {string} canvasSha the canvas the marks followed onto
+ * @param {string} mergeBaseSha where that canvas's diff runs from
  * @returns {string}
  */
-export function marksCarriedBarHtml(markedCanvasSha, canvasSha) {
+export function marksCarriedBarHtml(markedCanvasSha, canvasSha, mergeBaseSha) {
   return barHtml(
     'carried-over-bar',
-    `marks-carried:${markedCanvasSha}:${canvasSha}`,
+    `marks-carried:${markedCanvasSha}:${canvasSha}:${mergeBaseSha}`,
     '<strong>Review progress carried over.</strong> ' +
       esc(
-        `You marked these on the canvas of ${markedCanvasSha.slice(0, 7)}; a file whose diff has not changed since keeps its mark unless its layer shows more of it now, and a layer keeps its own when it still holds exactly those files.`
+        `You marked these on the canvas of ${markedCanvasSha.slice(0, 7)}${markedCanvasSha === canvasSha ? ' diffed from another base' : ''}; a file keeps its mark while its diff stays the same.`
       )
   )
 }

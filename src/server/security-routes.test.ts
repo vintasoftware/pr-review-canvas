@@ -35,7 +35,7 @@ const ROUTES: Array<{ method: string; path: string; body?: unknown }> = [
   { method: 'POST', path: '/api/prs/42/shared-canvas/fetch' },
   { method: 'POST', path: '/api/prs/42/comments', body: { kind: 'issue', body: 'hello' } },
   { method: 'POST', path: '/api/prs/42/review', body: { event: 'REQUEST_CHANGES' } },
-  { method: 'PUT', path: '/api/prs/42/reviewed/layer:layer-1', body: { reviewed: true } },
+  { method: 'PUT', path: '/api/prs/42/reviewed', body: { marks: ['a.ts:modified#1'], reviewed: true } },
   { method: 'PUT', path: '/api/prs/42/points/abc/dismissed', body: { dismissed: true } },
   { method: 'PUT', path: '/api/prs/42/threads/1001/hidden', body: { hidden: true } },
 ]

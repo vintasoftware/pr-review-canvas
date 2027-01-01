@@ -50,9 +50,9 @@ export function stateForCanvas(state: PrState, canvas: DiffedCommit): PrState {
  * The diff the marks on this page describe: the canvas on the page, whether it is current, carried
  * over, or read as outdated, diffed from the merge base it was generated against, since that diff is
  * what the reviewer looked at. The head's own diff only when there is no canvas. Keyed this way, a
- * carried-over canvas keeps its marks however often the head moves, and marks never credit a canvas
- * generated again for the same commit on a new base. The page sends this canvas back with every mark
- * it makes, as `bundle.canvas`.
+ * carried-over canvas keeps its marks however often the head moves, and a canvas generated again for
+ * the same commit on a new base takes only the marks whose code is the same there. The page sends this
+ * canvas back with every mark it makes, as `bundle.canvas`.
  */
 export function reviewedDiff(found: CanvasLookup, pr: Pr, manifest: CanvasManifest | null): DiffedCommit {
   return found.status === 'missing'
@@ -62,7 +62,7 @@ export function reviewedDiff(found: CanvasLookup, pr: Pr, manifest: CanvasManife
 
 /** The layers a human still has to look at. Empty means approve is allowed. */
 export function unreviewedLayers(artifact: ReviewArtifact, state: PrState): Layer[] {
-  return artifact.layers.filter(l => l.kind !== 'other' && layerProgress(l, state) !== 'done')
+  return artifact.layers.filter(l => l.kind !== 'other' && layerProgress(l, artifact.files, state) !== 'done')
 }
 
 function section(title: string, items: string[]): string {
@@ -108,7 +108,7 @@ export function buildReviewBody(input: ReviewBodyInput): string {
     return drafts.trimEnd()
   }
   const layers = artifact.layers.filter(l => l.kind !== 'other')
-  const reviewed = layers.filter(l => layerProgress(l, state) === 'done')
+  const reviewed = layers.filter(l => layerProgress(l, artifact.files, state) === 'done')
   const dismissed = artifact.points.filter(p => state.dismissed[p.fingerprint] !== undefined)
   const urls = new Map<number, string>()
   for (const c of [...comments.reviewComments, ...comments.issueComments]) {

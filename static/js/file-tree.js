@@ -8,14 +8,13 @@
 /** @typedef {import('./contract-types.js').Point} Point */
 /** @typedef {import('./contract-types.js').PrState} PrState */
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
-import { reviewedId } from './keys.js'
 import { buildNavOrder } from './nav.js'
 import { openPoints } from './points.js'
+import { isReviewed } from './progress.js'
 
 /**
- * One layer's part of a file: its card on the page, and whether the reader marked it reviewed, the
- * card or its whole layer. `index` is the layer's place among the semantic layers, null for the
- * Other layer.
+ * One layer's part of a file: its card on the page, and whether the reader marked it reviewed.
+ * `index` is the layer's place among the semantic layers, null for the Other layer.
  * @typedef {{ layer: Layer, index: number | null, cardId: string, reviewed: boolean }} FilePart
  */
 
@@ -67,9 +66,7 @@ export function changedFiles(artifact, files, state) {
       layer,
       index: index === -1 ? null : index,
       cardId: item.id,
-      reviewed:
-        state.reviewed[reviewedId(layer.key, item.path)] === true ||
-        state.reviewed[reviewedId(layer.key)] === true,
+      reviewed: isReviewed(item.marks, state),
     })
   }
   for (const point of openPoints(artifact.points, state)) {

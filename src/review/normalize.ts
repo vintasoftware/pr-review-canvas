@@ -86,9 +86,7 @@ function unionRisk(layers: readonly Layer[]): RiskTag[] {
 }
 
 /**
- * A layer's id is its own key, which the validator has already checked is unique here. A reviewed
- * mark is keyed by it, so a regenerated canvas that reorders or renames its layers keeps the
- * reviewer's progress pointing at the same concern; a position could not.
+ * A layer's id is its own key, which the validator has already checked is unique here.
  */
 function toLayer(
   layer: ModelLayer,

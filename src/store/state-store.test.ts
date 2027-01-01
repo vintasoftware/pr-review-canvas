@@ -2,8 +2,12 @@
 // The local per-PR state: what was reviewed, dismissed, hidden, and posted.
 import { emptyState, PrStateSchema } from '../contract/state.js'
 import { makeTestContext, type TestContext } from '../testing/fakes.js'
+import { RUN_PATH_MARKS } from '../testing/synthetic.js'
+import { isReviewed, marksOf } from '../../static/js/progress.js'
 import { readJson } from './atomic-json.js'
-import { isReviewedId } from './state-store.js'
+import { MARK_RE } from './state-store.js'
+
+const CANVAS = { headSha: 'e'.repeat(40), mergeBaseSha: 'c'.repeat(40) }
 
 describe('state store', () => {
   let t: TestContext
@@ -18,42 +22,34 @@ describe('state store', () => {
     expect(await t.ctx.state.read(42)).toEqual(emptyState('2026-09-10T12:00:00.000Z'))
   })
 
-  it('marks a layer and one of its files reviewed', async () => {
-    await t.ctx.state.setReviewed(42, 'layer:layer-1', true)
-    const both = await t.ctx.state.setReviewed(42, 'layer:layer-1/file:src_app_ts', true)
-    expect(both.reviewed).toEqual({ 'layer:layer-1': true, 'layer:layer-1/file:src_app_ts': true })
-  })
-
-  it('reopening a layer reopens its files, and reopening a file reopens its layer', async () => {
-    await t.ctx.state.setReviewed(42, 'layer:layer-1', true)
-    await t.ctx.state.setReviewed(42, 'layer:layer-1/file:src_app_ts', true)
-    await t.ctx.state.setReviewed(42, 'layer:layer-2', true)
-    const layerOff = await t.ctx.state.setReviewed(42, 'layer:layer-1', false)
-    expect(layerOff.reviewed).toEqual({ 'layer:layer-2': true })
-    await t.ctx.state.setReviewed(42, 'layer:layer-2/file:src_new_ts', true)
-    const fileOff = await t.ctx.state.setReviewed(42, 'layer:layer-2/file:src_new_ts', false)
-    expect(fileOff.reviewed).toEqual({})
+  it('makes the marks of a card, and takes back only its own', async () => {
+    const [a, b, c] = ['src/a.ts:modified#1', 'src/a.ts:modified#2', 'src/b.ts:modified#1'] as const
+    await t.ctx.state.setReviewed(42, [a, b], true, { canvas: CANVAS })
+    const both = await t.ctx.state.setReviewed(42, [b, c], true, { canvas: CANVAS })
+    expect(both.reviewed).toEqual({ [a]: true, [b]: true, [c]: true })
+    const off = await t.ctx.state.setReviewed(42, [a, b], false, { canvas: CANVAS })
+    expect(off.reviewed).toEqual({ [c]: true })
   })
 
   it('drops the marks of another canvas diff the first time the head or its base moves', async () => {
     const base = 'c'.repeat(40)
     const head = { headSha: 'a'.repeat(40), mergeBaseSha: base }
     const next = { headSha: 'b'.repeat(40), mergeBaseSha: base }
-    const first = await t.ctx.state.setReviewed(42, 'layer:layer-1', true, { canvas: head })
+    const first = await t.ctx.state.setReviewed(42, ['1.ts:modified#1'], true, { canvas: head })
     expect(first).toMatchObject({
-      reviewed: { 'layer:layer-1': true },
+      reviewed: { '1.ts:modified#1': true },
       reviewedCanvasSha: head.headSha,
       reviewedMergeBaseSha: base,
     })
-    const moved = await t.ctx.state.setReviewed(42, 'layer:layer-2', true, { canvas: next })
-    expect(moved).toMatchObject({ reviewed: { 'layer:layer-2': true }, reviewedCanvasSha: next.headSha })
-    const same = await t.ctx.state.setReviewed(42, 'layer:layer-3', true, { canvas: next })
-    expect(same.reviewed).toEqual({ 'layer:layer-2': true, 'layer:layer-3': true })
+    const moved = await t.ctx.state.setReviewed(42, ['2.ts:modified#1'], true, { canvas: next })
+    expect(moved).toMatchObject({ reviewed: { '2.ts:modified#1': true }, reviewedCanvasSha: next.headSha })
+    const same = await t.ctx.state.setReviewed(42, ['3.ts:modified#1'], true, { canvas: next })
+    expect(same.reviewed).toEqual({ '2.ts:modified#1': true, '3.ts:modified#1': true })
     // The same commit's canvas generated again on another base describes another diff.
     const rebased = { headSha: next.headSha, mergeBaseSha: 'd'.repeat(40) }
-    const again = await t.ctx.state.setReviewed(42, 'layer:layer-4', true, { canvas: rebased })
+    const again = await t.ctx.state.setReviewed(42, ['4.ts:modified#1'], true, { canvas: rebased })
     expect(again).toMatchObject({
-      reviewed: { 'layer:layer-4': true },
+      reviewed: { '4.ts:modified#1': true },
       reviewedMergeBaseSha: rebased.mergeBaseSha,
     })
   })
@@ -86,7 +82,7 @@ describe('state store', () => {
 
   it('counts up on every write, so the page can order two answers', async () => {
     expect((await t.ctx.state.read(42)).rev).toBe(0)
-    expect((await t.ctx.state.setReviewed(42, 'layer:layer-1', true)).rev).toBe(1)
+    expect((await t.ctx.state.setReviewed(42, ['1.ts:modified#1'], true, { canvas: CANVAS })).rev).toBe(1)
     expect((await t.ctx.state.setDismissed(42, 'fp-1', true)).rev).toBe(2)
     expect((await t.ctx.state.addPosted(42, [{ commentId: 5 }])).rev).toBe(3)
   })
@@ -94,14 +90,14 @@ describe('state store', () => {
   it('starts counting from a state file that was written before the counter existed', async () => {
     const { mkdir, writeFile } = await import('node:fs/promises')
     await mkdir(t.ctx.prs.prDir(42), { recursive: true })
-    const legacy = { ...emptyState('2026-09-01T00:00:00.000Z'), reviewed: { 'layer:layer-1': true } }
+    const legacy = { ...emptyState('2026-09-01T00:00:00.000Z'), reviewed: { '1.ts:modified#1': true } }
     const { rev: _rev, ...withoutRev } = legacy
     await writeFile(`${t.ctx.prs.prDir(42)}/state.json`, JSON.stringify(withoutRev), 'utf8')
     expect((await t.ctx.state.read(42)).rev).toBeUndefined()
     expect((await t.ctx.state.setDismissed(42, 'fp-1', true)).rev).toBe(1)
   })
 
-  it('drops the marks of a state file written before marks were keyed by layer key', async () => {
+  it('drops the marks of a state file of version 1', async () => {
     const { mkdir, readFile, writeFile } = await import('node:fs/promises')
     await mkdir(t.ctx.prs.prDir(42), { recursive: true })
     const canvas = 'e'.repeat(40)
@@ -119,38 +115,37 @@ describe('state store', () => {
     expect(read.reviewedCanvasSha).toBeUndefined()
     // Everything that is not a mark survives the upgrade.
     expect(read.dismissed).toEqual({ 'fp-1': { at: '2026-09-01T00:00:00.000Z' } })
-    const after = await t.ctx.state.setReviewed(42, 'layer:run-path', true, {
+    const after = await t.ctx.state.setReviewed(42, ['run-path.ts:modified#1'], true, {
       canvas: { headSha: canvas, mergeBaseSha: 'c'.repeat(40) },
     })
-    expect(after.reviewed).toEqual({ 'layer:run-path': true })
+    expect(after.reviewed).toEqual({ 'run-path.ts:modified#1': true })
     const written = JSON.parse(await readFile(`${t.ctx.prs.prDir(42)}/state.json`, 'utf8'))
     expect(written.version).toBe(2)
     expect(written).not.toHaveProperty('reviewedHeadSha')
   })
 
-  it('keeps both changes when two updates for one PR overlap', async () => {
-    const [a, b] = await Promise.all([
-      t.ctx.state.setReviewed(42, 'layer:layer-1', true),
+  it('keeps every change when updates for one PR overlap', async () => {
+    await Promise.all([
+      t.ctx.state.setReviewed(42, ['1.ts:modified#1'], true, { canvas: CANVAS }),
+      t.ctx.state.setReviewed(42, ['2.ts:modified#1'], true, { canvas: CANVAS }),
       t.ctx.state.setDismissed(42, 'fp-9', true),
     ])
-    const merged = a.dismissed['fp-9'] === undefined ? b : a
-    expect(merged.reviewed).toEqual({ 'layer:layer-1': true })
-    expect(Object.keys(merged.dismissed)).toEqual(['fp-9'])
     const onDisk = await readJson(`${t.ctx.prs.prDir(42)}/state.json`, PrStateSchema)
-    expect(onDisk).toEqual(merged)
+    expect(onDisk?.reviewed).toEqual({ '1.ts:modified#1': true, '2.ts:modified#1': true })
+    expect(Object.keys(onDisk?.dismissed ?? {})).toEqual(['fp-9'])
   })
 
   it('lets the next update through after one of them fails', async () => {
     const failing = t.ctx.state.update(42, () => {
       throw new Error('mutate failed')
     })
-    const after = t.ctx.state.setReviewed(42, 'layer:layer-2', true)
+    const after = t.ctx.state.setReviewed(42, ['2.ts:modified#1'], true, { canvas: CANVAS })
     await expect(failing).rejects.toThrow('mutate failed')
-    expect((await after).reviewed).toEqual({ 'layer:layer-2': true })
+    expect((await after).reviewed).toEqual({ '2.ts:modified#1': true })
   })
 
   it('falls back to an empty state when the file holds something else', async () => {
-    await t.ctx.state.setReviewed(42, 'layer:layer-1', true)
+    await t.ctx.state.setReviewed(42, ['1.ts:modified#1'], true, { canvas: CANVAS })
     const { writeFile } = await import('node:fs/promises')
     await writeFile(`${t.ctx.prs.prDir(42)}/state.json`, '{"version":"nope"}', 'utf8')
     expect(await t.ctx.state.read(42)).toEqual(emptyState('2026-09-10T12:00:00.000Z'))
@@ -228,20 +223,50 @@ describe('state store', () => {
   it('reads a state file written before pending reviews existed', async () => {
     const { writeFile } = await import('node:fs/promises')
     // One write first, so the directory the older file goes into exists.
-    await t.ctx.state.setReviewed(42, 'layer:layer-1', true)
+    await t.ctx.state.setReviewed(42, ['1.ts:modified#1'], true, { canvas: CANVAS })
     const older = { ...emptyState('2026-09-10T12:00:00.000Z'), reviewed: { 'layer:layer-1': true } }
     const { pending: _pending, ...withoutPending } = older
     await writeFile(`${t.ctx.prs.prDir(42)}/state.json`, JSON.stringify(withoutPending), 'utf8')
     const read = await t.ctx.state.read(42)
-    // The marks survive the upgrade; the drafts simply start empty.
-    expect(read.reviewed).toEqual({ 'layer:layer-1': true })
     expect(read.pending).toEqual([])
   })
 
-  it('accepts only layer and layer-file reviewed ids', () => {
-    expect(['layer:layer-1', 'layer:layer-1/file:src_app_ts'].map(isReviewedId)).toEqual([true, true])
-    expect(['layer-1', 'layer:', 'layer:a/file:', 'layer:a/file:b/c', '../../etc'].map(isReviewedId)).toEqual(
-      [false, false, false, false, false]
+  it('opens the state of a version that kept a mark per layer and file, and ignores those marks', async () => {
+    const { writeFile } = await import('node:fs/promises')
+    const canvas = CANVAS
+    const drafted = await t.ctx.state.addPending(
+      42,
+      { path: 'src/app.ts', line: 4, side: 'new', body: 'x' },
+      canvas
     )
+    const older = {
+      ...drafted,
+      // A file at the root named as another one's key, whose old mark must not count for it.
+      reviewed: {
+        'layer:run-path': true,
+        'layer:run-path/file:src_app_ts': true,
+        'layer:other/file:a_b': true,
+      },
+      reviewedCanvasSha: canvas.headSha,
+      reviewedMergeBaseSha: canvas.mergeBaseSha,
+      dismissed: { 'fp-1': { at: '2026-09-01T00:00:00.000Z' } },
+    }
+    await writeFile(`${t.ctx.prs.prDir(42)}/state.json`, JSON.stringify(older), 'utf8')
+    const read = await t.ctx.state.read(42)
+    expect(read.pending).toEqual(drafted.pending)
+    expect(read.dismissed).toEqual(older.dismissed)
+    expect(
+      isReviewed(marksOf([{ path: 'a_b', hunks: ['a_b#1'] }], [{ key: 'a_b', status: 'modified' }]), read)
+    ).toBe(false)
+    expect(isReviewed(RUN_PATH_MARKS, read)).toBe(false)
+  })
+
+  it('takes only a path with one of its chunks for a mark', () => {
+    expect(['src/app.ts:modified#1', 'a b:c.ts:renamed#12'].every(m => MARK_RE.test(m))).toBe(true)
+    expect(
+      ['layer:run-path', 'layer:run-path/file:a_ts', 'src/app.ts', ':a#1', 'a.ts:modified#'].some(m =>
+        MARK_RE.test(m)
+      )
+    ).toBe(false)
   })
 })

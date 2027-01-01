@@ -6,6 +6,7 @@ import { access, chmod, mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { execGitAsRepoConfig, makeTempDir } from '../testing/fakes.js'
+import { parseUnifiedDiff } from './diff-collector.js'
 import { envWithoutRepo, REPO_ENV_VARS } from './environment.mjs'
 import {
   CANVAS_ANCHOR_PREFIX,
@@ -80,6 +81,35 @@ describe('createGit (real adapter)', () => {
     expect(diff).toMatch(/^index [0-9a-f]{40}\.\.[0-9a-f]{40} 100644$/m)
     expect(diff).toContain('-export const a = 1')
     expect(diff).toContain('+export const a = 2')
+  })
+
+  it('gives every file of a diff its own path, whatever its name and the settings of git', async () => {
+    const own = await initRepo()
+    onTestFinished(() => rm(own.dir, { recursive: true, force: true }))
+    await g(own.dir, 'config', 'diff.noprefix', 'true')
+    const blob = async (content: string) => {
+      await writeFile(path.join(own.dir, 'content'), content)
+      return g(own.dir, 'hash-object', '-w', 'content')
+    }
+    const [text, binary] = [await blob('x\n'), await blob('\0')]
+    // In the index only, since not every file system takes these names.
+    const files = {
+      'a.ts': text,
+      'a.ts ': text,
+      'a/x.ts': text,
+      'b/x.ts': text,
+      'p b/x.png': binary,
+      'q b/x.png': binary,
+      // Renamed from src/a.ts, with its content.
+      'r b/a.ts': await g(own.dir, 'rev-parse', 'HEAD:src/a.ts'),
+    }
+    await g(own.dir, 'update-index', '--force-remove', 'src/a.ts')
+    for (const [name, id] of Object.entries(files)) {
+      await g(own.dir, 'update-index', '--add', '--cacheinfo', `100644,${id},${name}`)
+    }
+    await g(own.dir, 'commit', '-q', '-m', 'names')
+    const diff = await createGit(own.dir).diff(own.sha2, 'HEAD')
+    expect(parseUnifiedDiff(diff).map(f => f.path)).toEqual(Object.keys(files))
   })
 
   it('reads blobs and sizes, and returns null for missing paths', async () => {

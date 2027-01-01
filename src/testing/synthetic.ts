@@ -1,5 +1,6 @@
 // Synthetic PR data shared by server tests: one small diff with the shapes the collector must
 // handle, the GitHub payloads that describe it, and an artifact that layers it.
+import { marksOf } from '../../static/js/progress.js'
 import { type ReviewArtifact, TEXT_CAPS } from '../contract/review-artifact.js'
 import { parseUnifiedDiff, toFileEntry, toPatchMap } from '../git/diff-collector.js'
 import type { CliResponse } from '../host/client.js'
@@ -344,6 +345,11 @@ export function syntheticArtifact(): ReviewArtifact {
     source: 'local',
   }
 }
+
+/** The marks of the synthetic canvas's layer "Run path", one for each of its files. */
+export const RUN_PATH_MARKS = marksOf(syntheticArtifact().layers[0]!.files, syntheticArtifact().files)
+/** The first of them: the chunk of `src/app.ts` that the layer shows. */
+export const APP_MARK = RUN_PATH_MARKS[0]!
 
 /**
  * A canvas whose titles carry Markdown, as a generator writes them: the run path layer names code,

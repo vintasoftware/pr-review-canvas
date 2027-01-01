@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+import { syntheticArtifact } from '../src/testing/synthetic.js'
 import { expect, test } from './fixtures.js'
 
 // Random walks over the review page that check one rule: `d`, `r` and `R` change nothing off screen.
@@ -8,24 +9,39 @@ const STEPS = 40
 // Picked out of the first twelve: all their walks fail on the code from before #216.
 const SEEDS = [1, 3, 8, 9]
 
-/** What the keys may change: the cards and points on screen, as the path of a write names them. */
+/** The status of each file of the canvas, by its key, as the marks of its chunks name it. */
+const STATUS = Object.fromEntries(syntheticArtifact().files.map(f => [f.key, f.status]))
+
+/** What the keys may change: the cards and points on screen, as `writeOf` names a write of them. */
 const inReach = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(status => {
     const shown = (selector: string) =>
       [...document.querySelectorAll<HTMLElement>(`main ${selector}`)].filter(el => {
         const { top, bottom } = el.getBoundingClientRect()
         // What a closed `details` hides keeps its size, so the size alone does not tell.
         return el.checkVisibility() && bottom > 0 && top < innerHeight
       })
-    const reviewedId = (card: HTMLElement) =>
-      card.querySelector<HTMLElement>('input[data-reviewed-id]')?.dataset['reviewedId']
+    const marks = (card: HTMLElement) =>
+      [...card.querySelectorAll<HTMLElement>('[data-hunks]')].flatMap(diff => {
+        const { path } = diff.closest<HTMLElement>('article.file')!.dataset
+        return diff.dataset['hunks']!.split(',').map(
+          chunk => `${path}:${chunk.replace(/^\w+/, key => status[key]!)}`
+        )
+      })
     return [
-      ...shown(':is(section.layer, article.file)').map(card => `/reviewed/${reviewedId(card)}`),
+      ...shown(':is(section.layer, article.file)').map(card => `/reviewed ${marks(card).join()}`),
       ...shown('[data-point]').map(point => `/points/${point.dataset['fingerprint']}/dismissed`),
       // `r` on a point marks the file that holds its line, which can be off screen.
-      ...shown('#point-p-1.is-focused').map(() => '/reviewed/layer:run-path/file:src_app_ts'),
+      ...shown('#point-p-1.is-focused').map(() => '/reviewed src/app.ts:modified#1'),
     ]
-  })
+  }, STATUS)
+
+/** A write's path, with the marks it makes or takes back. */
+const writeOf = (request: Request) => {
+  const { marks } = request.postDataJSON() as { marks?: string[] }
+  const path = decodeURIComponent(new URL(request.url()).pathname)
+  return marks === undefined ? path : `${path} ${marks.join()}`
+}
 
 /**
  * Waits for what a step causes: the answer to a mark, which moves the focus on, then the late events of
@@ -86,7 +102,7 @@ for (const [view, settings] of Object.entries({
         }
         const writes: string[] = []
         page.on('request', request => {
-          if (request.method() === 'PUT') writes.push(decodeURIComponent(new URL(request.url()).pathname))
+          if (request.method() === 'PUT') writes.push(writeOf(request))
         })
         const trail: string[] = []
         await page.goto(reviewUrl)
@@ -95,7 +111,7 @@ for (const [view, settings] of Object.entries({
           const before = await inReach(page)
           trail.push(await moves[pick(['act', 'act', 'step', 'scroll', 'link', 'history'] as const)]())
           await settle(page)
-          const offScreen = writes.splice(0).filter(path => !before.some(item => path.endsWith(item)))
+          const offScreen = writes.splice(0).filter(write => !before.some(item => write.endsWith(item)))
           expect(offScreen, `${view}, seed ${seed}: ${trail.join(', ')}`).toEqual([])
         }
       })

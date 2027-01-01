@@ -24,6 +24,7 @@ import {
   type TestContext,
 } from '../testing/fakes.js'
 import {
+  APP_MARK as MARK,
   BASE_SHA,
   ghFor42,
   gitForLocal,
@@ -146,25 +147,25 @@ describe('the files of a review', () => {
     expect(await main.ctx.prs.readPr('branch')).toBeNull()
 
     // A mark through the route lands in the worktree's state alone.
-    const put = await createApp(fix.ctx).request('/api/prs/branch/reviewed/layer:l1', {
+    const put = await createApp(fix.ctx).request('/api/prs/branch/reviewed', {
       method: 'PUT',
       headers: POST,
-      body: JSON.stringify({ reviewed: true }),
+      body: JSON.stringify({ marks: [MARK], reviewed: true }),
     })
     expect(put.status).toBe(200)
     const stateOf = async (t: TestContext, key: ReviewKey) => {
       const res = await createApp(t.ctx).request(`/api/prs/${String(key)}/state`, { headers: LOCAL })
       return ((await res.json()) as { state: { reviewed: Record<string, true> } }).state.reviewed
     }
-    expect(await stateOf(fix, 'branch')).toEqual({ 'layer:l1': true })
+    expect(await stateOf(fix, 'branch')).toEqual({ [MARK]: true })
     expect(await stateOf(main, 'branch')).toEqual({})
 
     // A pull request's marks are the same review from either checkout.
-    await main.ctx.state.setReviewed(42, 'layer:l1', true, {
+    await main.ctx.state.setReviewed(42, [MARK], true, {
       canvas: { headSha: HEAD_SHA, mergeBaseSha: BASE_SHA },
       carried: {},
     })
-    expect(await stateOf(fix, 42)).toEqual({ 'layer:l1': true })
+    expect(await stateOf(fix, 42)).toEqual({ [MARK]: true })
   })
 
   it('keeps the worktree target across a reload, and the next write after it', async () => {
@@ -255,10 +256,10 @@ describe('the canvases of a local review', () => {
     await main.ctx.prs.writePr('branch', moved)
     await fix.ctx.prs.writePr('branch', moved)
     const mark = (t: TestContext) =>
-      createApp(t.ctx).request('/api/prs/branch/reviewed/layer:l1', {
+      createApp(t.ctx).request('/api/prs/branch/reviewed', {
         method: 'PUT',
         headers: POST,
-        body: JSON.stringify({ reviewed: true, canvasSha: HEAD_SHA }),
+        body: JSON.stringify({ marks: [MARK], reviewed: true, canvasSha: HEAD_SHA }),
       })
     const refused = await mark(main)
     expect(refused.status).toBe(404)
@@ -271,7 +272,7 @@ describe('the canvases of a local review', () => {
     expect((await main.ctx.state.read('branch')).reviewed).toEqual({})
     const accepted = await mark(fix)
     expect(accepted.status).toBe(200)
-    expect((await fix.ctx.state.read('branch')).reviewed).toEqual({ 'layer:l1': true })
+    expect((await fix.ctx.state.read('branch')).reviewed).toEqual({ [MARK]: true })
   })
 })
 

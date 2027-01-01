@@ -379,7 +379,7 @@ for (const layerView of ['all', 'one'] as const) {
       await expect(app.locator('.file-body')).toBeVisible()
       await expect(next.locator('.file-body')).toBeHidden()
 
-      await app.locator('input[data-reviewed-id]').check()
+      await app.locator('input[data-reviewed]').check()
       await expect(app.locator('.file-body')).toBeHidden()
       await expect(next).toHaveClass(/\bis-focused\b/)
       await expect(next.locator('.file-h')).toBeInViewport()

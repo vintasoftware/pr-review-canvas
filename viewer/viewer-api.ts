@@ -234,8 +234,6 @@ export function createViewerApi(
     state: StateStore<string>
     /** Lets the marks the browser keeps on a canvas read back under its names (review-state.ts). */
     learn?: (artifact: ReviewArtifact) => Promise<void>
-    /** The canvas the reader's marks were made on, for them to follow onto another (review-state.ts). */
-    markedCanvas?: BrowserState['markedCanvas']
     now?: () => Date
     /** Where an owner installs the GitHub App, to name in a not-found answer to a signed-in reader. */
     installUrl?: string
@@ -535,17 +533,14 @@ export function createViewerApi(
   }
 
   /** The marks that count on the shared canvas, by the local app's rules. */
-  const marksOnCanvas = (key: string, canvas: SharedCanvas, stored: PrState): Promise<MarksForCanvas> =>
+  const marksOnCanvas = (canvas: SharedCanvas, stored: PrState): Promise<MarksForCanvas> =>
     marksFrom(
-      {
-        markedCanvas: async sha => (await deps.markedCanvas?.(key, sha)) ?? null,
-        // Any refusal but a missing commit stops here: read as no diff, it would drop the marks.
-        diffOf: commit =>
-          diffOf(commit.mergeBaseSha, commit.headSha).catch((err: unknown) => {
-            if (isNotFound(err)) return null
-            throw err
-          }),
-      },
+      // Any refusal but a missing commit stops here: read as no diff, it would drop the marks.
+      commit =>
+        diffOf(commit.mergeBaseSha, commit.headSha).catch((err: unknown) => {
+          if (isNotFound(err)) return null
+          throw err
+        }),
       canvas.artifact,
       canvas.manifest,
       stored
@@ -624,7 +619,7 @@ export function createViewerApi(
     // from one tab of this browser at a time.
     const selfReview =
       status === 'ready' && isAuthor(reader, pr) && ((await deps.resolving?.(manifest.headSha)) ?? true)
-    const marks = await marksOnCanvas(key, canvas, stored)
+    const marks = await marksOnCanvas(canvas, stored)
     return {
       ...common,
       selfReview,
@@ -1006,8 +1001,7 @@ export function createViewerApi(
     if (method === 'GET' && sub === 'patches') return patches(url.searchParams.get('headSha'))
     if (method === 'GET' && sub === 'file') return file(url.searchParams)
     const input = (body ?? {}) as Record<string, unknown>
-    if (method === 'PUT' && rest[0] === 'reviewed' && rest.length > 1) {
-      const id = decodeURIComponent(rest.slice(1).join('/'))
+    if (method === 'PUT' && sub === 'reviewed') {
       // The page names the canvas it shows with every mark.
       const canvas: DiffedCommit = {
         headSha: input['canvasSha'] as string,
@@ -1017,9 +1011,13 @@ export function createViewerApi(
       const shown = (await loaded(false)).canvas
       const carried =
         shown !== null && sameDiff(shown.manifest, canvas)
-          ? (await marksOnCanvas(key, shown, await store.read(key))).state.reviewed
+          ? (await marksOnCanvas(shown, await store.read(key))).state.reviewed
           : undefined
-      return stateBody(key, await store.setReviewed(key, id, input['reviewed'] === true, { canvas, carried }))
+      const marks = input['marks'] as string[]
+      return stateBody(
+        key,
+        await store.setReviewed(key, marks, input['reviewed'] === true, { canvas, carried })
+      )
     }
     if (method === 'PUT' && rest[0] === 'points' && rest[2] === 'dismissed') {
       // The page sends no reason with a dismissal, so the browser keeps no text the reader typed.

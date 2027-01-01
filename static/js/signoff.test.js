@@ -1,7 +1,8 @@
 // @ts-check
 // @vitest-environment happy-dom
 import { emptyState } from '../../src/contract/state.js'
-import { syntheticArtifact, withMarkdownTitles } from '../../src/testing/synthetic.js'
+import { RUN_PATH_MARKS, syntheticArtifact, withMarkdownTitles } from '../../src/testing/synthetic.js'
+import { withMarks } from './progress.js'
 import { composerBody } from './composer.js'
 import { externalLink } from './dom.js'
 import {
@@ -40,14 +41,14 @@ describe('signoffDisabledReason for approve', () => {
   })
 
   it('clears once every layer that is not Other is reviewed', () => {
-    const done = { ...BASE, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const done = { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
     expect(signoffDisabledReason('APPROVE', artifact, done)).toBeNull()
   })
 })
 
 describe('signoffDisabledReason for the author', () => {
   const reason = 'You opened this pull request. Sign-off comes from another reviewer.'
-  const done = { ...BASE, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+  const done = { ...BASE, reviewed: withMarks({}, RUN_PATH_MARKS, true) }
   afterEach(() => setAuthorSignOffReason(null))
 
   it('leaves request changes on for a reader who did not open the pull request', () => {

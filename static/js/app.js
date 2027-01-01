@@ -410,7 +410,11 @@ export class PrAppElement extends HTMLElement {
       const marksBar =
         bundle.marksCarriedFrom === undefined
           ? ''
-          : marksCarriedBarHtml(bundle.marksCarriedFrom, bundle.canvas?.headSha ?? '')
+          : marksCarriedBarHtml(
+              bundle.marksCarriedFrom,
+              bundle.canvas?.headSha ?? '',
+              bundle.canvas?.manifest?.mergeBaseSha ?? ''
+            )
       this.innerHTML =
         header +
         bannerHtml(bundle.warnings) +

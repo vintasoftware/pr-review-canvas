@@ -2,10 +2,13 @@
 // @vitest-environment node
 import { emptyState } from '../../src/contract/state.js'
 import { syntheticArtifact } from '../../src/testing/synthetic.js'
-import { createReviewSession, reviewedId } from './review-session.js'
+import { withMarks } from './progress.js'
+import { createReviewSession } from './review-session.js'
 
 const artifact = syntheticArtifact()
 const BASE = emptyState('2026-09-10T12:00:00.000Z')
+/** The marks of two cards. */
+const [A, B] = ['src/app.ts:modified#1', 'src/new.ts:added#1']
 
 /**
  * @param {Partial<import('./review-session.js').SessionApi>} api
@@ -33,19 +36,11 @@ function answers(state) {
   return { prNumber: 42, state }
 }
 
-describe('reviewedId', () => {
-  it('names a layer and one of its files', () => {
-    expect(reviewedId('run-path')).toBe('layer:run-path')
-    expect(reviewedId('run-path', 'src/app.ts')).toBe('layer:run-path/file:src_app_ts')
-  })
-})
-
 describe('createReviewSession', () => {
   it('reads the files by key and answers what is reviewed', () => {
     const s = session({})
     expect(s.pathForKey('src_app_ts')).toBe('src/app.ts')
     expect(s.pathForKey('nope')).toBeUndefined()
-    expect(s.isReviewed('layer:run-path')).toBe(false)
     expect(s.artifact).toBe(artifact)
     expect(s.prNumber).toBe(42)
   })
@@ -55,22 +50,23 @@ describe('createReviewSession', () => {
     const seen = []
     const served = {
       ...BASE,
-      reviewed: { 'layer:run-path': /** @type {const} */ (true) },
+      reviewed: { [A]: /** @type {const} */ (true) },
       // The route keys every mark it writes to the commit the page sent.
       reviewedCanvasSha: artifact.pr.headSha,
+      reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
       updatedAt: 'server',
     }
     const s = session(
       {
         putReviewed: async () => {
           // By now the page already shows the change.
-          expect(s.isReviewed('layer:run-path')).toBe(true)
+          expect(s.state.reviewed).toEqual({ [A]: true })
           return answers(served)
         },
       },
       state => seen.push(state)
     )
-    await s.setReviewed('layer:run-path', true)
+    await s.setReviewed([A], true)
     expect(seen.map(st => st.updatedAt)).toEqual([BASE.updatedAt, 'server'])
     expect(s.state).toBe(served)
   })
@@ -85,17 +81,17 @@ describe('createReviewSession', () => {
       },
       state => seen.push(state)
     )
-    await expect(s.setReviewed('layer:run-path', true)).rejects.toBe(failure)
+    await expect(s.setReviewed([A], true)).rejects.toBe(failure)
     expect(s.state).toEqual(BASE)
-    expect(seen.map(st => st.reviewed['layer:run-path'])).toEqual([true, undefined])
+    expect(seen.map(st => st.reviewed[A])).toEqual([true, undefined])
   })
 
   it('unmarks a layer', async () => {
     const s = session({
       putReviewed: async (_pr, _id, reviewed) => answers({ ...BASE, reviewed: reviewed ? { x: true } : {} }),
     })
-    await s.setReviewed('layer:run-path', true)
-    const off = await s.setReviewed('layer:run-path', false)
+    await s.setReviewed([A], true)
+    const off = await s.setReviewed([A], false)
     expect(off.reviewed).toEqual({})
   })
 
@@ -181,7 +177,7 @@ describe('createReviewSession', () => {
     const stored = {
       ...BASE,
       rev: 1,
-      reviewed: { 'layer:run-path': true },
+      reviewed: { [A]: true },
       reviewedCanvasSha: 'f'.repeat(40),
     }
     // A mark write keys the stored marks to the commit the page sent, the head without a canvas.
@@ -189,8 +185,9 @@ describe('createReviewSession', () => {
     const marked = {
       ...stored,
       rev: 3,
-      reviewed: { 'layer:other': true },
+      reviewed: { [B]: true },
       reviewedCanvasSha: artifact.pr.headSha,
+      reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
     }
     const s = session({
       addPending: async () => answers({ ...stored, rev: 2 }),
@@ -200,8 +197,8 @@ describe('createReviewSession', () => {
     await s.addPending({ path: 'src/app.ts', line: 4, side: 'new', body: 'x' })
     expect(s.state.rev).toBe(2)
     expect(s.state.reviewed).toEqual({})
-    await s.setReviewed('layer:other', true)
-    expect(s.state.reviewed).toEqual({ 'layer:other': true })
+    await s.setReviewed([B], true)
+    expect(s.state.reviewed).toEqual({ [B]: true })
     // From then on every answer is keyed to this commit, so its marks are taken whatever the
     // write: here the marks a cascade on the server cleared.
     await s.deletePending('d1')
@@ -245,7 +242,7 @@ describe('createReviewSession', () => {
   })
 
   it('puts a mark, a dismissal, and a hidden thread back when the server refuses to undo them', async () => {
-    const marked = { ...BASE, reviewed: { 'layer:run-path': /** @type {const} */ (true) } }
+    const marked = { ...BASE, reviewed: { [A]: /** @type {const} */ (true) } }
     const s = createReviewSession({
       prNumber: 42,
       artifact,
@@ -264,10 +261,10 @@ describe('createReviewSession', () => {
         putThreadHidden: () => Promise.reject(new Error('offline')),
       },
     })
-    await expect(s.setReviewed('layer:run-path', false)).rejects.toThrow('offline')
+    await expect(s.setReviewed([A], false)).rejects.toThrow('offline')
     await expect(s.setDismissed('fp-1', false)).rejects.toThrow('offline')
     await expect(s.setThreadHidden(1001, false)).rejects.toThrow('offline')
-    expect(s.state.reviewed).toEqual({ 'layer:run-path': true })
+    expect(s.state.reviewed).toEqual({ [A]: true })
     expect(Object.keys(s.state.dismissed)).toEqual(['fp-1'])
     expect(Object.keys(s.state.hiddenThreads)).toEqual(['1001'])
   })
@@ -277,9 +274,9 @@ describe('createReviewSession', () => {
     const counts = []
     const s = session({ putReviewed: async () => answers(BASE) })
     const off = s.subscribe(() => counts.push(1))
-    await s.setReviewed('layer:run-path', true)
+    await s.setReviewed([A], true)
     off()
-    await s.setReviewed('layer:run-path', false)
+    await s.setReviewed([A], false)
     expect(counts).toHaveLength(2)
   })
 
@@ -291,6 +288,31 @@ describe('createReviewSession', () => {
 })
 
 describe('changes that overlap', () => {
+  it('sends the marks of a card together, and takes back only the ones the refused change made', async () => {
+    /** @type {string[][]} */
+    const sent = []
+    const s = session({
+      putReviewed: (_pr, marks) => {
+        sent.push(marks)
+        return sent.length === 1
+          ? Promise.resolve(
+              answers({
+                ...BASE,
+                rev: 1,
+                reviewed: { [A]: true },
+                reviewedCanvasSha: artifact.pr.headSha,
+                reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
+              })
+            )
+          : Promise.reject(new Error('offline'))
+      },
+    })
+    await s.setReviewed([A], true)
+    await expect(s.setReviewed([A, B], true)).rejects.toThrow('offline')
+    expect(sent).toEqual([[A], [A, B]])
+    expect(s.state.reviewed).toEqual({ [A]: true })
+  })
+
   it('takes back only the change that failed', async () => {
     /** @type {Array<() => void>} */
     const finish = []
@@ -310,7 +332,7 @@ describe('changes that overlap', () => {
         putDismissed: async () => answers({ ...BASE, dismissed: { 'fp-1': { at: 'server' } } }),
       },
     })
-    const failing = s.setReviewed('layer:run-path', true)
+    const failing = s.setReviewed([A], true)
     await s.setDismissed('fp-1', true)
     finish[0]?.()
     await expect(failing).rejects.toThrow('offline')
@@ -321,8 +343,14 @@ describe('changes that overlap', () => {
   it('keeps the state the server wrote when another change fails, without undoing it', async () => {
     /** @type {Array<() => void>} */
     const finish = []
-    // The server clears the file marks with the layer, and answers with what it wrote.
-    const cleared = { ...BASE, rev: 9, reviewed: {}, reviewedCanvasSha: artifact.pr.headSha }
+    // The server holds neither mark after the second change, and answers with what it wrote.
+    const cleared = {
+      ...BASE,
+      rev: 9,
+      reviewed: {},
+      reviewedCanvasSha: artifact.pr.headSha,
+      reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
+    }
     const s = createReviewSession({
       prNumber: 42,
       artifact,
@@ -330,23 +358,24 @@ describe('changes that overlap', () => {
       state: {
         ...BASE,
         rev: 7,
-        reviewed: { 'layer:run-path': true, 'layer:run-path/file:src_app_ts': true },
+        reviewed: { [A]: true, [B]: true },
         reviewedCanvasSha: artifact.pr.headSha,
+        reviewedMergeBaseSha: artifact.pr.mergeBaseSha,
       },
       capabilities: { canComment: true, tokenKind: 'classic', login: 'octocat' },
       headSha: artifact.pr.headSha,
       mergeBaseSha: artifact.pr.mergeBaseSha,
       api: {
-        putReviewed: (_pr, id) =>
-          id === 'layer:run-path'
+        putReviewed: (_pr, marks) =>
+          marks.includes(A)
             ? new Promise((_resolve, reject) => {
                 finish.push(() => reject(new Error('offline')))
               })
             : Promise.resolve(answers(cleared)),
       },
     })
-    const failing = s.setReviewed('layer:run-path', false)
-    await s.setReviewed('layer:run-path/file:src_app_ts', false)
+    const failing = s.setReviewed([A], false)
+    await s.setReviewed([B], false)
     finish[0]?.()
     await expect(failing).rejects.toThrow('offline')
     expect(s.state.reviewed).toEqual({})
@@ -383,7 +412,7 @@ describe('changes that overlap', () => {
         }),
       },
     })
-    const failing = s.setReviewed('layer:run-path', true)
+    const failing = s.setReviewed([A], true)
     await s.postComment({ kind: 'issue', body: 'x' })
     finish[0]?.()
     await expect(failing).rejects.toThrow('offline')
@@ -403,16 +432,16 @@ describe('changes that overlap', () => {
       headSha: artifact.pr.headSha,
       mergeBaseSha: artifact.pr.mergeBaseSha,
       api: {
-        putReviewed: async (_pr, id) =>
-          answers({ ...BASE, rev: revs.shift() ?? 0, reviewed: { [id]: /** @type {const} */ (true) } }),
+        putReviewed: async (_pr, marks) =>
+          answers({ ...BASE, rev: revs.shift() ?? 0, reviewed: withMarks({}, marks, true) }),
       },
     })
-    await s.setReviewed('layer:run-path', true)
+    await s.setReviewed([A], true)
     expect(s.state.rev).toBe(9)
     // A second call answers with an older write, which says nothing new about the page.
-    await s.setReviewed('layer:other', true)
+    await s.setReviewed([B], true)
     expect(s.state.rev).toBe(9)
-    expect(s.state.reviewed).toEqual({ 'layer:run-path': true, 'layer:other': true })
+    expect(s.state.reviewed).toEqual({ [A]: true, [B]: true })
   })
 
   it('keeps the exact value a failed change replaced, reason and time included', async () => {
@@ -449,15 +478,15 @@ describe('changes that overlap', () => {
           }),
       },
     })
-    const first = s.setReviewed('layer:run-path', true)
-    const second = s.setReviewed('layer:other', true)
+    const first = s.setReviewed([A], true)
+    const second = s.setReviewed([B], true)
     // The server wrote the first call (rev 5) and then the second (rev 6), but the answer of
     // the second one overtakes the first on the way back.
-    finish[1]?.({ ...BASE, rev: 6, reviewed: { 'layer:run-path': true, 'layer:other': true } })
-    finish[0]?.({ ...BASE, rev: 5, reviewed: { 'layer:run-path': true } })
+    finish[1]?.({ ...BASE, rev: 6, reviewed: { [A]: true, [B]: true } })
+    finish[0]?.({ ...BASE, rev: 5, reviewed: { [A]: true } })
     await Promise.all([first, second])
     expect(s.state.rev).toBe(6)
-    expect(s.state.reviewed).toEqual({ 'layer:run-path': true, 'layer:other': true })
+    expect(s.state.reviewed).toEqual({ [A]: true, [B]: true })
   })
 
   it('takes the state of the answer that comes back last when no write count is given', async () => {
@@ -478,18 +507,18 @@ describe('changes that overlap', () => {
           }),
       },
     })
-    const first = s.setReviewed('layer:run-path', true)
-    const second = s.setReviewed('layer:other', true)
+    const first = s.setReviewed([A], true)
+    const second = s.setReviewed([B], true)
     // The second call reaches the server first, so its answer knows only its own mark. The
     // first call is written after it, and its answer, which comes back last, holds both.
-    finish[1]?.({ ...BASE, reviewed: { 'layer:other': true } })
+    finish[1]?.({ ...BASE, reviewed: { [B]: true } })
     finish[0]?.({
       ...BASE,
-      reviewed: { 'layer:run-path': true, 'layer:other': true },
+      reviewed: { [A]: true, [B]: true },
       updatedAt: 'from the server',
     })
     await Promise.all([first, second])
-    expect(s.state.reviewed).toEqual({ 'layer:run-path': true, 'layer:other': true })
+    expect(s.state.reviewed).toEqual({ [A]: true, [B]: true })
     expect(s.state.updatedAt).toBe('from the server')
   })
 })
@@ -508,11 +537,11 @@ it('names the canvas diff with every mark, and keeps its own marks over ones key
     mergeBaseSha: artifact.pr.mergeBaseSha,
     ...canvas,
     api: {
-      putReviewed: async (_pr, id, _reviewed, input) => {
+      putReviewed: async (_pr, marks, _reviewed, input) => {
         expect(input).toMatchObject(canvas)
         return answers({
           ...BASE,
-          reviewed: { [id]: true, 'layer:from-elsewhere': true },
+          reviewed: withMarks({}, [...marks, 'elsewhere.ts:modified#1'], true),
           reviewedCanvasSha: canvas.canvasSha,
           reviewedMergeBaseSha: answerBases.shift(),
         })
@@ -520,10 +549,10 @@ it('names the canvas diff with every mark, and keeps its own marks over ones key
     },
   })
   // The first answer's marks are keyed to another diff of the canvas's commit, so the page keeps its own.
-  await s.setReviewed('layer:run-path', true)
-  expect(s.state.reviewed).toEqual({ 'layer:run-path': true })
-  await s.setReviewed('layer:other', true)
-  expect(s.state.reviewed).toEqual({ 'layer:other': true, 'layer:from-elsewhere': true })
+  await s.setReviewed([A], true)
+  expect(s.state.reviewed).toEqual({ [A]: true })
+  await s.setReviewed([B], true)
+  expect(s.state.reviewed).toEqual({ [B]: true, 'elsewhere.ts:modified#1': true })
 })
 
 it('accepts legacy state without a revision or pending list and sends the viewed canvas SHA', async () => {
@@ -538,17 +567,17 @@ it('accepts legacy state without a revision or pending list and sends the viewed
     mergeBaseSha: artifact.pr.mergeBaseSha,
     canvasSha: 'older-canvas',
     api: {
-      putReviewed: async (_pr, id, reviewed, input) => {
+      putReviewed: async (_pr, marks, reviewed, input) => {
         expect(input).toEqual({
           headSha: artifact.pr.headSha,
           mergeBaseSha: artifact.pr.mergeBaseSha,
           canvasSha: 'older-canvas',
         })
-        return answers({ ...legacy, pending: [], reviewed: reviewed ? { [id]: true } : {} })
+        return answers({ ...legacy, pending: [], reviewed: withMarks({}, marks, reviewed) })
       },
     },
   })
   expect(s.pending).toEqual([])
-  await s.setReviewed('layer:run-path', true)
-  expect(s.isReviewed('layer:run-path')).toBe(true)
+  await s.setReviewed([A], true)
+  expect(s.state.reviewed).toEqual({ [A]: true })
 })
