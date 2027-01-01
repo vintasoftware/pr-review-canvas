@@ -5,6 +5,11 @@
 - An address that names a layer, a point or a file opens the canvas there: after a reload, from a copied
   address, or with Back from another page. With all the layers showing, the page stayed at its top. One
   layer at a time, a point or a file inside the layer stayed out of sight.
+- A click in the rail, a link, an address, `c` and **edit** on a comment that AI Chat proposes now bring
+  the right place on screen after a long file that is not drawn yet. Before, that file drew after the
+  jump and pushed the place off the screen.
+- **refresh** leaves the page where you scrolled to when the address names a file, a line or a chunk.
+  Before, the page went back to that place.
 - `g o` puts the overview in the address in every view, as its link does, so a reload opens there and
   Back returns to the place you left. Before, it did so only with one layer at a time. One point at a
   time, it also keeps the bar over the overview on screen.

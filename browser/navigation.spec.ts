@@ -77,7 +77,7 @@ const withLargeFile = async ({ ctx }: TestContext) => {
     isTest: false,
     annotations: [],
   })
-  artifact.summary = '[Large file](#file:src/large.ts)'
+  artifact.summary = '[Large file](#file:src/large.ts) · [Removed file](#file:src/gone.ts)'
   ctx.fixtureArtifact = artifact
 }
 
@@ -203,6 +203,57 @@ test('j and k back to the layer the address names leave nothing for Back to undo
   await expect(page).toHaveURL(reviewUrl)
 })
 
+/** Waits until the start of an element is on screen, with nothing over it, such as a file's sticky header. */
+const startsInSight = (page: Page, selector: string) =>
+  expect
+    .poll(() =>
+      page.locator(selector).evaluate(el => {
+        const { left, top } = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(left + 4, top + 4))
+      })
+    )
+    .toBe(true)
+
+test('links and a proposed comment go to a place after a long file that is not drawn yet, and stay on it', async ({
+  page,
+  chatServer,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
+  // A window this high still shows the end of the long file.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const proposal = JSON.stringify({ path: 'src/new.ts', line: 1, body: 'Name it.' })
+  const { url } = await chatServer({
+    setup: withLargeFile,
+    runner: {
+      script: [
+        { type: 'chunk', text: `\`\`\`comment\n${proposal}\n\`\`\`` },
+        { type: 'done', stopReason: 'end_turn' },
+      ],
+    },
+  })
+  await page.goto(url)
+  await page.locator('#msg').fill('Propose a comment')
+  await page.locator('#chat-send').click()
+  // Saved with the chat, so it is there on each visit.
+  const edit = page.locator('.proposed [data-act="proposed-edit"]')
+  await expect(edit).toBeVisible()
+  const otherMark = page.locator('nav.rail a.mk.other').first()
+  for (const [link, target] of [
+    [railLink(page, 'layer-other'), '#layer-other-h'],
+    [page.getByRole('link', { name: 'Removed file', exact: true }), '#file-src_gone_ts-h'],
+    [otherMark, '#layer-other article[data-path="src/app.ts"] h3'],
+    [edit, '#layer-other .composer-box textarea'],
+  ] as const) {
+    await page.goto('about:blank')
+    await page.goto(url)
+    if (link === otherMark) await page.locator('nav.rail [data-view="files"]').click()
+    await expect(page.locator('#L-src_large_ts-new-150')).toHaveCount(0)
+    await link.click()
+    await expect(page.locator('#L-src_large_ts-new-150')).toBeAttached()
+    await startsInSight(page, target)
+  }
+})
+
 test.describe('the page opens where the address says', () => {
   // A low window leaves every target off screen while the page is at its top.
   test.beforeEach(async ({ page }, testInfo) => {
@@ -210,16 +261,16 @@ test.describe('the page opens where the address says', () => {
     await page.setViewportSize({ width: 1440, height: 500 })
   })
   const overview = (page: Page) => page.locator('#overview')
-  /** Waits until the start of an element is on screen, with nothing over it, such as a file's sticky header. */
-  const startsInSight = (page: Page, selector: string) =>
-    expect
-      .poll(() =>
-        page.locator(selector).evaluate(el => {
-          const { left, top } = el.getBoundingClientRect()
-          return el.contains(document.elementFromPoint(left + 4, top + 4))
-        })
-      )
-      .toBe(true)
+  /** Refreshes the page in place, scrolled to `y`, and waits until the canvas is drawn again. */
+  const refreshAt = async (page: Page, y: number) => {
+    await page.evaluate(top => {
+      window.scrollTo(0, top)
+      document.querySelector('main')?.setAttribute('data-before-refresh', '')
+      // A click of the mouse would scroll to the button first.
+      document.querySelector<HTMLElement>('#refresh')?.click()
+    }, y)
+    await expect(page.locator('main[data-before-refresh]')).toHaveCount(0)
+  }
 
   test.describe('with all the layers', () => {
     for (const [hash, target] of [
@@ -256,6 +307,9 @@ test.describe('the page opens where the address says', () => {
         ['#layer-other', '#layer-other-h'],
         ['#point-p-2', 'tr.ifind[data-fingerprint="fp-2"]'],
         ['#file-src_new_ts', '#file-src_new_ts-h'],
+        ['#layer:other', '#layer-other-h'],
+        ['#file:src/gone.ts', '#file-src_gone_ts-h'],
+        ['#line:src/app.ts:13', '#L-src_app_ts-new-13'],
       ] as const) {
         await page.goto('about:blank')
         await page.goto(server.url + hash)
@@ -272,31 +326,47 @@ test.describe('the page opens where the address says', () => {
       await expect(page.locator('#layer-run-path')).toBeFocused()
       await page.keyboard.press('n')
       await expect(page.locator('#file-src_app_ts')).toBeFocused()
-      await page.evaluate(() => {
-        window.scrollTo(0, 0)
-        document.querySelector('main')?.setAttribute('data-before-refresh', '')
-      })
-      await page.locator('#refresh').click()
-      await expect(page.locator('main[data-before-refresh]')).toHaveCount(0)
+      await refreshAt(page, 0)
       await expect(overview(page)).toBeInViewport()
       expect(await page.evaluate(() => window.scrollY)).toBe(0)
     })
 
-    test('#layer-other, once the reader opens an outdated canvas', async ({ page, reviewUrl }) => {
-      await page.route(/\/api\/prs\/42(?:\?.*)?$/, async route => {
-        const response = await route.fetch()
-        const bundle = await response.json()
-        const stale = {
-          canvasHeadSha: bundle.pr.headSha,
-          currentHeadSha: 'b'.repeat(40),
-          relation: 'ancestor',
-        }
-        await route.fulfill({ response, json: { ...bundle, status: 'stale', stale } })
+    for (const [hash, target] of [
+      ['#layer:other', '#layer-other-h'],
+      ['#file:src/gone.ts', '#file-src_gone_ts-h'],
+      ['#line:src/app.ts:13', '#L-src_app_ts-new-13'],
+    ] as const) {
+      test(`${hash}, and a refresh in place keeps the scroll`, async ({ page, reviewUrl }) => {
+        await page.goto(reviewUrl + hash)
+        await startsInSight(page, target)
+        await refreshAt(page, await page.evaluate(() => window.scrollY))
+        await startsInSight(page, target)
+        await refreshAt(page, 200)
+        await expect(page.locator('#layer-other')).toBeAttached()
+        expect(await page.evaluate(() => window.scrollY)).toBe(200)
       })
-      await page.goto(reviewUrl + '#layer-other')
-      await page.locator('#view-stale').click()
-      await expect(page.locator('#layer-other-h')).toBeInViewport()
-    })
+    }
+
+    for (const [hash, target] of [
+      ['#layer-other', '#layer-other-h'],
+      ['#file:src/gone.ts', '#file-src_gone_ts-h'],
+    ] as const) {
+      test(`${hash}, once the reader opens an outdated canvas`, async ({ page, reviewUrl }) => {
+        await page.route(/\/api\/prs\/42(?:\?.*)?$/, async route => {
+          const response = await route.fetch()
+          const bundle = await response.json()
+          const stale = {
+            canvasHeadSha: bundle.pr.headSha,
+            currentHeadSha: 'b'.repeat(40),
+            relation: 'ancestor',
+          }
+          await route.fulfill({ response, json: { ...bundle, status: 'stale', stale } })
+        })
+        await page.goto(reviewUrl + hash)
+        await page.locator('#view-stale').click()
+        await expect(page.locator(target)).toBeInViewport()
+      })
+    }
 
     test('at its top without an address, and for one that names nothing on the canvas', async ({
       page,

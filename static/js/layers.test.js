@@ -813,14 +813,18 @@ describe('hydration', () => {
     )
     const seen = upgradedCard()
     const below = upgradedCard()
-    for (const el of [seen, below]) el.connectedCallback()
+    // In a closed details, which keeps the size of what it hides.
+    const hidden = upgradedCard()
+    for (const el of [seen, below, hidden]) el.connectedCallback()
     vi.spyOn(seen, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -20, 100, 140))
+    vi.spyOn(hidden, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 100, 140))
+    vi.spyOn(hidden, 'checkVisibility').mockReturnValue(false)
     vi.spyOn(below, 'getBoundingClientRect').mockReturnValue(
       new DOMRect(0, window.innerHeight + 10, 100, 140)
     )
     expect(drawCardsOnScreen(document)).toBe(1)
     expect(seen.rendered).toBe(true)
-    expect(below.rendered).toBe(false)
+    expect([below.rendered, hidden.rendered]).toEqual([false, false])
     // A card already drawn is not drawn again.
     expect(drawCardsOnScreen(document)).toBe(0)
     vi.unstubAllGlobals()

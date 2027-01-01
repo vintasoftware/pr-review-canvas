@@ -7,7 +7,7 @@ import { followLink } from './deep-link.js'
 import { insertNoteRow } from './diff-decorations.js'
 import { setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
-import { scrollIntoViewSafe } from './dom.js'
+import { scrollToDrawn } from './layers.js'
 
 const PATCH = [
   '@@ -1,4 +1,5 @@',
@@ -445,7 +445,7 @@ describe('wireFoldReveal', () => {
       throw new Error('missing folded row')
     }
 
-    scrollIntoViewSafe(folded)
+    scrollToDrawn(document, folded)
     expect(folded.classList.contains('shown')).toBe(true)
     expect(foldSummary(card).querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
   })
@@ -459,7 +459,7 @@ describe('wireFoldReveal', () => {
       throw new Error('missing row')
     }
 
-    scrollIntoViewSafe(other)
+    scrollToDrawn(document, other)
     expect(card.querySelector('tr.folded')?.classList.contains('shown')).toBe(false)
   })
 })

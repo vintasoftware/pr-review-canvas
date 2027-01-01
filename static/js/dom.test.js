@@ -11,7 +11,6 @@ import {
   fragment,
   initials,
   qs,
-  scrollIntoViewSafe,
   timeAgo,
 } from './dom.js'
 
@@ -55,8 +54,8 @@ describe('chevronHtml and detailsSummaryHtml', () => {
   })
 })
 
-describe('qs, flash, scrollIntoViewSafe', () => {
-  it('queries, flashes for a while, and scrolls without throwing', () => {
+describe('qs, flash', () => {
+  it('queries, and flashes for a while', () => {
     vi.useFakeTimers()
     document.body.innerHTML = '<div id="a"></div>'
     const el = qs('#a')
@@ -69,14 +68,6 @@ describe('qs, flash, scrollIntoViewSafe', () => {
     expect(el.classList.contains('is-target')).toBe(true)
     vi.advanceTimersByTime(100)
     expect(el.classList.contains('is-target')).toBe(false)
-    const scrolled = vi.fn()
-    Object.defineProperty(el, 'scrollIntoView', { value: scrolled, configurable: true })
-    scrollIntoViewSafe(el)
-    expect(scrolled).toHaveBeenCalledWith({ block: 'center' })
-    scrollIntoViewSafe(el, 'start')
-    expect(scrolled).toHaveBeenLastCalledWith({ block: 'start' })
-    Object.defineProperty(el, 'scrollIntoView', { value: undefined, configurable: true })
-    expect(() => scrollIntoViewSafe(el)).not.toThrow()
     vi.useRealTimers()
   })
 })

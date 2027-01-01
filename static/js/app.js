@@ -533,7 +533,7 @@ export class PrAppElement extends HTMLElement {
     // layer lands on a layer that is showing.
     place.redraw()
     // The cards are in the page now, so a link in the URL has something to land on.
-    this.deepLinks = initDeepLinks(this)
+    this.deepLinks = initDeepLinks(this, { jumpOnInit: opens })
     if (opens) place.open()
     this.followRail()
     this.wireCommands(bundle)
