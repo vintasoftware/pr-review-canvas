@@ -986,6 +986,7 @@ export function wireChat(options) {
 
   /** @param {'follow' | 'jump'} reason */
   const scrollToBottom = reason => {
+    // oxlint-disable-next-line no-restricted-properties -- scrolls the chat's own list, smoothly.
     log.scrollTo?.({ top: log.scrollHeight, behavior: scrollBehavior(reason, reducedMotion) })
     log.scrollTop = log.scrollHeight
   }
@@ -1779,11 +1780,9 @@ export function wireChat(options) {
     if (el.id === 'chat-unseen') {
       const target = scroll.firstUnseenId === null ? null : log.querySelector(`#${scroll.firstUnseenId}`)
       dispatch({ type: 'jump' })
-      if (target !== null && typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ block: 'start', behavior: scrollBehavior('jump', reducedMotion) })
-      } else {
-        scrollToBottom('jump')
-      }
+      if (target === null) scrollToBottom('jump')
+      // oxlint-disable-next-line no-restricted-properties -- scrolls the chat's own list, smoothly.
+      else target.scrollIntoView({ block: 'start', behavior: scrollBehavior('jump', reducedMotion) })
       return
     }
     const act = el.getAttribute('data-act')

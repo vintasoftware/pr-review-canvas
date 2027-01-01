@@ -57,8 +57,9 @@
       }
     },
     {
-      // An address written alone leaves behind the section on screen or what the keys act on.
-      "files": ["static/**", "viewer/**"],
+      // An address written alone leaves behind the section on screen or what the keys act on, and a scroll in
+      // pixels is off once a file above draws its diff.
+      "files": ["static/js/**", "viewer/**"],
       "excludeFiles": ["static/js/place.js", "**/*.test.js", "**/*.test.ts"],
       "rules": {
         "no-restricted-properties": [
@@ -70,6 +71,22 @@
           {
             "property": "replaceState",
             "message": "Send the reader there through static/js/place.js, which writes the entry: openSection or step for a key, switchView for a view, and follow for a link."
+          },
+          {
+            "property": "scrollTo",
+            "message": "Go there through static/js/place.js, which holds the place while files above it draw: stepTo, bringTo or jumpTo for an element, and keepPlace around a change that moves the page."
+          },
+          {
+            "property": "scrollBy",
+            "message": "Go there through static/js/place.js, which holds the place while files above it draw: stepTo, bringTo or jumpTo for an element, and keepPlace around a change that moves the page."
+          },
+          {
+            "property": "scrollIntoView",
+            "message": "Go there through static/js/place.js, which holds the place while files above it draw: stepTo, bringTo or jumpTo for an element, and keepPlace around a change that moves the page."
+          },
+          {
+            "property": "scrollRestoration",
+            "message": "Go there through static/js/place.js, which holds the place while files above it draw: stepTo, bringTo or jumpTo for an element, and keepPlace around a change that moves the page."
           }
         ]
       }
