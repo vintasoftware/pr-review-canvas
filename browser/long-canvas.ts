@@ -131,14 +131,14 @@ export const settle = (page: Page): Promise<void> =>
   )
 
 /**
- * Turns the wheel by `by` pixels, a hundred at a time, as a reader does. Beside the code: in Firefox the box
- * around a diff takes the wheel for itself. Fails when the page had room to move and did not.
+ * Turns the wheel over the page by `by` pixels, a hundred at a time, as a reader does. Fails when the page had
+ * room to move and did not.
  */
 export async function wheel(page: Page, by: number): Promise<void> {
   const scrolled = () =>
     page.evaluate(() => ({ y: scrollY, end: document.documentElement.scrollHeight - innerHeight }))
   const { y, end } = await scrolled()
-  await page.mouse.move(20, 400)
+  await page.mouse.move(page.viewportSize()!.width / 2, 400)
   for (let left = Math.abs(by); left > 0; left -= 100) {
     await page.mouse.wheel(0, Math.sign(by) * 100)
     await nextFrame(page)

@@ -157,6 +157,29 @@ test.describe('with all the layers', () => {
     await staysAt(page, selector, top)
   })
 
+  test('the keys that scroll move the page at the first press, with a line of code in focus', async ({
+    page,
+    chatServer,
+  }) => {
+    const { url } = await chatServer({ setup: longCanvas })
+    await open(page, `${url}#line:src/bb.ts:30`)
+    const scrolled = () => page.evaluate(() => window.scrollY)
+    // First after the link, then after a reload.
+    for (const [key, least] of [
+      ['PageDown', 500],
+      ['Space', 500],
+      ['ArrowDown', 30],
+    ] as const) {
+      const before = await scrolled()
+      await page.keyboard.press(key)
+      await settle(page)
+      expect((await scrolled()) - before, key).toBeGreaterThan(least)
+      await page.reload()
+      await expect(page.locator('#layer-other')).toBeAttached()
+      await settle(page)
+    }
+  })
+
   test('after a reload and Back, Tab goes on from the line, which shows no ring', async ({
     page,
     chatServer,
@@ -194,7 +217,7 @@ test.describe('with all the layers', () => {
     test.skip(testInfo.project.name === 'no-anchoring')
     const { url } = await chatServer({ setup: longCanvas })
     await open(page, `${url}#layer-other`)
-    await page.mouse.move(20, 450)
+    await page.mouse.move(700, 450)
     let scrolled = 0
     for (let turn = 0; turn < 40; turn++) {
       const line = await middleLine(page)

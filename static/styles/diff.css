@@ -1,11 +1,12 @@
 /* ---- Diff table ---- */
 /* One column as wide as the widest hunk, and at least the card: a short hunk under a long one
    keeps its row colors across the whole width the reader scrolls through. The wrapper is a
-   container, so a wide row's content can be as wide as the visible part (100cqi). */
+   container, so a wide row's content can be as wide as the visible part (100cqi). It scrolls only
+   sideways: with a pixel of height to scroll, it took the wheel and the scroll keys from the page. */
 .diff-wrap {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr);
-  overflow-x: auto;
+  overflow: auto hidden;
   max-width: 100%;
   container-type: inline-size;
 }
