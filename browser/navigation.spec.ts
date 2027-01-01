@@ -580,6 +580,25 @@ test('settings returns keyboard focus to its opener after Escape, close, and sav
   }
 })
 
+test('a key pressed right after settings closes keeps the focus it moved', async ({
+  page,
+  reviewUrl,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one window is enough')
+  await page.goto(reviewUrl)
+  await page.locator('#settings').click()
+  await page.locator('#settings-dialog').evaluate(
+    dialog =>
+      new Promise<void>(resolve => {
+        dialog.addEventListener('close', () => resolve())
+        dialog.querySelector<HTMLElement>('[data-act="settings-close"]')?.click()
+        // In the same task as the click, so always before the browser sends the close event.
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true }))
+      })
+  )
+  await expect(page.locator('#point-p-1')).toBeFocused()
+})
+
 test('refresh protects unfinished text, including edits made while patches are loading', async ({
   page,
   reviewUrl,

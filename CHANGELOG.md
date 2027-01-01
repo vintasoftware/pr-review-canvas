@@ -48,6 +48,8 @@
 - After **go to code** on an attention point's thread, or **line N** on moved code, the keys act on the
   place the page went to. Before, they stayed on the item you had left, so `d` or `r` could dismiss or
   mark something off screen.
+- Pressing a key such as `]` right after the settings dialog closes no longer leaves the focus on the
+  **settings** button.
 - A new sign-off on a tour shows at once even when its reader's name cannot be loaded, as "Someone".
 - A `settings.yml` that another version of pr-review wrote no longer stops the review page and the
   commands. A key or value this version does not know is skipped, with a warning on the page, in the
