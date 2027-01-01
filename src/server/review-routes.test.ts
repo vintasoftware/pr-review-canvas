@@ -26,6 +26,7 @@ import {
 } from '../testing/fakes.js'
 import { fakePendingReview } from '../testing/github-pending.js'
 import {
+  ACCENTED_DIFF,
   BASE_SHA,
   GH_PULL,
   ghFor42,
@@ -99,8 +100,8 @@ const reviewerGh = (): FakeGh =>
   ghFor42({ postRoutes: POST_ROUTES, routes: { user: ghJson({ login: 'reviewer' }) } })
 
 /** A context for PR #42 whose canvas is published for the current head. */
-async function contextWithCanvas(gh: FakeGh): Promise<TestContext> {
-  const t = await makeTestContext({ git: gitFor42(), gh })
+async function contextWithCanvas(gh: FakeGh, git = gitFor42()): Promise<TestContext> {
+  const t = await makeTestContext({ git, gh })
   await t.ctx.canvases.write(HEAD_SHA, syntheticArtifact(), MANIFEST, 42)
   await t.ctx.derived.ensure({ headSha: HEAD_SHA, mergeBaseSha: BASE_SHA })
   return t
@@ -298,6 +299,19 @@ describe('POST /api/prs/:n/comments', () => {
     const issueBody = await json<PostCommentResponse>(issue)
     expect(issueBody.kind).toBe('issue')
     expect((await t.ctx.prs.readComments(42))?.issueComments.map(c => c.id)).toEqual([2001, 2002, 6001])
+  })
+
+  it('names a file with an accent to GitHub by its real path', async () => {
+    const gh = ghFor42({ postRoutes: POST_ROUTES })
+    const git = gitFor42()
+    git.options.diffs![`${BASE_SHA}..${HEAD_SHA}`] += ACCENTED_DIFF
+    t = await contextWithCanvas(gh, git)
+    const target = { path: 'docs/relatório.md', line: 1, body: 'x' }
+    const res = await createApp(t.ctx).request(
+      ...post('/api/prs/42/comments', { kind: 'inline', side: 'new', ...target })
+    )
+    expect(res.status).toBe(201)
+    expect(gh.calls.filter(c => c.kind === 'post')[0]?.body).toMatchObject(target)
   })
 
   it('refuses a line that is not in the diff before calling GitHub', async () => {

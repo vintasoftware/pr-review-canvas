@@ -24,7 +24,7 @@ export interface DiffedCommit {
 }
 
 /** Goes up when the parser reads a diff another way, so that diffs saved before are built again. */
-const DERIVED_FORMAT = 3
+const DERIVED_FORMAT = 4
 const DerivedMetaSchema = z.object({
   headSha: z.string(),
   mergeBaseSha: z.string(),

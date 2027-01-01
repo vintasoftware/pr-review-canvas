@@ -10,6 +10,7 @@ import { tallyCanvas } from '../src/review/self-review.js'
 import { createStateStore } from '../src/store/state-store.js'
 import { fakePendingReview } from '../src/testing/github-pending.js'
 import {
+  ACCENTED_DIFF,
   BASE_SHA,
   GH_ISSUE_COMMENTS,
   GH_PULL,
@@ -581,6 +582,17 @@ it('posts an inline comment on the head and records it against its attention poi
   expect(body.kind).toBe('review')
   expect(body.comment.id).toBe(5001)
   expect(body.state.posted).toEqual([{ commentId: 5001, pointFingerprint: 'fp-1', at: now().toISOString() }])
+})
+
+it('names a file with an accent to GitHub by its real path', async () => {
+  const { call, posts } = signedInViewer(
+    { 'repos/acme/widgets/pulls/42/comments': GH_POSTED_INLINE },
+    { diffs: { [`${BASE_SHA}...${HEAD_SHA}`]: SYNTHETIC_DIFF + ACCENTED_DIFF } }
+  )
+  const comment = { path: 'docs/relatório.md', line: 1, body: 'x' }
+  const answer = await call('POST', '/api/prs/42/comments', { kind: 'inline', side: 'new', ...comment })
+  expect(answer.status).toBe(201)
+  expect(posts).toMatchObject([{ body: comment }])
 })
 
 it('refuses a comment on a line the diff does not show, or from a page drawn on another head', async () => {

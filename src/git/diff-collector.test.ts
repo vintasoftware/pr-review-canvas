@@ -149,6 +149,11 @@ describe('splitBlocks and parseBlock', () => {
     })
   })
 
+  it('keeps a name that is not UTF-8 as git writes it', () => {
+    const block = ['diff --git "a/caf\\351.ts" "b/caf\\351.ts"', 'old mode 100644', 'new mode 100755']
+    expect(parseBlock(block)?.path).toBe('"caf\\351.ts"')
+  })
+
   it('treats a GIT binary patch as binary', () => {
     const withoutIndex = parseBlock([
       'diff --git a/i.png b/i.png',

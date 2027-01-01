@@ -41,14 +41,39 @@ export function splitBlocks(diffText: string): string[][] {
   return blocks
 }
 
-/** The path of a `---` or `+++` line. Git ends the line with a tab when the path has a space in it. */
-const linePath = (line: string): string => line.slice(4).replace(/\t$/, '')
+/**
+ * A name as git or GitHub writes it in a diff, read back. Git puts a name in quotes, and escapes it, when
+ * it has a quote, a backslash, a control character or, unless `core.quotePath` is off, a byte outside
+ * ASCII. Two kinds stay as git writes them: one that is not UTF-8, which has no text of its own, and one
+ * with a control character, since a line break in it would start a new line in a prompt or a comment.
+ */
+function unquoted(name: string): string {
+  if (!name.startsWith('"')) {
+    return name
+  }
+  const encoded = name.slice(1, -1).replace(/%|\\([0-7]{3}|.)/g, (found: string, escape = found) => {
+    // A letter stands for a control character, whichever it is.
+    const byte =
+      escape.length === 3 ? Number.parseInt(escape, 8) : /[a-z]/.test(escape) ? 0 : escape.charCodeAt(0)
+    return `%${byte.toString(16).padStart(2, '0')}`
+  })
+  try {
+    const text = decodeURIComponent(encoded)
+    return /\p{Cc}/u.test(text) ? name : text
+  } catch {
+    return name
+  }
+}
 
+/** The path of a `---` or `+++` line. Git ends the line with a tab when the path has a space in it. */
+const linePath = (line: string): string => unquoted(line.slice(4).replace(/\t$/, ''))
+
+/** The path without git's `a/` or `b/`, which stands inside the quotes of a name that keeps them. */
 function stripPrefix(p: string | null): string | null {
   if (p === null || p === '/dev/null') {
     return null
   }
-  return p.length > 2 && p[1] === '/' ? p.slice(2) : p
+  return p.replace(/^("?)[ab]\//, '$1')
 }
 
 /** Parses one `diff --git` block. Returns null when no path can be found. */
@@ -75,9 +100,9 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
     } else if (l.startsWith('+++ ')) {
       newRaw = linePath(l)
     } else if (l.startsWith('rename from ')) {
-      renameFrom = l.slice('rename from '.length)
+      renameFrom = unquoted(l.slice('rename from '.length))
     } else if (l.startsWith('rename to ')) {
-      renameTo = l.slice('rename to '.length)
+      renameTo = unquoted(l.slice('rename to '.length))
     } else if (indexBlobs === null) {
       const m = /^index ([0-9a-f]+\.\.[0-9a-f]+)(?: \d+)?$/.exec(l)
       if (m?.[1] !== undefined) {
@@ -92,8 +117,8 @@ export function parseBlock(lines: string[]): Omit<CollectedFile, 'key'> | null {
   if (path === null) {
     // No ---/+++ pair: a pure mode change, a rename without content change, or a binary file. A
     // rename has a line of its own; the others have the same path on both sides of "diff --git".
-    const m = /^diff --git a\/(.*) b\/\1$/.exec(lines[0] ?? '')
-    path = renameTo ?? m?.[1] ?? null
+    const m = /^diff --git ("?)a\/(.*) \1b\/\2$/.exec(lines[0] ?? '')
+    path = renameTo ?? (m === null ? null : unquoted(`${m[1]}${m[2]}`))
   }
   if (path === null) {
     return null
