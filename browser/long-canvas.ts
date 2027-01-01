@@ -101,7 +101,8 @@ export const nextFrame = (page: Page): Promise<void> =>
 
 /**
  * Waits until the page is at rest: nothing loads, and for a few frames nothing moves and the history entry does
- * not change. An entry that holds the place on screen needs fewer frames, since the page has written it.
+ * not change. The page writes the place 150 ms after the last move or press, so it always gets that long: an
+ * entry can name what is on screen by chance. One that does then needs fewer frames.
  */
 export const settle = (page: Page): Promise<void> =>
   page.evaluate(
@@ -109,6 +110,8 @@ export const settle = (page: Page): Promise<void> =>
       new Promise<void>((done, fail) => {
         const looks: string[] = []
         let still = 0
+        let moved = performance.now()
+        let place = ''
         const look = () => {
           const spot = (history.state as { spot?: { id: string; top: number } } | null)?.spot
           const top = spot && document.getElementById(spot.id)?.getBoundingClientRect().top
@@ -118,10 +121,13 @@ export const settle = (page: Page): Promise<void> =>
             [...document.querySelectorAll('.diagram:not([data-state="failed"]) .diagram-body')].some(
               d => d.checkVisibility() && d.querySelector('svg') === null
             )
-          const now = `scroll ${scrollY} of ${document.documentElement.scrollHeight}, ${JSON.stringify(history.state)}`
+          const was = place
+          place = `scroll ${scrollY} of ${document.documentElement.scrollHeight}`
+          if (place !== was) moved = performance.now()
+          const now = `${place}, ${JSON.stringify(history.state)}`
           still = !busy && now === looks.at(-1) ? still + 1 : 0
           looks.push(now)
-          if (still > (kept ? 4 : 15)) done()
+          if (still > (kept ? 4 : 15) && performance.now() - moved > 160) done()
           else if (looks.length > 900)
             fail(new Error(`the page never rests: ${[...new Set(looks.slice(-40))].join(' | ')}`))
           else requestAnimationFrame(look)

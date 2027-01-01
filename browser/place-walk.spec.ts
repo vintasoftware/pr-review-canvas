@@ -88,10 +88,10 @@ const where = (page: Page, selector: string) =>
     const old = /^\[id="L-(.+)-old-(\d+)"\]$/.exec(s)
     const row = old === null ? null : `table[data-key="${old[1]}"] tr[data-old="${old[2]}"]`
     const el = document.querySelector(s) ?? (row === null ? null : document.querySelector(row))
-    const atEnd = scrollY < 2 || scrollY + innerHeight > document.documentElement.scrollHeight - 2
-    if (el === null || !el.checkVisibility()) return { top: null, onScreen: false, atEnd }
+    const room = { up: scrollY, down: document.documentElement.scrollHeight - innerHeight - scrollY }
+    if (el === null || !el.checkVisibility()) return { top: null, onScreen: false, room }
     const { top, bottom } = el.getBoundingClientRect()
-    return { top, onScreen: bottom > 0 && top > -2 && top < innerHeight - 10, atEnd }
+    return { top, onScreen: bottom > 0 && top > -2 && top < innerHeight - 10, room }
   }, selector)
 
 /** The sections on screen, with the kind of stop, and whether the rail lists the stops. */
@@ -451,9 +451,10 @@ for (const [view, settings] of Object.entries({
           }
           if (keeps !== null && keeps.top !== null) {
             const now = await where(page, keeps.selector)
-            const off = now.top === null ? Number.NaN : Math.abs(now.top - keeps.top)
+            // At the end of the page it can only come as near as the page still scrolls that way.
+            const off = now.top === null ? Number.NaN : now.top - keeps.top
             expect(
-              now.atEnd || off < 4,
+              Math.min(Math.abs(off), off > 0 ? now.room.down : now.room.up) < 4,
               `${told}: ${keeps.selector} was at ${keeps.top} and is at ${now.top}`
             ).toBe(true)
           }

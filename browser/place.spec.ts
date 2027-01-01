@@ -271,6 +271,26 @@ test.describe('with all the layers', () => {
     }
   })
 
+  test('Back returns to what was on screen after a fold that made the page too short', async ({
+    page,
+    chatServer,
+  }) => {
+    const { url } = await chatServer({ setup: longCanvas })
+    await open(page, `${url}#line:src/ed.ts:61`)
+    // With Other changes closed the file is near the end of the page, so its title comes down as it folds.
+    await page.locator('#file-src_ed_ts .file-h .chev').click()
+    await settle(page)
+    const title = '#file-src_ed_ts .file-h'
+    const top = await topOf(page, title)
+    expect(top).toBeGreaterThan(100)
+    // The link opens Other changes, and the page has room again.
+    await page.locator('nav.rail a[href="#layer-other"]').click()
+    await settle(page)
+    await page.goBack()
+    await settle(page)
+    await staysAt(page, title, top)
+  })
+
   test('a switch of layout keeps the line, also a removed one, which split puts on the row of another', async ({
     page,
     chatServer,
@@ -409,6 +429,26 @@ test.describe('one layer at a time', () => {
     await page.goBack()
     await expect(page.locator('#overview')).toBeVisible()
     await expect(page.locator('#layer-second')).toBeHidden()
+  })
+})
+
+test.describe('with the comments hidden', () => {
+  test.use({ settings: { layerView: 'all', hideInline: true } })
+
+  test('the page comes to rest after an address typed in', async ({ page, chatServer }) => {
+    // Where the layers start depends on the width.
+    await page.setViewportSize({ width: 1920, height: 900 })
+    const { url } = await chatServer({ setup: longCanvas })
+    await open(page, `${url}#layer-run-path`)
+    await page.reload()
+    await expect(page.locator('#layer-other')).toBeAttached()
+    await settle(page)
+    await wheel(page, -2500)
+    for (const hash of ['#overview', '#layer-second']) {
+      await page.evaluate(address => void (location.hash = address), hash)
+      await settle(page)
+    }
+    await staysAt(page, '#layer-second', 8)
   })
 })
 

@@ -167,10 +167,10 @@ function putAt(el, top) {
  * on screen have drawn, which can move it. Then it holds `el` there.
  * @param {Element} el
  * @param {() => void} scroll
- * @param {{ openTarget?: boolean, top?: number }} [opts] `openTarget: false` opens what is around the element, but
- *   not the element itself. `top` is the height to hold, by default where the scroll left it.
+ * @param {{ openTarget?: boolean }} [opts] `openTarget: false` opens what is around the element, but not the
+ *   element itself
  */
-function go(el, scroll, { openTarget = true, top } = {}) {
+function go(el, scroll, { openTarget = true } = {}) {
   // What shows is left as it is: opening its layer again would leave the point's stop that is on screen.
   if (openTarget || drawnTop(el) === null) {
     el.dispatchEvent(new CustomEvent('reveal-code', { bubbles: true, detail: { openTarget } }))
@@ -178,7 +178,8 @@ function go(el, scroll, { openTarget = true, top } = {}) {
   do scroll()
   while (drawCardsOnScreen(document) > 0)
   letGo()
-  held = { el, top: top ?? el.getBoundingClientRect().top, y: window.scrollY }
+  // Where it is now: at the end of the page a scroll can stop before the height it was for.
+  held = { el, top: el.getBoundingClientRect().top, y: window.scrollY }
   // Watching anew reports the height once more: a page drawn again can end a frame as high as it was, with
   // something above the place still to draw.
   sizes.disconnect()
@@ -266,7 +267,7 @@ function restore(root, spot) {
   }
   if (!(el instanceof HTMLElement)) return null
   const target = el
-  go(target, () => putAt(target, spot.top), { openTarget: false, top: spot.top })
+  go(target, () => putAt(target, spot.top), { openTarget: false })
   return target
 }
 
@@ -300,7 +301,7 @@ export function keepPlace(root, change, title = null) {
   const kept = places.find(({ el }) => el !== undefined && el !== null && drawnTop(el) !== null)
   if (kept?.el) {
     const { el, top: height } = kept
-    go(el, () => putAt(el, height), { openTarget: false, top: height })
+    go(el, () => putAt(el, height), { openTarget: false })
     // A section that starts above the window can grow there, between its start and what the reader sees.
     if (height < 0) letGo()
   }
@@ -804,6 +805,10 @@ export function initPlace(root, opts) {
       if (arrived === null) return
       held = arrived
       telling = false
+      // Until the page scrolls, WebKit goes back to the fragment after every layout, and its anchoring back from
+      // there: a pixel up and down, for ever. A scroll by nothing does not count.
+      window.scrollBy(0, -1)
+      putAt(held.el, held.top)
       keepHeld()
     },
     { signal: listeners.signal }
