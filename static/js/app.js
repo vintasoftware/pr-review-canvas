@@ -343,8 +343,8 @@ export class PrAppElement extends HTMLElement {
     if (hasUnfinishedText && !window.confirm('Discard unfinished text and update the review?')) {
       return
     }
-    // A refresh in place draws over a canvas, and leaves the reader's scroll alone.
-    const opens = this.session === null
+    // A refresh in place draws over a canvas, and keeps the reader on their line.
+    const spot = this.session === null ? undefined : place.spot()
     this.session = null
     this.diagrams?.stop()
     this.diagrams = null
@@ -530,7 +530,7 @@ export class PrAppElement extends HTMLElement {
     // One layer or one point at a time hides the rest before the URL is followed, so a link into a
     // layer lands on a layer that is showing.
     place.redraw()
-    if (opens) place.open()
+    place.open(spot)
     this.followRail()
     this.wireCommands(bundle)
   }

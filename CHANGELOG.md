@@ -10,14 +10,16 @@
 - Code you never read could show as reviewed: when a new canvas moved another chunk of a file into a
   layer you had marked, your mark covered the new chunk too, and two files of a layer such as `a-b.ts` and
   `a_b.ts` shared one mark. Each chunk now needs its own.
-- An address that names a layer, a point or a file opens the canvas there: after a reload, from a copied
-  address, or with Back from another page. With all the layers showing, the page stayed at its top. One
-  layer at a time, a point or a file inside the layer stayed out of sight.
+- The page keeps the line you are reading. A reload, **refresh**, Back and Forward return to it, at the same
+  height on screen. So does the settings switch from one layer at a time to all of them. Before, they kept a
+  scroll in pixels, or went to what the address names, so a file that drew its diff above could leave you
+  thousands of pixels away.
+- An address that names a layer, a point or a file opens the canvas there, also from a copied address. With
+  all the layers showing, the page stayed at its top. One layer at a time, a point or a file inside the layer
+  stayed out of sight, and a layer now opens under its bar, as its link opens it.
 - A click in the rail, a link, an address, `c` and **edit** on a comment that AI Chat proposes now bring
   the right place on screen after a long file that is not drawn yet. Before, that file drew after the
   jump and pushed the place off the screen.
-- **refresh** leaves the page where you scrolled to when the address names a file, a line or a chunk.
-  Before, the page went back to that place.
 - With **Read by attention points**, the address of a file that no stop shows opens that file in the layers.
   Before, the page stayed on the first stop.
 - The address of a point in Other changes shows and outlines its row while **Hide comments** hides the

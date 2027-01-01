@@ -884,18 +884,21 @@ Marking the last open file of a layer reviewed keeps you on that layer. The choi
 `layerView` in `settings.yml`, applies to the open page at once, and holds for every review until
 changed.
 
-Both ways, the address names the layer, point or file that a link or a layer key led you to. A reload,
-a copied address, and Back from another page open the canvas there, also when you had scrolled on. The
-page's own **refresh** leaves the scroll as it is.
+Both ways, the address names the layer, point or file that a link or a layer key led you to, and a copied
+address opens the canvas there. Once you scroll, a reload, **refresh**, Back and Forward return to the line
+you were reading, at the same height on screen, also when a file above it draws its diff. Back and
+Forward leave closed what you closed. When a new canvas no longer has the line, the nearest one of its file stands for it.
+Your browser keeps the place with the tab's history, as an id made from the file's path and the line number.
 
 A bar over and under the layer leads back and on, as in [One point at a time](#one-point-at-a-time):
 back to the previous layer by its title, or to the overview from the first layer, and on to the
 next layer by its title. On the overview it leads to the first layer. After the last layer, where
 `j` stops, it leads to the first other layer you have not marked reviewed, by its number and title,
-or says that all other layers are reviewed. A link to a layer, `j`, `k` and `g o`, back and
-forward, and every switch to one layer at a time, from **Attention points** or from the settings, put
+or says that all other layers are reviewed. A link to a layer, its address, `j`, `k` and `g o`,
+and every switch to one layer at a time, from **Attention points** or from the settings, put
 the bar at the top of the screen, with the layer or the overview right under it. A switch from a
-point's stop puts that point at the top of the screen instead, as with all the layers at once.
+point's stop puts that point at the top of the screen instead, as with all the layers at once. A switch
+in the settings from one layer at a time to all at once keeps the line you were reading.
 
 ### One point at a time
 

@@ -6,8 +6,7 @@ import { applyCodeFolds, holdFolds, setCodeFoldLevel, setFoldShown, wireFoldReve
 import { insertNoteRow } from './diff-decorations.js'
 import { setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
-import { scrollToDrawn } from './layers.js'
-import { initPlace } from './place.js'
+import { bringTo, initPlace } from './place.js'
 
 const PATCH = [
   '@@ -1,4 +1,5 @@',
@@ -453,7 +452,7 @@ describe('wireFoldReveal', () => {
       throw new Error('missing folded row')
     }
 
-    scrollToDrawn(document, folded)
+    bringTo(folded)
     expect(folded.classList.contains('shown')).toBe(true)
     expect(foldSummary(card).querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
   })
@@ -467,7 +466,7 @@ describe('wireFoldReveal', () => {
       throw new Error('missing row')
     }
 
-    scrollToDrawn(document, other)
+    bringTo(other)
     expect(card.querySelector('tr.folded')?.classList.contains('shown')).toBe(false)
   })
 })

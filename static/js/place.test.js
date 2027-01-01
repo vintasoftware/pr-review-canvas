@@ -61,13 +61,13 @@ const click = el => el?.dispatchEvent(new MouseEvent('click', { bubbles: true, c
 const reveal = el => el?.dispatchEvent(new Event('reveal-code', { bubbles: true }))
 
 /**
- * Gives an element a box on screen, or one far below it: the test DOM lays nothing out.
- * @param {HTMLElement} el
- * @param {boolean} shown
+ * Back or forward to an entry, as the browser tells of it.
+ * @param {string} hash
+ * @param {unknown} [state]
  */
-const onScreen = (el, shown) => {
-  const top = shown ? 10 : window.innerHeight + 5000
-  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, 100))
+const arriveAt = (hash, state = null) => {
+  window.history.replaceState(state, '', hash === '' ? window.location.pathname : hash)
+  window.dispatchEvent(new PopStateEvent('popstate', { state }))
 }
 
 describe('the layer views', () => {
@@ -170,24 +170,22 @@ describe('initPlace', () => {
     expect(shownIds()).toEqual(['overview'])
   })
 
-  it('follows a hash change to a hidden layer and scrolls to it, since the browser could not', () => {
+  it('follows the address to a hidden layer and scrolls to it, since the browser could not', () => {
     place = initPlace(root, { view: 'one' })
     const scrolled = vi.fn()
     section('layer-other').scrollIntoView = scrolled
     const pushState = vi.spyOn(window.history, 'pushState')
-    window.location.hash = '#layer-other'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#layer-other')
     expect(shownIds()).toEqual(['layer-other'])
     // This page has no canvas, so no bar over the layer: the layer itself goes to the top.
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
     // Back and forward move along the history; they write no entry.
     expect(pushState).not.toHaveBeenCalled()
-    window.location.hash = ''
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('')
     expect(shownIds()).toEqual(['overview'])
   })
 
-  it('raises reveal-code on what a plain fragment names in the all view, at first draw, on a click, and on back or forward', () => {
+  it('raises reveal-code on what a plain fragment names in the all view, when it opens, on a click, and on back or forward', () => {
     /** @type {string[]} */
     const revealed = []
     root.addEventListener('reveal-code', event => {
@@ -195,15 +193,14 @@ describe('initPlace', () => {
     })
     window.location.hash = '#layer-storage'
     place = initPlace(root, { view: 'all' })
+    place.open()
     expect(revealed).toEqual(['layer-storage'])
     click(root.querySelector('.more-hunks a'))
     expect(revealed).toEqual(['layer-storage', 'layer-auth'])
-    window.location.hash = '#layer-other'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#layer-other')
     expect(revealed).toEqual(['layer-storage', 'layer-auth', 'layer-other'])
     // A fragment that names nothing on the page reveals nothing.
-    window.location.hash = '#nowhere'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#nowhere')
     expect(revealed).toHaveLength(3)
     expect(shownIds()).toHaveLength(4)
   })
@@ -226,25 +223,23 @@ describe('initPlace', () => {
     open.removeAttribute('data-expanded')
     showOnly(root, section('overview'))
     open.scrollIntoView = vi.fn()
-    window.location.hash = '#point-a'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#point-a')
     expect(shownIds()).toEqual(['layer-storage'])
     expect(open.hasAttribute('data-expanded')).toBe(true)
     delete document.documentElement.dataset['points']
   })
 
-  it('goes to what back or forward names in the all view only for an entry a stop showed, whose scroll was the stop’s', () => {
+  it('goes back to the place an entry was left at, and else to what its address names', () => {
     place = initPlace(root, { view: 'all' })
     const scrolled = vi.fn()
     section('layer-other').scrollIntoView = scrolled
-    // An entry of the layers, the section far off screen: the browser's own scroll stays.
-    onScreen(section('layer-other'), false)
-    window.history.replaceState(null, '', '#layer-other')
-    window.dispatchEvent(new Event('hashchange'))
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    vi.spyOn(section('layer-auth'), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 900, 100, 100))
+    arriveAt('#layer-other', { spot: { id: 'layer-auth', top: 40 } })
+    expect(scrollBy).toHaveBeenCalledWith(0, 860)
     expect(scrolled).not.toHaveBeenCalled()
-    // The entry of a stop brought back the top of the page, far from the layer.
-    window.history.replaceState({ stop: true }, '', '#layer-other')
-    window.dispatchEvent(new Event('hashchange'))
+    // What the page no longer holds.
+    arriveAt('#layer-other', { spot: { id: 'layer-gone', top: 40 } })
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
   })
 

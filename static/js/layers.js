@@ -422,7 +422,7 @@ export function openCard(target) {
 }
 
 /**
- * Opens the collapsed cards and closed details around whatever `scrollToDrawn` scrolls to,
+ * Opens the collapsed cards and closed details around whatever the page goes to,
  * so a key or a link never lands on something hidden. Returns the function that stops it.
  * @param {HTMLElement} root
  */
@@ -923,25 +923,6 @@ export function drawCardsOnScreen(root) {
     }
   }
   return drawn
-}
-
-/**
- * Scrolls `el` into view, and draws the cards that come on screen. A drawn card grows, so it can move
- * `el` or let a short page scroll further. The scroll repeats until no card on screen is left to draw.
- * `reveal-code` goes up first, so whatever hides `el`, a code fold around it or a layer the page is not
- * showing, opens before the scroll. `start` suits a card, which can be taller than the screen: centering
- * one would hide its heading above the fold.
- * @param {ParentNode} root
- * @param {Element} el
- * @param {ScrollLogicalPosition} [block]
- * @param {{ openTarget?: boolean }} [opts] `openTarget: false` opens what is around the element, but not
- *   the element itself
- */
-export function scrollToDrawn(root, el, block = 'center', { openTarget = true } = {}) {
-  el.dispatchEvent(new CustomEvent('reveal-code', { bubbles: true, detail: { openTarget } }))
-  do {
-    el.scrollIntoView({ block })
-  } while (drawCardsOnScreen(root) > 0)
 }
 
 /**

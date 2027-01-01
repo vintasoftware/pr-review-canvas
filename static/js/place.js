@@ -1,8 +1,12 @@
 // @ts-check
 // Where the reader is, and the one way to move them: the section on screen, what the keys act on, and
 // what the address says. `initPlace` follows every link, the keys that step between layers and stops, the
-// address, and a switch of view. A key goes to a card or a point with `stepTo`, a command with `jumpTo`.
-// Each shows the section that holds the target first, so nothing the reader is sent to stays hidden.
+// address, and a switch of view. A key goes to a card or a point with `stepTo`, a command with `jumpTo` or
+// `bringTo`. Each shows the section that holds the target first, so nothing the reader is sent to stays hidden.
+//
+// A place is an element and its distance from the top of the window, never a scroll in pixels: a file draws its
+// diff when it comes on screen, which moves everything after it. `go` holds the element it went to at its height
+// until the reader moves. The history entry keeps the place of the line being read, for Back, Forward and a reload.
 //
 // With `layerView: one` the page shows the overview or a single layer section and hides the rest. The
 // reader moves between layers by the rail and by the bar over and under each section, and the page
@@ -10,12 +14,12 @@
 // screen. With `points` the page shows one stop of the one-point view (`point-view.js`) the same way,
 // under a page at its top, and a target no stop shows takes the page to its layers, with a note that
 // says so. With `all` every section shows.
-import { cssEscape, drawCard } from './anchors.js'
+import { cssEscape, drawCard, nearestRow, parseLineId } from './anchors.js'
 import { toast } from './commands.js'
 import { linkTarget } from './deep-link.js'
 import { flash, plainClick } from './dom.js'
 import { layerAnchorId } from './keys.js'
-import { getRenderContext, openCard, scrollToDrawn } from './layers.js'
+import { drawCardsOnScreen, getRenderContext, openCard } from './layers.js'
 import { decodeHash } from './links.js'
 import { readingItem } from './nav.js'
 import {
@@ -35,27 +39,21 @@ import { markRailCurrent, pageSections, SECTION_SELECTOR, sectionRead } from './
 /** @typedef {import('./layer-views.js').PageView} PageView */
 /** @typedef {import('./nav.js').NavItem} NavItem */
 /** @typedef {import('./point-steps.js').Stop} Stop */
-
 /**
- * The state of a history entry that a stop or a one-layer step opened. Its scroll means nothing
- * while all the layers show, so back or forward to it there goes to what its fragment names. Every
- * other entry keeps the scroll the browser brings back.
+ * A place on the page: the id of an element, and its distance from the top of the window.
+ * @typedef {{ id: string, top: number }} Spot
  */
-const STOP_ENTRY = { stop: true }
 
 /**
- * Writes the history entry of the place the reader goes to. When the address names that place already,
- * the entry on screen is replaced, as the browser does for a link, so Back has nothing extra to undo. It
- * is not left as it was, since the view can have changed since, and `state` says whether Back to it
- * restores its scroll. A plain entry is written before the page scrolls, so Back restores the position
- * being left.
+ * Writes the history entry of the place the reader went to. When the address names that place already,
+ * the entry on screen is replaced, as the browser does for a link, so Back has nothing extra to undo.
  * @param {string} fragment
- * @param {typeof STOP_ENTRY | null} [state]
  */
-function writeEntry(fragment, state = null) {
+function writeEntry(fragment) {
   const { history, location } = window
   const named = new URL(fragment, location.href).href === location.href
-  history[named ? 'replaceState' : 'pushState'](state, '', fragment)
+  cancelSave()
+  history[named ? 'replaceState' : 'pushState']({ spot: spotOf() }, '', fragment)
 }
 
 /** How far below the top of the screen a card's top may sit and still be the one being read. */
@@ -108,11 +106,170 @@ export function focusOn(el, ringed) {
 }
 
 /**
+ * The element that stays at its height while what is above it draws, opens or closes, and the page's scroll
+ * when it was last there. Null once the reader presses, types or scrolls.
+ * @type {{ el: Element, top: number, y: number } | null}
+ */
+let held = null
+
+/** Two heights closer than this are the same: Firefox moves the page by up to a pixel after a scroll has ended. */
+const SAME = 2
+
+/** True from a scroll that the hold did not make until the page knows whose it was. */
+let telling = false
+
+// It reports after the layout and before the paint, so the reader never sees what is held move. A box that closes
+// above the line being read moves it with no scroll, so that line's place is saved again.
+const sizes = new ResizeObserver(() => {
+  if (held === null) saveSoon()
+  else keepHeld()
+})
+
+/**
+ * Puts what is held back at its height. After a scroll of the browser's own, which makes up for a change above,
+ * it is there already. After the reader's it is not, and the hold ends.
+ */
+function keepHeld() {
+  if (held === null) return
+  const top = drawnTop(held.el)
+  const moved = top === null || Math.abs(top - held.top) >= SAME
+  if (top === null || (telling && moved)) return letGo()
+  telling = false
+  if (moved) putAt(held.el, held.top)
+  held.y = window.scrollY
+}
+
+/** Ends the hold. A press can come before the page has heard of the scroll that went before it. */
+function letGo() {
+  if (held !== null && Math.abs(window.scrollY - held.y) >= SAME) saveSoon()
+  held = null
+  telling = false
+}
+
+/**
+ * Scrolls so that `el` is at `top`, by whole pixels: after a scroll by a fraction, WebKit's own anchoring moves
+ * the page one pixel at a time for ever.
+ * @param {Element} el
+ * @param {number} top
+ */
+function putAt(el, top) {
+  window.scrollBy(0, Math.round(el.getBoundingClientRect().top - top))
+}
+
+/**
+ * The one way the page goes somewhere. Opens what hides `el`, scrolls, and scrolls again once the cards that come
+ * on screen have drawn, which can move it. Then it holds `el` there.
+ * @param {Element} el
+ * @param {() => void} scroll
+ * @param {{ openTarget?: boolean, top?: number }} [opts] `openTarget: false` opens what is around the element, but
+ *   not the element itself. `top` is the height to hold, by default where the scroll left it.
+ */
+function go(el, scroll, { openTarget = true, top } = {}) {
+  // What shows is left as it is: opening its layer again would leave the point's stop that is on screen.
+  if (openTarget || drawnTop(el) === null) {
+    el.dispatchEvent(new CustomEvent('reveal-code', { bubbles: true, detail: { openTarget } }))
+  }
+  do scroll()
+  while (drawCardsOnScreen(document) > 0)
+  letGo()
+  held = { el, top: top ?? el.getBoundingClientRect().top, y: window.scrollY }
+  // Watching anew reports the height once more: a page drawn again can end a frame as high as it was, with
+  // something above the place still to draw.
+  sizes.disconnect()
+  sizes.observe(document.body)
+  saveSoon()
+}
+
+/** The timer of a save that is due, 0 for none. */
+let due = 0
+
+/** Saves the reader's place once the page has come to rest. WebKit refuses more than 100 writes in 10 seconds. */
+function saveSoon() {
+  window.clearTimeout(due)
+  due = window.setTimeout(saveSpot, 150)
+}
+
+function cancelSave() {
+  window.clearTimeout(due)
+  due = 0
+}
+
+/** Keeps the reader's place in the entry on screen. A page with no canvas has none. */
+function saveSpot() {
+  cancelSave()
+  const spot = spotOf()
+  if (spot !== null) window.history.replaceState({ spot }, '')
+}
+
+/**
+ * The element that stands for the reader's place: what is held, else the line, card, point or section that
+ * starts nearest the middle of the window.
+ * @returns {Element | undefined}
+ */
+function readingElement() {
+  if (held !== null) return held.el
+  const { innerHeight } = window
+  const starts = [...document.querySelectorAll(`${SECTION_SELECTOR}, li.finding[id], article.file`)]
+  const seen = starts.filter(el => {
+    const top = drawnTop(el)
+    return top !== null && top < innerHeight && el.getBoundingClientRect().bottom > 0
+  })
+  const lines = seen.flatMap(el =>
+    el.matches('article.file') ? [...el.querySelectorAll('tr[id^="L-"]')] : []
+  )
+  const off = (/** @type {Element} */ el) => Math.abs(el.getBoundingClientRect().top - innerHeight / 2)
+  let [near] = seen
+  for (const el of [...seen, ...lines]) {
+    if (near !== undefined && off(el) < off(near) && drawnTop(el) !== null) near = el
+  }
+  return near
+}
+
+/**
+ * The place of `el`, by default the one the reader is on, told by the nearest id before it or around it.
+ * @param {Element | undefined} [el]
+ * @returns {Spot | null}
+ */
+function spotOf(el = readingElement()) {
+  let named = el ?? null
+  while (named !== null && named.id === '') named = named.previousElementSibling ?? named.parentElement
+  if (el === undefined || named === null) return null
+  // What is held counts where it belongs, also in the moment before a change above it is made up for.
+  const off = el === held?.el ? held.top - el.getBoundingClientRect().top : 0
+  return { id: named.id, top: named.getBoundingClientRect().top + off }
+}
+
+/**
+ * Puts the element of a spot back at its height. A line is looked up by its number: in the split layout a removed
+ * line shares the row, and the id, of the line that replaced it. When the line is gone, the nearest one of its
+ * file stands for it, or the file's card. False when the page has none of them.
+ * @param {ParentNode} root
+ * @param {Spot | null | undefined} spot
+ */
+function restore(root, spot) {
+  if (spot === null || spot === undefined) return false
+  const line = parseLineId(spot.id)
+  /** @type {Element | null | undefined} */
+  let el
+  if (line === null) {
+    el = root.querySelector(`#${cssEscape(spot.id)}`)
+  } else {
+    const cards = root.querySelectorAll(`article.file[data-key="${cssEscape(line.key)}"]`)
+    cards.forEach(drawCard)
+    el = nearestRow(root, line.key, line.side, line.line)?.row ?? cards[0]
+  }
+  if (el === null || el === undefined) return false
+  const target = el
+  go(target, () => putAt(target, spot.top), { openTarget: false, top: spot.top })
+  return true
+}
+
+/**
  * Goes to `el` as a link does, with the focus, and highlights it.
  * @param {HTMLElement} el
  */
 export function jumpTo(el) {
-  scrollToDrawn(document, el)
+  bringTo(el)
   flash(el)
   focusOn(el)
 }
@@ -120,15 +277,17 @@ export function jumpTo(el) {
 /**
  * Goes to `el` with the ring, as a key does. The scroll comes first, since it opens what hides `el`: a
  * hidden element cannot take the focus.
- * @param {HTMLElement} root
  * @param {HTMLElement} el
  * @param {ScrollLogicalPosition} [block] `start` for a card, `center` for a point
- * @param {{ openTarget?: boolean }} [reveal] `openTarget: false` keeps a closed card closed
+ * @param {{ openTarget?: boolean }} [opts] `openTarget: false` keeps a closed card closed
  */
-export function stepTo(root, el, block = 'start', reveal) {
-  scrollToDrawn(root, el, block, reveal)
+export function stepTo(el, block = 'start', opts) {
+  go(el, () => el.scrollIntoView({ block }), opts)
   focusOn(el, true)
 }
+
+/** Brings `el` to the middle of the screen, for a box that opens at it. @param {Element} el */
+export const bringTo = el => go(el, () => el.scrollIntoView({ block: 'center' }))
 
 /**
  * The height of the outdated-canvas bar, which sticks to the top of the screen over the cards.
@@ -360,7 +519,6 @@ export function initPlace(root, opts) {
     shownHash = stop === undefined ? '#overview' : `#${stop.id}`
     showStop(root, section, stops(), stop, ctx.files, ctx.artifact)
     markRailCurrent(root, shownHash.slice(1))
-    window.history.replaceState(STOP_ENTRY, '', window.location.href)
   }
 
   /** @param {HTMLElement | null} section */
@@ -397,51 +555,6 @@ export function initPlace(root, opts) {
   }
 
   /**
-   * A stop takes the place of the one before under a page at its top, whether a link, a key or
-   * back and forward brought it. Only a point's row further down, which stands for a point of the
-   * Other layer, is scrolled to from there.
-   * @param {HTMLElement | null} target what the stop's fragment names
-   */
-  const showFromTop = target => {
-    window.scrollTo({ top: 0 })
-    if (target !== null && target.getBoundingClientRect().top >= window.innerHeight) {
-      target.scrollIntoView({ block: 'center' })
-    }
-  }
-
-  /**
-   * Where the page shows one section at a time, shows a section with its bar at the top of the screen,
-   * or the section itself without a bar, as on a canvas with no stops. False for a target that is not a
-   * section, and where all the layers or a stop show.
-   * @param {Element} el
-   */
-  const showAtTop = el => {
-    if (view === 'all' || inStops() || !isPageSection(el)) {
-      return false
-    }
-    el.dispatchEvent(new Event('reveal-code', { bubbles: true }))
-    scrollToDrawn(root, root.querySelector('#stop-nav') ?? el, 'start')
-    return true
-  }
-
-  /**
-   * In the one-point view, puts `el` on screen, under a page at its top. False in the other views, and
-   * for an element that took the page to its layers.
-   * @param {HTMLElement} el
-   */
-  const showInPoints = el => {
-    if (!inStops()) {
-      return false
-    }
-    revealInPoints(el)
-    if (view !== 'points') {
-      return false
-    }
-    showFromTop(el)
-    return true
-  }
-
-  /**
    * What a fragment names, and where it goes on screen. A row goes to the middle, clear of its file's header,
    * which sticks to the top of the screen.
    * @param {string} fragment
@@ -455,13 +568,24 @@ export function initPlace(root, opts) {
   }
 
   /**
-   * Scrolls to a target, and shows an open point whole, in a compact list too.
+   * Puts a target on screen where a link, a key, an address or a switch of view takes it, and shows an open point
+   * whole, in a compact list too. A stop comes under a page at its top, and only a target further down in it, such
+   * as the row of a point of the Other layer, is scrolled to from there. A section shown on its own comes under its
+   * bar.
    * @param {{ el: HTMLElement, block: ScrollLogicalPosition }} target
    */
-  const scrollToTarget = ({ el, block }) => {
+  const land = ({ el, block }) => {
     drawCard(el)
     expandOpenPoint(el)
-    scrollToDrawn(root, el, block)
+    go(el, () => {
+      if (inStops()) {
+        window.scrollTo({ top: 0 })
+        if (el.getBoundingClientRect().top >= window.innerHeight) el.scrollIntoView({ block: 'center' })
+      } else {
+        const bar = view === 'one' && isPageSection(el) ? root.querySelector('#stop-nav') : null
+        ;(bar ?? el).scrollIntoView({ block })
+      }
+    })
   }
 
   /**
@@ -477,27 +601,31 @@ export function initPlace(root, opts) {
     if (target === null) {
       return null
     }
+    if (due !== 0) saveSpot()
     const { el } = target
-    if (showInPoints(el) || showAtTop(el)) {
-      writeEntry(fragment, STOP_ENTRY)
-    } else {
-      writeEntry(fragment)
-      scrollToTarget(target)
-    }
+    land(target)
+    writeEntry(fragment)
     if (focus !== 'ring') flash(el)
     if (focus !== 'none') focusOn(el, focus === 'ring' ? true : undefined)
     return el
   }
 
   /**
-   * Opens what the address names, and leaves the scroll as it is, such as the one the browser brings
-   * back: shows the section of its target, and opens the layer, the file or the point it names.
+   * Back, Forward, an address typed in, and a canvas that just opened: goes where the entry was left, or on a
+   * first visit to what its address names. Either way that is highlighted and takes the focus.
    */
-  const revealAddress = () => {
-    const el = find(window.location.hash)?.el
-    if (el === undefined) return
-    el.dispatchEvent(new Event('reveal-code', { bubbles: true }))
-    expandOpenPoint(el)
+  const arrive = () => {
+    letGo()
+    const target = find(window.location.hash || '#overview')
+    const el = target !== null && sectionOf(root, target.el) !== null ? target.el : null
+    // One point at a time the address names the stop, which shows before the place in it is found.
+    if (inStops() && el !== null) revealInPoints(el)
+    const left = restore(root, window.history.state?.spot)
+    if (target === null || el === null) return
+    if (!left) land(target)
+    flash(el)
+    // One point at a time a plain link lands on its stop.
+    if (!inStops() || linkTarget(window.location.hash, root) !== null) focusOn(el)
   }
 
   const redraw = () => {
@@ -514,7 +642,6 @@ export function initPlace(root, opts) {
     clearStop(root)
     // The other views show no bar. One layer at a time replaces the bars when it shows the section.
     if (view !== 'one') removeStepBars(root)
-    revealAddress()
     if (view === 'all') {
       for (const section of pageSections(root)) {
         section.hidden = false
@@ -601,91 +728,68 @@ export function initPlace(root, opts) {
     { signal: listeners.signal }
   )
 
-  // Back and forward between plain fragments: what the fragment names opens. The scroll is
-  // repeated here when the browser could not scroll to it, its section hidden, or when it brought
-  // back a stop's scroll, which means nothing in the layers. In the one-layer view a section opens
-  // under its bar at the top of the screen, as from its link. A canvas link goes to its target, which the
-  // browser cannot find.
+  // The browser raises `popstate` for Back, Forward and an address typed in, and `hashchange` after it. Chromium
+  // scrolls to the fragment in between, and the hold puts that right. To arrive again there would be wrong in
+  // Firefox: it then takes back what its own anchoring does when a card above draws next.
+  window.history.scrollRestoration = 'manual'
+  window.addEventListener('popstate', arrive, { signal: listeners.signal })
+  window.addEventListener('hashchange', keepHeld, { signal: listeners.signal })
+  // What the reader does lets go before it takes effect, so what they act on does not move.
+  for (const type of ['pointerdown', 'keydown', 'wheel']) {
+    window.addEventListener(type, letGo, { capture: true, passive: true, signal: listeners.signal })
+  }
+  // Any other scroll is the scrollbar, a search in the page or a screen reader, or the browser's own after a change
+  // of height, for which the observer runs later in the same frame. Reading the layout here instead would stop
+  // WebKit's own anchoring.
   window.addEventListener(
-    'hashchange',
+    'scroll',
     () => {
-      const fragment = window.location.hash || '#overview'
-      const target = find(fragment)
-      if (target === null) return
-      const { el } = target
-      const wasPoints = inStops()
-      const isLink = targetFor(fragment) === null
-      if (!showInPoints(el) && !showAtTop(el)) {
-        if (
-          isLink ||
-          wasPoints ||
-          sectionOf(root, el)?.hidden === true ||
-          window.history.state?.stop === true
-        ) {
-          scrollToTarget(target)
-          // After the scroll: showing its section landed on the section.
-          landOn(el)
-        } else {
-          revealAddress()
-        }
-      }
-      if (isLink) {
-        flash(el)
-        focusOn(el)
+      if (held === null) {
+        saveSoon()
+      } else if (!telling && Math.abs(window.scrollY - held.y) >= SAME) {
+        telling = true
+        window.setTimeout(() => {
+          if (telling) letGo()
+        })
       }
     },
-    { signal: listeners.signal }
+    { passive: true, signal: listeners.signal }
   )
-
-  // The reader lands where back and forward go. `hashchange` comes too late for it, after a key
-  // pressed right behind them. A stop lands as it shows.
-  window.addEventListener(
-    'popstate',
-    () => {
-      const el = inStops() ? null : targetFor(window.location.hash || '#overview')
-      if (el !== null) landOn(el)
-    },
-    { signal: listeners.signal }
-  )
+  sizes.observe(document.body)
 
   redraw()
 
   return {
-    stop: () => listeners.abort(),
+    stop: () => {
+      listeners.abort()
+      sizes.disconnect()
+      letGo()
+      cancelSave()
+    },
     setView,
+    /** The reader's place, for a refresh, which draws the page again. */
+    spot: () => spotOf(),
     /**
-     * A switch of view, from the rail, the settings or a bar. `next` opens where the reader is, or on
-     * `place`, and the URL says so. The one-point view opens at the page top. All the layers at once
-     * open on that place. One layer at a time opens on a place inside a layer, such as a point's
-     * card, and otherwise opens the section under its bar.
+     * A switch of view, from the rail, the settings or a bar. From one layer at a time to all of them the reader
+     * stays on their line. Any other switch goes to the stop or the section they were on, or to `place`, as its
+     * link does, and out of the stops and into them the URL says so.
      * @param {PageView} next
      * @param {string} [place]
      */
     switchView(next, place) {
+      const spot = place === undefined && view === 'one' && next === 'all' ? spotOf() : null
       // Out of the stops, the stop on screen; into them, where `setView` finds the reader.
       const from = place ?? (view === 'points' ? shownHash : undefined)
       setView(next, from)
-      // Out of the stops the URL keeps the stop, which the layers show as its card or layer.
+      if (restore(root, spot)) return
       const here = view === 'points' ? shownHash : from
       if (here !== undefined && here !== '') {
-        window.history.replaceState(
-          view === 'points' ? STOP_ENTRY : null,
-          '',
-          `${window.location.pathname}${window.location.search}${here}`
-        )
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${here}`)
       }
-      const target = view === 'points' || here === undefined ? null : find(here)
-      if (view === 'one' && (target === null || isPageSection(target.el))) {
-        const section = sectionFor(shownHash)
-        if (section === null || !showAtTop(section)) window.scrollTo({ top: 0 })
-      } else if (target !== null) {
-        scrollToTarget(target)
-        landOn(target.el)
-      } else {
-        window.scrollTo({ top: 0 })
-        const top = view === 'all' ? elementForHash(root, '#overview') : null
-        if (top !== null) landOn(top)
-      }
+      const target = find(here ?? shownHash)
+      if (target === null) return
+      land(target)
+      if (!inStops()) landOn(target.el)
     },
     /**
      * A key's step in the one-point view: goes to the next or previous stop that `fits`, as its links
@@ -719,21 +823,14 @@ export function initPlace(root, opts) {
     },
     follow,
     /**
-     * Goes to what the address names on a canvas that was just opened: the browser looked for it before
-     * the canvas was drawn. A layer shown alone is on screen already.
+     * Puts the reader on a canvas that was just drawn: after a refresh at `spot`, where they were, else where the
+     * address leads. Without one the page opens at its top, or on the first stop.
+     * @param {Spot | null} [spot]
      */
-    open() {
-      const target = find(window.location.hash)
-      if (target === null || sectionOf(root, target.el) === null) {
-        return
-      }
-      const { el } = target
-      if (!showInPoints(el) && (view === 'all' || !isPageSection(el))) {
-        scrollToTarget(target)
-      }
-      flash(el)
-      // One point at a time, a plain link lands on its stop.
-      if (!inStops() || targetFor(window.location.hash) === null) focusOn(el, true)
+    open(spot) {
+      if (restore(root, spot)) return
+      if (window.location.hash !== '' || window.history.state?.spot) arrive()
+      else saveSoon()
     },
     redraw,
     /** The layer view the settings now choose, which the rail's switch goes to. */

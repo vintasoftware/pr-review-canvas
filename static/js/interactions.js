@@ -50,7 +50,6 @@ import {
   setCardCollapsed,
   setCardRenderedHook,
   redrawDiffs,
-  scrollToDrawn,
   setFoldLevel,
   wireCardReveal,
   setRenderContext,
@@ -60,6 +59,7 @@ import { buildNavOrder, layerOf, step } from './nav.js'
 import { issueCommentHtml } from './overview.js'
 import { pendingCount, pendingLabel, refreshPendingBar, refreshResolvedDrafts } from './pending.js'
 import {
+  bringTo,
   focusOn,
   focusOnScreen,
   inHiddenSection,
@@ -509,7 +509,7 @@ export function wireReview(root, session, opts) {
       found = pick()
     }
     if (found !== undefined) {
-      stepTo(root, /** @type {HTMLElement} */ (found.el), 'center')
+      stepTo(/** @type {HTMLElement} */ (found.el), 'center')
     }
   }
 
@@ -681,7 +681,7 @@ export function wireReview(root, session, opts) {
         const next = nextUnreviewedTarget(root, session, item.id, kind)
         if (next instanceof HTMLElement) {
           // The next card opens, but not a file that the reading level hides whole.
-          stepTo(root, next, 'start', { openTarget: !hiddenByLevel(next) })
+          stepTo(next, 'start', { openTarget: !hiddenByLevel(next) })
         }
       }
       toast(root, reviewed ? `${kind} marked reviewed` : `${kind} reopened`)
@@ -1503,7 +1503,7 @@ export function wireReview(root, session, opts) {
         const el = item === null ? null : byId(item.id)
         if (el !== null) {
           if (kind === 'layer') opts.place.openSection(el)
-          else stepTo(root, el)
+          else stepTo(el)
         }
         break
       }
@@ -1576,7 +1576,7 @@ export function wireReview(root, session, opts) {
           drawCardOf(root, point.path, point.layerId)
           const row = findRow(root, key, target.side, target.line)
           if (row !== null) {
-            scrollToDrawn(root, row)
+            bringTo(row)
           }
           openLineComposer(target)
         }
@@ -1684,7 +1684,7 @@ export function wireReview(root, session, opts) {
       }
       // Scrolling first opens a collapsed card or a hidden layer around the point, so the box can
       // take the focus.
-      scrollToDrawn(root, command)
+      bringTo(command)
       openSettleBox(command, point, session, resolution.reason)
     },
     /**
@@ -1728,7 +1728,7 @@ export function wireReview(root, session, opts) {
         }
         opts.uncover?.()
         // Brings the line on screen: its layer, or the stop that shows it.
-        scrollToDrawn(root, row)
+        bringTo(row)
         openComposer(row, options, 'row')
         return
       }

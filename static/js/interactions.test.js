@@ -1800,7 +1800,7 @@ describe('keyboard', () => {
     expect(calls).toEqual([['reviewed', { marks: [APP_MARK], reviewed: true }]])
   })
 
-  it('shows no ring where a clicked link landed, and still acts on it', async () => {
+  it('shows no ring where a clicked link landed, and still acts on it', () => {
     const { root } = setup()
     key('n')
     const card = root.querySelector('#file-src_new_name_ts')
@@ -1812,8 +1812,6 @@ describe('keyboard', () => {
     expect(root.querySelector('.is-focused')).toBeNull()
     key('o')
     expect(card.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
-    // The test DOM raises `hashchange` for a pushed entry, which a browser does not.
-    await flush()
   })
 
   it('dismisses the point in focus, not the one the last press left behind', async () => {
@@ -1908,7 +1906,7 @@ describe('keyboard', () => {
     key('j')
     expect(document.activeElement).toBe(layer)
     expect(moved).not.toHaveBeenCalled()
-    expect(pushed.mock.calls).toEqual([[{ stop: true }, '', '#layer-run-path']])
+    expect(pushed.mock.calls.map(call => call[2])).toEqual(['#layer-run-path'])
     // n steps to a file, not a layer, so it scrolls to the file itself and writes no entry.
     const file = root.querySelector('#file-src_app_ts')
     if (!(file instanceof HTMLElement)) throw new Error('no file')

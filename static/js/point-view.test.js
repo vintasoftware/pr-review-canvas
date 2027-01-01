@@ -293,8 +293,8 @@ describe('the one-point view on a rendered page', () => {
   })
 
   it('shows the stop of a point of the Other layer, which has its row in the diff only', () => {
-    window.location.hash = '#point-p-2'
-    window.dispatchEvent(new Event('hashchange'))
+    window.history.replaceState(null, '', '#point-p-2')
+    window.dispatchEvent(new PopStateEvent('popstate'))
     expect(shown()).toEqual(['layer-other'])
     expect(lensed()?.getAttribute('data-lens')).toBe('point')
     expect(document.querySelector('tr.ifind[data-fingerprint="fp-2"]')).not.toBeNull()
@@ -386,23 +386,12 @@ describe('the one-point view on a rendered page', () => {
   })
 
   it('switches from a point of the Other layer, which has no card, to its layer', () => {
-    window.location.hash = '#point-p-2'
-    window.dispatchEvent(new Event('hashchange'))
+    window.history.replaceState(null, '', '#point-p-2')
+    window.dispatchEvent(new PopStateEvent('popstate'))
     expect(lensed()?.id).toBe('layer-other')
     view?.switchView('one')
     expect(shown()).toEqual(['layer-other'])
     expect(window.location.hash).toBe('#point-p-2')
-  })
-
-  it('marks every history entry a stop shows, and none the layers show, so back in the layers knows a stop’s scroll', () => {
-    expect(window.history.state).toEqual({ stop: true })
-    view?.step(1, () => true)
-    expect(window.location.hash).toBe('#point-p-1')
-    expect(window.history.state).toEqual({ stop: true })
-    view?.switchView('all')
-    expect(window.history.state).toBeNull()
-    view?.switchView('points')
-    expect(window.history.state).toEqual({ stop: true })
   })
 
   it('comes back from the layers to the stop the URL still names in the layer being read', () => {
@@ -543,7 +532,7 @@ describe('the one-layer view on a rendered page', () => {
     const pushState = vi.spyOn(window.history, 'pushState')
     press('nav.step-nav:not(#stop-nav) a[data-way="on"]')
     expect(window.location.hash).toBe('#layer-other')
-    expect(pushState).toHaveBeenCalledWith({ stop: true }, '', '#layer-other')
+    expect(pushState.mock.lastCall?.[2]).toBe('#layer-other')
     // The new bar goes to the top of the screen, so the layer starts right under it.
     expect(scrolled.mock.contexts).toEqual([document.querySelector('#stop-nav')])
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
@@ -577,23 +566,19 @@ describe('the one-layer view on a rendered page', () => {
     expect(scrolled.mock.contexts).toEqual([document.querySelector('#stop-nav')])
     expect(document.activeElement).toBe(other)
     // A key writes the history entry a link to the section writes.
-    expect(pushState).toHaveBeenCalledWith({ stop: true }, '', '#layer-other')
-    // A step to the section the URL names adds no second entry, as the browser adds none. The entry
-    // takes the state of the step, which says in each view whether its scroll means something.
-    window.history.replaceState(null, '', '#layer-other')
+    expect(pushState.mock.lastCall?.[2]).toBe('#layer-other')
+    // A step to the section the URL names adds no second entry, as the browser adds none.
     view?.openSection(other)
     expect(pushState).toHaveBeenCalledTimes(1)
-    expect(window.history.state).toEqual({ stop: true })
     view?.switchView('all')
     expect(bars()).toHaveLength(0)
     view?.openSection(other)
     expect(scrolled.mock.contexts.at(-1)).toBe(other)
     expect(pushState).toHaveBeenCalledTimes(1)
-    expect(window.history.state).toBeNull()
     const overview = document.querySelector('#overview')
     if (!(overview instanceof HTMLElement)) throw new Error('no overview')
     view?.openSection(overview)
-    expect(pushState).toHaveBeenLastCalledWith(null, '', '#overview')
+    expect(pushState.mock.lastCall?.[2]).toBe('#overview')
   })
 
   it('takes the bar off for the attention points of a canvas with none, which show no bar', () => {

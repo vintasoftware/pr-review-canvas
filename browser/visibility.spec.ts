@@ -176,7 +176,7 @@ test.describe('with startCollapsed', () => {
     await expect(fileBody).toBeVisible()
   })
 
-  test('opens Other changes that the rail, a key, or back goes to, with its files left closed', async ({
+  test('opens Other changes that the rail or a key goes to, with its files left closed', async ({
     page,
     reviewUrl,
   }) => {
@@ -196,13 +196,13 @@ test.describe('with startCollapsed', () => {
     await expect(details).not.toHaveAttribute('open')
     await page.locator('nav.rail a[href="#overview"]').click()
     await expect(page.locator('#overview > details.pr-desc')).not.toHaveAttribute('open')
+    // Back returns to the layer as the reader left it: closed.
     await page.goBack()
     await expect(page).toHaveURL(/#layer-other$/)
-    await expect(details).toHaveAttribute('open')
-
-    // Closed again, j leads back to it from the overview.
-    await summary.click()
+    await expect(summary).toBeInViewport()
     await expect(details).not.toHaveAttribute('open')
+
+    // j leads to it from the overview, and opens it.
     await page.locator('nav.rail a[href="#overview"]').click()
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('j')

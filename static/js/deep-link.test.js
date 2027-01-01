@@ -20,13 +20,12 @@ function page() {
       <li><a href="#layer-auth">Auth</a></li>
     </ul></nav>
     <main>
-      <section class="layer" id="layer-auth"></section>
-      <article class="file" id="file-src_app_ts"><div class="file-body" hidden>
+      <pr-layer><section class="layer" id="layer-auth"><article class="file" id="file-src_app_ts"><div class="file-body" hidden>
       <table class="diff" id="hunk-src_app_ts-1" data-key="src_app_ts"><tbody>
         <tr id="L-src_app_ts-new-1" class="ctx"></tr>
         <tr id="L-src_app_ts-new-2" class="add folded noise"></tr>
         <tr id="L-src_app_ts-new-3" class="add"></tr>
-      </tbody></table></div></article>
+      </tbody></table></div></article></section></pr-layer>
     </main>`
   const root = document.body
   return root
@@ -160,10 +159,10 @@ describe('the links of a page', () => {
   it('goes to a link typed in the address', () => {
     withLink('')
     setHash('#line:src/app.ts:3')
-    window.dispatchEvent(new window.Event('hashchange'))
+    window.dispatchEvent(new window.PopStateEvent('popstate'))
     expect(row()?.classList.contains('is-target')).toBe(true)
     setHash('#not-a-canvas-link')
-    expect(() => window.dispatchEvent(new window.Event('hashchange'))).not.toThrow()
+    expect(() => window.dispatchEvent(new window.PopStateEvent('popstate'))).not.toThrow()
   })
 
   it('adds one entry for a link followed twice, also when the address escapes its path', () => {

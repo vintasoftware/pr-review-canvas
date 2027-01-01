@@ -1,5 +1,14 @@
+import { existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { defineConfig } from '@playwright/test'
+import { defineConfig, firefox, webkit, type BrowserType } from '@playwright/test'
+
+const viewport = { width: 1440, height: 900 }
+
+/** CI's image has every browser. Elsewhere the specs of a browser that is not installed are left out. */
+const has = (browser: BrowserType) => !!process.env['CI'] || existsSync(browser.executablePath())
+
+/** Each browser scrolls to an address, and makes up for a change above the window, in its own way. */
+const PLACE = ['place.spec.ts', 'place-walk.spec.ts']
 
 export default defineConfig({
   testDir: './browser',
@@ -17,17 +26,35 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', testIgnore: 'viewer/**', use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'desktop', testIgnore: 'viewer/**', use: { viewport } },
     { name: 'tablet', testIgnore: 'viewer/**', use: { viewport: { width: 1100, height: 800 } } },
     // A phone, under the 600px breakpoint, where the chat is full screen.
     { name: 'mobile', testIgnore: 'viewer/**', use: { viewport: { width: 390, height: 844 } } },
+    ...(has(webkit)
+      ? [{ name: 'webkit', testMatch: PLACE, use: { browserName: 'webkit' as const, viewport } }]
+      : []),
+    ...(has(firefox)
+      ? [
+          { name: 'firefox', testMatch: PLACE, use: { browserName: 'firefox' as const, viewport } },
+          // With no help from the browser, so that the page's own hold is what keeps a place.
+          {
+            name: 'no-anchoring',
+            testMatch: 'place.spec.ts',
+            use: {
+              browserName: 'firefox' as const,
+              viewport,
+              launchOptions: { firefoxUserPrefs: { 'layout.css.scroll-anchoring.enabled': false } },
+            },
+          },
+        ]
+      : []),
     // The static viewer's production build, made once per run (browser/viewer/build.setup.ts).
     { name: 'viewer-build', testMatch: 'viewer/build.setup.ts' },
     {
       name: 'viewer',
       testMatch: 'viewer/**/*.spec.ts',
       dependencies: ['viewer-build'],
-      use: { viewport: { width: 1440, height: 900 } },
+      use: { viewport },
     },
   ],
 })
