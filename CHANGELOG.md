@@ -19,7 +19,8 @@
   after a click in the rail, Back or Forward. Before, the page switched to the layers.
 - A file whose name ends in a space was listed under the name without it, so it was mixed up with a file
   of that name. The same happened to a binary, renamed or mode-only file in a folder whose name ends in
-  ` b`, and, with `diff.noprefix` in your git settings, to files in a folder with a one-letter name.
+  ` b`, and, with `diff.noprefix` in your git settings, to files in a folder with a one-letter name. Generate
+  the canvas again to see such a file under its own name.
 - Review marks no longer disappear when the author generated canvases that your machine never had, used
   `--force`, rebased, or moved the pull request to another base, nor when a new canvas renames a layer or
   moves a file to another one. A file keeps its marks while its diff stays the same.

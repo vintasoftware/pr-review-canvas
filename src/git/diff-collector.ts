@@ -44,12 +44,11 @@ export function splitBlocks(diffText: string): string[][] {
 /** The path of a `---` or `+++` line. Git ends the line with a tab when the path has a space in it. */
 const linePath = (line: string): string => line.slice(4).replace(/\t$/, '')
 
-/** The path without git's `a/` or `b/`, which stands inside the quotes of a quoted name. */
 function stripPrefix(p: string | null): string | null {
   if (p === null || p === '/dev/null') {
     return null
   }
-  return p.replace(/^("?)[ab]\//, '$1')
+  return p.length > 2 && p[1] === '/' ? p.slice(2) : p
 }
 
 /** Parses one `diff --git` block. Returns null when no path can be found. */
