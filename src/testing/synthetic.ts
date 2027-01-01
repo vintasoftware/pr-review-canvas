@@ -193,6 +193,18 @@ export const GH_ISSUE_COMMENTS = [
   },
 ]
 
+/** A change to `docs/relatório.md`, with its name as git and GitHub write it in a diff. */
+export const ACCENTED_DIFF = [
+  'diff --git "a/docs/relat\\303\\263rio.md" "b/docs/relat\\303\\263rio.md"',
+  'index 1111111..2222222 100644',
+  '--- "a/docs/relat\\303\\263rio.md"',
+  '+++ "b/docs/relat\\303\\263rio.md"',
+  '@@ -1 +1 @@',
+  '-um',
+  '+dois',
+  '',
+].join('\n')
+
 /** The login behind the fake token, and what `gh api -i repos/acme/widgets` reports about it. */
 export const GH_USER = { login: 'octocat' }
 

@@ -57,6 +57,9 @@ describe('decodeHash', () => {
     expect(decodeHash('#line:src/app%20one.ts:4')).toBe('#line:src/app one.ts:4')
     expect(decodeHash('#line:src/app.ts:4')).toBe('#line:src/app.ts:4')
     expect(decodeHash('#line:bad%ZZ.ts:4')).toBe('#line:bad%ZZ.ts:4')
+    // A browser encodes the letter of `100%é.ts` and leaves its percent sign.
+    expect(decodeHash('#line:100%%C3%A9.ts:4')).toBe('#line:100%é.ts:4')
+    expect(decodeHash('#line:not-utf-8%E9.ts:4')).toBe('#line:not-utf-8%E9.ts:4')
   })
 })
 

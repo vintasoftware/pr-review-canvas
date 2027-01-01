@@ -7,7 +7,7 @@ import { Marked } from 'marked'
 import { diagramPlaceholderHtml } from './diagram.js'
 import { codeWrapped } from './commands.js'
 import { esc } from './dom.js'
-import { linkLabel, parseLink } from './links.js'
+import { decodeHash, linkLabel, parseLink } from './links.js'
 import { splitMermaid } from './mermaid-fences.js'
 
 const ALLOWED_TAGS = [
@@ -134,7 +134,8 @@ function linkifyPaths(root, paths) {
 function decorateLinks(root) {
   for (const a of Array.from(root.querySelectorAll('a'))) {
     const href = a.getAttribute('href') ?? ''
-    const link = parseLink(href)
+    // The Markdown renderer encodes the address; the label shows the name.
+    const link = parseLink(decodeHash(href))
     if (link) {
       a.classList.add('loc')
       a.setAttribute('data-link', href)

@@ -29,6 +29,9 @@
   of that name. The same happened to a binary, renamed or mode-only file in a folder whose name ends in
   ` b`, and, with `diff.noprefix` in your git settings, to files in a folder with a one-letter name. Generate
   the canvas again to see such a file under its own name.
+- A file with an accent, a quote or a backslash in its name, such as `relatório.md`, shows under that name,
+  and comments on it go to the right file. Before, it showed as `"b/relat\303\263rio.md"`, or not at all when
+  it was a binary file or only its mode changed. Generate the canvas again to see such a file.
 - Review marks no longer disappear when the author generated canvases that your machine never had, used
   `--force`, rebased, or moved the pull request to another base, nor when a new canvas renames a layer or
   moves a file to another one. A file keeps its marks while its diff stays the same.

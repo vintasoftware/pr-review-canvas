@@ -1,4 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
+import { parseUnifiedDiff, toFileEntry } from '../src/git/diff-collector.js'
+import type { FakeGit } from '../src/testing/fakes.js'
+import { ACCENTED_DIFF, BASE_SHA, HEAD_SHA, syntheticArtifact } from '../src/testing/synthetic.js'
 import { expect, test } from './fixtures.js'
 
 /** Whether an element's top is on screen. */
@@ -85,6 +88,38 @@ test('the Files index lists the changed files over the same layers, and goes to 
   await page.locator('nav.rail .rail-view [data-view="layers"]').click()
   await expect(files(page)).toHaveCount(0)
   await expect(page.locator('nav.rail a[aria-current="location"]')).toHaveCount(1)
+})
+
+test('a file whose name git quotes has its real name in the list, the card, an address and its mark', async ({
+  page,
+  chatServer,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop')
+  const name = 'gestão 100%/relatório.md'
+  const quoted = 'gest\\303\\243o 100%/relat\\303\\263rio.md'
+  const { url, ctx } = await chatServer({
+    setup: async t => {
+      const diff = ACCENTED_DIFF.replaceAll('docs/relat\\303\\263rio.md', quoted)
+      ;(t.ctx.git as FakeGit).options.diffs![`${BASE_SHA}..${HEAD_SHA}`] += diff
+      const artifact = syntheticArtifact()
+      const [entry] = parseUnifiedDiff(diff).map(toFileEntry)
+      artifact.files.push(entry!)
+      const hunks = entry!.hunks.map(h => h.id)
+      artifact.layers[0]!.files.unshift({ path: entry!.path, hunks, isTest: false, annotations: [] })
+      t.ctx.fixtureArtifact = artifact
+    },
+  })
+  await page.goto(`${url}#line:${name}:1`)
+  const card = page.locator('#layer-run-path article.file').first()
+  await expect(card.locator('h3')).toHaveText(name)
+  await expect(card.locator('tr.is-target')).toBeInViewport()
+  await card.locator('input[data-reviewed]').check()
+  await expect(card).toHaveClass(/is-reviewed/)
+  await page.reload()
+  await expect(card).toHaveClass(/is-reviewed/)
+  expect(Object.keys((await ctx.state.read(42)).reviewed)).toEqual([`${name}:modified#1`])
+  await page.locator('nav.rail .rail-view [data-view="files"]').click()
+  await expect(fileRow(page, name)).toHaveClass('file-row is-reviewed')
 })
 
 test('a folder in the Files index folds its files, and stays folded as the review and the rail go on', async ({

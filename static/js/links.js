@@ -72,17 +72,19 @@ export function parseLink(href) {
 
 /**
  * The fragment with its percent escapes resolved, for a browser that hands back an encoded hash.
- * A path holds `/`, `:` and `-`, which the parser reads raw, and a malformed escape is left as
- * written rather than throwing.
+ * A path holds `/`, `:` and `-`, which the parser reads raw. A `%` that starts no valid escape is left
+ * as written, since the browser leaves the one in a name such as `100%é.ts` so.
  * @param {string} hash
  * @returns {string}
  */
 export function decodeHash(hash) {
-  try {
-    return decodeURIComponent(hash)
-  } catch {
-    return hash
-  }
+  return hash.replace(/(?:%[0-9a-f]{2})+/gi, escapes => {
+    try {
+      return decodeURIComponent(escapes)
+    } catch {
+      return escapes
+    }
+  })
 }
 
 /**

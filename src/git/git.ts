@@ -207,9 +207,12 @@ export function createGit(cwd: string, exec: GitExec = execGit): Git {
       return r.code === 0
     },
     countCommitsBetween: async (a, b) => Number(await run(['rev-list', '--count', `${a}..${b}`])),
-    // The prefixes are what the parser takes off each path, whatever `diff.noprefix` says.
+    // The parser takes the prefixes off each path and reads back the quoted names, whatever
+    // `diff.noprefix` and `core.quotePath` say.
     diff: (base, head) =>
       run([
+        '-c',
+        'core.quotePath=true',
         'diff',
         '--no-color',
         '--no-ext-diff',

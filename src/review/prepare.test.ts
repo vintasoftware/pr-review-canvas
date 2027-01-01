@@ -2,11 +2,13 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { GenerationContextSchema } from '../contract/generation-context.js'
+import { sanitizeKey } from '../contract/keys.js'
 import { TEXT_CAPS } from '../contract/review-artifact.js'
 import { toFileEntry } from '../git/diff-collector.js'
 import { DEFAULT_PROJECT_CONFIG } from '../project-config.js'
-import { ghJson, makeTestContext, type TestContext } from '../testing/fakes.js'
+import { type FakeGit, ghJson, makeTestContext, type TestContext } from '../testing/fakes.js'
 import {
+  ACCENTED_DIFF,
   BASE_SHA,
   GH_PULL,
   ghFor42,
@@ -17,6 +19,7 @@ import {
   syntheticArtifact,
 } from '../testing/synthetic.js'
 import { type PrepareOptions, prepare } from './prepare.js'
+import { publish } from './publish.js'
 import { DEFAULT_TEST_PATTERNS } from './test-paths.js'
 
 let t: TestContext
@@ -314,7 +317,7 @@ describe('prepare with a basis canvas', () => {
     return git
   }
 
-  async function withOldCanvas(incremental = true): Promise<TestContext> {
+  async function withOldCanvas(incremental = true, artifact = syntheticArtifact()): Promise<TestContext> {
     t = await makeTestContext({ git: gitWithOld(), gh: ghFor42() })
     t.ctx.projectConfig = {
       config: { ...DEFAULT_PROJECT_CONFIG, canvas: { keepForIdenticalDiff: true, incremental } },
@@ -323,7 +326,7 @@ describe('prepare with a basis canvas', () => {
     }
     await t.ctx.canvases.write(
       OLD,
-      syntheticArtifact(),
+      artifact,
       {
         formatVersion: 1,
         tool: { name: 'pr-review', version: '0.5.0' },
@@ -359,6 +362,45 @@ describe('prepare with a basis canvas', () => {
     expect(prompt).toContain(OLD)
     expect(prompt).toContain('Carry these as they stand')
     expect(prompt).not.toContain('{{')
+  })
+
+  it('decides again a file that an older basis names as git quotes it, and publishes it once', async () => {
+    // As versions before names were read back wrote the file, its key and its point.
+    const quoted = '"b/docs/relat\\303\\263rio.md"'
+    const older = syntheticArtifact()
+    const [layer, point] = [older.layers[0]!, older.points[0]!]
+    const hunks = [`${sanitizeKey(quoted)}#1`]
+    layer.files.unshift({ path: quoted, hunks, isTest: false, annotations: [] })
+    older.points[0] = { ...point, path: quoted, line: 1 }
+    await withOldCanvas(true, older)
+    const { diffs } = (t.ctx.git as FakeGit).options
+    for (const range of Object.keys(diffs!)) diffs![range] += ACCENTED_DIFF
+
+    const { contextPath, canvasDir } = await prepare(t.ctx, { kind: 'pr', number: 42 }, opts())
+    const { basis } = GenerationContextSchema.parse(JSON.parse(await readFile(contextPath, 'utf8')))
+    expect(basis?.layers[0]).toMatchObject({ status: 're-judged', reJudgedFiles: [quoted] })
+    expect(basis?.points[0]).toMatchObject({ status: 're-judged', path: quoted })
+
+    const publishModel = async (text: string) => {
+      await writeFile(path.join(canvasDir, 'model.json'), text)
+      return publish(t.ctx, canvasDir, { agent: 'claude', harness: 'claude-code', allowStale: false })
+    }
+    // Copied as the basis has it, the file is refused; under its real name it is published.
+    const copied = await readFile(basis!.modelJsonPath!, 'utf8')
+    const unplaced = { code: 'HUNK_UNASSIGNED', where: 'hunk:docs_relat_rio_md#1' }
+    await expect(publishModel(copied)).rejects.toMatchObject({
+      report: { errors: expect.arrayContaining([expect.objectContaining(unplaced)]) },
+    })
+    const name = 'docs/relatório.md'
+    await publishModel(
+      copied
+        .replaceAll(JSON.stringify(quoted), JSON.stringify(name))
+        .replaceAll(hunks[0]!, `${sanitizeKey(name)}#1`)
+    )
+    const published = await t.ctx.canvases.readArtifact(HEAD_SHA)
+    expect(published?.files.filter(f => f.path.includes('relat')).map(f => f.path)).toEqual([name])
+    const placed = published?.layers.flatMap(l => l.files).filter(f => f.path.includes('relat'))
+    expect(placed).toMatchObject([{ path: name, hunks: ['docs_relat_rio_md#1'] }])
   })
 
   it.each(['artifact', 'manifest', 'diff'] as const)(
