@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { parseUnifiedDiff, toFileEntry } from '../src/git/diff-collector.js'
-import type { FakeGit } from '../src/testing/fakes.js'
+import type { FakeGit, TestContext } from '../src/testing/fakes.js'
 import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from '../src/testing/synthetic.js'
 import { expect, test } from './fixtures.js'
 
@@ -56,36 +56,37 @@ for (const layerView of ['all', 'one', 'points'] as const) {
   }
 }
 
+/** A canvas whose first layer ends with a file of 150 lines, which the overview links to. */
+const withLargeFile = async ({ ctx }: TestContext) => {
+  const longDiff = [
+    'diff --git a/src/large.ts b/src/large.ts',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/src/large.ts',
+    '@@ -0,0 +1,150 @@',
+    ...Array.from({ length: 150 }, (_, i) => `+export const value${i + 1} = ${i + 1}`),
+    '',
+  ].join('\n')
+  const git = ctx.git as FakeGit
+  git.options.diffs![`${BASE_SHA}..${HEAD_SHA}`] = SYNTHETIC_DIFF + longDiff
+  const artifact = syntheticArtifact()
+  artifact.files.push(...parseUnifiedDiff(longDiff).map(toFileEntry))
+  artifact.layers[0]!.files.push({
+    path: 'src/large.ts',
+    hunks: ['src_large_ts#1'],
+    isTest: false,
+    annotations: [],
+  })
+  artifact.summary = '[Large file](#file:src/large.ts)'
+  ctx.fixtureArtifact = artifact
+}
+
 for (const skin of ['terminal', 'github']) {
   test(`file links show the start of a tall diff in the ${skin} skin and support Back`, async ({
     page,
     chatServer,
   }) => {
-    const server = await chatServer({
-      setup: async ({ ctx }) => {
-        const longDiff = [
-          'diff --git a/src/large.ts b/src/large.ts',
-          'new file mode 100644',
-          '--- /dev/null',
-          '+++ b/src/large.ts',
-          '@@ -0,0 +1,150 @@',
-          ...Array.from({ length: 150 }, (_, i) => `+export const value${i + 1} = ${i + 1}`),
-          '',
-        ].join('\n')
-        const git = ctx.git as FakeGit
-        git.options.diffs![`${BASE_SHA}..${HEAD_SHA}`] = SYNTHETIC_DIFF + longDiff
-        const artifact = syntheticArtifact()
-        artifact.files.push(...parseUnifiedDiff(longDiff).map(toFileEntry))
-        artifact.layers[0]!.files.push({
-          path: 'src/large.ts',
-          hunks: ['src_large_ts#1'],
-          isTest: false,
-          annotations: [],
-        })
-        artifact.summary = '[Large file](#file:src/large.ts)'
-        ctx.fixtureArtifact = artifact
-      },
-    })
+    const server = await chatServer({ setup: withLargeFile })
     await page.goto(`${server.url}?skin=${skin}`)
     const link = page.locator('#overview').getByRole('link', { name: 'Large file', exact: true })
     await expect(link).toBeVisible()
@@ -200,6 +201,151 @@ test('j and k back to the layer the address names leave nothing for Back to undo
   await expect(page).toHaveURL(/#layer-run-path$/)
   await page.goBack()
   await expect(page).toHaveURL(reviewUrl)
+})
+
+test.describe('the page opens where the address says', () => {
+  // A low window leaves every target off screen while the page is at its top.
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
+    await page.setViewportSize({ width: 1440, height: 500 })
+  })
+  const overview = (page: Page) => page.locator('#overview')
+  /** Waits until the start of an element is on screen, with nothing over it, such as a file's sticky header. */
+  const startsInSight = (page: Page, selector: string) =>
+    expect
+      .poll(() =>
+        page.locator(selector).evaluate(el => {
+          const { left, top } = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(left + 4, top + 4))
+        })
+      )
+      .toBe(true)
+
+  test.describe('with all the layers', () => {
+    for (const [hash, target] of [
+      ['#layer-run-path', '#layer-run-path-h'],
+      ['#layer-other', '#layer-other-h'],
+      ['#point-p-1', '#point-p-1'],
+      ['#point-p-2', 'tr.ifind[data-fingerprint="fp-2"]'],
+      ['#file-src_new_name_ts', '#file-src_new_name_ts-h'],
+    ] as const) {
+      test(`${hash}, on a visit, a reload, and Back from another page`, async ({ page, reviewUrl }) => {
+        await page.goto(reviewUrl + hash)
+        await startsInSight(page, target)
+        await page.reload()
+        await startsInSight(page, target)
+        // The browser keeps no scroll of this page, so a reload goes to the target wherever it was.
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await expect(page.locator(target)).not.toBeInViewport()
+        await page.reload()
+        await startsInSight(page, target)
+        await page.goto('about:blank')
+        await page.goBack()
+        await startsInSight(page, target)
+      })
+    }
+
+    test('a target near the end of the page, once the file before it has drawn', async ({
+      page,
+      chatServer,
+    }) => {
+      // The target cannot reach the top of this window, so the file before it is on screen, and draws.
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const server = await chatServer({ setup: withLargeFile })
+      for (const [hash, target] of [
+        ['#layer-other', '#layer-other-h'],
+        ['#point-p-2', 'tr.ifind[data-fingerprint="fp-2"]'],
+        ['#file-src_new_ts', '#file-src_new_ts-h'],
+      ] as const) {
+        await page.goto('about:blank')
+        await page.goto(server.url + hash)
+        await expect(page.locator('#L-src_large_ts-new-150')).toBeAttached()
+        await startsInSight(page, target)
+      }
+    })
+
+    test('the keys go on from there, and a refresh in place keeps the scroll', async ({
+      page,
+      reviewUrl,
+    }) => {
+      await page.goto(reviewUrl + '#layer-run-path')
+      await expect(page.locator('#layer-run-path')).toBeFocused()
+      await page.keyboard.press('n')
+      await expect(page.locator('#file-src_app_ts')).toBeFocused()
+      await page.evaluate(() => {
+        window.scrollTo(0, 0)
+        document.querySelector('main')?.setAttribute('data-before-refresh', '')
+      })
+      await page.locator('#refresh').click()
+      await expect(page.locator('main[data-before-refresh]')).toHaveCount(0)
+      await expect(overview(page)).toBeInViewport()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    })
+
+    test('#layer-other, once the reader opens an outdated canvas', async ({ page, reviewUrl }) => {
+      await page.route(/\/api\/prs\/42(?:\?.*)?$/, async route => {
+        const response = await route.fetch()
+        const bundle = await response.json()
+        const stale = {
+          canvasHeadSha: bundle.pr.headSha,
+          currentHeadSha: 'b'.repeat(40),
+          relation: 'ancestor',
+        }
+        await route.fulfill({ response, json: { ...bundle, status: 'stale', stale } })
+      })
+      await page.goto(reviewUrl + '#layer-other')
+      await page.locator('#view-stale').click()
+      await expect(page.locator('#layer-other-h')).toBeInViewport()
+    })
+
+    test('at its top without an address, and for one that names nothing on the canvas', async ({
+      page,
+      reviewUrl,
+    }) => {
+      for (const hash of ['', '#nowhere', '#main']) {
+        await page.goto('about:blank')
+        await page.goto(reviewUrl + hash)
+        await expect(page.locator('#layer-run-path')).toBeAttached()
+        await expect(overview(page)).toBeInViewport()
+        expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      }
+    })
+  })
+
+  test.describe('one layer at a time', () => {
+    test.use({ settings: { layerView: 'one' } })
+
+    test('on a layer from the top of the page, and on a point or a file inside its layer', async ({
+      page,
+      reviewUrl,
+    }) => {
+      await page.goto(reviewUrl + '#layer-other')
+      await expect(page.locator('#layer-other-h')).toBeInViewport()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      for (const id of ['point-p-1', 'file-src_new_name_ts']) {
+        await page.goto('about:blank')
+        await page.goto(`${reviewUrl}#${id}`)
+        await expect(page.locator(`#${id}`)).toBeInViewport()
+        await expect(overview(page)).toBeHidden()
+      }
+    })
+  })
+
+  test.describe('one point at a time', () => {
+    test.use({ settings: { readByPoints: true } })
+
+    test('on a stop from the top of the page, or on the row of a point further down', async ({
+      page,
+      reviewUrl,
+    }) => {
+      await page.goto(reviewUrl + '#layer-other')
+      await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', 'layer')
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      await page.goto('about:blank')
+      await page.goto(reviewUrl + '#point-p-2')
+      await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toBeInViewport()
+    })
+  })
 })
 
 test.describe('a canvas with no attention points, one point at a time', () => {

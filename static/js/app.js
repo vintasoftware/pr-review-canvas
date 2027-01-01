@@ -348,6 +348,8 @@ export class PrAppElement extends HTMLElement {
     if (hasUnfinishedText && !window.confirm('Discard unfinished text and update the review?')) {
       return
     }
+    // A refresh in place draws over a canvas, and leaves the reader's scroll alone.
+    const opens = this.session === null
     this.session = null
     this.diagrams?.stop()
     this.diagrams = null
@@ -536,6 +538,7 @@ export class PrAppElement extends HTMLElement {
     place.redraw()
     // The cards are in the page now, so a link in the URL has something to land on.
     this.deepLinks = initDeepLinks(this)
+    if (opens) place.open()
     this.followRail()
     this.wireCommands(bundle)
   }
