@@ -878,10 +878,13 @@ By default the canvas is one page: the overview, then every layer in order. Set 
 to **one at a time** in the settings dialog to see the overview or a single layer at once. The rail
 moves between them and marks the one that shows, `j` and `k` step through the layers, and any
 link into a layer, from the overview, a diagram, another layer, or the AI Chat, shows that layer
-first. Navigation writes the layer hash so a reload keeps your place. `k` on the first layer
-returns to Overview. Landing on Other or a reviewed layer opens its body.
-Marking the last open file of a layer reviewed keeps you on that layer. The choice is saved as `layerView` in `settings.yml`, applies to the open page at once, and
-holds for every review until changed.
+first. `k` on the first layer returns to Overview. Landing on Other or a reviewed layer opens its body.
+Marking the last open file of a layer reviewed keeps you on that layer. The choice is saved as
+`layerView` in `settings.yml`, applies to the open page at once, and holds for every review until
+changed.
+
+Both ways, the address names the layer, point or file that a link or a layer key led you to. A reload,
+a copied address, and Back from another page open the canvas there, also when you had scrolled on.
 
 A bar over and under the layer leads back and on, as in [One point at a time](#one-point-at-a-time):
 back to the previous layer by its title, or to the overview from the first layer, and on to the

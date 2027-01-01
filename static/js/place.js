@@ -1,8 +1,9 @@
 // @ts-check
 // Where the reader is, and the one way to move them: the section on screen, what the keys act on, and
 // what the address says. A link or a command goes to its target with `jumpTo`, a key with `stepTo`,
-// `step` or `openSection`, and `initPlace` follows the rail, the bars, back and forward, and a switch of
-// view. Each shows the section that holds the target first, so nothing the reader is sent to stays hidden.
+// `step` or `openSection`, and a canvas opens on its address with `open`. `initPlace` follows the rail,
+// the bars, back and forward, and a switch of view. Each shows the section that holds the target first, so
+// nothing the reader is sent to stays hidden.
 //
 // With `layerView: one` the page shows the overview or a single layer section and hides the rest. The
 // reader moves between layers by the rail and by the bar over and under each section, and the page
@@ -128,8 +129,8 @@ export function jumpTo(el, block) {
 }
 
 /**
- * Goes to `el` as a key does, with the ring. The scroll comes first, since it opens what hides `el`: a
- * hidden element cannot take the focus.
+ * Goes to `el` with the ring, as a key does and as a canvas opens on its address. The scroll comes first,
+ * since it opens what hides `el`: a hidden element cannot take the focus.
  * @param {HTMLElement} root
  * @param {HTMLElement} el
  * @param {ScrollLogicalPosition} [block] `start` for a card, `center` for a point
@@ -707,6 +708,23 @@ export function initPlace(root, opts) {
       } else {
         writeEntry(fragment)
         stepTo(root, el)
+      }
+    },
+    /**
+     * Goes to what the address names on a canvas that was just opened: the browser looked for it before
+     * the canvas was drawn. A layer shown alone, and a stop, are on screen already. `initDeepLinks`
+     * follows a canvas link in the address.
+     */
+    open() {
+      const el = targetFor(window.location.hash)
+      if (el === null || sectionOf(root, el) === null) {
+        return
+      }
+      if (inStops()) {
+        showFromTop(el)
+      } else if (view === 'all' || !isPageSection(el)) {
+        // A row goes to the middle, clear of its file's header, which sticks to the top of the screen.
+        stepTo(root, el, el.matches('tr') ? 'center' : 'start')
       }
     },
     redraw,
