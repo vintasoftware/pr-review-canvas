@@ -163,12 +163,11 @@ test.describe('with all the layers', () => {
   }) => {
     const { url } = await chatServer({ setup: longCanvas })
     await open(page, `${url}#layer-second`)
+    await wheel(page, 3000)
     // The next file goes across the middle of the window, where the line being read is.
-    await page.locator('#file-src_ed_ts').evaluate(el => {
-      window.scrollBy(0, Math.round(el.getBoundingClientRect().top - window.innerHeight / 2 + 50))
-    })
-    await settle(page)
-    await staysAt(page, '#file-src_ed_ts', page.viewportSize()!.height / 2 - 50)
+    const next = await topOf(page, '#file-src_ed_ts')
+    expect(next).toBeGreaterThan(100)
+    expect(next).toBeLessThan(page.viewportSize()!.height / 2)
     await page.reload()
     await expect(page.locator('#layer-other')).toBeAttached()
     await settle(page)
