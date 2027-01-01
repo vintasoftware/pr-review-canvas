@@ -754,12 +754,17 @@ test.describe('in the one-point view', () => {
         ],
       },
     })
-    await page.goto(`${url}#point-p-1`)
+    await page.goto(`${url}#file:src/gone.ts`)
     if (narrow) await page.getByRole('button', { name: 'AI Chat', exact: true }).click()
     await page.locator('#msg').fill('Propose a comment')
     await page.locator('#chat-send').click()
     await page.locator('.proposed [data-act="proposed-edit"]').click()
     await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', 'point')
     await expect(page.locator('#layer-other .composer-box textarea')).toHaveValue('Name it.')
+    // A refresh stays on that stop, and not on the one that shows the file in the address.
+    page.once('dialog', dialog => dialog.accept())
+    await page.locator('#refresh').click()
+    await expect(page.locator('#layer-other .composer-box')).toHaveCount(0)
+    await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toBeVisible()
   })
 })

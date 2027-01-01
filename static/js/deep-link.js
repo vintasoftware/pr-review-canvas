@@ -32,11 +32,12 @@ export function followLink(href, root = document, jump = jumpTo) {
 
 /**
  * Opens what hides a link's target, in place of a jump to it: a refresh draws the canvas closed again, which
- * would move what the reader was on. A section the page is not showing is one they went on from.
+ * would move what the reader was on. A section the page is not showing is one they went on from, and a stop
+ * opens what it shows itself.
  * @param {HTMLElement} el
  */
 function openTarget(el) {
-  if (!inHiddenSection(el)) {
+  if (!inHiddenSection(el) && el.closest('[data-lens]') === null) {
     el.dispatchEvent(new Event('reveal-code', { bubbles: true }))
   }
 }
