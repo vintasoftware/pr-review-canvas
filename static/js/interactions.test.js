@@ -15,7 +15,6 @@ import {
 } from '../../src/testing/synthetic.js'
 import { setChatEnabled } from './ask.js'
 import { wireFoldReveal } from './code-folds.js'
-import { followLink } from './deep-link.js'
 import { chosenDiffLayout, setChosenDiffLayout, setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { renderHeader } from './header.js'
@@ -1786,29 +1785,35 @@ describe('keyboard', () => {
     const { root, calls } = setup()
     const body = (/** @type {string} */ id) => root.querySelector(`#${id} .file-body`)
     key('n')
-    expect(followLink('#file:src/new-name.ts', root)).toBe(true)
+    const place = initPlace(root, { view: 'all' })
+    expect(place.follow('#file:src/new-name.ts')).not.toBeNull()
     expect(root.querySelector('.is-focused')?.id).toBe('file-src_new_name_ts')
     key('o')
     expect(body('file-src_new_name_ts')?.hasAttribute('hidden')).toBe(true)
     expect(body('file-src_app_ts')?.hasAttribute('hidden')).toBe(false)
     // A line stands for the file card that holds it.
-    expect(followLink('#line:src/app.ts:4', root)).toBe(true)
+    expect(place.follow('#line:src/app.ts:4')).not.toBeNull()
+    place.stop()
     expect(root.querySelector('.is-focused')?.id).toBe('L-src_app_ts-new-4')
     key('r')
     await flush()
     expect(calls).toEqual([['reviewed', { marks: [APP_MARK], reviewed: true }]])
   })
 
-  it('shows no ring where a clicked link landed, and still acts on it', () => {
+  it('shows no ring where a clicked link landed, and still acts on it', async () => {
     const { root } = setup()
     key('n')
     const card = root.querySelector('#file-src_new_name_ts')
     if (card === null) throw new Error('no card')
     vi.spyOn(card, 'matches').mockReturnValue(false)
-    followLink('#file:src/new-name.ts', root)
+    const place = initPlace(root, { view: 'all' })
+    place.follow('#file:src/new-name.ts')
+    place.stop()
     expect(root.querySelector('.is-focused')).toBeNull()
     key('o')
     expect(card.querySelector('.file-body')?.hasAttribute('hidden')).toBe(true)
+    // The test DOM raises `hashchange` for a pushed entry, which a browser does not.
+    await flush()
   })
 
   it('dismisses the point in focus, not the one the last press left behind', async () => {

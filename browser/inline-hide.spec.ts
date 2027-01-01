@@ -261,3 +261,16 @@ test('with "turn hiding off" chosen, ] onto a hidden point switches it off', asy
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await expect(page.locator('html')).not.toHaveAttribute('data-hide-inline')
 })
+
+test('an address shows the point it names, whose only row the switch hides, and highlights it', async ({
+  page,
+  reviewUrl,
+}) => {
+  await page.goto(reviewUrl)
+  await saved(page, () => page.locator('#inline-toggle').click())
+  await page.goto('about:blank')
+  await page.goto(reviewUrl + '#point-p-2')
+  await expect(otherPoint(page)).toBeInViewport()
+  await expect(otherPoint(page)).toHaveClass(/is-target/)
+  await expect(page.locator('#inline-toggle')).toHaveAttribute('aria-checked', 'true')
+})

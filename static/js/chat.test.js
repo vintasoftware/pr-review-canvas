@@ -1374,20 +1374,13 @@ describe('a place’s thread, in its corners', () => {
   })
 
   it('leads the canvas to the open thread’s place, whatever kind of place it is', async () => {
-    const { root, chat } = mount()
+    const follow = vi.fn()
+    const { root, chat } = mount({}, { follow })
     await flush()
-    const card = document.createElement('li')
-    card.setAttribute('data-point', '')
-    card.setAttribute('data-fingerprint', 'fp-1')
-    root.append(card)
-    chat.ask(POINT)
-    await flush()
-    el(root, '#thread-goto').click()
-    expect(card.classList.contains('is-target')).toBe(true)
-
     const layerKey = artifact.layers.find(layer => layer.id === 'run-path')?.key
     /** @type {Array<[import('./chat-context.js').ChatContext, string]>} */
     const places = [
+      [POINT, '#point-p-1'],
       [LAYER, `#layer:${layerKey}`],
       [{ kind: 'file', path: 'src/app.ts' }, '#file:src/app.ts'],
       [{ kind: 'lines', path: 'src/app.ts', side: 'new', start: 3, end: 3 }, '#line:src/app.ts:3'],
@@ -1397,7 +1390,7 @@ describe('a place’s thread, in its corners', () => {
       chat.ask(place)
       await flush()
       el(root, '#thread-goto').click()
-      expect([place.kind, location.hash]).toEqual([place.kind, hash])
+      expect(follow).toHaveBeenLastCalledWith(hash)
     }
   })
 

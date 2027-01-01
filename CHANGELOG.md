@@ -18,6 +18,11 @@
   jump and pushed the place off the screen.
 - **refresh** leaves the page where you scrolled to when the address names a file, a line or a chunk.
   Before, the page went back to that place.
+- With **Read by attention points**, the address of a file that no stop shows opens that file in the layers.
+  Before, the page stayed on the first stop.
+- The address of a point in Other changes shows and outlines its row while **Hide comments** hides the
+  points. Before, it led nowhere.
+- **go to code** from a point's chat puts the point in the address, so Back returns to where you were.
 - `g o` puts the overview in the address in every view, as its link does, so a reload opens there and
   Back returns to the place you left. Before, it did so only with one layer at a time. One point at a
   time, it also keeps the bar over the overview on screen.

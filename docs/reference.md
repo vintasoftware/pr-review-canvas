@@ -727,8 +727,9 @@ Append a fragment to `<project>/review/<pr-number>`:
 | Old-side line       | `#line:src/store.ts:40:old` |
 
 Use the layer key and file path from the canvas. Links open the target file when needed; if a
-line is unavailable, navigation uses the nearest visible row. Following a link moves the keyboard
-focus to where it lands, as a plain `#` link does, so `Tab` and a screen reader carry on from
+line is unavailable, navigation uses the nearest visible row. A line or a point's row in the diff is
+outlined for two seconds when a link or an address leads to it. Following a link moves the keyboard
+focus to where it lands, so `Tab` and a screen reader carry on from
 there, and the keys that act on the card in focus, such as `r` and `o`, act on it. With no item in
 focus on screen, those keys act on the card at the top of the screen. Recipients need their own
 running server and the corresponding canvas to use a localhost link.
@@ -867,8 +868,8 @@ as usual, and the review panel lists the draft.
 The choice is saved as `hideInline` in `settings.yml`, so the next page opens the same way. In the
 settings dialog, **what it hides** picks the kinds (`hideInlineKinds`); at least one stays
 checked, so to hide nothing you leave the switch off. **Going to a hidden item**
-(`hiddenItemClick`) sets what happens when you follow a point's link in the layer summary, a
-draft's link in the review panel, or press `]` onto a hidden point. **show only that item** brings
+(`hiddenItemClick`) sets what happens when you follow a point's link in the layer summary or a
+draft's link in the review panel, press `]` onto a hidden point, or open its address. **show only that item** brings
 back that one row and keeps the rest hidden until the next switch. **turn hiding off** shows
 everything again.
 
@@ -891,7 +892,7 @@ A bar over and under the layer leads back and on, as in [One point at a time](#o
 back to the previous layer by its title, or to the overview from the first layer, and on to the
 next layer by its title. On the overview it leads to the first layer. After the last layer, where
 `j` stops, it leads to the first other layer you have not marked reviewed, by its number and title,
-or says that all other layers are reviewed. A rail link, a bar link, `j`, `k` and `g o`, back and
+or says that all other layers are reviewed. A link to a layer, `j`, `k` and `g o`, back and
 forward, and every switch to one layer at a time, from **Attention points** or from the settings, put
 the bar at the top of the screen, with the layer or the overview right under it. A switch from a
 point's stop puts that point at the top of the screen instead, as with all the layers at once.

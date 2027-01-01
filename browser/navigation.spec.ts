@@ -416,6 +416,13 @@ test.describe('the page opens where the address says', () => {
       await page.goto(reviewUrl + '#point-p-2')
       await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toBeInViewport()
     })
+
+    test('in the layers, on a file that no stop shows', async ({ page, reviewUrl }) => {
+      await page.goto(reviewUrl + '#file-src_new_name_ts')
+      await expect(page.locator('#file-src_new_name_ts')).toBeFocused()
+      await expect(page.locator('#file-src_new_name_ts-h')).toBeInViewport()
+      await expect(page.locator('[data-lens]')).toHaveCount(0)
+    })
   })
 })
 
@@ -792,6 +799,11 @@ test.describe('in the one-point view', () => {
     // The keys act on the point too.
     await page.keyboard.press('d')
     await expect(page.locator('#point-p-1')).toHaveAttribute('data-status', 'dismissed')
+    // Back leaves the point for the stop the thread was opened from.
+    await expect(page).toHaveURL(/#point-p-1$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-other$/)
+    await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', 'layer')
   })
 
   test('a comment the chat proposes about a point opens in the point’s stop', async ({

@@ -509,8 +509,6 @@ export function wireReview(root, session, opts) {
       found = pick()
     }
     if (found !== undefined) {
-      // A point of the Other layer has only its row, which the inline switch may hide.
-      goToHidden(found.el)
       stepTo(root, /** @type {HTMLElement} */ (found.el), 'center')
     }
   }
@@ -858,6 +856,10 @@ export function wireReview(root, session, opts) {
       showRow(row)
     }
   }
+
+  // A point of the Other layer has only its row, which the inline switch may hide.
+  const onReveal = (/** @type {Event} */ event) =>
+    goToHidden(event.target instanceof Element ? event.target.closest('tr') : null)
 
   /**
    * Runs in the capture phase, before the link scrolls to its line, so the page lands with the row
@@ -1640,6 +1642,7 @@ export function wireReview(root, session, opts) {
   doc.addEventListener('pointercancel', onPointerUp)
   doc.addEventListener('keydown', /** @type {EventListener} */ (onKeyDown))
   doc.addEventListener('click', onItemLink, true)
+  root.addEventListener('reveal-code', onReveal)
   const stopCardReveal = wireCardReveal(root)
   applyCapabilityGating(root, session.capabilities)
 
@@ -1784,6 +1787,7 @@ export function wireReview(root, session, opts) {
       doc.removeEventListener('pointercancel', onPointerUp)
       doc.removeEventListener('keydown', /** @type {EventListener} */ (onKeyDown))
       doc.removeEventListener('click', onItemLink, true)
+      root.removeEventListener('reveal-code', onReveal)
       stopCardReveal()
       stopPaddingUnderBar()
       layoutSwitch.stop()

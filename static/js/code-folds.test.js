@@ -3,11 +3,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { findRow } from './anchors.js'
 import { applyCodeFolds, holdFolds, setCodeFoldLevel, setFoldShown, wireFoldReveal } from './code-folds.js'
-import { followLink } from './deep-link.js'
 import { insertNoteRow } from './diff-decorations.js'
 import { setDrawnDiffLayout } from './diff-layouts.js'
 import { renderDiff } from './diff-renderer.js'
 import { scrollToDrawn } from './layers.js'
+import { initPlace } from './place.js'
 
 const PATCH = [
   '@@ -1,4 +1,5 @@',
@@ -61,6 +61,14 @@ function shownTitles(card) {
 
 afterEach(() => document.body.replaceChildren())
 
+/** Follows a link as a click on it does. @param {string} href */
+const follow = href => {
+  const place = initPlace(document.body, { view: 'all' })
+  const el = place.follow(href)
+  place.stop()
+  return el
+}
+
 describe('applyCodeFolds', () => {
   it('folds the split layout the same way, across both sides', () => {
     setDrawnDiffLayout('split')
@@ -103,7 +111,7 @@ describe('applyCodeFolds', () => {
     const card = mount()
     applyCodeFolds(card, 'src_app_ts', [FOLD], 'light', false)
 
-    expect(followLink('#line:src/app.ts:3', document.body)).toBe(true)
+    expect(follow('#line:src/app.ts:3')).not.toBeNull()
     expect(findRow(card, 'src_app_ts', 'new', 3)?.hidden).toBe(false)
     expect(toggle(card).getAttribute('aria-expanded')).toBe('true')
   })
@@ -112,7 +120,7 @@ describe('applyCodeFolds', () => {
     const card = mount()
     applyCodeFolds(card, 'src_app_ts', [{ ...FOLD, level: 'moderate' }], 'light', false)
 
-    expect(followLink('#line:src/app.ts:3', document.body)).toBe(true)
+    expect(follow('#line:src/app.ts:3')).not.toBeNull()
     setCodeFoldLevel(card, 'moderate', false)
     expect(toggle(card).getAttribute('aria-expanded')).toBe('false')
     expect(findRow(card, 'src_app_ts', 'new', 3)?.hidden).toBe(true)
@@ -122,7 +130,7 @@ describe('applyCodeFolds', () => {
     const card = mount()
     applyCodeFolds(card, 'src_app_ts', [FOLD], 'light', false)
 
-    expect(followLink('#hunk:src/app.ts#1', document.body)).toBe(true)
+    expect(follow('#hunk:src/app.ts#1')).not.toBeNull()
     expect(toggle(card).getAttribute('aria-expanded')).toBe('true')
   })
 
@@ -135,7 +143,7 @@ describe('applyCodeFolds', () => {
     row?.before(summary)
     applyCodeFolds(card, 'src_app_ts', [FOLD], 'light', false)
 
-    expect(followLink('#line:src/app.ts:3', document.body)).toBe(true)
+    expect(follow('#line:src/app.ts:3')).not.toBeNull()
     expect(row?.hidden).toBe(false)
     expect(row?.classList.contains('is-approx')).toBe(false)
     expect(summary.hidden).toBe(true)

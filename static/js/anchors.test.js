@@ -1,7 +1,7 @@
 // @ts-check
 // @vitest-environment happy-dom
 import { cssEscape, findRow, keyFromPath, nearestRow } from './anchors.js'
-import { followLink } from './deep-link.js'
+import { linkTarget } from './deep-link.js'
 import { wireCardReveal } from './layers.js'
 
 function table() {
@@ -47,10 +47,10 @@ describe('findRow and nearestRow', () => {
   })
 })
 
-describe('followLink', () => {
+describe('linkTarget', () => {
   beforeEach(table)
 
-  it('asks a card that has not drawn its diff to draw it, then jumps into it', () => {
+  it('asks a card that has not drawn its diff to draw it, then finds the target in it', () => {
     document.body.innerHTML =
       '<pr-file><article class="file" id="file-src_late_ts" data-key="src_late_ts" data-path="src/late.ts"><div class="file-body"></div></article></pr-file>'
     const host = document.querySelector('pr-file')
@@ -66,27 +66,15 @@ describe('followLink', () => {
         return true
       },
     })
-    expect(followLink('#hunk:src/late.ts#1')).toBe(true)
+    expect(linkTarget('#hunk:src/late.ts#1')?.el.id).toBe('hunk-src_late_ts-1')
     expect(drawn).toBe(1)
   })
 
-  it('jumps without a card element, and to a target that never appears', () => {
+  it('finds a card with no element to draw, and no target that never appears', () => {
     document.body.innerHTML =
       '<article class="file" id="file-src_bare_ts" data-key="src_bare_ts" data-path="src/bare.ts"></article>'
-    expect(followLink('#file:src/bare.ts')).toBe(true)
-    expect(followLink('#hunk:src/bare.ts#2')).toBe(false)
-  })
-
-  it('scrolls to and flashes the link target, opening a collapsed card', () => {
-    const stop = wireCardReveal(document.body)
-    expect(followLink('#line:src/app.ts:3')).toBe(true)
-    const row = findRow(document, 'src_app_ts', 'new', 3)
-    expect(row?.classList.contains('is-target')).toBe(true)
-    expect(document.querySelector('.file-body')?.hasAttribute('hidden')).toBe(false)
-    expect(followLink('#layer:auth')).toBe(true)
-    expect(followLink('#hunk:src/app.ts#1')).toBe(true)
-    expect(followLink('#file:src/app.ts')).toBe(true)
-    stop()
+    expect(linkTarget('#file:src/bare.ts')?.el.id).toBe('file-src_bare_ts')
+    expect(linkTarget('#hunk:src/bare.ts#2')).toBeNull()
   })
 
   it('opens the details under a layer that reveal-code reaches, not those of the overview', () => {
@@ -102,9 +90,20 @@ describe('followLink', () => {
     stop()
   })
 
-  it('returns false for unknown targets and malformed links', () => {
-    expect(followLink('#hunk:src/app.ts#9')).toBe(false)
-    expect(followLink('#nope')).toBe(false)
+  it('shows a resolved point that something scrolls to, and only that one', () => {
+    document.body.innerHTML =
+      '<ol class="findings"><li class="finding is-handled is-resolved" data-point="p-1"><span class="p-title">A</span></li>' +
+      '<li class="finding is-handled is-resolved" data-point="p-2"></li></ol>'
+    const stop = wireCardReveal(document.body)
+    document.querySelector('.p-title')?.dispatchEvent(new Event('reveal-code', { bubbles: true }))
+    expect(document.querySelector('[data-point="p-1"]')?.hasAttribute('data-revealed')).toBe(true)
+    expect(document.querySelector('[data-point="p-2"]')?.hasAttribute('data-revealed')).toBe(false)
+    stop()
+  })
+
+  it('finds nothing for unknown targets and malformed links', () => {
+    expect(linkTarget('#hunk:src/app.ts#9')).toBeNull()
+    expect(linkTarget('#nope')).toBeNull()
   })
 })
 
@@ -121,10 +120,10 @@ describe('keyFromPath', () => {
     // missing path already equals its sanitized key.
     expect(keyFromPath('src/a-b.ts')).toBeNull()
     expect(keyFromPath('foo_bar')).toBeNull()
-    expect(followLink('#file:src/a-b.ts')).toBe(false)
-    expect(followLink('#file:foo_bar')).toBe(false)
-    expect(followLink('#file:src/a_b.ts')).toBe(true)
-    expect(followLink('#file:foo-bar')).toBe(true)
+    expect(linkTarget('#file:src/a-b.ts')).toBeNull()
+    expect(linkTarget('#file:foo_bar')).toBeNull()
+    expect(linkTarget('#file:src/a_b.ts')?.el.id).toBe('file-src_a_b_ts')
+    expect(linkTarget('#file:foo-bar')?.el.id).toBe('file-foo_bar')
   })
 })
 
