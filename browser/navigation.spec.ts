@@ -222,7 +222,7 @@ test('links and a proposed comment go to a place after a long file that is not d
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
   // A window this high still shows the end of the long file.
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 1600 })
   const proposal = JSON.stringify({ path: 'src/new.ts', line: 1, body: 'Name it.' })
   const { url } = await chatServer({
     setup: withLargeFile,
@@ -309,7 +309,7 @@ test.describe('the page opens where the address says', () => {
       chatServer,
     }) => {
       // The target cannot reach the top of this window, so the file before it is on screen, and draws.
-      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.setViewportSize({ width: 1440, height: 1600 })
       const server = await chatServer({ setup: withLargeFile })
       for (const [hash, target] of [
         ['#layer-other', '#layer-other-h'],

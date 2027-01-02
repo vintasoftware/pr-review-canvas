@@ -118,6 +118,9 @@ export function focusOn(el, ringed) {
  */
 let held = null
 
+/** What the reader does to the page, before it takes effect. */
+const ACTS = ['pointerdown', 'keydown', 'wheel']
+
 /** Two heights closer than this are the same: Firefox moves the page by up to a pixel after a scroll has ended. */
 const SAME = 2
 
@@ -791,16 +794,22 @@ export function initPlace(root, opts) {
   /** @type {typeof held} */
   let arrived = null
   window.history.scrollRestoration = 'manual'
-  // A page that the browser kept in memory comes back with its own scroll. Left with `manual`, Safari 26 and 27 move
-  // it a moment later to where it stood when its address opened. Only a real Safari shows this.
-  for (const [type, mode] of /** @type {const} */ ([
-    ['pagehide', 'auto'],
-    ['pageshow', 'manual'],
-  ])) {
-    window.addEventListener(type, () => (window.history.scrollRestoration = mode), {
-      signal: listeners.signal,
-    })
-  }
+  // For that, Safari 27 moves a page that it kept in memory, a moment after it shows it, to where it stood when its
+  // address opened. So the line is put back after every scroll of the first second, until the reader acts. Only a
+  // real Safari shows this.
+  window.addEventListener(
+    'pageshow',
+    event => {
+      if (!event.persisted) return
+      const spot = window.history.state?.spot
+      const over = new AbortController()
+      const { signal } = over
+      window.addEventListener('scroll', () => restore(root, spot), { signal })
+      for (const type of ACTS) window.addEventListener(type, () => over.abort(), { capture: true, signal })
+      window.setTimeout(() => over.abort(), 1000)
+    },
+    { signal: listeners.signal }
+  )
   window.addEventListener(
     'popstate',
     () => {
@@ -815,16 +824,12 @@ export function initPlace(root, opts) {
       if (arrived === null) return
       held = arrived
       telling = false
-      // Until the page scrolls, WebKit goes back to the fragment after every layout, and its anchoring back from
-      // there: a pixel up and down, for ever. A scroll by nothing does not count.
-      window.scrollBy(0, -1)
-      putAt(held.el, held.top)
       keepHeld()
     },
     { signal: listeners.signal }
   )
   // What the reader does lets go before it takes effect, so what they act on does not move.
-  for (const type of ['pointerdown', 'keydown', 'wheel']) {
+  for (const type of ACTS) {
     window.addEventListener(
       type,
       () => {
