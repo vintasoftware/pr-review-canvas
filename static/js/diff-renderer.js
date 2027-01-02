@@ -866,6 +866,37 @@ const SPLIT_HEAD =
   '<thead><tr><th scope="col" class="ln">Old</th><th scope="col" class="gut"><span class="sr">Comment</span></th><th scope="col" class="code">Old code</th>' +
   '<th scope="col" class="ln">New</th><th scope="col" class="gut"><span class="sr">Comment</span></th><th scope="col" class="code">New code</th></tr></thead>'
 
+/** A row of code, and a chunk's table head with its title, in pixels. */
+const ROW_HEIGHT = 20
+const HEAD_HEIGHT = 51
+
+/**
+ * About how high `renderDiff` will be, for a card that waits to be drawn.
+ * @param {string} key
+ * @param {string} patch
+ * @param {ReadonlySet<string>} hunkIds
+ * @param {number} columns how many characters fit on a line that wraps
+ */
+export function diffHeight(key, patch, hunkIds, columns) {
+  let height = 0
+  prepareHunks(patch).forEach((h, i) => {
+    if (!hunkIds.has(hunkId(key, i + 1))) return
+    height += HEAD_HEIGHT
+    /** @type {string | null} */
+    let fold = null
+    for (const row of lineRows(h.entries)) {
+      const next = foldKey(entryOf(row))
+      // A run of folded rows shows its summary alone.
+      if (next === null) {
+        const longest = Math.max(row.old?.code.length ?? 0, row.new?.code.length ?? 0)
+        height += ROW_HEIGHT * Math.max(1, Math.ceil(longest / columns))
+      } else if (next !== fold) height += ROW_HEIGHT
+      fold = next
+    }
+  })
+  return height
+}
+
 /**
  * @param {{ key: string, path: string, lang?: string | undefined }} file
  * @param {string} patch

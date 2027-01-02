@@ -17,7 +17,8 @@ import { applyCodeFolds, holdFolds, setCodeFoldLevel, wireFoldReveal } from './c
 import { runCommand } from './commands.js'
 import { diagramPlaceholderHtml } from './diagram.js'
 import { applyDecorations, holdDecorations, refreshPendingRows, insertThreadRow } from './diff-decorations.js'
-import { renderDiff } from './diff-renderer.js'
+import { diffHeight, renderDiff } from './diff-renderer.js'
+import { drawnDiffLayout } from './diff-layouts.js'
 import { chevronHtml, detailsSummaryHtml, esc } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
 import { hunkForLine } from './hunks.js'
@@ -684,6 +685,7 @@ export function hydrateFileCard(card, ctx, opts = {}) {
   if (!(host instanceof HTMLElement) || key === null || layerId === null) {
     return { rendered: false, deferred: false, placed: 0, missed: 0 }
   }
+  host.style.minHeight = ''
   const entry = ctx.files.find(f => f.key === key)
   const patch = ctx.patches?.[key]
   if (!entry || patch === undefined) {
@@ -753,7 +755,15 @@ function layerFileOf(ctx, layerId, path) {
  * @param {{ key: string, layerId: string, entry: FileEntry, hunkIds: ReadonlySet<string> }} at
  */
 function decorateCard(card, ctx, at) {
-  return applyDecorations(card, at.key, {
+  return applyDecorations(card, at.key, decorationsOf(ctx, at))
+}
+
+/**
+ * @param {RenderContext} ctx
+ * @param {{ layerId: string, entry: FileEntry, hunkIds: ReadonlySet<string> }} at
+ */
+function decorationsOf(ctx, at) {
+  return {
     annotations: layerFileOf(ctx, at.layerId, at.entry.path)?.annotations ?? [],
     points: ctx.artifact.points.filter(
       p => p.path === at.entry.path && at.hunkIds.has(hunkIdForPoint(p, at.entry))
@@ -765,7 +775,7 @@ function decorateCard(card, ctx, at) {
     state: ctx.state,
     posted: postedUrls(ctx.state, ctx.comments),
     hiddenThreads: new Set(Object.keys(ctx.state.hiddenThreads).map(Number)),
-  })
+  }
 }
 
 /**
@@ -846,7 +856,7 @@ export function threadsForHunks(comments, entry, hunkIds) {
 }
 
 /**
- * Light-DOM element: renders its diff once, when it is about to become visible (at once without
+ * Light-DOM element: renders its diff once, when it first becomes visible (at once without
  * IntersectionObserver). The render context must be set before the element connects.
  */
 export class PrFileElement extends HTMLElement {
@@ -890,17 +900,12 @@ export class PrFileElement extends HTMLElement {
     }
     // Moving the element re-runs this callback; the watcher of the previous run is dropped first.
     this.stopObserving()
-    // A card draws one window before it comes on screen from below it, so it grows where the browser makes up for
-    // it. One that grows at the top of the window takes a reader who scrolls up to its start.
-    const io = new IntersectionObserver(
-      entries => {
-        if (entries.some(e => e.isIntersecting)) {
-          this.stopObserving()
-          this.renderNow()
-        }
-      },
-      { rootMargin: '100% 0px 0px 0px' }
-    )
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        this.stopObserving()
+        this.renderNow()
+      }
+    })
     this.observer = io
     io.observe(this)
   }
@@ -932,6 +937,38 @@ export function redrawDiffs(root) {
       hydrateFileCard(card, ctx, { force: true })
       for (const put of restore) put()
     }
+  }
+  reserveHeights(root)
+}
+
+/** The width of a character of code, and of the line numbers and margins of a side of the split layout. */
+const CHAR_WIDTH = 7.2
+const SPLIT_SIDE = 110
+/** A point or a comment between the lines. Most are about this high. */
+const BETWEEN_LINES = 100
+
+/**
+ * Gives every card that waits to be drawn about the height it will have, so that little moves when it draws.
+ * @param {ParentNode} root
+ */
+export function reserveHeights(root) {
+  const ctx = renderContext
+  if (ctx === null) return
+  const width = root.querySelector('#overview')?.getBoundingClientRect().width ?? 0
+  const columns =
+    drawnDiffLayout() === 'split' ? (width / 2 - SPLIT_SIDE) / CHAR_WIDTH : Number.POSITIVE_INFINITY
+  for (const el of root.querySelectorAll('pr-file')) {
+    const host = el.querySelector('.diff-host')
+    if (!(el instanceof PrFileElement && host instanceof HTMLElement) || el.rendered) continue
+    const key = host.getAttribute('data-key') ?? ''
+    const entry = ctx.files.find(f => f.key === key)
+    const patch = ctx.patches?.[key]
+    if (!entry || patch === undefined || patchLineCount(patch) > DEFERRED_DIFF_LINES) continue
+    const hunkIds = new Set((host.getAttribute('data-hunks') ?? '').split(','))
+    const layerId = host.closest('article')?.getAttribute('data-layer') ?? ''
+    const { points, threads, pending } = decorationsOf(ctx, { layerId, entry, hunkIds })
+    const between = points.length + threads.length + pending.length
+    host.style.minHeight = `${diffHeight(key, patch, hunkIds, columns) + between * BETWEEN_LINES}px`
   }
 }
 

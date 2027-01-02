@@ -231,25 +231,18 @@ test.describe('with all the layers', () => {
   test('scrolling up over files that are not drawn yet moves the page by what the reader scrolled', async ({
     page,
     chatServer,
-  }, testInfo) => {
-    // Only the browser can make up for a file that grows while the reader scrolls.
-    test.skip(testInfo.project.name === 'no-anchoring')
-    test.slow()
+  }) => {
     const { url } = await chatServer({ setup: longCanvas })
     await open(page, `${url}#layer-other`)
     await page.mouse.move(700, 450)
-    let scrolled = 0
-    for (let turn = 0; turn < 40; turn++) {
+    // Over the end of two files that draw only then, each longer than three windows.
+    for (let turn = 0; turn < 12; turn++) {
       const line = await middleLine(page)
-      await page.mouse.wheel(0, -100)
+      await page.mouse.wheel(0, -400)
       await settle(page)
       const moved = (await topOf(page, line.selector)) - line.top
-      expect(moved, `turn ${turn}`).toBeGreaterThan(-2)
-      expect(moved, `turn ${turn}`).toBeLessThan(102)
-      scrolled += moved
+      expect(Math.abs(moved - 400), `turn ${turn}: ${moved} px`).toBeLessThan(4)
     }
-    // Every turn counts: no file that drew swallowed one.
-    expect(scrolled).toBeGreaterThan(3500)
   })
 
   test('a file folded with o, or by its mark, keeps its title in place', async ({ page, chatServer }) => {

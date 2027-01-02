@@ -46,6 +46,7 @@ import {
   getRenderContext,
   pathSet,
   renderLayers,
+  reserveHeights,
   setFoldLevel,
   setRenderContext,
   setStartCollapsed,
@@ -527,6 +528,7 @@ export class PrAppElement extends HTMLElement {
     }
     // Mermaid is fetched only when this screen holds a diagram, and again on a theme flip.
     this.diagrams = initDiagrams(this)
+    reserveHeights(this)
     // One layer or one point at a time hides the rest before the URL is followed, so a link into a
     // layer lands on a layer that is showing.
     place.redraw()
