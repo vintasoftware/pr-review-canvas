@@ -434,7 +434,10 @@ test.describe('one layer at a time', () => {
         await longCanvas(t)
         const { diffs } = (t.ctx.git as FakeGit).options
         for (const [range, diff] of Object.entries(diffs!))
-          diffs![range] = diff.replaceAll(/^\+export const cc.*$/gm, line => `${line} // ${'x'.repeat(180)}`)
+          diffs![range] = diff.replaceAll(
+            /^\+export const cc.*$/gm,
+            line => `${line} // ${'some words '.repeat(12)}`
+          )
       },
     })
     // From another layer, so the file waits to be drawn.
