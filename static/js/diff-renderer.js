@@ -871,31 +871,38 @@ const ROW_HEIGHT = 20
 const HEAD_HEIGHT = 51
 
 /**
- * About how high `renderDiff` will be, for a card that waits to be drawn.
+ * What `renderDiff` will draw: how many chunks, and the length of the longest code in each row, 0 for a summary.
  * @param {string} key
  * @param {string} patch
  * @param {ReadonlySet<string>} hunkIds
- * @param {number} columns how many characters fit on a line that wraps
+ * @returns {{ chunks: number, rows: number[] }}
  */
-export function diffHeight(key, patch, hunkIds, columns) {
-  let height = 0
-  prepareHunks(patch).forEach((h, i) => {
-    if (!hunkIds.has(hunkId(key, i + 1))) return
-    height += HEAD_HEIGHT
+export function diffRows(key, patch, hunkIds) {
+  const hunks = prepareHunks(patch).filter((_, i) => hunkIds.has(hunkId(key, i + 1)))
+  /** @type {number[]} */
+  const rows = []
+  for (const h of hunks) {
     /** @type {string | null} */
     let fold = null
     for (const row of lineRows(h.entries)) {
       const next = foldKey(entryOf(row))
       // A run of folded rows shows its summary alone.
-      if (next === null) {
-        const longest = Math.max(row.old?.code.length ?? 0, row.new?.code.length ?? 0)
-        height += ROW_HEIGHT * Math.max(1, Math.ceil(longest / columns))
-      } else if (next !== fold) height += ROW_HEIGHT
+      if (next === null) rows.push(Math.max(row.old?.code.length ?? 0, row.new?.code.length ?? 0))
+      else if (next !== fold) rows.push(0)
       fold = next
     }
-  })
-  return height
+  }
+  return { chunks: hunks.length, rows }
 }
+
+/**
+ * About how high those rows will be.
+ * @param {ReturnType<typeof diffRows>} drawn
+ * @param {number} columns how many characters fit on a line that wraps
+ */
+export const diffHeight = ({ chunks, rows }, columns) =>
+  chunks * HEAD_HEIGHT +
+  rows.reduce((h, length) => h + ROW_HEIGHT * Math.max(1, Math.ceil(length / columns)), 0)
 
 /**
  * @param {{ key: string, path: string, lang?: string | undefined }} file

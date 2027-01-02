@@ -17,7 +17,7 @@ import { applyCodeFolds, holdFolds, setCodeFoldLevel, wireFoldReveal } from './c
 import { runCommand } from './commands.js'
 import { diagramPlaceholderHtml } from './diagram.js'
 import { applyDecorations, holdDecorations, refreshPendingRows, insertThreadRow } from './diff-decorations.js'
-import { diffHeight, renderDiff } from './diff-renderer.js'
+import { diffHeight, diffRows, renderDiff } from './diff-renderer.js'
 import { drawnDiffLayout } from './diff-layouts.js'
 import { chevronHtml, detailsSummaryHtml, esc } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
@@ -866,6 +866,9 @@ export class PrFileElement extends HTMLElement {
   deferred = false
   /** @type {IntersectionObserver | null} */
   observer = null
+  /** The rows of a card that waits, kept so that a change of width counts only how they wrap. */
+  /** @type {ReturnType<typeof diffRows> | null} */
+  rows = null
 
   /**
    * Draws the diff now instead of waiting to be seen. A link into a card the reader has not
@@ -939,12 +942,14 @@ export function redrawDiffs(root) {
       for (const put of restore) put()
     }
   }
+  // A layout has rows of its own.
+  for (const el of root.querySelectorAll('pr-file')) if (el instanceof PrFileElement) el.rows = null
   reserveHeights(root)
 }
 
-/** The width of a character of code, and of the line numbers and margins of a side of the split layout. */
+/** The width of a character of code, and of the line numbers, margins and edge of a side of the split layout. */
 const CHAR_WIDTH = 7.2
-const SPLIT_SIDE = 110
+const SPLIT_SIDE = 123
 /** A point or a comment between the lines. Most are about this high. */
 const BETWEEN_LINES = 100
 
@@ -973,7 +978,8 @@ export function reserveHeights(root) {
     const between = Object.entries({ points, comments: threads, pending })
       .filter(([kind]) => !hideInline || !hideInlineKinds.some(hidden => hidden === kind))
       .reduce((n, [, rows]) => n + rows.length, 0)
-    host.style.minHeight = `${diffHeight(key, patch, hunkIds, columns) + between * BETWEEN_LINES}px`
+    el.rows ??= diffRows(key, patch, hunkIds)
+    host.style.minHeight = `${diffHeight(el.rows, columns) + between * BETWEEN_LINES}px`
   }
 }
 

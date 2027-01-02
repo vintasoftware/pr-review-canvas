@@ -912,7 +912,7 @@ export function wireReview(root, session, opts) {
     if (row instanceof HTMLElement) focusOn(row, true)
   }
 
-  const layoutSwitch = initLayoutSwitch(root, relayout)
+  const layoutSwitch = initLayoutSwitch(root, relayout, () => keepPlace(root, () => reserveHeights(root)))
 
   /**
    * Switches the diffs to the other layout from the header's button or the `s` key, and saves it

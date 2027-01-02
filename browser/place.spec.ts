@@ -1,12 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
-import type { FakeGit } from '../src/testing/fakes.js'
+import type { FakeGit, TestContext } from '../src/testing/fakes.js'
 import { expect, test } from './fixtures.js'
 import { longCanvas, middleLine, settle, staysAt, topOf, wheel } from './long-canvas.js'
 
 // The reader's place is a line and its height on screen. A link or an address moves it; a refresh, a reload,
 // Back, Forward and a change above it do not. place-walk.spec.ts mixes these steps at random. A test that can
-// fail in Firefox or WebKit and pass in Chromium has the tag `@every-browser`. The ones that turn the wheel up have
-// none: on a busy machine WebKit undoes a turn in which a file draws.
+// fail in Firefox or WebKit and pass in Chromium has the tag `@every-browser`. `wheelsUp` runs in
+// Chromium alone: on a busy machine WebKit undoes a turn in which a file draws.
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function names.
 test.beforeEach(({}, testInfo) => {
@@ -51,6 +51,17 @@ const COMES_BACK: Record<string, (page: Page) => Promise<unknown>> = {
     await page.goto('about:blank')
     await page.goBack()
   },
+}
+
+/** The long canvas, with lines in `cc.ts` that wrap in split. */
+const longLines = async (t: TestContext) => {
+  await longCanvas(t)
+  const { diffs } = (t.ctx.git as FakeGit).options
+  for (const [range, diff] of Object.entries(diffs!))
+    diffs![range] = diff.replaceAll(
+      /^\+export const cc.*$/gm,
+      line => `${line} // ${'some words '.repeat(12)}`
+    )
 }
 
 /** Turns the wheel up, and expects the page to move by that alone, over files that draw on the way. */
@@ -430,15 +441,7 @@ test.describe('one layer at a time', () => {
   }) => {
     await page.setViewportSize({ width: 1920, height: 900 })
     const { url } = await chatServer({
-      setup: async t => {
-        await longCanvas(t)
-        const { diffs } = (t.ctx.git as FakeGit).options
-        for (const [range, diff] of Object.entries(diffs!))
-          diffs![range] = diff.replaceAll(
-            /^\+export const cc.*$/gm,
-            line => `${line} // ${'some words '.repeat(12)}`
-          )
-      },
+      setup: longLines,
     })
     // From another layer, so the file waits to be drawn.
     await open(page, `${url}#layer-other`)
@@ -447,6 +450,38 @@ test.describe('one layer at a time', () => {
     await page.evaluate(() => void (location.hash = '#file:src/ed.ts'))
     await settle(page)
     await wheelsUp(page, 4)
+  })
+
+  test('a narrower window counts the wrapped lines again, once, and keeps the line', async ({
+    page,
+    chatServer,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 900 })
+    const { url } = await chatServer({ setup: longLines })
+    await open(page, `${url}#layer-other`)
+    await page.keyboard.press('s')
+    await settle(page)
+    await page.evaluate(() => void (location.hash = '#file:src/ed.ts'))
+    await settle(page)
+    await wheel(page, 400)
+    const { selector, top } = await middleLine(page)
+    await page.evaluate(() => {
+      const w = window as Window & { counts?: number }
+      w.counts = 0
+      const waiting = document.querySelector('#file-src_cc_ts .diff-host')!
+      new MutationObserver(() => w.counts!++).observe(waiting, { attributeFilter: ['style'] })
+    })
+    const counts = () => page.evaluate(() => (window as Window & { counts?: number }).counts)
+    // A file that draws makes the page higher and no wider.
+    await page.locator('#layer-second').evaluate(el => void (el.style.paddingBottom = '300px'))
+    await settle(page)
+    expect(await counts()).toBe(0)
+    for (let width = 1900; width >= 1640; width -= 20) await page.setViewportSize({ width, height: 900 })
+    await expect.poll(counts).toBe(1)
+    await settle(page)
+    expect(await counts()).toBe(1)
+    await staysAt(page, selector, top)
+    await wheelsUp(page, 5)
   })
 
   test('an address typed in shows its layer under the bar, as its link does', async ({
