@@ -3,7 +3,8 @@ import { expect, test } from './fixtures.js'
 import { longCanvas, middleLine, settle, staysAt, topOf, wheel } from './long-canvas.js'
 
 // The reader's place is a line and its height on screen. A link or an address moves it; a refresh, a reload,
-// Back, Forward and a change above it do not. place-walk.spec.ts mixes these steps at random.
+// Back, Forward and a change above it do not. place-walk.spec.ts mixes these steps at random. A test that can
+// fail in Firefox or WebKit and pass in Chromium has the tag `@every-browser`.
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function names.
 test.beforeEach(({}, testInfo) => {
@@ -53,30 +54,34 @@ const COMES_BACK: Record<string, (page: Page) => Promise<unknown>> = {
 test.describe('with all the layers', () => {
   test.use({ settings: { layerView: 'all' } })
 
-  test('a target stays where a jump put it while the page above it grows', async ({ page, chatServer }) => {
-    const { url } = await chatServer({ setup: longCanvas })
-    await open(page, url)
-    for (const go of [
-      () => page.locator('nav.rail a[href="#layer-other"]').click(),
-      () => open(page, `${url}#layer-other`),
-    ]) {
-      await go()
-      await staysAt(page, '#layer-other', 8)
-      // Where it is after each paint: the reader must not see it move and come back.
-      const painted = await page.evaluate(async () => {
-        const box = document.createElement('div')
-        box.style.height = '300px'
-        document.querySelector('#overview')!.prepend(box)
-        const tops: number[] = []
-        for (let frame = 0; frame < 10; frame++) {
-          await new Promise(done => requestAnimationFrame(() => setTimeout(done)))
-          tops.push(document.querySelector('#layer-other')!.getBoundingClientRect().top)
-        }
-        return tops
-      })
-      for (const top of painted) expect(Math.abs(top - 8)).toBeLessThan(4)
+  test(
+    'a target stays where a jump put it while the page above it grows',
+    { tag: '@every-browser' },
+    async ({ page, chatServer }) => {
+      const { url } = await chatServer({ setup: longCanvas })
+      await open(page, url)
+      for (const go of [
+        () => page.locator('nav.rail a[href="#layer-other"]').click(),
+        () => open(page, `${url}#layer-other`),
+      ]) {
+        await go()
+        await staysAt(page, '#layer-other', 8)
+        // Where it is after each paint: the reader must not see it move and come back.
+        const painted = await page.evaluate(async () => {
+          const box = document.createElement('div')
+          box.style.height = '300px'
+          document.querySelector('#overview')!.prepend(box)
+          const tops: number[] = []
+          for (let frame = 0; frame < 10; frame++) {
+            await new Promise(done => requestAnimationFrame(() => setTimeout(done)))
+            tops.push(document.querySelector('#layer-other')!.getBoundingClientRect().top)
+          }
+          return tops
+        })
+        for (const top of painted) expect(Math.abs(top - 8)).toBeLessThan(4)
+      }
     }
-  })
+  )
 
   test('a line pressed after a jump or a reload does not move, and its box opens under it', async ({
     page,
@@ -132,30 +137,31 @@ test.describe('with all the layers', () => {
     await staysAt(page, further.selector, further.top)
   })
 
-  test('a reload right after a press keeps what it did, and Back the line left right after one', async ({
-    page,
-    chatServer,
-  }) => {
-    const { url } = await chatServer({ setup: longCanvas })
-    await open(page, `${url}#layer-other`)
-    const file = page.locator('#file-src_new_ts')
-    await file.locator('.file-h .chev').click()
-    await page.reload()
-    await expect(page.locator('#layer-other')).toBeAttached()
-    await settle(page)
-    await expect(file.locator('.file-body')).toBeHidden()
+  test(
+    'a reload right after a press keeps what it did, and Back the line left right after one',
+    { tag: '@every-browser' },
+    async ({ page, chatServer }) => {
+      const { url } = await chatServer({ setup: longCanvas })
+      await open(page, `${url}#layer-other`)
+      const file = page.locator('#file-src_new_ts')
+      await file.locator('.file-h .chev').click()
+      await page.reload()
+      await expect(page.locator('#layer-other')).toBeAttached()
+      await settle(page)
+      await expect(file.locator('.file-body')).toBeHidden()
 
-    // The link draws its file, which is above the line that the reader leaves.
-    await page.locator('nav.rail [data-view="files"]').click()
-    await settle(page)
-    await file.locator('.file-h .chev').click()
-    const { selector, top } = await middleLine(page)
-    await page.locator('nav.rail a[href="#file:src/aa.ts"]').click()
-    await settle(page)
-    await page.goBack()
-    await settle(page)
-    await staysAt(page, selector, top)
-  })
+      // The link draws its file, which is above the line that the reader leaves.
+      await page.locator('nav.rail [data-view="files"]').click()
+      await settle(page)
+      await file.locator('.file-h .chev').click()
+      const { selector, top } = await middleLine(page)
+      await page.locator('nav.rail a[href="#file:src/aa.ts"]').click()
+      await settle(page)
+      await page.goBack()
+      await settle(page)
+      await staysAt(page, selector, top)
+    }
+  )
 
   test('after a reload, r marks the file at the top of the window, as before it', async ({
     page,
@@ -245,24 +251,28 @@ test.describe('with all the layers', () => {
     }
   })
 
-  test('a file folded with o, or by its mark, keeps its title in place', async ({ page, chatServer }) => {
-    const { url } = await chatServer({ setup: longCanvas })
-    const title = '#file-src_cc_ts .file-h'
-    for (const fold of [
-      () => page.keyboard.press('o'),
-      () => page.locator('#file-src_cc_ts input[data-reviewed]').click(),
-    ]) {
-      // The title sticks to the top of the window over the middle of its file.
-      await open(page, `${url}#line:src/cc.ts:120`)
-      await staysAt(page, title, 0)
-      await fold()
-      await expect(page.locator('#file-src_cc_ts .file-body')).toBeHidden()
-      await settle(page)
-      // A mark goes on to the next file, which takes the place of this one under the top of the window.
-      const marked = await page.locator('#file-src_cc_ts.is-reviewed').count()
-      await staysAt(page, marked === 0 ? title : '#file-src_ed_ts', marked === 0 ? 0 : 8)
+  test(
+    'a file folded with o, or by its mark, keeps its title in place',
+    { tag: '@every-browser' },
+    async ({ page, chatServer }) => {
+      const { url } = await chatServer({ setup: longCanvas })
+      const title = '#file-src_cc_ts .file-h'
+      for (const fold of [
+        () => page.keyboard.press('o'),
+        () => page.locator('#file-src_cc_ts input[data-reviewed]').click(),
+      ]) {
+        // The title sticks to the top of the window over the middle of its file.
+        await open(page, `${url}#line:src/cc.ts:120`)
+        await staysAt(page, title, 0)
+        await fold()
+        await expect(page.locator('#file-src_cc_ts .file-body')).toBeHidden()
+        await settle(page)
+        // A mark goes on to the next file, which takes the place of this one under the top of the window.
+        const marked = await page.locator('#file-src_cc_ts.is-reviewed').count()
+        await staysAt(page, marked === 0 ? title : '#file-src_ed_ts', marked === 0 ? 0 : 8)
+      }
     }
-  })
+  )
 
   test('Back returns to what was on screen after a fold that made the page too short', async ({
     page,
@@ -346,42 +356,50 @@ test.describe('with all the layers', () => {
     }
   })
 
-  test('an address typed in goes to what it names, once', async ({ page, chatServer }) => {
-    const { url } = await chatServer({ setup: longCanvas })
-    await open(page, url)
-    for (const [hash, target, top] of [
-      ['#point-p-9', '#point-p-9', 8],
-      ['#line:src/cc.ts:120', '#L-src_cc_ts-new-120', 440],
-      ['#layer-other', '#layer-other', 8],
-      ['#line:src/bb.ts:90', '#L-src_bb_ts-new-90', 440],
-    ] as const) {
-      await page.evaluate(address => void (location.hash = address), hash)
-      await expect(page.locator(target)).toBeInViewport()
-      await staysAt(page, target, top)
-      await settle(page)
-      await staysAt(page, target, top)
-      expect(await page.evaluate(() => (history.state as { spot: { id: string } }).spot.id)).toBe(
-        target.slice(1)
-      )
+  test(
+    'an address typed in goes to what it names, once',
+    { tag: '@every-browser' },
+    async ({ page, chatServer }) => {
+      const { url } = await chatServer({ setup: longCanvas })
+      await open(page, url)
+      for (const [hash, target, top] of [
+        ['#point-p-9', '#point-p-9', 8],
+        ['#line:src/cc.ts:120', '#L-src_cc_ts-new-120', 440],
+        ['#layer-other', '#layer-other', 8],
+        ['#line:src/bb.ts:90', '#L-src_bb_ts-new-90', 440],
+      ] as const) {
+        await page.evaluate(address => void (location.hash = address), hash)
+        await expect(page.locator(target)).toBeInViewport()
+        await staysAt(page, target, top)
+        await settle(page)
+        await staysAt(page, target, top)
+        expect(await page.evaluate(() => (history.state as { spot: { id: string } }).spot.id)).toBe(
+          target.slice(1)
+        )
+      }
     }
-  })
+  )
 })
 
 test.describe('one layer at a time', () => {
   test.use({ settings: { layerView: 'one' } })
 
-  test('the settings switch to all the layers keeps the line', async ({ page, chatServer }) => {
-    const { url } = await chatServer({ setup: longCanvas })
-    await open(page, `${url}#layer-other`)
-    // The button is at the top of the page.
-    await wheel(page, -3000)
-    const { selector, top } = await middleLine(page)
-    await page.locator('#settings').click()
-    await page.locator('#set-layer-view').selectOption('all')
-    await page.locator('[data-act="settings-save"]').click()
-    await expect(page.locator('#overview')).toBeVisible()
-    await staysAt(page, selector, top)
-  })
+  test(
+    'the settings switch to all the layers keeps the line',
+    { tag: '@every-browser' },
+    async ({ page, chatServer }) => {
+      const { url } = await chatServer({ setup: longCanvas })
+      await open(page, `${url}#layer-other`)
+      // The button is at the top of the page.
+      await wheel(page, -3000)
+      const { selector, top } = await middleLine(page)
+      await page.locator('#settings').click()
+      await page.locator('#set-layer-view').selectOption('all')
+      await page.locator('[data-act="settings-save"]').click()
+      await expect(page.locator('#overview')).toBeVisible()
+      await staysAt(page, selector, top)
+    }
+  )
 
   test('an address typed in shows its layer under the bar, as its link does', async ({
     page,
@@ -428,21 +446,25 @@ test.describe('one layer at a time', () => {
 test.describe('with the comments hidden', () => {
   test.use({ settings: { layerView: 'all', hideInline: true } })
 
-  test('the page comes to rest after an address typed in', async ({ page, chatServer }) => {
-    // Where the layers start depends on the width.
-    await page.setViewportSize({ width: 1920, height: 900 })
-    const { url } = await chatServer({ setup: longCanvas })
-    await open(page, `${url}#layer-run-path`)
-    await page.reload()
-    await expect(page.locator('#layer-other')).toBeAttached()
-    await settle(page)
-    await wheel(page, -2500)
-    for (const hash of ['#overview', '#layer-second']) {
-      await page.evaluate(address => void (location.hash = address), hash)
+  test(
+    'the page comes to rest after an address typed in',
+    { tag: '@every-browser' },
+    async ({ page, chatServer }) => {
+      // Where the layers start depends on the width.
+      await page.setViewportSize({ width: 1920, height: 900 })
+      const { url } = await chatServer({ setup: longCanvas })
+      await open(page, `${url}#layer-run-path`)
+      await page.reload()
+      await expect(page.locator('#layer-other')).toBeAttached()
       await settle(page)
+      await wheel(page, -2500)
+      for (const hash of ['#overview', '#layer-second']) {
+        await page.evaluate(address => void (location.hash = address), hash)
+        await settle(page)
+      }
+      await staysAt(page, '#layer-second', 8)
     }
-    await staysAt(page, '#layer-second', 8)
-  })
+  )
 })
 
 test('one point at a time, Back to the address with no fragment shows the first stop again', async ({

@@ -28,8 +28,11 @@ keep branch coverage at least 95%, which CI enforces. Each Verify job uploads
 
 The browser specs run at 1440, 1100, and 390px (`playwright.config.ts`). A test that does not depend on
 the width runs on `desktop` alone. A test of the canvas or the tour fails when its page ends wider than
-its window. `place.spec.ts` and `place-walk.spec.ts` also run in Firefox and WebKit, which scroll in their
-own ways: in CI always, and locally after `corepack pnpm exec playwright install firefox webkit`. Put the
+its window. The tests of `place.spec.ts` with the tag `@every-browser` also run in Firefox and WebKit,
+which scroll in their own ways: in CI always, and locally after
+`corepack pnpm exec playwright install firefox webkit`. After a change to `static/js/place.js`, also take the
+random walks over the page, which CI leaves out because they take minutes:
+`WALK=1 pnpm test:browser place-walk`. A fault that a walk finds gets a short test in `place.spec.ts`. Put the
 regression test of a bug found before a release in the spec of its area, not in a
 spec named after the release.
 

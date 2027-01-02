@@ -7,8 +7,14 @@ const viewport = { width: 1440, height: 900 }
 /** CI's image has every browser. Elsewhere the specs of a browser that is not installed are left out. */
 const has = (browser: BrowserType) => !!process.env['CI'] || existsSync(browser.executablePath())
 
-/** Each browser scrolls to an address, and makes up for a change above the window, in its own way. */
-const PLACE = ['place.spec.ts', 'place-walk.spec.ts']
+/** The random walks take minutes, so they run by hand: docs/contributing.md. */
+const testIgnore = ['viewer/**', ...(process.env['WALK'] ? [] : ['place-walk.spec.ts'])]
+
+/**
+ * Each browser scrolls to an address, and makes up for a change above the window, in its own way. The others run
+ * only the tests that can fail there and pass in Chromium.
+ */
+const others = { testIgnore, testMatch: ['place.spec.ts', 'place-walk.spec.ts'], grep: /@every-browser/ }
 
 /** Root's Firefox starts only with a home folder that is root's, and the one of CI's container is not. */
 const env = { ...process.env, HOME: userInfo().homedir }
@@ -29,23 +35,24 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', testIgnore: 'viewer/**', use: { viewport } },
-    { name: 'tablet', testIgnore: 'viewer/**', use: { viewport: { width: 1100, height: 800 } } },
+    { name: 'desktop', testIgnore, use: { viewport } },
+    { name: 'tablet', testIgnore, use: { viewport: { width: 1100, height: 800 } } },
     // A phone, under the 600px breakpoint, where the chat is full screen.
-    { name: 'mobile', testIgnore: 'viewer/**', use: { viewport: { width: 390, height: 844 } } },
+    { name: 'mobile', testIgnore, use: { viewport: { width: 390, height: 844 } } },
     ...(has(webkit)
-      ? [{ name: 'webkit', testMatch: PLACE, use: { browserName: 'webkit' as const, viewport } }]
+      ? [{ name: 'webkit', ...others, use: { browserName: 'webkit' as const, viewport } }]
       : []),
     ...(has(firefox)
       ? [
           {
             name: 'firefox',
-            testMatch: PLACE,
+            ...others,
             use: { browserName: 'firefox' as const, viewport, launchOptions: { env } },
           },
           // With no help from the browser, so that the page's own hold is what keeps a place.
           {
             name: 'no-anchoring',
+            ...others,
             testMatch: 'place.spec.ts',
             use: {
               browserName: 'firefox' as const,

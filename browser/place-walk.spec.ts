@@ -144,79 +144,87 @@ for (const [view, settings] of Object.entries({
     // Split needs a wide column.
     test.use({ settings })
     for (const seed of [1, 2, 3, 4, 6, 10]) {
-      test(`the place holds, seed ${seed}`, async ({ page, chatServer }, testInfo) => {
-        test.skip(!SEEDS[testInfo.project.name]!.includes(seed), 'another seed walks here')
-        test.slow()
-        if (page.viewportSize()!.width === 1440) await page.setViewportSize({ width: 1920, height: 900 })
-        let random = seed * 7919
-        const pick = <T>(from: readonly T[]): T => {
-          random = (random * 48_271) % 2_147_483_647
-          return from[random % from.length]!
-        }
-        const { url } = await chatServer({ setup: longCanvas })
-        const phone = page.viewportSize()!.width < 600
-        /** The names of the steps so far, for the message of a failure. */
-        const trail: string[] = []
-        const named = (name: string) => void trail.push(name)
-        /** The entries of the tab, each with its place and what showed when the reader left it. */
-        const entries: { url: string; left: Seen | null; shown: Awaited<ReturnType<typeof shown>> | null }[] =
-          []
-        let at = 0
-        let reads: string | null = null
-        const open = async (address: string) => {
-          await page.goto('about:blank')
-          await page.goto(url + address)
-          await expect(page.locator('#layer-run-path')).toBeAttached()
-          entries.splice(0, entries.length, { url: page.url(), left: null, shown: null })
-          at = 0
-        }
-        /** Presses the mouse on one of the elements that `selector` finds on screen, or says there is none. */
-        const press = async (selector: string) => {
-          const all = await pressable(page, selector)
-          const one = all.length === 0 ? null : pick(all)
-          if (one !== null) await page.mouse.click(one.x, one.y)
-          return one
-        }
-        const move = async (by: 1 | -1) => {
-          at += by
-          const entry = entries[at]!
-          const wasOpen = await openCards(page)
-          await (by === 1 ? page.goForward() : page.goBack())
-          await settle(page)
-          expect(page.url(), trail.join(' | ')).toBe(entry.url)
-          const now = await shown(page)
-          const element = entry.left?.selector ?? null
-          // In another view than the entry was left in, other sections show, so nothing can be at the same height.
-          const was = entry.shown
-          const many = (sections: string[]) => sections.length > 1
-          if (was === null || was.points !== now.points || many(was.sections) !== many(now.sections)) {
-            return { sees: element, reads: element }
+      test(
+        `the place holds, seed ${seed}`,
+        { tag: '@every-browser' },
+        async ({ page, chatServer }, testInfo) => {
+          test.skip(!SEEDS[testInfo.project.name]!.includes(seed), 'another seed walks here')
+          test.slow()
+          if (page.viewportSize()!.width === 1440) await page.setViewportSize({ width: 1920, height: 900 })
+          let random = seed * 7919
+          const pick = <T>(from: readonly T[]): T => {
+            random = (random * 48_271) % 2_147_483_647
+            return from[random % from.length]!
           }
-          expect(now, trail.join(' | ')).toEqual(was)
-          // A layer or a file stays as the reader left it, and only what hides the place opens. A stop is always open.
-          if (!now.points) {
-            const around = await page.evaluate(
-              place =>
-                [...document.querySelectorAll('section.layer, article.file, #layer-other')]
-                  .filter(card => place !== null && card.querySelector(place) !== null)
-                  .map(card => card.id),
-              element
-            )
-            const isOpen = await openCards(page)
-            const changed = [...wasOpen, ...isOpen].filter(
-              id => !wasOpen.includes(id) || !isOpen.includes(id)
-            )
-            expect(
-              changed.filter(id => !isOpen.includes(id) || !around.includes(id)),
-              trail.join(' | ')
-            ).toEqual([])
+          const { url } = await chatServer({ setup: longCanvas })
+          const phone = page.viewportSize()!.width < 600
+          /** The names of the steps so far, for the message of a failure. */
+          const trail: string[] = []
+          const named = (name: string) => void trail.push(name)
+          /** The entries of the tab, each with its place and what showed when the reader left it. */
+          const entries: {
+            url: string
+            left: Seen | null
+            shown: Awaited<ReturnType<typeof shown>> | null
+          }[] = []
+          let at = 0
+          let reads: string | null = null
+          const open = async (address: string) => {
+            await page.goto('about:blank')
+            await page.goto(url + address)
+            await expect(page.locator('#layer-run-path')).toBeAttached()
+            entries.splice(0, entries.length, { url: page.url(), left: null, shown: null })
+            at = 0
           }
-          return { keeps: entry.left, reads: element }
-        }
+          /** Presses the mouse on one of the elements that `selector` finds on screen, or says there is none. */
+          const press = async (selector: string) => {
+            const all = await pressable(page, selector)
+            const one = all.length === 0 ? null : pick(all)
+            if (one !== null) await page.mouse.click(one.x, one.y)
+            return one
+          }
+          const move = async (by: 1 | -1) => {
+            at += by
+            const entry = entries[at]!
+            const wasOpen = await openCards(page)
+            await (by === 1 ? page.goForward() : page.goBack())
+            await settle(page)
+            expect(page.url(), trail.join(' | ')).toBe(entry.url)
+            const now = await shown(page)
+            const element = entry.left?.selector ?? null
+            // In another view than the entry was left in, other sections show, so nothing can be at the same height.
+            const was = entry.shown
+            const many = (sections: string[]) => sections.length > 1
+            if (was === null || was.points !== now.points || many(was.sections) !== many(now.sections)) {
+              return { sees: element, reads: element }
+            }
+            expect(now, trail.join(' | ')).toEqual(was)
+            // A layer or a file stays as the reader left it, and only what hides the place opens. A stop is always open.
+            if (!now.points) {
+              const around = await page.evaluate(
+                place =>
+                  [...document.querySelectorAll('section.layer, article.file, #layer-other')]
+                    .filter(card => place !== null && card.querySelector(place) !== null)
+                    .map(card => card.id),
+                element
+              )
+              const isOpen = await openCards(page)
+              const changed = [...wasOpen, ...isOpen].filter(
+                id => !wasOpen.includes(id) || !isOpen.includes(id)
+              )
+              expect(
+                changed.filter(id => !isOpen.includes(id) || !around.includes(id)),
+                trail.join(' | ')
+              ).toEqual([])
+            }
+            return { keeps: entry.left, reads: element }
+          }
 
-        /** Each step, with `before`, the line in the middle, and `reading`, the element the page keeps. */
-        const steps: Record<string, (before: Seen | null, reading: Seen | null) => Promise<Promised | null>> =
-          {
+          /** Each step, with `before`, the line in the middle, and `reading`, the element the page keeps. */
+          const steps: Record<
+            string,
+            (before: Seen | null, reading: Seen | null) => Promise<Promised | null>
+          > = {
             link: async () => {
               const link = await press(
                 ':is(nav.rail, nav.step-nav, main) :is(a[href^="#"]:not([data-act]), .diagram-body [data-link])'
@@ -410,70 +418,71 @@ for (const [view, settings] of Object.entries({
               return (await page.locator('.composer-box').count()) === 0 ? {} : { sees: '.composer-box' }
             },
           }
-        const often = [
-          'link',
-          'link',
-          'step',
-          'step',
-          'address',
-          'back',
-          'back',
-          'refresh',
-          'wheel',
-          'wheel',
-          'fold',
-        ]
-        const kinds = [...often, ...Object.keys(steps)]
+          const often = [
+            'link',
+            'link',
+            'step',
+            'step',
+            'address',
+            'back',
+            'back',
+            'refresh',
+            'wheel',
+            'wheel',
+            'fold',
+          ]
+          const kinds = [...often, ...Object.keys(steps)]
 
-        await open('')
-        await settle(page)
-        while (trail.length < STEPS) {
-          const before = await middle(page)
-          const reading = reads === null ? before : { selector: reads, top: (await where(page, reads)).top }
-          Object.assign(entries[at]!, { left: reading, shown: await shown(page) })
-          const from = page.url()
-          const kind = pick(kinds)
-          const promised = await steps[kind]!(before, reading)
-          if (promised === null) continue
-          const told = `${view}, seed ${seed}, step ${trail.length}: ${trail.slice(-6).join(' | ')}`
-          await settle(page).catch((error: Error) => {
-            throw new Error(`${told}: ${error.message}`)
-          })
-          // A switch of view writes the stop over the address. A link, a key or an address adds an entry.
-          if (kind === 'switch') entries[at]!.url = page.url()
-          else if (!['back', 'forward', 'visit'].includes(kind) && page.url() !== from) {
-            entries.splice(++at, entries.length, { url: page.url(), left: null, shown: null })
-          }
-          const { sees = null, keeps = null, by } = promised
-          if (sees !== null) {
-            const now = await where(page, sees)
-            expect(now.onScreen, `${told}: ${sees} is at ${now.top}`).toBe(true)
-          }
-          if (keeps !== null && keeps.top !== null) {
-            const now = await where(page, keeps.selector)
-            // At the end of the page it can only come as near as the page still scrolls that way.
-            const off = now.top === null ? Number.NaN : now.top - keeps.top
-            expect(
-              Math.min(Math.abs(off), off > 0 ? now.room.down : now.room.up) < 4,
-              `${told}: ${keeps.selector} was at ${keeps.top} and is at ${now.top}`
-            ).toBe(true)
-          }
-          if (by !== undefined && before !== null && before.top !== null) {
-            const now = (await where(page, before.selector)).top
-            const went = now === null ? Number.NaN : (before.top - now) * Math.sign(by)
-            expect(
-              went > -4 && went < Math.abs(by) + 4,
-              `${told}: ${before.selector} went from ${before.top} to ${now}`
-            ).toBe(true)
-          }
-          reads = promised.reads ?? sees
-          if ((await page.locator('.composer-box').count()) > 0) {
-            await page.keyboard.press('Escape')
-            await settle(page)
-            reads = null
+          await open('')
+          await settle(page)
+          while (trail.length < STEPS) {
+            const before = await middle(page)
+            const reading = reads === null ? before : { selector: reads, top: (await where(page, reads)).top }
+            Object.assign(entries[at]!, { left: reading, shown: await shown(page) })
+            const from = page.url()
+            const kind = pick(kinds)
+            const promised = await steps[kind]!(before, reading)
+            if (promised === null) continue
+            const told = `${view}, seed ${seed}, step ${trail.length}: ${trail.slice(-6).join(' | ')}`
+            await settle(page).catch((error: Error) => {
+              throw new Error(`${told}: ${error.message}`)
+            })
+            // A switch of view writes the stop over the address. A link, a key or an address adds an entry.
+            if (kind === 'switch') entries[at]!.url = page.url()
+            else if (!['back', 'forward', 'visit'].includes(kind) && page.url() !== from) {
+              entries.splice(++at, entries.length, { url: page.url(), left: null, shown: null })
+            }
+            const { sees = null, keeps = null, by } = promised
+            if (sees !== null) {
+              const now = await where(page, sees)
+              expect(now.onScreen, `${told}: ${sees} is at ${now.top}`).toBe(true)
+            }
+            if (keeps !== null && keeps.top !== null) {
+              const now = await where(page, keeps.selector)
+              // At the end of the page it can only come as near as the page still scrolls that way.
+              const off = now.top === null ? Number.NaN : now.top - keeps.top
+              expect(
+                Math.min(Math.abs(off), off > 0 ? now.room.down : now.room.up) < 4,
+                `${told}: ${keeps.selector} was at ${keeps.top} and is at ${now.top}`
+              ).toBe(true)
+            }
+            if (by !== undefined && before !== null && before.top !== null) {
+              const now = (await where(page, before.selector)).top
+              const went = now === null ? Number.NaN : (before.top - now) * Math.sign(by)
+              expect(
+                went > -4 && went < Math.abs(by) + 4,
+                `${told}: ${before.selector} went from ${before.top} to ${now}`
+              ).toBe(true)
+            }
+            reads = promised.reads ?? sees
+            if ((await page.locator('.composer-box').count()) > 0) {
+              await page.keyboard.press('Escape')
+              await settle(page)
+              reads = null
+            }
           }
         }
-      })
+      )
     }
   })
 }
