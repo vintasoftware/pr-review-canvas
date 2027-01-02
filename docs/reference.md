@@ -887,7 +887,8 @@ changed.
 
 Both ways, the address names the layer, point or file that a link or a layer key led you to, and a copied
 address opens the canvas there. Once you scroll, a reload, **refresh**, Back and Forward return to the line
-you were reading, at the same height on screen, also when a file above it draws its diff. When a new
+you were reading, at the same height on screen, also when a file above it draws its diff. A file draws when
+it comes on screen; until then it is an empty box of about its height. When a new
 canvas no longer has the line, the nearest one of its file stands for it. After a reload, Back or Forward,
 `Tab` carries on from that line too. A switch of the diff layout, of
 the reading level or of **Hide comments** keeps the line too.

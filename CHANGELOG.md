@@ -15,8 +15,9 @@
   scroll in pixels, or went to what the address names, so a file that drew its diff above could leave you
   thousands of pixels away. Switching the diff layout keeps the line in the middle of the screen, also a
   removed one.
-- Scrolling up over a long file that is not drawn yet, such as after a link, no longer jumps to the start of
-  that file.
+- A file that waits to be drawn has about its full height from the start, so the scrollbar is right and little
+  moves when the file draws. Scrolling up over one, such as after a link, no longer jumps thousands of pixels.
+  A large canvas opens 0.05 to 0.2 seconds later for it.
 - The wheel, Page Down, Space and the arrow keys scroll the page at once while the pointer or the focus is on
   code. In Firefox the keys did nothing there, and the wheel started late.
 - A layer or a file that you opened or closed stays so through a reload and **refresh**. Before, only the one
