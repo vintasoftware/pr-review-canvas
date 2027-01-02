@@ -73,21 +73,21 @@ export function initLayoutSwitch(root, relayout, rewrap) {
   let timer = 0
   const wait = () => {
     window.clearTimeout(timer)
-    timer = 0
-    // `main` also changes its height, with every file that draws.
-    if (drawnDiffLayout() !== 'split' || width() === wrapped) return
     timer = window.setTimeout(() => {
       timer = 0
       wrapped = width()
       rewrap()
     }, 200)
   }
-  // Not under a reader who is scrolling.
+  // Not under a reader who is scrolling. It reads no width: a layout read here stops WebKit's own anchoring.
   const onScroll = () => void (timer !== 0 && wait())
   window.addEventListener('scroll', onScroll, { passive: true })
   const resized = () => {
     apply()
-    wait()
+    window.clearTimeout(timer)
+    timer = 0
+    // `main` also changes its height, with every file that draws.
+    if (drawnDiffLayout() === 'split' && width() !== wrapped) wait()
   }
   const observer = main === null || typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resized)
   if (main !== null) observer?.observe(main)
