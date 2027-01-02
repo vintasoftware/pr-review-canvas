@@ -4,6 +4,7 @@ import type { FakeGit, TestContext } from '../src/testing/fakes.js'
 import { BASE_SHA, HEAD_SHA, SYNTHETIC_DIFF, syntheticArtifact } from '../src/testing/synthetic.js'
 import { marksOf } from '../static/js/progress.js'
 import { expect, test } from './fixtures.js'
+import { settle, topOf } from './long-canvas.js'
 
 const summary =
   '[File start](#file:src/app.ts) · [Later line](#line:src/app.ts:13) · [Later hunk](#hunk:src/app.ts#2)'
@@ -221,7 +222,7 @@ test('links and a proposed comment go to a place after a long file that is not d
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'viewport is fixed')
   // A window this high still shows the end of the long file.
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 1600 })
   const proposal = JSON.stringify({ path: 'src/new.ts', line: 1, body: 'Name it.' })
   const { url } = await chatServer({
     setup: withLargeFile,
@@ -264,12 +265,13 @@ test.describe('the page opens where the address says', () => {
   const overview = (page: Page) => page.locator('#overview')
   /** Refreshes the page in place, scrolled to `y`, and waits until the canvas is drawn again. */
   const refreshAt = async (page: Page, y: number) => {
-    await page.evaluate(top => {
-      window.scrollTo(0, top)
+    await page.evaluate(top => window.scrollTo(0, top), y)
+    await settle(page)
+    await page.evaluate(() => {
       document.querySelector('main')?.setAttribute('data-before-refresh', '')
       // A click of the mouse would scroll to the button first.
       document.querySelector<HTMLElement>('#refresh')?.click()
-    }, y)
+    })
     await expect(page.locator('main[data-before-refresh]')).toHaveCount(0)
   }
 
@@ -281,19 +283,24 @@ test.describe('the page opens where the address says', () => {
       ['#point-p-2', 'tr.ifind[data-fingerprint="fp-2"]'],
       ['#file-src_new_name_ts', '#file-src_new_name_ts-h'],
     ] as const) {
-      test(`${hash}, on a visit, a reload, and Back from another page`, async ({ page, reviewUrl }) => {
+      test(`${hash}, on a visit, a reload, and Back from another page, until the reader scrolls on`, async ({
+        page,
+        reviewUrl,
+      }) => {
         await page.goto(reviewUrl + hash)
         await startsInSight(page, target)
-        await page.reload()
-        await startsInSight(page, target)
-        // The browser keeps no scroll of this page, so a reload goes to the target wherever it was.
-        await page.evaluate(() => window.scrollTo(0, 0))
-        await expect(page.locator(target)).not.toBeInViewport()
         await page.reload()
         await startsInSight(page, target)
         await page.goto('about:blank')
         await page.goBack()
         await startsInSight(page, target)
+        // Then a reload stays where the reader is.
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await settle(page)
+        await page.reload()
+        await expect(page.locator(target)).toBeAttached()
+        await expect(page.locator(target)).not.toBeInViewport()
+        expect(await page.evaluate(() => window.scrollY)).toBe(0)
       })
     }
 
@@ -302,7 +309,7 @@ test.describe('the page opens where the address says', () => {
       chatServer,
     }) => {
       // The target cannot reach the top of this window, so the file before it is on screen, and draws.
-      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.setViewportSize({ width: 1440, height: 1600 })
       const server = await chatServer({ setup: withLargeFile })
       for (const [hash, target] of [
         ['#layer-other', '#layer-other-h'],
@@ -386,13 +393,13 @@ test.describe('the page opens where the address says', () => {
   test.describe('one layer at a time', () => {
     test.use({ settings: { layerView: 'one' } })
 
-    test('on a layer from the top of the page, and on a point or a file inside its layer', async ({
+    test('on a layer under its bar, as its link does, and on a point or a file inside its layer', async ({
       page,
       reviewUrl,
     }) => {
       await page.goto(reviewUrl + '#layer-other')
       await expect(page.locator('#layer-other-h')).toBeInViewport()
-      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      await expect.poll(async () => Math.abs(await topOf(page, '#stop-nav'))).toBeLessThan(2)
       for (const id of ['point-p-1', 'file-src_new_name_ts']) {
         await page.goto('about:blank')
         await page.goto(`${reviewUrl}#${id}`)
@@ -415,6 +422,13 @@ test.describe('the page opens where the address says', () => {
       await page.goto('about:blank')
       await page.goto(reviewUrl + '#point-p-2')
       await expect(page.locator('tr.ifind[data-fingerprint="fp-2"]')).toBeInViewport()
+    })
+
+    test('in the layers, on a file that no stop shows', async ({ page, reviewUrl }) => {
+      await page.goto(reviewUrl + '#file-src_new_name_ts')
+      await expect(page.locator('#file-src_new_name_ts')).toBeFocused()
+      await expect(page.locator('#file-src_new_name_ts-h')).toBeInViewport()
+      await expect(page.locator('[data-lens]')).toHaveCount(0)
     })
   })
 })
@@ -792,6 +806,11 @@ test.describe('in the one-point view', () => {
     // The keys act on the point too.
     await page.keyboard.press('d')
     await expect(page.locator('#point-p-1')).toHaveAttribute('data-status', 'dismissed')
+    // Back leaves the point for the stop the thread was opened from.
+    await expect(page).toHaveURL(/#point-p-1$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/#layer-other$/)
+    await expect(page.locator('#layer-other')).toHaveAttribute('data-lens', 'layer')
   })
 
   test('a comment the chat proposes about a point opens in the point’s stop', async ({

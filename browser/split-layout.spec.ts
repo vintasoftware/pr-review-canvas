@@ -132,12 +132,12 @@ test.describe('split layout', () => {
     await expect(file.locator('#L-src_app_ts-new-2')).toBeVisible()
   })
 
-  test('keeps the line under the sticky file header where it was across a switch', async ({
+  test('keeps the line in the middle of the window where it was across a switch', async ({
     page,
     reviewUrl,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'one wide window is enough')
-    // A short window, so the file's header sticks over the top of the diff column mid-file.
+    // A short window, so the page can scroll the line to its middle.
     await page.setViewportSize({ width: WIDE.width, height: 420 })
     await page.goto(reviewUrl)
     const file = page.locator('article.file[data-path="src/app.ts"]').first()
@@ -145,14 +145,9 @@ test.describe('split layout', () => {
     // The line after the changed one: unified draws one more row above it than split does.
     const line = file.locator('#L-src_app_ts-new-5')
     const top = async () => Math.round((await line.boundingBox())!.y)
-    const header = (await file.locator('.file-h').boundingBox())!.height
-    await page.evaluate(
-      ([y, under]) => window.scrollBy(0, y! - under!),
-      [(await line.boundingBox())!.y, header]
-    )
-    await expect(file.locator('.file-h')).toBeInViewport()
+    await page.evaluate(y => window.scrollBy(0, Math.round(y - window.innerHeight / 2)), await top())
     const before = await top()
-    expect(before).toBeLessThan(header + 2)
+    expect(before).toBe(210)
 
     await page.keyboard.press('s')
     await expect(file.locator('table.diff.split')).toHaveCount(0)

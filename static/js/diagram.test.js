@@ -3,7 +3,6 @@
 // The library is a boundary, so a fake mermaid module stands in for it: no real render runs here.
 import { MERMAID_SOURCE, MERMAID_SVG } from './__fixtures__/mermaid-svg.js'
 import { wireCopyCommands } from './commands.js'
-import { initDeepLinks } from './deep-link.js'
 import {
   attachNodeLinks,
   compactFlowchart,
@@ -28,6 +27,7 @@ import {
   THEME_TOKENS,
   toggleDiagram,
 } from './diagram.js'
+import { initPlace } from './place.js'
 
 /** @typedef {import('./diagram.js').MermaidApi} MermaidApi */
 /** @typedef {import('./diagram.js').ThemeColors} ThemeColors */
@@ -874,7 +874,7 @@ describe('node links', () => {
     document.body.innerHTML =
       '<div id="file-src_app_ts">the file card</div>' +
       diagramPlaceholderHtml(MERMAID_SOURCE.flowchart, { store: '#file:src/app.ts' })
-    const links = initDeepLinks(document.body)
+    const place = initPlace(document.body, { view: 'all' })
     const added = vi.spyOn(document.body, 'addEventListener')
     const handle = initDiagrams(document.body, { load: mermaid.load, colors: COLORS })
     await vi.waitFor(() => expect(document.querySelectorAll('[data-link]')).toHaveLength(1))
@@ -908,7 +908,7 @@ describe('node links', () => {
     scrolls.mockRestore()
     // The screen is gone: the listeners went with it and a click does nothing.
     handle.stop()
-    links.stop()
+    place.stop()
     target?.classList.remove('is-target')
     redrawn?.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }))
     redrawn?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
@@ -917,22 +917,21 @@ describe('node links', () => {
 
   it('ignores an event that is not on a linked node', () => {
     document.body.innerHTML = '<div class="diagram-body"><span id="plain">x</span></div>'
-    const links = initDeepLinks(document.body)
+    const place = initPlace(document.body, { view: 'all' })
     const click = new MouseEvent('click', { bubbles: true, cancelable: true })
     document.getElementById('plain')?.dispatchEvent(click)
     expect(click.defaultPrevented).toBe(false)
-    links.stop()
+    place.stop()
     expect(findNodeGroups(document.body, 'plain')).toEqual([])
   })
 
   it('does not follow a link whose target is not on the page', async () => {
     const node = await draw('flowchart', { store: '#file:src/gone.ts' })
-    const links = initDeepLinks(document.body)
-    const click = new Event('click', { bubbles: true, cancelable: true })
+    const place = initPlace(document.body, { view: 'all' })
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
     expect(() => node.querySelector('[data-link]')?.dispatchEvent(click)).not.toThrow()
-    expect(click.defaultPrevented).toBe(true)
     expect(document.querySelector('.is-target')).toBeNull()
-    links.stop()
+    place.stop()
   })
 })
 

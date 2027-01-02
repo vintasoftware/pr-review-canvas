@@ -11,15 +11,18 @@
 /** @typedef {import('./contract-types.js').ReviewArtifact} ReviewArtifact */
 /** @typedef {import('./contract-types.js').ReviewComment} ReviewComment */
 /** @typedef {import('./threads.js').Thread} Thread */
+import { cssEscape } from './anchors.js'
 import { askButtonHtml } from './ask.js'
 import { applyCodeFolds, holdFolds, setCodeFoldLevel, wireFoldReveal } from './code-folds.js'
 import { runCommand } from './commands.js'
 import { diagramPlaceholderHtml } from './diagram.js'
 import { applyDecorations, holdDecorations, refreshPendingRows, insertThreadRow } from './diff-decorations.js'
-import { renderDiff } from './diff-renderer.js'
+import { diffHeight, diffRows, renderDiff } from './diff-renderer.js'
+import { drawnDiffLayout } from './diff-layouts.js'
 import { chevronHtml, detailsSummaryHtml, esc } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
 import { hunkForLine } from './hunks.js'
+import { getInlineHide } from './inline-hide.js'
 import { layerAnchorId, pointAnchorId, sanitizeKey } from './keys.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
 import { cardIds } from './nav.js'
@@ -379,10 +382,33 @@ export function cardOf(el) {
 }
 
 /**
+ * The layers and files that the reader opened or closed, by a press, a key, or a link into them, by id. A page
+ * drawn again keeps them so. A mark or a reading level that folds a card takes it out.
+ * @type {Map<string, boolean>}
+ */
+const openedByHand = new Map()
+
+/** What `openByHand` takes, as plain data for the history entry. */
+export const handOpened = () => Object.fromEntries(openedByHand)
+
+/**
+ * Opens and closes the cards of a page just drawn as the reader left them.
+ * @param {ParentNode} root
+ * @param {Record<string, boolean>} left
+ */
+export function openByHand(root, left) {
+  for (const [id, open] of Object.entries(left)) {
+    const card = root.querySelector(`#${cssEscape(id)}`)
+    if (card !== null) setCardOpen(card, open)
+  }
+}
+
+/**
  * Opens or collapses one card. Nothing else on the card changes, so clicking the chevron never
  * touches the reviewed box and the other way round.
  * @param {Element} el an element inside the card
- * @param {boolean} [collapsed] the state to set; the opposite of the current one when omitted
+ * @param {boolean} [collapsed] the state to set; the opposite of the current one when omitted, as the reader's
+ *   own press or key does
  */
 export function setCardCollapsed(el, collapsed) {
   const parts = cardOf(el)
@@ -390,6 +416,8 @@ export function setCardCollapsed(el, collapsed) {
     return null
   }
   const next = collapsed ?? !parts.body.hidden
+  if (collapsed === undefined) openedByHand.set(parts.card.id, !next)
+  else openedByHand.delete(parts.card.id)
   parts.body.toggleAttribute('hidden', next)
   parts.chevron?.setAttribute('aria-expanded', next ? 'false' : 'true')
   parts.chevron?.setAttribute(
@@ -409,20 +437,23 @@ function chevronLabel(kind, collapsed) {
 }
 
 /**
- * Opens a layer or file the reader navigated to. The Other layer wraps its body in a disclosure.
+ * Opens or closes a layer or a file as the reader does. The Other layer wraps its body in a disclosure.
  * @param {Element} target
+ * @param {boolean} open
  */
-export function openCard(target) {
-  if (target.matches('section.layer, article.file')) {
-    setCardCollapsed(target, false)
-  } else if (target.matches('pr-layer > section')) {
-    const details = target.querySelector(':scope > details')
-    if (details instanceof HTMLDetailsElement) details.open = true
-  }
+function setCardOpen(target, open) {
+  const details = target.matches('pr-layer > section') ? target.querySelector(':scope > details') : null
+  if (target.matches('section.layer, article.file')) setCardCollapsed(target, !open)
+  else if (details instanceof HTMLDetailsElement) details.open = open
+  else return
+  openedByHand.set(target.id, open)
 }
 
+/** Opens a layer or file the reader navigated to. @param {Element} target */
+export const openCard = target => setCardOpen(target, true)
+
 /**
- * Opens the collapsed cards and closed details around whatever `scrollToDrawn` scrolls to,
+ * Opens the collapsed cards and closed details around whatever the page goes to,
  * so a key or a link never lands on something hidden. Returns the function that stops it.
  * @param {HTMLElement} root
  */
@@ -447,7 +478,7 @@ export function wireCardReveal(root) {
       if (node instanceof HTMLDetailsElement) {
         node.open = true
       } else if (node instanceof HTMLElement && node.hidden && node.matches('.file-body, .layer-body')) {
-        setCardCollapsed(node, false)
+        if (node.parentElement !== null) openCard(node.parentElement)
       } else if (node instanceof HTMLElement && node.hidden && node.matches('.diff-host')) {
         // A card on its rendered view hides the code the link points into.
         const card = node.closest('article.file')
@@ -455,8 +486,18 @@ export function wireCardReveal(root) {
       }
     }
   }
+  // The browser opens and closes the disclosure of Other changes, and tells of it after.
+  const disclosed = (/** @type {Event} */ { target }) => {
+    if (target instanceof HTMLDetailsElement && target.matches('pr-layer > section > details')) {
+      openedByHand.set(/** @type {Element} */ (target.parentElement).id, target.open)
+    }
+  }
   root.addEventListener('reveal-code', reveal)
-  return () => root.removeEventListener('reveal-code', reveal)
+  root.addEventListener('toggle', disclosed, true)
+  return () => {
+    root.removeEventListener('reveal-code', reveal)
+    root.removeEventListener('toggle', disclosed, true)
+  }
 }
 
 /**
@@ -645,6 +686,7 @@ export function hydrateFileCard(card, ctx, opts = {}) {
   if (!(host instanceof HTMLElement) || key === null || layerId === null) {
     return { rendered: false, deferred: false, placed: 0, missed: 0 }
   }
+  host.style.minHeight = ''
   const entry = ctx.files.find(f => f.key === key)
   const patch = ctx.patches?.[key]
   if (!entry || patch === undefined) {
@@ -714,7 +756,15 @@ function layerFileOf(ctx, layerId, path) {
  * @param {{ key: string, layerId: string, entry: FileEntry, hunkIds: ReadonlySet<string> }} at
  */
 function decorateCard(card, ctx, at) {
-  return applyDecorations(card, at.key, {
+  return applyDecorations(card, at.key, decorationsOf(ctx, at))
+}
+
+/**
+ * @param {RenderContext} ctx
+ * @param {{ layerId: string, entry: FileEntry, hunkIds: ReadonlySet<string> }} at
+ */
+function decorationsOf(ctx, at) {
+  return {
     annotations: layerFileOf(ctx, at.layerId, at.entry.path)?.annotations ?? [],
     points: ctx.artifact.points.filter(
       p => p.path === at.entry.path && at.hunkIds.has(hunkIdForPoint(p, at.entry))
@@ -726,7 +776,7 @@ function decorateCard(card, ctx, at) {
     state: ctx.state,
     posted: postedUrls(ctx.state, ctx.comments),
     hiddenThreads: new Set(Object.keys(ctx.state.hiddenThreads).map(Number)),
-  })
+  }
 }
 
 /**
@@ -816,6 +866,9 @@ export class PrFileElement extends HTMLElement {
   deferred = false
   /** @type {IntersectionObserver | null} */
   observer = null
+  /** The rows of a card that waits, kept so that a change of width counts only how they wrap. */
+  /** @type {ReturnType<typeof diffRows> | null} */
+  rows = null
 
   /**
    * Draws the diff now instead of waiting to be seen. A link into a card the reader has not
@@ -889,6 +942,45 @@ export function redrawDiffs(root) {
       for (const put of restore) put()
     }
   }
+  // A layout has rows of its own.
+  for (const el of root.querySelectorAll('pr-file')) if (el instanceof PrFileElement) el.rows = null
+  reserveHeights(root)
+}
+
+/** The width of a character of code, and of the line numbers, margins and edge of a side of the split layout. */
+const CHAR_WIDTH = 7.2
+const SPLIT_SIDE = 123
+/** A point or a comment between the lines. Most are about this high. */
+const BETWEEN_LINES = 100
+
+/**
+ * Gives every card that waits to be drawn about the height it will have, so that little moves when it draws.
+ * @param {ParentNode} root
+ */
+export function reserveHeights(root) {
+  const ctx = renderContext
+  if (ctx === null) return
+  const shown = root.querySelector(':is(#overview, pr-layer > section):not([hidden])')
+  const width = shown?.getBoundingClientRect().width ?? 0
+  const columns =
+    drawnDiffLayout() === 'split' ? (width / 2 - SPLIT_SIDE) / CHAR_WIDTH : Number.POSITIVE_INFINITY
+  const { hideInline, hideInlineKinds } = getInlineHide()
+  for (const el of root.querySelectorAll('pr-file')) {
+    const host = el.querySelector('.diff-host')
+    if (!(el instanceof PrFileElement && host instanceof HTMLElement) || el.rendered) continue
+    const key = host.getAttribute('data-key') ?? ''
+    const entry = ctx.files.find(f => f.key === key)
+    const patch = ctx.patches?.[key]
+    if (!entry || patch === undefined || patchLineCount(patch) > DEFERRED_DIFF_LINES) continue
+    const hunkIds = new Set((host.getAttribute('data-hunks') ?? '').split(','))
+    const layerId = host.closest('article')?.getAttribute('data-layer') ?? ''
+    const { points, threads, pending } = decorationsOf(ctx, { layerId, entry, hunkIds })
+    const between = Object.entries({ points, comments: threads, pending })
+      .filter(([kind]) => !hideInline || !hideInlineKinds.some(hidden => hidden === kind))
+      .reduce((n, [, rows]) => n + rows.length, 0)
+    el.rows ??= diffRows(key, patch, hunkIds)
+    host.style.minHeight = `${diffHeight(el.rows, columns) + between * BETWEEN_LINES}px`
+  }
 }
 
 export class PrLayerElement extends HTMLElement {}
@@ -923,25 +1015,6 @@ export function drawCardsOnScreen(root) {
     }
   }
   return drawn
-}
-
-/**
- * Scrolls `el` into view, and draws the cards that come on screen. A drawn card grows, so it can move
- * `el` or let a short page scroll further. The scroll repeats until no card on screen is left to draw.
- * `reveal-code` goes up first, so whatever hides `el`, a code fold around it or a layer the page is not
- * showing, opens before the scroll. `start` suits a card, which can be taller than the screen: centering
- * one would hide its heading above the fold.
- * @param {ParentNode} root
- * @param {Element} el
- * @param {ScrollLogicalPosition} [block]
- * @param {{ openTarget?: boolean }} [opts] `openTarget: false` opens what is around the element, but not
- *   the element itself
- */
-export function scrollToDrawn(root, el, block = 'center', { openTarget = true } = {}) {
-  el.dispatchEvent(new CustomEvent('reveal-code', { bubbles: true, detail: { openTarget } }))
-  do {
-    el.scrollIntoView({ block })
-  } while (drawCardsOnScreen(root) > 0)
 }
 
 /**

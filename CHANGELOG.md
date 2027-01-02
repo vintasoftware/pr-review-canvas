@@ -10,14 +10,30 @@
 - Code you never read could show as reviewed: when a new canvas moved another chunk of a file into a
   layer you had marked, your mark covered the new chunk too, and two files of a layer such as `a-b.ts` and
   `a_b.ts` shared one mark. Each chunk now needs its own.
-- An address that names a layer, a point or a file opens the canvas there: after a reload, from a copied
-  address, or with Back from another page. With all the layers showing, the page stayed at its top. One
-  layer at a time, a point or a file inside the layer stayed out of sight.
+- The page keeps the line you are reading. A reload, **refresh**, Back and Forward return to it, at the same
+  height on screen. So does the settings switch from one layer at a time to all of them. Before, they kept a
+  scroll in pixels, or went to what the address names, so a file that drew its diff above could leave you
+  thousands of pixels away. Switching the diff layout keeps the line in the middle of the screen, also a
+  removed one.
+- A file that waits to be drawn has about its full height from the start, so the scrollbar is right and little
+  moves when the file draws. Scrolling up over one, such as after a link, no longer jumps thousands of pixels.
+  A large canvas opens about 0.1 to 0.2 seconds later for it, and a very large one up to half a second.
+- The wheel, Page Down, Space and the arrow keys scroll the page at once while the pointer or the focus is on
+  code. In Firefox the keys did nothing there, and the wheel started late.
+- A layer or a file that you opened or closed stays so through a reload and **refresh**. Before, only the one
+  that the address names stayed open.
+- `o`, and a mark that closes a file, keep the file's title in place.
+- An address that names a layer, a point or a file opens the canvas there, also from a copied address. With
+  all the layers showing, the page stayed at its top. One layer at a time, a point or a file inside the layer
+  stayed out of sight, and a layer now opens under its bar, as its link opens it.
 - A click in the rail, a link, an address, `c` and **edit** on a comment that AI Chat proposes now bring
   the right place on screen after a long file that is not drawn yet. Before, that file drew after the
   jump and pushed the place off the screen.
-- **refresh** leaves the page where you scrolled to when the address names a file, a line or a chunk.
-  Before, the page went back to that place.
+- With **Read by attention points**, the address of a file that no stop shows opens that file in the layers.
+  Before, the page stayed on the first stop.
+- The address of a point in Other changes shows and outlines its row while **Hide comments** hides the
+  points. Before, it led nowhere.
+- **go to code** from a point's chat puts the point in the address, so Back returns to where you were.
 - `g o` puts the overview in the address in every view, as its link does, so a reload opens there and
   Back returns to the place you left. Before, it did so only with one layer at a time. One point at a
   time, it also keeps the bar over the overview on screen.

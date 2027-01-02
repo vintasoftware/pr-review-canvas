@@ -135,11 +135,13 @@ test.describe('the bar of one layer at a time', () => {
       'next open layer, Layer 1: Run path →',
     ])
 
-    // Back and forward move between the layers the bar opened, each under its bar.
+    // Back returns to the end of the layer, where the reader left it, and forward to the next one.
     await page.goBack()
     await expect(run).toBeVisible()
     await expect(page).toHaveURL(/#layer-run-path$/)
-    await expect.poll(() => barAtTop(page)).toBe(true)
+    await expect(
+      page.locator('nav.step-nav[aria-label="Previous and next layer, at the end"]')
+    ).toBeInViewport()
     await page.goForward()
     await expect(other).toBeVisible()
 
@@ -184,7 +186,7 @@ test.describe('the bar of one layer at a time', () => {
     await expect(page.locator('#file-src_app_ts-other')).not.toHaveClass(/is-reviewed/)
   })
 
-  test('switching from one layer to all layers via Settings leaves the off-screen file behind', async ({
+  test('switching from one layer to all layers via Settings keeps the reader on their file', async ({
     page,
     reviewUrl,
   }) => {
@@ -196,9 +198,10 @@ test.describe('the bar of one layer at a time', () => {
     await page.locator('#set-layer-view').selectOption('all')
     await page.locator('[data-act="settings-save"]').click()
     await expect(page.locator('#settings-dialog')).toBeHidden()
-    await expect(page.locator('.is-focused')).toHaveCount(0)
+    await expect(page.locator('#file-src_app_ts-other')).toBeInViewport()
+    await expect(page.locator('#file-src_app_ts-other')).toHaveClass(/is-focused/)
     await page.keyboard.press('r')
-    await expect(page.locator('#file-src_app_ts-other')).not.toHaveClass(/is-reviewed/)
+    await expect(page.locator('#file-src_app_ts-other')).toHaveClass(/is-reviewed/)
   })
 
   test('g o opens the overview under its bar', async ({ page, reviewUrl }) => {

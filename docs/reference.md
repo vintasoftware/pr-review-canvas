@@ -727,8 +727,9 @@ Append a fragment to `<project>/review/<pr-number>`:
 | Old-side line       | `#line:src/store.ts:40:old` |
 
 Use the layer key and file path from the canvas. Links open the target file when needed; if a
-line is unavailable, navigation uses the nearest visible row. Following a link moves the keyboard
-focus to where it lands, as a plain `#` link does, so `Tab` and a screen reader carry on from
+line is unavailable, navigation uses the nearest visible row. A line or a point's row in the diff is
+outlined for two seconds when a link or an address leads to it. Following a link moves the keyboard
+focus to where it lands, so `Tab` and a screen reader carry on from
 there, and the keys that act on the card in focus, such as `r` and `o`, act on it. With no item in
 focus on screen, those keys act on the card at the top of the screen. Recipients need their own
 running server and the corresponding canvas to use a localhost link.
@@ -753,9 +754,10 @@ closed under its name, its counts, and its **reviewed** box: click the name or t
 press `o` on it, to read its diff. The rail, the keys that step through layers and files (`j`,
 `k`, `n`, `p`), and any link into a layer or a file open what they land on. When you mark a file
 reviewed, the focus moves to the next file that is not reviewed. That file opens too, unless the
-reading level hides it whole. A click that opens or closes a file or a point keeps its title where
-you clicked it, so the file reads from its start; only closing one at the very end of the page
-moves it, as the page gets shorter than the scroll.
+reading level hides it whole. A click or an `o` that opens or closes a file or a point, and a mark that
+closes a file, keep its title where it is on screen, so the file reads from its start; only closing one at
+the very end of the page moves it, as the page gets shorter than the scroll. What you, or a link, opened or
+closed stays so through a reload and **refresh**, until you mark it reviewed or change the reading level.
 
 Import-only changes, whitespace changes, moved code, and ranges selected by the generator may
 start collapsed. Click the summary to expand them. Moves are detected within a file; moves
@@ -867,8 +869,8 @@ as usual, and the review panel lists the draft.
 The choice is saved as `hideInline` in `settings.yml`, so the next page opens the same way. In the
 settings dialog, **what it hides** picks the kinds (`hideInlineKinds`); at least one stays
 checked, so to hide nothing you leave the switch off. **Going to a hidden item**
-(`hiddenItemClick`) sets what happens when you follow a point's link in the layer summary, a
-draft's link in the review panel, or press `]` onto a hidden point. **show only that item** brings
+(`hiddenItemClick`) sets what happens when you follow a point's link in the layer summary or a
+draft's link in the review panel, press `]` onto a hidden point, or open its address. **show only that item** brings
 back that one row and keeps the rest hidden until the next switch. **turn hiding off** shows
 everything again.
 
@@ -883,18 +885,24 @@ Marking the last open file of a layer reviewed keeps you on that layer. The choi
 `layerView` in `settings.yml`, applies to the open page at once, and holds for every review until
 changed.
 
-Both ways, the address names the layer, point or file that a link or a layer key led you to. A reload,
-a copied address, and Back from another page open the canvas there, also when you had scrolled on. The
-page's own **refresh** leaves the scroll as it is.
+Both ways, the address names the layer, point or file that a link or a layer key led you to, and a copied
+address opens the canvas there. Once you scroll, a reload, **refresh**, Back and Forward return to the line
+you were reading, at the same height on screen, also when a file above it draws its diff. A file draws when
+it comes on screen; until then it is a box of about its height that says so. When a new
+canvas no longer has the line, the nearest one of its file stands for it. After a reload, Back or Forward,
+`Tab` carries on from that line too. A switch of the diff layout, of
+the reading level or of **Hide comments** keeps the line too.
+Your browser keeps the place with the tab's history, as an id made from the file's path and the line number.
 
 A bar over and under the layer leads back and on, as in [One point at a time](#one-point-at-a-time):
 back to the previous layer by its title, or to the overview from the first layer, and on to the
 next layer by its title. On the overview it leads to the first layer. After the last layer, where
 `j` stops, it leads to the first other layer you have not marked reviewed, by its number and title,
-or says that all other layers are reviewed. A rail link, a bar link, `j`, `k` and `g o`, back and
-forward, and every switch to one layer at a time, from **Attention points** or from the settings, put
+or says that all other layers are reviewed. A link to a layer, its address, `j`, `k` and `g o`,
+and every switch to one layer at a time, from **Attention points** or from the settings, put
 the bar at the top of the screen, with the layer or the overview right under it. A switch from a
-point's stop puts that point at the top of the screen instead, as with all the layers at once.
+point's stop puts that point at the top of the screen instead, as with all the layers at once. A switch
+in the settings from one layer at a time to all at once keeps the line you were reading.
 
 ### One point at a time
 

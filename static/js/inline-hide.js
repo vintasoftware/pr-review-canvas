@@ -145,53 +145,6 @@ export function inlineHideHintHtml(hide) {
   return `<span class="inline-hint" role="status">${inlineHideHint(hide)}</span>`
 }
 
-/**
- * Rows are in page order, so the search stops at the first row below the screen.
- * @param {ParentNode} root
- * @param {number} viewHeight
- * @returns {HTMLElement | null}
- */
-export function codeRowAtMiddle(root, viewHeight) {
-  const middle = viewHeight / 2
-  /** @type {HTMLElement | null} */
-  let best = null
-  let bestDistance = Infinity
-  for (const row of Array.from(root.querySelectorAll('tr[id^="L-"]'))) {
-    const rect = row.getBoundingClientRect()
-    if (rect.height === 0 || rect.bottom <= 0) {
-      continue
-    }
-    if (rect.top > viewHeight) {
-      break
-    }
-    const distance = Math.abs((rect.top + rect.bottom) / 2 - middle)
-    if (distance < bestDistance) {
-      best = /** @type {HTMLElement} */ (row)
-      bestDistance = distance
-    }
-  }
-  return best
-}
-
-/**
- * Runs `change`, then scrolls so the code row in the middle of the screen is where it was.
- * @param {ParentNode} root
- * @param {() => void} change
- * @param {Window} [view]
- */
-export function keepReadingPosition(root, change, view = window) {
-  const anchor = codeRowAtMiddle(root, view.innerHeight)
-  const before = anchor?.getBoundingClientRect().top ?? null
-  change()
-  if (anchor === null || before === null) {
-    return
-  }
-  const delta = anchor.getBoundingClientRect().top - before
-  if (delta !== 0) {
-    view.scrollBy(0, delta)
-  }
-}
-
 /** @type {InlineHide} */
 let current = {
   hideInline: false,
@@ -208,9 +161,8 @@ export function getInlineHide() {
  * settings save keeps the rows the reader went to.
  * @param {InlineHide} next
  * @param {HTMLElement} page the review page; its document's <html> carries the rule
- * @param {Window} [view]
  */
-export function setInlineHide(next, page, view = window) {
+export function setInlineHide(next, page) {
   current = {
     hideInline: next.hideInline,
     hideInlineKinds: INLINE_KINDS.filter(k => next.hideInlineKinds.includes(k)),
@@ -222,20 +174,14 @@ export function setInlineHide(next, page, view = window) {
   if (hidden === (html.getAttribute(HIDE_ATTR) ?? '')) {
     return
   }
-  keepReadingPosition(
-    page,
-    () => {
-      for (const row of Array.from(page.querySelectorAll(`[${SHOWN_ATTR}]`))) {
-        row.removeAttribute(SHOWN_ATTR)
-      }
-      if (hidden === '') {
-        html.removeAttribute(HIDE_ATTR)
-      } else {
-        html.setAttribute(HIDE_ATTR, hidden)
-      }
-    },
-    view
-  )
+  for (const row of Array.from(page.querySelectorAll(`[${SHOWN_ATTR}]`))) {
+    row.removeAttribute(SHOWN_ATTR)
+  }
+  if (hidden === '') {
+    html.removeAttribute(HIDE_ATTR)
+  } else {
+    html.setAttribute(HIDE_ATTR, hidden)
+  }
   const button = page.querySelector(`#${INLINE_TOGGLE_ID}`)
   if (button !== null) {
     button.setAttribute('aria-checked', String(current.hideInline))

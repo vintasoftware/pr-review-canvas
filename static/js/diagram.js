@@ -147,7 +147,7 @@ export function findNodeGroups(body, nodeId) {
 /**
  * Makes the drawn nodes of one placeholder clickable, from its sidecar map. The link itself is
  * parsed first, so only the four canvas forms reach the page, and it lands on `data-link`, which
- * `initDeepLinks` follows: mermaid's own `click` directives stay off.
+ * `place.js` follows: mermaid's own `click` directives stay off.
  * @param {HTMLElement} node the `.diagram` element
  * @returns {number} how many groups became links
  */

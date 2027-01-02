@@ -57,10 +57,8 @@ export function wireThreadList(parts) {
     draw()
     pop.hidden = false
     head.setAttribute('aria-expanded', 'true')
-    const current = qs('.thread-item.current', index)
-    if (current instanceof HTMLElement && typeof current.scrollIntoView === 'function') {
-      current.scrollIntoView({ block: 'nearest' })
-    }
+    // oxlint-disable-next-line no-restricted-properties -- scrolls the list of threads itself.
+    qs('.thread-item.current', index)?.scrollIntoView({ block: 'nearest' })
     filter.focus()
   }
 

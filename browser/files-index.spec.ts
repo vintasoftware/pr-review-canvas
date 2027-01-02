@@ -359,6 +359,8 @@ test.describe('one layer at a time', () => {
     await expect(page.locator('#layer-other')).toBeVisible()
     await page.goBack()
     await expect(page.locator('#layer-run-path')).toBeVisible()
+    // On a phone the reader left from the rail, over the text, and is back there.
+    await page.locator('#file-src_app_ts').scrollIntoViewIfNeeded()
     await page.keyboard.press('r')
     await expect(page.locator('#file-src_app_ts')).toHaveClass(/is-reviewed/)
   })
@@ -442,6 +444,8 @@ test.describe('reading by attention points', () => {
     await page.evaluate(() => history.go(-2))
     await expect(page).toHaveURL(/#file-src_new_ts$/)
     await expect(page.locator('[data-lens]')).toHaveCount(0)
+    // On a phone the reader left from the rail, over the text, and is back there.
+    await page.locator('#file-src_new_ts').scrollIntoViewIfNeeded()
     // The file is what the keys act on, not the point whose stop is gone.
     await page.keyboard.press('d')
     await page.keyboard.press('r')

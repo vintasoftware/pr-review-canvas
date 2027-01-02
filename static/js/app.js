@@ -24,7 +24,6 @@ import { getInlineHide, setInlineHide } from './inline-hide.js'
 import { readChatMinimized, readChatWidth, renderChatShell, wireChat } from './chat.js'
 import { reviewPaneHtml, wireReviewPane } from './side-pane.js'
 import { runCommand, toast, wireCopyCommands, wireWrapCommands } from './commands.js'
-import { initDeepLinks } from './deep-link.js'
 import { initDiagrams } from './diagram.js'
 import { setChosenDiffLayout } from './diff-layouts.js'
 import { esc, qs } from './dom.js'
@@ -47,12 +46,13 @@ import {
   getRenderContext,
   pathSet,
   renderLayers,
+  reserveHeights,
   setFoldLevel,
   setRenderContext,
   setStartCollapsed,
 } from './layers.js'
 import { renderOverview } from './overview.js'
-import { initPlace } from './place.js'
+import { initPlace, keepPlace } from './place.js'
 import { refreshRail, renderRail } from './rail.js'
 import { wireQuickQuestions } from './quick-questions.js'
 import { createGeneration } from './generate.js'
@@ -162,8 +162,6 @@ export class PrAppElement extends HTMLElement {
   /** @type {{ stop: () => void } | null} */
   diagrams = null
   /** @type {{ stop: () => void } | null} */
-  deepLinks = null
-  /** @type {{ stop: () => void } | null} */
   scrollSpy = null
   /**
    * Where the reader is, and whether the canvas shows every layer, one at a time, or one attention
@@ -228,8 +226,6 @@ export class PrAppElement extends HTMLElement {
     this.generation = null
     this.diagrams?.stop()
     this.diagrams = null
-    this.deepLinks?.stop()
-    this.deepLinks = null
     this.scrollSpy?.stop()
     this.scrollSpy = null
     this.place?.stop()
@@ -348,13 +344,11 @@ export class PrAppElement extends HTMLElement {
     if (hasUnfinishedText && !window.confirm('Discard unfinished text and update the review?')) {
       return
     }
-    // A refresh in place draws over a canvas, and leaves the reader's scroll alone.
-    const opens = this.session === null
+    // A refresh in place draws over a canvas, and keeps the reader on their line.
+    const left = this.session === null ? undefined : place.left()
     this.session = null
     this.diagrams?.stop()
     this.diagrams = null
-    this.deepLinks?.stop()
-    this.deepLinks = null
     this.scrollSpy?.stop()
     this.scrollSpy = null
     this.interactions?.stop()
@@ -464,6 +458,7 @@ export class PrAppElement extends HTMLElement {
       if (chatEnabled) {
         this.chat = wireChat({
           root: this,
+          follow: place.follow,
           prNumber: boot.prNumber,
           session,
           ...(bundle.chat.threadPerPlace === undefined ? {} : { threadPerPlace: bundle.chat.threadPerPlace }),
@@ -533,12 +528,11 @@ export class PrAppElement extends HTMLElement {
     }
     // Mermaid is fetched only when this screen holds a diagram, and again on a theme flip.
     this.diagrams = initDiagrams(this)
+    reserveHeights(this)
     // One layer or one point at a time hides the rest before the URL is followed, so a link into a
     // layer lands on a layer that is showing.
     place.redraw()
-    // The cards are in the page now, so a link in the URL has something to land on.
-    this.deepLinks = initDeepLinks(this, { jumpOnInit: opens })
-    if (opens) place.open()
+    place.open(left)
     this.followRail()
     this.wireCommands(bundle)
   }
@@ -735,7 +729,10 @@ export class PrAppElement extends HTMLElement {
     applyPointColors(data.settings.pointColors, document.documentElement)
     document.documentElement.toggleAttribute('data-full-width-text', data.settings.fullWidthText)
     // The dialog fine-tunes the switch; the header button and the i key own on and off.
-    setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this)
+    keepPlace(this, () => {
+      setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this)
+      reserveHeights(this)
+    })
     applyToastCorner(data.settings.toastCorner)
     setChosenDiffLayout(data.settings.diffLayout)
     this.interactions?.applyDiffLayout()

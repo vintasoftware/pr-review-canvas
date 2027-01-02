@@ -2,8 +2,24 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LAYER_VIEW, isLayerView, LAYER_VIEW_LABELS, LAYER_VIEWS } from './layer-views.js'
-import { elementForHash, initPlace, sectionOf, showOnly } from './place.js'
+import { elementForHash, initPlace, keepPlace, sectionOf, showOnly } from './place.js'
 import { pageSections } from './scroll-spy.js'
+
+/** The page's watch on its own height, which place.js makes once: the test DOM lays nothing out. */
+const resized = vi.hoisted(() => {
+  /** @type {{ tell: () => void }} */
+  const watch = { tell: () => {} }
+  globalThis.ResizeObserver = class {
+    /** @param {ResizeObserverCallback} tell */
+    constructor(tell) {
+      watch.tell = () => tell([], this)
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  return watch
+})
 
 /** @type {HTMLElement} */
 let root
@@ -61,13 +77,24 @@ const click = el => el?.dispatchEvent(new MouseEvent('click', { bubbles: true, c
 const reveal = el => el?.dispatchEvent(new Event('reveal-code', { bubbles: true }))
 
 /**
- * Gives an element a box on screen, or one far below it: the test DOM lays nothing out.
- * @param {HTMLElement} el
- * @param {boolean} shown
+ * Back or forward to an entry, as the browser tells of it.
+ * @param {string} hash
+ * @param {unknown} [state]
  */
-const onScreen = (el, shown) => {
-  const top = shown ? 10 : window.innerHeight + 5000
-  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, 100))
+const arriveAt = (hash, state = null) => {
+  window.history.replaceState(state, '', hash === '' ? window.location.pathname : hash)
+  window.dispatchEvent(new PopStateEvent('popstate', { state }))
+}
+
+/**
+ * Puts an element at `at.top`, which a scroll of the page changes.
+ * @param {HTMLElement} el
+ * @param {{ top: number }} at
+ */
+const layOut = (el, at) => {
+  el.scrollIntoView = vi.fn()
+  vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, at.top, 100, 20))
+  vi.spyOn(window, 'scrollBy').mockImplementation((...args) => void (at.top -= Number(args[1])))
 }
 
 describe('the layer views', () => {
@@ -170,24 +197,22 @@ describe('initPlace', () => {
     expect(shownIds()).toEqual(['overview'])
   })
 
-  it('follows a hash change to a hidden layer and scrolls to it, since the browser could not', () => {
+  it('follows the address to a hidden layer and scrolls to it, since the browser could not', () => {
     place = initPlace(root, { view: 'one' })
     const scrolled = vi.fn()
     section('layer-other').scrollIntoView = scrolled
     const pushState = vi.spyOn(window.history, 'pushState')
-    window.location.hash = '#layer-other'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#layer-other')
     expect(shownIds()).toEqual(['layer-other'])
     // This page has no canvas, so no bar over the layer: the layer itself goes to the top.
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
     // Back and forward move along the history; they write no entry.
     expect(pushState).not.toHaveBeenCalled()
-    window.location.hash = ''
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('')
     expect(shownIds()).toEqual(['overview'])
   })
 
-  it('raises reveal-code on what a plain fragment names in the all view, at first draw, on a click, and on back or forward', () => {
+  it('raises reveal-code on what a plain fragment names in the all view, when it opens, on a click, and on back or forward', () => {
     /** @type {string[]} */
     const revealed = []
     root.addEventListener('reveal-code', event => {
@@ -195,15 +220,14 @@ describe('initPlace', () => {
     })
     window.location.hash = '#layer-storage'
     place = initPlace(root, { view: 'all' })
+    place.open()
     expect(revealed).toEqual(['layer-storage'])
     click(root.querySelector('.more-hunks a'))
     expect(revealed).toEqual(['layer-storage', 'layer-auth'])
-    window.location.hash = '#layer-other'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#layer-other')
     expect(revealed).toEqual(['layer-storage', 'layer-auth', 'layer-other'])
     // A fragment that names nothing on the page reveals nothing.
-    window.location.hash = '#nowhere'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#nowhere')
     expect(revealed).toHaveLength(3)
     expect(shownIds()).toHaveLength(4)
   })
@@ -226,26 +250,111 @@ describe('initPlace', () => {
     open.removeAttribute('data-expanded')
     showOnly(root, section('overview'))
     open.scrollIntoView = vi.fn()
-    window.location.hash = '#point-a'
-    window.dispatchEvent(new Event('hashchange'))
+    arriveAt('#point-a')
     expect(shownIds()).toEqual(['layer-storage'])
     expect(open.hasAttribute('data-expanded')).toBe(true)
     delete document.documentElement.dataset['points']
   })
 
-  it('goes to what back or forward names in the all view only for an entry a stop showed, whose scroll was the stop’s', () => {
+  it('goes back to the place an entry was left at, and else to what its address names', () => {
     place = initPlace(root, { view: 'all' })
     const scrolled = vi.fn()
     section('layer-other').scrollIntoView = scrolled
-    // An entry of the layers, the section far off screen: the browser's own scroll stays.
-    onScreen(section('layer-other'), false)
-    window.history.replaceState(null, '', '#layer-other')
-    window.dispatchEvent(new Event('hashchange'))
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    vi.spyOn(section('layer-auth'), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 900, 100, 100))
+    arriveAt('#layer-other', { spot: { id: 'layer-auth', top: 40 } })
+    expect(scrollBy).toHaveBeenCalledWith(0, 860)
     expect(scrolled).not.toHaveBeenCalled()
-    // The entry of a stop brought back the top of the page, far from the layer.
-    window.history.replaceState({ stop: true }, '', '#layer-other')
-    window.dispatchEvent(new Event('hashchange'))
+    // What the page no longer holds.
+    arriveAt('#layer-other', { spot: { id: 'layer-gone', top: 40 } })
     expect(scrolled).toHaveBeenCalledWith({ block: 'start' })
+  })
+
+  it('puts what it went to back at its height when the page grows above it, until the reader moves', async () => {
+    place = initPlace(root, { view: 'all' })
+    const at = { top: 8 }
+    layOut(section('layer-other'), at)
+    const grow = () => {
+      at.top += 300
+      resized.tell()
+    }
+    place.follow('#layer-other')
+    grow()
+    expect(at.top).toBe(8)
+    // A press lets go before its own handler runs.
+    window.dispatchEvent(new Event('pointerdown'))
+    grow()
+    expect(at.top).toBe(308)
+
+    // The browser's own scroll leaves the element where it is, and the page goes on holding it.
+    at.top = 8
+    place.follow('#layer-other')
+    const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300)
+    window.dispatchEvent(new Event('scroll'))
+    resized.tell()
+    grow()
+    expect(at.top).toBe(8)
+    // The scrollbar moves it, and the hold ends.
+    at.top = -492
+    scrollY.mockReturnValue(800)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise(done => setTimeout(done))
+    grow()
+    expect(at.top).toBe(-192)
+  })
+
+  it('brings a page kept in memory back to where it was left, until the reader acts', () => {
+    place = initPlace(root, { view: 'all' })
+    const scrollY = vi.spyOn(window, 'scrollY', 'get')
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const scrolls = () => {
+      scrollTo.mockClear()
+      window.dispatchEvent(new Event('scroll'))
+      return scrollTo.mock.calls
+    }
+    for (const act of ['pointerdown', 'keydown', 'wheel']) {
+      scrollY.mockReturnValue(700)
+      window.dispatchEvent(new Event('pagehide'))
+      // Safari tells no scroll yet as it shows the page.
+      scrollY.mockReturnValue(0)
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+      expect(scrolls()).toEqual([[0, 700]])
+      expect(scrolls()).toEqual([[0, 700]])
+      window.dispatchEvent(new Event(act))
+      expect(scrolls(), act).toEqual([])
+    }
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
+    expect(scrolls()).toEqual([])
+  })
+
+  it('keeps the line through a change, or what the change left of it', () => {
+    place = initPlace(root, { view: 'all' })
+    const layer = section('layer-auth')
+    layer.innerHTML =
+      '<article class="file" id="file-a" data-key="a"><div class="file-h"><i></i></div><table data-key="a"><tr id="L-a-new-1"></tr><tr id="L-a-new-2"></tr></table></article>'
+    const file = section('file-a')
+    vi.spyOn(file, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 900))
+    const line = section('L-a-new-2')
+    const at = { top: 400 }
+    layOut(line, at)
+    keepPlace(root, () => (at.top = 100))
+    expect(at.top).toBe(400)
+    // The line before one that is folded away stands for it.
+    const before = { top: 340 }
+    window.dispatchEvent(new Event('keydown'))
+    layOut(section('L-a-new-1'), before)
+    vi.spyOn(line, 'checkVisibility').mockImplementation(() => at.top === 400)
+    keepPlace(root, () => {
+      at.top = 0
+      before.top = 50
+    })
+    expect(before.top).toBe(400)
+    // What the reader pressed stays under the pointer.
+    const title = /** @type {HTMLElement} */ (layer.querySelector('i'))
+    const pressed = { top: 20 }
+    layOut(title, pressed)
+    expect(keepPlace(root, () => (pressed.top = 90), title)).toBe(90)
+    expect(pressed.top).toBe(20)
   })
 
   it('switches views on the open page, keeping the section being read, whatever the rail lists', () => {

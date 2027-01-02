@@ -50,20 +50,46 @@ function contentWidth(el) {
  * Keeps the drawn layout at what the reader chose and the column allows, calling `relayout` with
  * the layout to draw whenever that changes: on a new choice, or when the column crosses the width
  * split needs, as when AI Chat opens.
+ * Lines wrap in split, so `rewrap` runs there once the width has changed and the page has come to rest.
  * @param {ParentNode} root
  * @param {(layout: DiffLayout) => void} relayout
+ * @param {() => void} rewrap
  */
-export function initLayoutSwitch(root, relayout) {
+export function initLayoutSwitch(root, relayout, rewrap) {
   const main = root.querySelector('main')
   const width = () => (main === null ? 0 : contentWidth(main))
   const fits = () => width() >= SPLIT_MIN_WIDTH
   const apply = () => {
     const wide = fits()
     const next = wide ? chosenDiffLayout() : 'unified'
-    if (next !== drawnDiffLayout()) relayout(next)
+    if (next !== drawnDiffLayout()) {
+      relayout(next)
+      wrapped = width()
+    }
     paintToggle(root, wide)
   }
-  const observer = main === null || typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply)
+  /** The width the lines were last wrapped for. */
+  let wrapped = width()
+  let timer = 0
+  const wait = () => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      timer = 0
+      wrapped = width()
+      rewrap()
+    }, 200)
+  }
+  // Not under a reader who is scrolling. It reads no width: a layout read here stops WebKit's own anchoring.
+  const onScroll = () => void (timer !== 0 && wait())
+  window.addEventListener('scroll', onScroll, { passive: true })
+  const resized = () => {
+    apply()
+    window.clearTimeout(timer)
+    timer = 0
+    // `main` also changes its height, with every file that draws.
+    if (drawnDiffLayout() === 'split' && width() !== wrapped) wait()
+  }
+  const observer = main === null || typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resized)
   if (main !== null) observer?.observe(main)
   apply()
   return {
@@ -71,6 +97,8 @@ export function initLayoutSwitch(root, relayout) {
     fits,
     stop() {
       observer?.disconnect()
+      window.clearTimeout(timer)
+      window.removeEventListener('scroll', onScroll)
     },
   }
 }

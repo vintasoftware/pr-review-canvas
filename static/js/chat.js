@@ -29,7 +29,6 @@ import {
 import { wireChatPanel } from './chat-panel.js'
 import { quickQuestionsFor } from './quick-questions.js'
 import { wireThreadList } from './thread-list.js'
-import { navigateLink } from './deep-link.js'
 import {
   canScrollBy,
   chatScrollReducer,
@@ -41,13 +40,12 @@ import {
 } from './chat-scroll.js'
 import { runCommand, toast } from './commands.js'
 import { esc, qs, timeAgo } from './dom.js'
-import { cssEscape } from './anchors.js'
+import { cssEscape, pointAnchorId } from './anchors.js'
 import { applyCapabilityGating } from './composer.js'
 import { getRenderContext } from './layers.js'
 import { lineLink } from './links.js'
 import { renderMarkdown, titleText } from './markdown.js'
 import { pendingComments } from './pending.js'
-import { jumpTo } from './place.js'
 import {
   isResolution,
   proposedCommentHtml,
@@ -196,6 +194,7 @@ const PROPOSED_ACTS = { 'proposed-post': 'post', 'proposed-queue': 'queue', 'pro
  *   reducedMotion?: boolean,
  *   threadPerPlace?: boolean,
  *   minimized: boolean,
+ *   follow?: (fragment: string) => unknown,
  *   onProposed?: (what: ProposedAct, comment: ProposedComment, el: HTMLElement) => void,
  *   onResolution?: (what: 'save' | 'edit', resolution: ProposedResolution, el: HTMLElement) => void,
  * }} ChatOptions
@@ -987,6 +986,7 @@ export function wireChat(options) {
 
   /** @param {'follow' | 'jump'} reason */
   const scrollToBottom = reason => {
+    // oxlint-disable-next-line no-restricted-properties -- scrolls the chat's own list, smoothly.
     log.scrollTo?.({ top: log.scrollHeight, behavior: scrollBehavior(reason, reducedMotion) })
     log.scrollTop = log.scrollHeight
   }
@@ -1780,11 +1780,9 @@ export function wireChat(options) {
     if (el.id === 'chat-unseen') {
       const target = scroll.firstUnseenId === null ? null : log.querySelector(`#${scroll.firstUnseenId}`)
       dispatch({ type: 'jump' })
-      if (target !== null && typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ block: 'start', behavior: scrollBehavior('jump', reducedMotion) })
-      } else {
-        scrollToBottom('jump')
-      }
+      if (target === null) scrollToBottom('jump')
+      // oxlint-disable-next-line no-restricted-properties -- scrolls the chat's own list, smoothly.
+      else target.scrollIntoView({ block: 'start', behavior: scrollBehavior('jump', reducedMotion) })
       return
     }
     const act = el.getAttribute('data-act')
@@ -1910,22 +1908,20 @@ export function wireChat(options) {
     panel.uncover()
     switch (anchor.kind) {
       case 'point': {
-        const el = root.querySelector(`[data-point][data-fingerprint="${cssEscape(anchor.fingerprint)}"]`)
-        if (el instanceof HTMLElement) {
-          jumpTo(el)
-        }
+        const point = session.artifact.points.find(p => p.fingerprint === anchor.fingerprint)
+        if (point !== undefined) options.follow?.(`#${pointAnchorId(point.id)}`)
         return
       }
       case 'layer': {
         const key = session.artifact.layers.find(l => l.id === anchor.layerId)?.key
-        if (key !== undefined) navigateLink(`#layer:${key}`, root)
+        if (key !== undefined) options.follow?.(`#layer:${key}`)
         return
       }
       case 'file':
-        navigateLink(`#file:${anchor.path}`, root)
+        options.follow?.(`#file:${anchor.path}`)
         return
       case 'lines':
-        navigateLink(lineLink(anchor), root)
+        options.follow?.(lineLink(anchor))
     }
   }
   // Whatever asks the chat for something shows its tab first.

@@ -866,6 +866,44 @@ const SPLIT_HEAD =
   '<thead><tr><th scope="col" class="ln">Old</th><th scope="col" class="gut"><span class="sr">Comment</span></th><th scope="col" class="code">Old code</th>' +
   '<th scope="col" class="ln">New</th><th scope="col" class="gut"><span class="sr">Comment</span></th><th scope="col" class="code">New code</th></tr></thead>'
 
+/** A row of code, and a chunk's table head with its title, in pixels. */
+const ROW_HEIGHT = 20
+const HEAD_HEIGHT = 51
+
+/**
+ * What `renderDiff` will draw: how many chunks, and the length of the longest code in each row, 0 for a summary.
+ * @param {string} key
+ * @param {string} patch
+ * @param {ReadonlySet<string>} hunkIds
+ * @returns {{ chunks: number, rows: number[] }}
+ */
+export function diffRows(key, patch, hunkIds) {
+  const hunks = prepareHunks(patch).filter((_, i) => hunkIds.has(hunkId(key, i + 1)))
+  /** @type {number[]} */
+  const rows = []
+  for (const h of hunks) {
+    /** @type {string | null} */
+    let fold = null
+    for (const row of lineRows(h.entries)) {
+      const next = foldKey(entryOf(row))
+      // A run of folded rows shows its summary alone.
+      if (next === null) rows.push(Math.max(row.old?.code.length ?? 0, row.new?.code.length ?? 0))
+      else if (next !== fold) rows.push(0)
+      fold = next
+    }
+  }
+  return { chunks: hunks.length, rows }
+}
+
+/**
+ * About how high those rows will be.
+ * @param {ReturnType<typeof diffRows>} drawn
+ * @param {number} columns how many characters fit on a line that wraps
+ */
+export const diffHeight = ({ chunks, rows }, columns) =>
+  chunks * HEAD_HEIGHT +
+  rows.reduce((h, length) => h + ROW_HEIGHT * Math.max(1, Math.ceil(length / columns)), 0)
+
 /**
  * @param {{ key: string, path: string, lang?: string | undefined }} file
  * @param {string} patch
