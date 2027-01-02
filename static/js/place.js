@@ -795,16 +795,18 @@ export function initPlace(root, opts) {
   let arrived = null
   window.history.scrollRestoration = 'manual'
   // For that, Safari 27 moves a page that it kept in memory, a moment after it shows it, to where it stood when its
-  // address opened. So the line is put back after every scroll of the first second, until the reader acts. Only a
-  // real Safari shows this.
+  // address opened. So for a second the page goes back after every scroll to where it was left, until the reader
+  // acts: nothing in it has changed, and a distance could start from a place that Safari has changed since. Only a
+  // real Safari shows this, and it says 0 for the scroll of a page that it is about to show.
+  let leftAt = 0
+  window.addEventListener('pagehide', () => (leftAt = window.scrollY), { signal: listeners.signal })
   window.addEventListener(
     'pageshow',
     event => {
       if (!event.persisted) return
-      const spot = window.history.state?.spot
       const over = new AbortController()
       const { signal } = over
-      window.addEventListener('scroll', () => restore(root, spot), { signal })
+      window.addEventListener('scroll', () => window.scrollTo(0, leftAt), { signal })
       for (const type of ACTS) window.addEventListener(type, () => over.abort(), { capture: true, signal })
       window.setTimeout(() => over.abort(), 1000)
     },

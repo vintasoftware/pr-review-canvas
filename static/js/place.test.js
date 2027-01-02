@@ -303,6 +303,30 @@ describe('initPlace', () => {
     expect(at.top).toBe(-192)
   })
 
+  it('brings a page kept in memory back to where it was left, until the reader acts', () => {
+    place = initPlace(root, { view: 'all' })
+    const scrollY = vi.spyOn(window, 'scrollY', 'get')
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const scrolls = () => {
+      scrollTo.mockClear()
+      window.dispatchEvent(new Event('scroll'))
+      return scrollTo.mock.calls
+    }
+    for (const act of ['pointerdown', 'keydown', 'wheel']) {
+      scrollY.mockReturnValue(700)
+      window.dispatchEvent(new Event('pagehide'))
+      // Safari tells no scroll yet as it shows the page.
+      scrollY.mockReturnValue(0)
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+      expect(scrolls()).toEqual([[0, 700]])
+      expect(scrolls()).toEqual([[0, 700]])
+      window.dispatchEvent(new Event(act))
+      expect(scrolls(), act).toEqual([])
+    }
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
+    expect(scrolls()).toEqual([])
+  })
+
   it('keeps the line through a change, or what the change left of it', () => {
     place = initPlace(root, { view: 'all' })
     const layer = section('layer-auth')
