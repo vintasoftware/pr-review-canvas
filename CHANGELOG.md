@@ -17,7 +17,7 @@
   removed one.
 - A file that waits to be drawn has about its full height from the start, so the scrollbar is right and little
   moves when the file draws. Scrolling up over one, such as after a link, no longer jumps thousands of pixels.
-  A large canvas opens 0.05 to 0.2 seconds later for it.
+  A large canvas opens about 0.1 to 0.2 seconds later for it, and a very large one up to half a second.
 - The wheel, Page Down, Space and the arrow keys scroll the page at once while the pointer or the focus is on
   code. In Firefox the keys did nothing there, and the wheel started late.
 - A layer or a file that you opened or closed stays so through a reload and **refresh**. Before, only the one
