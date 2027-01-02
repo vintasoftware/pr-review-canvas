@@ -50,6 +50,7 @@ import {
   setCardCollapsed,
   setCardRenderedHook,
   redrawDiffs,
+  reserveHeights,
   setFoldLevel,
   wireCardReveal,
   setRenderContext,
@@ -836,7 +837,10 @@ export function wireReview(root, session, opts) {
 
   /** @param {boolean} on */
   const switchInline = on => {
-    keepPlace(root, () => setInlineHide({ ...getInlineHide(), hideInline: on }, root))
+    keepPlace(root, () => {
+      setInlineHide({ ...getInlineHide(), hideInline: on }, root)
+      reserveHeights(root)
+    })
     toast(root, `${inlineKindsText(getInlineHide().hideInlineKinds)} ${on ? 'hidden' : 'shown'}`)
     saveSettings({ hideInline: on }).catch(() => {
       toast(root, 'could not save the inline switch; it holds for this page only')

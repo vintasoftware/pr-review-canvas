@@ -1,10 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
+import type { FakeGit } from '../src/testing/fakes.js'
 import { expect, test } from './fixtures.js'
 import { longCanvas, middleLine, settle, staysAt, topOf, wheel } from './long-canvas.js'
 
 // The reader's place is a line and its height on screen. A link or an address moves it; a refresh, a reload,
 // Back, Forward and a change above it do not. place-walk.spec.ts mixes these steps at random. A test that can
-// fail in Firefox or WebKit and pass in Chromium has the tag `@every-browser`.
+// fail in Firefox or WebKit and pass in Chromium has the tag `@every-browser`. The ones that turn the wheel up have
+// none: on a busy machine WebKit undoes a turn in which a file draws.
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function names.
 test.beforeEach(({}, testInfo) => {
@@ -49,6 +51,18 @@ const COMES_BACK: Record<string, (page: Page) => Promise<unknown>> = {
     await page.goto('about:blank')
     await page.goBack()
   },
+}
+
+/** Turns the wheel up, and expects the page to move by that alone, over files that draw on the way. */
+const wheelsUp = async (page: Page, turns: number) => {
+  await page.mouse.move(700, 450)
+  for (let turn = 0; turn < turns; turn++) {
+    const line = await middleLine(page)
+    await page.mouse.wheel(0, -400)
+    await settle(page)
+    const moved = (await topOf(page, line.selector)) - line.top
+    expect(Math.abs(moved - 400), `turn ${turn}: ${moved} px`).toBeLessThan(4)
+  }
 }
 
 test.describe('with all the layers', () => {
@@ -240,15 +254,24 @@ test.describe('with all the layers', () => {
   }) => {
     const { url } = await chatServer({ setup: longCanvas })
     await open(page, `${url}#layer-other`)
-    await page.mouse.move(700, 450)
     // Over the end of two files that draw only then, each longer than three windows.
-    for (let turn = 0; turn < 12; turn++) {
-      const line = await middleLine(page)
-      await page.mouse.wheel(0, -400)
-      await settle(page)
-      const moved = (await topOf(page, line.selector)) - line.top
-      expect(Math.abs(moved - 400), `turn ${turn}: ${moved} px`).toBeLessThan(4)
-    }
+    await wheelsUp(page, 12)
+  })
+
+  test('a file whose points Hide comments hides keeps no room for them', async ({ page, chatServer }) => {
+    const { url } = await chatServer({
+      setup: async t => {
+        await longCanvas(t)
+        const { points } = t.ctx.fixtureArtifact!
+        const last = points.at(-1)!
+        for (let n = 1; n <= 6; n++)
+          points.push({ ...last, id: `cc-${n}`, fingerprint: `cc-${n}`, path: 'src/cc.ts', line: n * 20 })
+      },
+    })
+    await open(page, `${url}#file:src/ed.ts`)
+    await page.keyboard.press('i')
+    await settle(page)
+    await wheelsUp(page, 4)
   })
 
   test(
@@ -400,6 +423,28 @@ test.describe('one layer at a time', () => {
       await staysAt(page, selector, top)
     }
   )
+
+  test('a file with long lines has the height of its wrapped lines after a switch to split', async ({
+    page,
+    chatServer,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 900 })
+    const { url } = await chatServer({
+      setup: async t => {
+        await longCanvas(t)
+        const { diffs } = (t.ctx.git as FakeGit).options
+        for (const [range, diff] of Object.entries(diffs!))
+          diffs![range] = diff.replaceAll(/^\+export const cc.*$/gm, line => `${line} // ${'x'.repeat(180)}`)
+      },
+    })
+    // From another layer, so the file waits to be drawn.
+    await open(page, `${url}#layer-other`)
+    await page.keyboard.press('s')
+    await settle(page)
+    await page.evaluate(() => void (location.hash = '#file:src/ed.ts'))
+    await settle(page)
+    await wheelsUp(page, 4)
+  })
 
   test('an address typed in shows its layer under the bar, as its link does', async ({
     page,

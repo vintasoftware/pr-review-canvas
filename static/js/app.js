@@ -729,7 +729,10 @@ export class PrAppElement extends HTMLElement {
     applyPointColors(data.settings.pointColors, document.documentElement)
     document.documentElement.toggleAttribute('data-full-width-text', data.settings.fullWidthText)
     // The dialog fine-tunes the switch; the header button and the i key own on and off.
-    keepPlace(this, () => setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this))
+    keepPlace(this, () => {
+      setInlineHide({ ...data.settings, hideInline: getInlineHide().hideInline }, this)
+      reserveHeights(this)
+    })
     applyToastCorner(data.settings.toastCorner)
     setChosenDiffLayout(data.settings.diffLayout)
     this.interactions?.applyDiffLayout()

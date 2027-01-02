@@ -22,6 +22,7 @@ import { drawnDiffLayout } from './diff-layouts.js'
 import { chevronHtml, detailsSummaryHtml, esc } from './dom.js'
 import { collapsesAt, DEFAULT_FOLD_LEVEL, hiddenLines } from './fold-levels.js'
 import { hunkForLine } from './hunks.js'
+import { getInlineHide } from './inline-hide.js'
 import { layerAnchorId, pointAnchorId, sanitizeKey } from './keys.js'
 import { renderMarkdown, titleHtml } from './markdown.js'
 import { cardIds } from './nav.js'
@@ -954,9 +955,11 @@ const BETWEEN_LINES = 100
 export function reserveHeights(root) {
   const ctx = renderContext
   if (ctx === null) return
-  const width = root.querySelector('#overview')?.getBoundingClientRect().width ?? 0
+  const shown = root.querySelector(':is(#overview, pr-layer > section):not([hidden])')
+  const width = shown?.getBoundingClientRect().width ?? 0
   const columns =
     drawnDiffLayout() === 'split' ? (width / 2 - SPLIT_SIDE) / CHAR_WIDTH : Number.POSITIVE_INFINITY
+  const { hideInline, hideInlineKinds } = getInlineHide()
   for (const el of root.querySelectorAll('pr-file')) {
     const host = el.querySelector('.diff-host')
     if (!(el instanceof PrFileElement && host instanceof HTMLElement) || el.rendered) continue
@@ -967,7 +970,9 @@ export function reserveHeights(root) {
     const hunkIds = new Set((host.getAttribute('data-hunks') ?? '').split(','))
     const layerId = host.closest('article')?.getAttribute('data-layer') ?? ''
     const { points, threads, pending } = decorationsOf(ctx, { layerId, entry, hunkIds })
-    const between = points.length + threads.length + pending.length
+    const between = Object.entries({ points, comments: threads, pending })
+      .filter(([kind]) => !hideInline || !hideInlineKinds.some(hidden => hidden === kind))
+      .reduce((n, [, rows]) => n + rows.length, 0)
     host.style.minHeight = `${diffHeight(key, patch, hunkIds, columns) + between * BETWEEN_LINES}px`
   }
 }
